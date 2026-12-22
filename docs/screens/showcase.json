@@ -90,8 +90,8 @@
           },
           "author": {
             "name": "reisxd",
-            "github": "reisxd",
-            "confirmed": false
+            "confirmed": false,
+            "github": "reisxd"
           },
           "badge": "reviewed",
           "privileges": [],
@@ -102,6 +102,13 @@
             "sponsor.ajay.app",
             "www.gstatic.com"
           ],
+          "minTizen": "5.5",
+          "debugStart": true,
+          "rollout": {
+            "approvedBy": "human",
+            "mergedAt": "2026-12-12T17:47:16Z"
+          },
+          "effects": ["comes-forward", "listens", "service"],
           "siteHosts": [
             "doubleclick.net",
             "google.com",
@@ -111,23 +118,29 @@
             "youtube.com",
             "ytimg.com"
           ],
-          "minTizen": "5.5",
-          "debugStart": true,
-          "rollout": {
-            "approvedBy": "human",
-            "mergedAt": "2026-12-01T00:00:00Z"
-          },
           "icon": {
             "url": "https://raw.githubusercontent.com/reisxd/TizenTube/f99945a84ff767bf14ad8c1146e8e3fd49a3d628/standalone/icon.png",
             "sha256": "12a9ddcd5436d737917710a62417a613dc401a358c80875f0168ff5b0d6c814c",
             "size": 62346
           },
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf-catalog/cea7c097297b7b486ed5909921bb625e7e548071/screenshots/tizentube/1.jpg",
+              "sha256": "207e70e9705b254e645c9f7bd876f665b5937fc0cdc9ea601372e9196fb946fc",
+              "size": 164821,
+              "by": "tizenshelf"
+            }
+          ],
           "description": "TizenTube removes the ads from YouTube's TV site and adds SponsorBlock, to skip sponsored segments, and DeArrow, for better titles and thumbnails.\n\nIt is a site modification: the TV opens YouTube and TizenTube's script runs inside the page. It needs the DevTools relaunch, so it starts with the debugger open on your network.",
           "license": "GPL-3.0-only",
           "links": {
             "homepage": "https://tizentube.app",
-            "source": "https://github.com/reisxd/TizenTube"
-          }
+            "source": "https://github.com/reisxd/TizenTube",
+            "support": "https://github.com/reisxd/TizenTube/issues"
+          },
+          "tags": ["youtube", "ad-blocker", "sponsorblock"],
+          "released": "2026-10-16",
+          "listed": "2026-12-01"
         },
         {
           "id": "nuvio",
@@ -139,23 +152,26 @@
             "type": "github-release",
             "repo": "NuvioMedia/NuvioTVSmart",
             "ownerId": 267417830,
-            "tag": "1.5.3",
-            "asset": "NuvioTV-Tizen-1.5.3.wgt"
+            "tag": "1.6.5",
+            "asset": "NuvioTV-Tizen-1.6.5.wgt"
           },
           "artifact": {
-            "url": "https://github.com/NuvioMedia/NuvioTVSmart/releases/download/1.5.3/NuvioTV-Tizen-1.5.3.wgt",
-            "sha256": "314d03fc778a915afa804cad6f15cd045d29b2385d78bf975113286127119426",
-            "size": 8938727
+            "url": "https://github.com/NuvioMedia/NuvioTVSmart/releases/download/1.6.5/NuvioTV-Tizen-1.6.5.wgt",
+            "sha256": "a6a523ab3e66330df479466349618b5696e3e8cf260bb0fabdf5e4f41890b0da",
+            "size": 17993932
           },
           "author": {
             "name": "NuvioMedia",
+            "confirmed": false,
             "github": "NuvioMedia",
-            "confirmed": false
+            "url": "https://nuvio.tv"
           },
           "badge": "reviewed",
           "privileges": [
             "http://developer.samsung.com/privilege/network.public",
             "http://tizen.org/privilege/application.launch",
+            "http://tizen.org/privilege/filesystem.read",
+            "http://tizen.org/privilege/filesystem.write",
             "http://tizen.org/privilege/internet",
             "http://tizen.org/privilege/tv.inputdevice",
             "http://tizen.org/privilege/unlimitedstorage"
@@ -165,18 +181,215 @@
           "debugStart": false,
           "rollout": {
             "approvedBy": "human",
-            "mergedAt": "2026-12-01T00:00:00Z"
+            "mergedAt": "2026-12-19T09:40:24Z"
           },
+          "effects": ["home-network", "listens", "service"],
           "icon": {
             "url": "https://raw.githubusercontent.com/NuvioMedia/NuvioTVSmart/1.5.3/assets/images/tizenIcon.png",
             "sha256": "cb8a9cc9b1d891724f7124cdd84cee107bf6ceeb92f7b95763a30dc2462ac994",
             "size": 73029
           },
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/NuvioMedia/NuvioTVSmart/5b1d09bcf6c0f349abae2149e4042a15346ebcc8/store-assets/samsung/03-search-results-1920x1080.jpg",
+              "sha256": "4fab10f5bcc3fefd6985873d0c91c34bd9fab31411cb6080d00e3f6a4dda3681",
+              "size": 425574
+            },
+            {
+              "url": "https://raw.githubusercontent.com/NuvioMedia/NuvioTVSmart/5b1d09bcf6c0f349abae2149e4042a15346ebcc8/store-assets/samsung/01-home-1920x1080.jpg",
+              "sha256": "13fc45304552edc5a6bcbfd1bdb7aa8645150e309540d135ae4a865ebbffa570",
+              "size": 359105
+            },
+            {
+              "url": "https://raw.githubusercontent.com/NuvioMedia/NuvioTVSmart/5b1d09bcf6c0f349abae2149e4042a15346ebcc8/store-assets/samsung/05-appearance-1920x1080.jpg",
+              "sha256": "f29d2e5e06f0ad871d09faff225f532063cb9612bb0f956b2a99ca051c32239e",
+              "size": 176315
+            }
+          ],
           "description": "Nuvio brings catalogs, add-ons and your own sources together in one TV app, with Trakt, Simkl and debrid services as options.\n\nThis is NuvioMedia's own Tizen build, listed as published in their releases. All credit for Nuvio goes to NuvioMedia and its contributors.",
           "license": "GPL-3.0-only",
           "links": {
             "homepage": "https://github.com/NuvioMedia/NuvioTVSmart",
-            "source": "https://github.com/NuvioMedia/NuvioTVSmart"
+            "source": "https://github.com/NuvioMedia/NuvioTVSmart",
+            "support": "https://github.com/NuvioMedia/NuvioTVSmart/issues"
+          },
+          "tags": ["addons", "catalogs", "plugins"],
+          "released": "2026-12-21",
+          "listed": "2026-12-01",
+          "changes": "Improvements & Fixes\n- Ship Vega player icon replacements in the verified UI update while preserving the 1.7.0 shell (@WhiteGiso)\n- Added codec-independent Vega surface zoom with decoder crop fallback (@WhiteGiso)\n- Added adaptive HLS/DASH audio metering and align Smart TV zoom modes (@WhiteGiso)\n- Recover Tizen hls.js post-validation stalls through AVPlay (@WhiteGiso)\n- Classify transient HTTP range errors separately from RANGEUNAVAILABLE (@swiezaczek)\n- Keep AVPlay HTML subtitle callbacks on late SubRip window failures (@WhiteGiso)\n- Added Tizen 4+ modern bundle without Chrome token and…",
+          "languages": [
+            "en",
+            "ar",
+            "bg",
+            "bn",
+            "bs",
+            "cs",
+            "da",
+            "de",
+            "el",
+            "es",
+            "es-419",
+            "fr",
+            "he",
+            "hi",
+            "hr",
+            "hu",
+            "id",
+            "it",
+            "ja",
+            "lt",
+            "nl",
+            "no",
+            "pl",
+            "pt-BR",
+            "pt-PT",
+            "ro",
+            "ru",
+            "sk",
+            "sl",
+            "sr-Latn",
+            "sq",
+            "sv",
+            "ta",
+            "tr",
+            "uk",
+            "vi",
+            "zh-CN",
+            "zh-TW"
+          ],
+          "observedHosts": [
+            "api.github.com",
+            "api.nuvio.tv",
+            "cinemeta-catalogs.strem.io",
+            "fonts.googleapis.com",
+            "fonts.gstatic.com",
+            "opensubtitles-v3.strem.io",
+            "v3-cinemeta.strem.io"
+          ],
+          "staged": {
+            "id": "nuvio",
+            "name": "Nuvio",
+            "summary": "Catalogs, add-ons and your own sources in one TV app, from NuvioMedia.",
+            "category": "video",
+            "kind": "wgt",
+            "source": {
+              "type": "github-release",
+              "repo": "NuvioMedia/NuvioTVSmart",
+              "ownerId": 267417830,
+              "tag": "1.8.0",
+              "asset": "NuvioTV-Tizen-1.8.0.wgt"
+            },
+            "artifact": {
+              "url": "https://github.com/NuvioMedia/NuvioTVSmart/releases/download/1.8.0/NuvioTV-Tizen-1.8.0.wgt",
+              "sha256": "ebf28e4af6be1d270a5fd8b7c035344b813b88dad947b4c569a3db0295f08029",
+              "size": 18045153
+            },
+            "author": {
+              "name": "NuvioMedia",
+              "confirmed": false,
+              "github": "NuvioMedia",
+              "url": "https://nuvio.tv"
+            },
+            "badge": "reviewed",
+            "privileges": [
+              "http://developer.samsung.com/privilege/network.public",
+              "http://tizen.org/privilege/application.launch",
+              "http://tizen.org/privilege/filesystem.read",
+              "http://tizen.org/privilege/filesystem.write",
+              "http://tizen.org/privilege/internet",
+              "http://tizen.org/privilege/tv.inputdevice",
+              "http://tizen.org/privilege/unlimitedstorage"
+            ],
+            "hosts": ["*"],
+            "minTizen": "5.5",
+            "debugStart": false,
+            "rollout": {
+              "approvedBy": "auto",
+              "mergedAt": "2026-12-21T16:36:47Z"
+            },
+            "effects": ["home-network", "listens", "service"],
+            "icon": {
+              "url": "https://raw.githubusercontent.com/NuvioMedia/NuvioTVSmart/1.5.3/assets/images/tizenIcon.png",
+              "sha256": "cb8a9cc9b1d891724f7124cdd84cee107bf6ceeb92f7b95763a30dc2462ac994",
+              "size": 73029
+            },
+            "screenshots": [
+              {
+                "url": "https://raw.githubusercontent.com/NuvioMedia/NuvioTVSmart/5b1d09bcf6c0f349abae2149e4042a15346ebcc8/store-assets/samsung/03-search-results-1920x1080.jpg",
+                "sha256": "4fab10f5bcc3fefd6985873d0c91c34bd9fab31411cb6080d00e3f6a4dda3681",
+                "size": 425574
+              },
+              {
+                "url": "https://raw.githubusercontent.com/NuvioMedia/NuvioTVSmart/5b1d09bcf6c0f349abae2149e4042a15346ebcc8/store-assets/samsung/01-home-1920x1080.jpg",
+                "sha256": "13fc45304552edc5a6bcbfd1bdb7aa8645150e309540d135ae4a865ebbffa570",
+                "size": 359105
+              },
+              {
+                "url": "https://raw.githubusercontent.com/NuvioMedia/NuvioTVSmart/5b1d09bcf6c0f349abae2149e4042a15346ebcc8/store-assets/samsung/05-appearance-1920x1080.jpg",
+                "sha256": "f29d2e5e06f0ad871d09faff225f532063cb9612bb0f956b2a99ca051c32239e",
+                "size": 176315
+              }
+            ],
+            "description": "Nuvio brings catalogs, add-ons and your own sources together in one TV app, with Trakt, Simkl and debrid services as options.\n\nThis is NuvioMedia's own Tizen build, listed as published in their releases. All credit for Nuvio goes to NuvioMedia and its contributors.",
+            "license": "GPL-3.0-only",
+            "links": {
+              "homepage": "https://github.com/NuvioMedia/NuvioTVSmart",
+              "source": "https://github.com/NuvioMedia/NuvioTVSmart",
+              "support": "https://github.com/NuvioMedia/NuvioTVSmart/issues"
+            },
+            "tags": ["addons", "catalogs", "plugins"],
+            "released": "2026-12-21",
+            "listed": "2026-12-01",
+            "changes": "Improvements & Fixes\n- Ship Vega player icon replacements in the verified UI update while preserving the 1.7.0 shell (@WhiteGiso)\n- Added codec-independent Vega surface zoom with decoder crop fallback (@WhiteGiso)\n- Added adaptive HLS/DASH audio metering and align Smart TV zoom modes (@WhiteGiso)\n- Recover Tizen hls.js post-validation stalls through AVPlay (@WhiteGiso)\n- Classify transient HTTP range errors separately from RANGEUNAVAILABLE (@swiezaczek)\n- Keep AVPlay HTML subtitle callbacks on late SubRip window failures (@WhiteGiso)\n- Added Tizen 4+ modern bundle without Chrome token and…",
+            "languages": [
+              "en",
+              "ar",
+              "bg",
+              "bn",
+              "bs",
+              "cs",
+              "da",
+              "de",
+              "el",
+              "es",
+              "es-419",
+              "fr",
+              "he",
+              "hi",
+              "hr",
+              "hu",
+              "id",
+              "it",
+              "ja",
+              "lt",
+              "nl",
+              "no",
+              "pl",
+              "pt-BR",
+              "pt-PT",
+              "ro",
+              "ru",
+              "sk",
+              "sl",
+              "sr-Latn",
+              "sq",
+              "sv",
+              "ta",
+              "tr",
+              "uk",
+              "vi",
+              "zh-CN",
+              "zh-TW"
+            ],
+            "observedHosts": [
+              "api.github.com",
+              "api.nuvio.tv",
+              "cinemeta-catalogs.strem.io",
+              "fonts.googleapis.com",
+              "fonts.gstatic.com",
+              "opensubtitles-v3.strem.io",
+              "v3-cinemeta.strem.io"
+            ]
           }
         },
         {
@@ -189,18 +402,18 @@
             "type": "github-release",
             "repo": "jeppevinkel/jellyfin-tizen-builds",
             "ownerId": 1492684,
-            "tag": "2026-12-01-0438",
+            "tag": "2026-12-16-2359",
             "asset": "Jellyfin.wgt"
           },
           "artifact": {
-            "url": "https://github.com/jeppevinkel/jellyfin-tizen-builds/releases/download/2026-12-01-0438/Jellyfin.wgt",
-            "sha256": "0d05be1ae6dca5b44c9ea34c6995db5b1a241b2d57b6bacfb7bd02368073992d",
-            "size": 10768526
+            "url": "https://github.com/jeppevinkel/jellyfin-tizen-builds/releases/download/2026-12-16-2359/Jellyfin.wgt",
+            "sha256": "34e835a5bd6535bf475fa9ecc398d865bf7f1bff43ae52727fcecc6f2c548683",
+            "size": 10768537
           },
           "author": {
             "name": "Jellyfin project (build by jeppevinkel)",
-            "github": "jeppevinkel",
-            "confirmed": false
+            "confirmed": false,
+            "github": "jeppevinkel"
           },
           "badge": "community",
           "privileges": [
@@ -211,19 +424,114 @@
           "minTizen": "4.0",
           "debugStart": false,
           "rollout": {
-            "approvedBy": "human",
-            "mergedAt": "2026-12-01T00:00:00Z"
+            "approvedBy": "auto",
+            "mergedAt": "2026-12-17T00:22:29Z"
           },
           "icon": {
             "url": "https://raw.githubusercontent.com/jellyfin/jellyfin-tizen/31408c121e34e73c9f50c4e201c05e95140675df/icon.png",
             "sha256": "fe3c2a0bb677b3bd74a79b5667f1bfcbfff88c789955d88bfa32dac5593b1a0b",
             "size": 38341
           },
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/jellyfin/jellyfin.org/b0662715c1c6e0f5feba2ebf18c1c1a930eeffca/static/images/screenshots/home/10.8-library.png",
+              "sha256": "52d83f4eaa6bac6d575aef53397ab208e6e749d2014173e80a86160da675d841",
+              "size": 764687
+            },
+            {
+              "url": "https://raw.githubusercontent.com/jellyfin/jellyfin.org/b0662715c1c6e0f5feba2ebf18c1c1a930eeffca/static/images/screenshots/home/10.8-playback.png",
+              "sha256": "6eb564f410cf7db679cd29e327805f6efcda35f49447db4ca82b0c66a803d9e1",
+              "size": 694121
+            },
+            {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf-catalog/4fa2a2053c4d08f51f7a919f2ed3c9fca7812149/screenshots/jellyfin/1.jpg",
+              "sha256": "284eee06c0e60ac38b2caa094723399fe7782cbb67b44aab6f6c94ba336a5bc0",
+              "size": 30833,
+              "by": "tizenshelf"
+            }
+          ],
           "description": "The Jellyfin client for Samsung TVs: the Jellyfin web client in the jellyfin-tizen wrapper, connected to a Jellyfin server you run yourself.\n\nThis is the stable build from jeppevinkel's automatic builds of jellyfin/jellyfin-tizen, made with the latest stable release of jellyfin-web. TVs from before 2018 are reported to work poorly.",
           "license": "MPL-2.0 AND GPL-2.0-or-later",
           "links": {
             "homepage": "https://jellyfin.org",
-            "source": "https://github.com/jeppevinkel/jellyfin-tizen-builds"
+            "source": "https://github.com/jeppevinkel/jellyfin-tizen-builds",
+            "support": "https://github.com/jeppevinkel/jellyfin-tizen-builds/issues"
+          },
+          "tags": ["media-server", "films", "movies", "shows", "music"],
+          "released": "2026-12-21",
+          "listed": "2026-12-01",
+          "changes": "Cause of the update\nNew commit to master https://github.com/jellyfin/jellyfin-web/commit/3442d92d65d281b264a13c3337a5d10d21c581c2\n Translated using Weblate (Lithuanian)\n Translation: Jellyfin/Jellyfin Web\n Translate-URL: https://translate.jellyfin.org/projects/jellyfin/jellyfin-web/lt/\n\nLook at the readme for information about the different versions.\nNormal Version\nJellyfin-Web: v12.4\n\nPre-release Version\nJellyfin-Web: v12.4\n10.11.z Version\nJellyfin-web: release-10.11.z\n12.z Version\nJellyfin-web: release-12.z\nMaster Version\nJellyfin-web: master",
+          "requires": ["own-server"],
+          "staged": {
+            "id": "jellyfin",
+            "name": "Jellyfin",
+            "summary": "Watch your own Jellyfin media server's films, shows and music on the TV.",
+            "category": "video",
+            "kind": "wgt",
+            "source": {
+              "type": "github-release",
+              "repo": "jeppevinkel/jellyfin-tizen-builds",
+              "ownerId": 1492684,
+              "tag": "2026-12-21-1853",
+              "asset": "Jellyfin.wgt"
+            },
+            "artifact": {
+              "url": "https://github.com/jeppevinkel/jellyfin-tizen-builds/releases/download/2026-12-21-1853/Jellyfin.wgt",
+              "sha256": "c0500ef1ed3d98d9b952cf0d9270318d15fa69c332e5e8dd3b83adc82f28116d",
+              "size": 10768527
+            },
+            "author": {
+              "name": "Jellyfin project (build by jeppevinkel)",
+              "confirmed": false,
+              "github": "jeppevinkel"
+            },
+            "badge": "community",
+            "privileges": [
+              "http://developer.samsung.com/privilege/productinfo",
+              "http://tizen.org/privilege/tv.inputdevice"
+            ],
+            "hosts": ["*"],
+            "minTizen": "4.0",
+            "debugStart": false,
+            "rollout": {
+              "approvedBy": "auto",
+              "mergedAt": "2026-12-21T19:38:37Z"
+            },
+            "icon": {
+              "url": "https://raw.githubusercontent.com/jellyfin/jellyfin-tizen/31408c121e34e73c9f50c4e201c05e95140675df/icon.png",
+              "sha256": "fe3c2a0bb677b3bd74a79b5667f1bfcbfff88c789955d88bfa32dac5593b1a0b",
+              "size": 38341
+            },
+            "screenshots": [
+              {
+                "url": "https://raw.githubusercontent.com/jellyfin/jellyfin.org/b0662715c1c6e0f5feba2ebf18c1c1a930eeffca/static/images/screenshots/home/10.8-library.png",
+                "sha256": "52d83f4eaa6bac6d575aef53397ab208e6e749d2014173e80a86160da675d841",
+                "size": 764687
+              },
+              {
+                "url": "https://raw.githubusercontent.com/jellyfin/jellyfin.org/b0662715c1c6e0f5feba2ebf18c1c1a930eeffca/static/images/screenshots/home/10.8-playback.png",
+                "sha256": "6eb564f410cf7db679cd29e327805f6efcda35f49447db4ca82b0c66a803d9e1",
+                "size": 694121
+              },
+              {
+                "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf-catalog/4fa2a2053c4d08f51f7a919f2ed3c9fca7812149/screenshots/jellyfin/1.jpg",
+                "sha256": "284eee06c0e60ac38b2caa094723399fe7782cbb67b44aab6f6c94ba336a5bc0",
+                "size": 30833,
+                "by": "tizenshelf"
+              }
+            ],
+            "description": "The Jellyfin client for Samsung TVs: the Jellyfin web client in the jellyfin-tizen wrapper, connected to a Jellyfin server you run yourself.\n\nThis is the stable build from jeppevinkel's automatic builds of jellyfin/jellyfin-tizen, made with the latest stable release of jellyfin-web. TVs from before 2018 are reported to work poorly.",
+            "license": "MPL-2.0 AND GPL-2.0-or-later",
+            "links": {
+              "homepage": "https://jellyfin.org",
+              "source": "https://github.com/jeppevinkel/jellyfin-tizen-builds",
+              "support": "https://github.com/jeppevinkel/jellyfin-tizen-builds/issues"
+            },
+            "tags": ["media-server", "films", "movies", "shows", "music"],
+            "released": "2026-12-21",
+            "listed": "2026-12-01",
+            "changes": "Cause of the update\nNew commit to master https://github.com/jellyfin/jellyfin-web/commit/3442d92d65d281b264a13c3337a5d10d21c581c2\n Translated using Weblate (Lithuanian)\n Translation: Jellyfin/Jellyfin Web\n Translate-URL: https://translate.jellyfin.org/projects/jellyfin/jellyfin-web/lt/\n\nLook at the readme for information about the different versions.\nNormal Version\nJellyfin-Web: v12.4\n\nPre-release Version\nJellyfin-Web: v12.4\n10.11.z Version\nJellyfin-web: release-10.11.z\n12.z Version\nJellyfin-web: release-12.z\nMaster Version\nJellyfin-web: master",
+            "requires": ["own-server"]
           }
         },
         {
@@ -236,18 +544,18 @@
             "type": "github-release",
             "repo": "Kepler75/StremioK",
             "ownerId": 5480393,
-            "tag": "v2.4.17",
-            "asset": "StremioK-2.4.17.wgt"
+            "tag": "v2.4.27",
+            "asset": "StremioK-2.4.27.wgt"
           },
           "artifact": {
-            "url": "https://github.com/Kepler75/StremioK/releases/download/v2.4.17/StremioK-2.4.17.wgt",
-            "sha256": "51ea3110aeb3460686ad44d30c64617befd3542679ee1c3f26b8d6b8e3bda1d8",
-            "size": 3297440
+            "url": "https://github.com/Kepler75/StremioK/releases/download/v2.4.27/StremioK-2.4.27.wgt",
+            "sha256": "3237092a6be387312be587f75cf4508d95c8036de6b009e1938a39d9d61ed75b",
+            "size": 3642298
           },
           "author": {
             "name": "Kepler75",
-            "github": "Kepler75",
-            "confirmed": false
+            "confirmed": false,
+            "github": "Kepler75"
           },
           "badge": "community",
           "privileges": [
@@ -263,19 +571,60 @@
           "minTizen": "3.0",
           "debugStart": false,
           "rollout": {
-            "approvedBy": "human",
-            "mergedAt": "2026-12-01T00:00:00Z"
+            "approvedBy": "auto",
+            "mergedAt": "2026-12-18T13:43:29Z"
           },
+          "background": ["app-control", "preview"],
+          "effects": ["home-network", "listens", "service"],
           "icon": {
             "url": "https://raw.githubusercontent.com/Kepler75/StremioK/v2.4.17/icon.png",
             "sha256": "56b8be2c52667ba2ba6696dec56ab550ef75ae0a5982a0131686a516309cbbdc",
             "size": 85615
           },
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf-catalog/0b07b15cbfd2739ed6d0775070da48fb480ebe5a/screenshots/stremiok/1.jpg",
+              "sha256": "8f1ecfaa1cffc08b47a13f075eb9a0bef9de66abdbc63ece8e0a435eb918f191",
+              "size": 29303,
+              "by": "tizenshelf"
+            }
+          ],
           "description": "StremioK is a from-scratch client for Stremio add-ons, written in ES5 for the old Chromium of Tizen 3.0 TVs and tested up to Tizen 6.0. Catalogs, sources and subtitles come from the add-ons you add.\n\nIt syncs Continue Watching with Trakt or Stremio, plays through Samsung's AVPlay with resume and skip intro, and also handles IPTV playlists and radio.",
           "license": "MIT",
           "links": {
-            "source": "https://github.com/Kepler75/StremioK"
-          }
+            "source": "https://github.com/Kepler75/StremioK",
+            "support": "https://github.com/Kepler75/StremioK/issues",
+            "privacy": "https://github.com/Kepler75/StremioK/blob/v2.4.21/docs/PRIVACY.md"
+          },
+          "tags": ["stremio", "addons", "iptv", "jellyfin", "plex", "trakt"],
+          "released": "2026-12-18",
+          "listed": "2026-12-01",
+          "changes": "New:\n- A second channel in a small picture (#49), Menu › Second channel: one of your playlists'\n  channels, silent, over a channel, a film or an episode; swap, move or close it. Only on TVs\n  where the Multiview test played 2 videos at once.\n- Over a film, Watch it full screen pauses it and shows the channel big with its sound\n  (CH+ / CH− change it; OK or BACK: back to the film).\n- Multiview test: a picture in picture too, once 2 have played at once.\n\nFixed:\n- DTS conversion with 4K files (#53): it looked for the sound only in the first 1 MB, which\n  a 4K video's first frame can fill, and…",
+          "languages": [
+            "en",
+            "ar",
+            "ca",
+            "de",
+            "es",
+            "fi",
+            "fr",
+            "he",
+            "hi",
+            "it",
+            "ja",
+            "ko",
+            "pl",
+            "pt-BR",
+            "ru",
+            "tr",
+            "zh-CN"
+          ],
+          "observedHosts": [
+            "cinemeta-catalogs.strem.io",
+            "opensubtitles-v3.strem.io",
+            "registry.npmjs.org",
+            "v3-cinemeta.strem.io"
+          ]
         },
         {
           "id": "moonlight",
@@ -287,18 +636,18 @@
             "type": "github-release",
             "repo": "brightcraft/moonlight-tizen",
             "ownerId": 72756158,
-            "tag": "v1.20.0",
+            "tag": "v2.0.0",
             "asset": "Moonlight.wgt"
           },
           "artifact": {
-            "url": "https://github.com/brightcraft/moonlight-tizen/releases/download/v1.20.0/Moonlight.wgt",
-            "sha256": "1792975033be111c5f958b06dd659fc3f5a212d821df457a34a67ae2cb4febc4",
-            "size": 2382796
+            "url": "https://github.com/brightcraft/moonlight-tizen/releases/download/v2.0.0/Moonlight.wgt",
+            "sha256": "530ac2cc51fef988e3d1a30ed6a918e5785d18ad3cb751ace04fd09d4728739e",
+            "size": 2442273
           },
           "author": {
             "name": "brightcraft",
-            "github": "brightcraft",
-            "confirmed": false
+            "confirmed": false,
+            "github": "brightcraft"
           },
           "badge": "community",
           "privileges": [
@@ -322,19 +671,47 @@
           "minTizen": "5.5",
           "debugStart": false,
           "rollout": {
-            "approvedBy": "human",
-            "mergedAt": "2026-12-01T00:00:00Z"
+            "approvedBy": "auto",
+            "mergedAt": "2026-12-16T15:46:02Z"
           },
+          "background": ["app-control", "preview", "service-start"],
+          "effects": ["home-network", "listens", "service"],
           "icon": {
             "url": "https://raw.githubusercontent.com/brightcraft/moonlight-tizen/v1.20.0/res/icon.png",
             "sha256": "66faa10df11928c430e03a3b7ecb6e323e1cf4addbc9434fc0a420feb5665ffa",
             "size": 36483
           },
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf-catalog/3b639658781ec0eca136f7e58187aed510079c69/screenshots/moonlight/1.jpg",
+              "sha256": "f77ce664bc739bcc575c6823f717d2b28bf94c68acb203a1a761fe448ee0cfc5",
+              "size": 23697,
+              "by": "tizenshelf"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf-catalog/3b639658781ec0eca136f7e58187aed510079c69/screenshots/moonlight/2.jpg",
+              "sha256": "e5ab9da3f9f66df683b61d160cdaff2ded43bd09f5a743444734f8f12e6c94c7",
+              "size": 23583,
+              "by": "tizenshelf"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf-catalog/3b639658781ec0eca136f7e58187aed510079c69/screenshots/moonlight/3.jpg",
+              "sha256": "f9cd3d4c8844c0919f3a7606948dd6c572c11db77c8e676024d6ee60626a3de2",
+              "size": 23526,
+              "by": "tizenshelf"
+            }
+          ],
           "description": "Moonlight Tizen is a port of Moonlight ChromeOS, an open-source client for NVIDIA GameStream and Sunshine. It streams games from a PC on your network to the TV.\n\nYou need a gaming PC with a GPU that can encode video, a good home network (a wired PC is recommended) and a gamepad the TV supports.",
           "license": "GPL-3.0-only",
           "links": {
             "source": "https://github.com/brightcraft/moonlight-tizen"
-          }
+          },
+          "tags": ["game-streaming", "gamestream", "sunshine"],
+          "released": "2026-12-16",
+          "listed": "2026-12-01",
+          "changes": "Moonlight Tizen v2.0.0 (Final Update)\n\n- Ensure your setup meets the necessary requirements for the best possible streaming experience.\n- Choose one of the available installation methods and follow the instructions to install the application on your TV.\n\nWhat's Changed:\n\n- Added French, German, and Italian language support to the language selector by @brightcraft in https://github.com/brightcraft/moonlight-tizen/pull/193\n- Introduced a new 'Swap mouse buttons' setting that swaps the left and right mouse buttons while streaming by @brightcraft in…",
+          "requires": ["gaming-pc"],
+          "languages": ["en", "es", "pt-BR", "sq"]
         },
         {
           "id": "twellie",
@@ -356,8 +733,8 @@
           },
           "author": {
             "name": "nkatchik",
-            "github": "nkatchik",
-            "confirmed": false
+            "confirmed": false,
+            "github": "nkatchik"
           },
           "badge": "community",
           "privileges": [
@@ -371,19 +748,33 @@
           "debugStart": false,
           "rollout": {
             "approvedBy": "human",
-            "mergedAt": "2026-12-01T00:00:00Z"
+            "mergedAt": "2026-12-01T21:19:32Z"
           },
           "icon": {
             "url": "https://raw.githubusercontent.com/nkatchik/smarttv-twitch/4.0.3/src/assets/icon/icon.png",
             "sha256": "193fb5a6b1dd80dd5b49991814f66b347d621d4f896d0fd172bbc81bd1c0a2b6",
             "size": 201215
           },
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf-catalog/4a20776b6e87c3776e1b3f0be77950c7e83abccb/screenshots/twellie/1.jpg",
+              "sha256": "0c8edca4efeec48800c1d95e723ae423256244cf2d0085e33486ba2b94ce85e2",
+              "size": 276970,
+              "by": "tizenshelf"
+            }
+          ],
           "description": "Twellie is an independent TV client for watching Twitch, built for remote-friendly browsing on older and newer Samsung TVs. It plays live streams, VODs and clips with quality selection and chat, without a Twellie server in between.\n\nIt is not affiliated with Twitch, Amazon or Samsung.",
           "license": "GPL-3.0-only",
           "links": {
             "homepage": "https://nkatchik.github.io/smarttv-twitch/",
-            "source": "https://github.com/nkatchik/smarttv-twitch"
-          }
+            "source": "https://github.com/nkatchik/smarttv-twitch",
+            "support": "https://github.com/nkatchik/smarttv-twitch/issues"
+          },
+          "tags": ["twitch", "chat", "vods", "clips"],
+          "released": "2026-06-24",
+          "listed": "2026-12-01",
+          "changes": "Install on Your TV\n\nPick the one guide that matches your TV and computer. Each guide is written\nend-to-end with one Twellie package.\n\n| TV Model | Platform | Installation |\n| - | - | - |\n| 2013 F-series | Orsay | 📦 macOS · 📦 Windows |\n| 2014 H-series | Orsay | 📦 macOS · 📦 Windows |\n| 2015+ J-series and newer | Tizen | 📦 Apps2Samsung |\n| 2017+ M-series and newer | Tizen | 📦 TizenBrew GitHub module |\n\nOlder 2011-2012 D/E Orsay sets are not supported.",
+          "languages": ["de", "en", "es", "fr", "it", "nl", "pl", "pt-BR", "ru", "sv", "tr", "uk"]
         },
         {
           "id": "openiptv",
@@ -395,18 +786,18 @@
             "type": "github-release",
             "repo": "shayanline/OpenIPTV",
             "ownerId": 6969424,
-            "tag": "2.0.0",
+            "tag": "2.3.4",
             "asset": "OpenIPTV.wgt"
           },
           "artifact": {
-            "url": "https://github.com/shayanline/OpenIPTV/releases/download/2.0.0/OpenIPTV.wgt",
-            "sha256": "95ace9a397bdd8063ae123103a6441d8701f0dac09bc665d9e5fee342038e8ac",
-            "size": 15223596
+            "url": "https://github.com/shayanline/OpenIPTV/releases/download/2.3.4/OpenIPTV.wgt",
+            "sha256": "7c50e05b292d3890242475a730b237c8b8b337d792bcb54d94e2b767080b406a",
+            "size": 15497027
           },
           "author": {
             "name": "shayanline",
-            "github": "shayanline",
-            "confirmed": false
+            "confirmed": false,
+            "github": "shayanline"
           },
           "badge": "community",
           "privileges": [
@@ -420,19 +811,76 @@
           "minTizen": "5.5",
           "debugStart": false,
           "rollout": {
-            "approvedBy": "human",
-            "mergedAt": "2026-12-01T00:00:00Z"
+            "approvedBy": "auto",
+            "mergedAt": "2026-12-19T00:22:12Z"
           },
+          "background": ["prelaunch"],
           "icon": {
             "url": "https://raw.githubusercontent.com/shayanline/OpenIPTV/2.0.0/public/icon.png",
             "sha256": "46c1cc43a7f6aa2cd171e1134756cccec918638e1ebafce2eb1558502451bc60",
             "size": 48828
           },
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/shayanline/OpenIPTV/deb5c6decc2ce67a1fa35e41e3156b9ad57cb31a/docs/screenshots/02-channels.png",
+              "sha256": "238fe103e366cd63aae677403e3cef68a6dd4406f62881b9068139d2cf6fc908",
+              "size": 70619
+            },
+            {
+              "url": "https://raw.githubusercontent.com/shayanline/OpenIPTV/deb5c6decc2ce67a1fa35e41e3156b9ad57cb31a/docs/screenshots/03-categories.png",
+              "sha256": "ee42a50fe11ba116d6126285ec89781afd21af56d580f873509eae0e06634492",
+              "size": 69034
+            },
+            {
+              "url": "https://raw.githubusercontent.com/shayanline/OpenIPTV/deb5c6decc2ce67a1fa35e41e3156b9ad57cb31a/docs/screenshots/04-search.png",
+              "sha256": "c770533773a0758a6cfea8c518bf865451041ce57d1da6f12b0a90781ae38fc9",
+              "size": 43569
+            },
+            {
+              "url": "https://raw.githubusercontent.com/shayanline/OpenIPTV/deb5c6decc2ce67a1fa35e41e3156b9ad57cb31a/docs/screenshots/05-favourites.png",
+              "sha256": "4479256b227060d0ddede3de5e9a84882dde39ca85a8a41a6323a4dbb47ec0a6",
+              "size": 61171
+            },
+            {
+              "url": "https://raw.githubusercontent.com/shayanline/OpenIPTV/deb5c6decc2ce67a1fa35e41e3156b9ad57cb31a/docs/screenshots/01-first-run.png",
+              "sha256": "77f445bdabd7ad5d810e235c5504e55e37b334342ed1cfaf01c06157081b9955",
+              "size": 101364
+            },
+            {
+              "url": "https://raw.githubusercontent.com/shayanline/OpenIPTV/deb5c6decc2ce67a1fa35e41e3156b9ad57cb31a/docs/screenshots/08-playback-information.png",
+              "sha256": "2568bb780715259fa6a7ca1a8f30aad3c3f123be98759d791d67e98558dc2c76",
+              "size": 111128
+            }
+          ],
           "description": "OpenIPTV plays live channels from an extended M3U playlist, or the live TV, films and series of an Xtream account. Browse, search and organise channels with the remote, or pair a phone on the same network to manage playlists.\n\nIt includes no channels or subscriptions: you bring a playlist or provider you have the right to use. Playlists and favourites stay on the TV.",
           "license": "MIT",
           "links": {
-            "source": "https://github.com/shayanline/OpenIPTV"
-          }
+            "source": "https://github.com/shayanline/OpenIPTV",
+            "support": "https://github.com/shayanline/OpenIPTV/issues"
+          },
+          "tags": ["iptv", "m3u", "xtream", "live-tv"],
+          "released": "2026-12-18",
+          "listed": "2026-12-01",
+          "changes": "- The clock can stay visible during playback, appear with menus or remain hidden.\n- Subtitle size, colour, background and position can be customised from the TV or a paired phone. The image preview in TV Settings does not interrupt playback.\n- Audio, subtitle and quality menus remain available during seeking. Selecting the current audio or subtitle choice leaves playback undisturbed.\n- Movie and episode playback from cached catalogues no longer waits for provider login, while Stop cancels pending playback. Catalogue errors hide sorting until loading succeeds.\n- TV Search opens the keyboard…",
+          "languages": [
+            "ar",
+            "bn",
+            "de",
+            "en",
+            "es",
+            "fa",
+            "fr",
+            "hi",
+            "id",
+            "it",
+            "ja",
+            "ko",
+            "nl",
+            "pt",
+            "ru",
+            "tr",
+            "zh-CN"
+          ]
         },
         {
           "id": "fake-08",
@@ -454,8 +902,8 @@
           },
           "author": {
             "name": "Giovanni Bauermeister",
-            "github": "giobauermeister",
-            "confirmed": false
+            "confirmed": false,
+            "github": "giobauermeister"
           },
           "badge": "community",
           "privileges": [
@@ -467,18 +915,37 @@
           "debugStart": false,
           "rollout": {
             "approvedBy": "human",
-            "mergedAt": "2026-12-01T00:00:00Z"
+            "mergedAt": "2026-12-01T21:19:32Z"
           },
           "icon": {
             "url": "https://raw.githubusercontent.com/giobauermeister/fake08_tv/v1.0.1/app/icon.png",
             "sha256": "7d6d3bb571b8eff106f864daedc8e2d7b6b41762126903b48f891c6d4ef82bb8",
             "size": 253130
           },
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/giobauermeister/fake08_tv/48b44036a34a1e5d4343593c471993c7d4b9745e/cover.jpg",
+              "sha256": "50c3893f7969f95d204d7c6dec8fbd13f6d914132cf13fafdfe0115a0b163632",
+              "size": 235183
+            },
+            {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf-catalog/7dafc63d370ece2db06c1926f6dba055efda487e/screenshots/fake-08/1.jpg",
+              "sha256": "3cfb10256eb1b90069160b46b0ffb5eb45eb38f5e52e94a566b71282de58e203",
+              "size": 133399,
+              "by": "tizenshelf"
+            }
+          ],
           "description": "A cart player for .p8 and .p8.png carts made for PICO-8, built on FAKE-08 (an independent player) compiled to WebAssembly. It ships without games.\n\nFAKE-08 and this port are not affiliated with or endorsed by Lexaloffle Games.",
           "license": "MIT",
           "links": {
-            "source": "https://github.com/giobauermeister/fake08_tv"
-          }
+            "source": "https://github.com/giobauermeister/fake08_tv",
+            "support": "https://github.com/giobauermeister/fake08_tv/issues"
+          },
+          "tags": ["pico-8", "emulator"],
+          "released": "2026-09-28",
+          "listed": "2026-12-01",
+          "changes": "Full Changelog: https://github.com/giobauermeister/fake08_tv/compare/v1.0.0...v1.0.1",
+          "requires": ["gamepad"]
         },
         {
           "id": "free-my-tv",
@@ -490,18 +957,18 @@
             "type": "github-release",
             "repo": "simbasjungles/free-my-tv",
             "ownerId": 192837953,
-            "tag": "v1.5.0",
+            "tag": "v2.1.0",
             "asset": "FreeMyTV-tizen.wgt"
           },
           "artifact": {
-            "url": "https://github.com/simbasjungles/free-my-tv/releases/download/v1.5.0/FreeMyTV-tizen.wgt",
-            "sha256": "2b0215ca6e0776106e71a983cf63023e726bf83c1dc337e6e0102b0b15e1cae9",
-            "size": 1551687
+            "url": "https://github.com/simbasjungles/free-my-tv/releases/download/v2.1.0/FreeMyTV-tizen.wgt",
+            "sha256": "6e59a36e3cdb4db62a5cb23b580b6f8789c38af17dd94a037d8e327811b5f26a",
+            "size": 1607920
           },
           "author": {
             "name": "simbasjungles",
-            "github": "simbasjungles",
-            "confirmed": false
+            "confirmed": false,
+            "github": "simbasjungles"
           },
           "badge": "community",
           "privileges": [
@@ -517,19 +984,191 @@
           "debugStart": false,
           "rollout": {
             "approvedBy": "human",
-            "mergedAt": "2026-12-01T00:00:00Z"
+            "mergedAt": "2026-12-22T07:18:43Z"
           },
+          "effects": ["home-network"],
           "icon": {
             "url": "https://raw.githubusercontent.com/simbasjungles/free-my-tv/v1.5.0/tizen/icon.png",
             "sha256": "e2454917cf8043eb8e8247b785da2919002d4a970600f0fc18ac45e62cca1769",
             "size": 68167
           },
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf-catalog/41f884a7feed2d169730940eb4d29207c127ed39/screenshots/free-my-tv/1.jpg",
+              "sha256": "691735d31c1a71b69aa5ccc2c29f2ad3e0d5106e1e63ea1ebeb5b8031dab64c3",
+              "size": 28801,
+              "by": "tizenshelf"
+            },
+            {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf-catalog/41f884a7feed2d169730940eb4d29207c127ed39/screenshots/free-my-tv/2.jpg",
+              "sha256": "4b2eab8fb3869e2ede9a517ad5d7278f25f1e53da48f30616cf595e47a19186b",
+              "size": 28549,
+              "by": "tizenshelf"
+            }
+          ],
           "description": "Free My TV is a fast home screen without ads or sponsored rows. Your streaming apps sit on one shelf, with trending picks from the apps you have, the weather and a look that follows the sunset.\n\nOn Samsung TVs it runs as an app; the TV's own home screen stays as it is.",
           "license": "MIT",
           "links": {
             "homepage": "https://freemytv.io",
-            "source": "https://github.com/simbasjungles/free-my-tv"
-          }
+            "source": "https://github.com/simbasjungles/free-my-tv",
+            "support": "https://github.com/simbasjungles/free-my-tv/issues"
+          },
+          "tags": ["launcher", "home-screen"],
+          "released": "2026-12-22",
+          "listed": "2026-12-01",
+          "changes": "Free My TV 2.1: app options, photos from your phone, a What's new screen, a sharp background, Jellyfin on LG, Bluetooth headphones on more TVs, and Home fixes for Fire TV and Yandex TV.\n\nInstall\n- Google TV, Android TV and Fire TV: on 1.3 or newer, Home Settings → Updates installs it, with Android asking first. Or download FreeMyTV.apk below and install it with adb install -r FreeMyTV.apk (the README's The ready APK has the steps). If Google Play Protect holds it, choose More details → Install anyway. If you built Free My TV yourself before, switch back to Original and uninstall it first:…",
+          "languages": [
+            "ar",
+            "cs",
+            "da",
+            "de",
+            "el",
+            "en",
+            "es",
+            "fi",
+            "fr",
+            "hi",
+            "hu",
+            "id",
+            "it",
+            "ja",
+            "ko",
+            "nb",
+            "nl",
+            "pl",
+            "pt",
+            "ro",
+            "ru",
+            "sk",
+            "sv",
+            "th",
+            "tr",
+            "uk",
+            "vi",
+            "zh-CN",
+            "zh-TW"
+          ]
+        },
+        {
+          "id": "tizenshelf",
+          "name": "TizenShelf",
+          "summary": "The TizenShelf store itself, listed so that it can offer its own updates.",
+          "category": "tools",
+          "kind": "wgt",
+          "source": {
+            "type": "github-release",
+            "repo": "tizenshelf/tizenshelf",
+            "ownerId": 363950801,
+            "tag": "v0.10.1",
+            "asset": "tizenshelf-store-unsigned.wgt"
+          },
+          "artifact": {
+            "url": "https://github.com/tizenshelf/tizenshelf/releases/download/v0.10.1/tizenshelf-store-unsigned.wgt",
+            "sha256": "f50dd3246b91d93faba2c7401887ad710947b73c73f4f9e7eb589bd6fcb1e12a",
+            "size": 4000267
+          },
+          "author": {
+            "name": "TizenShelf",
+            "confirmed": true,
+            "github": "tizenshelf",
+            "url": "https://tizenshelf.github.io/tizenshelf/"
+          },
+          "badge": "reviewed",
+          "privileges": [
+            "http://developer.samsung.com/privilege/productinfo",
+            "http://tizen.org/privilege/application.launch",
+            "http://tizen.org/privilege/filesystem.read",
+            "http://tizen.org/privilege/filesystem.write",
+            "http://tizen.org/privilege/internet",
+            "http://tizen.org/privilege/tv.inputdevice"
+          ],
+          "hosts": ["*"],
+          "minTizen": "3.0",
+          "debugStart": false,
+          "rollout": {
+            "approvedBy": "human",
+            "mergedAt": "2026-12-16T22:10:56Z"
+          },
+          "effects": ["listens", "service"],
+          "icon": {
+            "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf/v0.5.0/packages/runtime/assets/mark.png",
+            "sha256": "583cb208fd63f53c97f6cf08b428696f960dcfccb682349ab32ec9acce7ab324",
+            "size": 16606
+          },
+          "screenshots": [
+            {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf/8f2f49b3c2393c3dd6e9c933390a932da8b55601/site/assets/screens/home-1600.jpg",
+              "sha256": "2737cc304ec4f6c7cba2046500b7eb2e6205c1191353ef96582976b9421a65be",
+              "size": 108889
+            },
+            {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf/8f2f49b3c2393c3dd6e9c933390a932da8b55601/site/assets/screens/app-1600.jpg",
+              "sha256": "770e0eb4bd14b29b9d9fb441c498aa0a223e3e2b72796cf704c0dc9cd87da25c",
+              "size": 103823
+            },
+            {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf/8f2f49b3c2393c3dd6e9c933390a932da8b55601/site/assets/screens/updates-1600.jpg",
+              "sha256": "b31e4c593710879452f13fbaa0da66a03e0d3ae844db7f1987965c692adfebff",
+              "size": 64581
+            },
+            {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf/8f2f49b3c2393c3dd6e9c933390a932da8b55601/site/assets/screens/phone-1600.jpg",
+              "sha256": "d79aae39ebbe4f51030242cd953bd1216054e2b6880247b963c8b9bebc2d2b5b",
+              "size": 93612
+            },
+            {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf/8f2f49b3c2393c3dd6e9c933390a932da8b55601/site/assets/screens/install-1600.jpg",
+              "sha256": "048a5439e6a83bab5f86f0c78b2a416c60f790cbe239a6b3d8a73a270ab9d284",
+              "size": 107018
+            }
+          ],
+          "description": "TizenShelf installs and updates the apps of this catalog on the TV. This entry is the store's own package: the store-unsigned.wgt of each TizenShelf release, built reproducibly from its tag and signed on the TV with the TV's own certificate.\n\nIt is how the store learns of its own new versions. The store asks before it updates itself.",
+          "license": "GPL-3.0-only",
+          "links": {
+            "homepage": "https://tizenshelf.github.io/tizenshelf/",
+            "source": "https://github.com/tizenshelf/tizenshelf",
+            "support": "https://github.com/tizenshelf/tizenshelf/blob/main/SUPPORT.md"
+          },
+          "art": {
+            "hero": {
+              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf/8f2f49b3c2393c3dd6e9c933390a932da8b55601/site/assets/screens/store-art.jpg",
+              "sha256": "b0cf7ecc7740eec96330d8416747f6f55c3ee1e0036fb66a6f45d7dea52282ce",
+              "size": 36731
+            }
+          },
+          "tags": ["app-store", "updates"],
+          "released": "2026-12-16",
+          "listed": "2026-12-02",
+          "changes": "- A site modification such as TizenTube starts once, like any app. The TV shows its icon while the site loads, and then the site. It no longer restarts behind its start screen. On a TV with Tizen 9 the site shows 1 to 3 seconds after the start. Before, it took about 8 seconds.\n- Cancel stops an install while it downloads.\n- A failed install shows a code. Scan it with your phone to open the help for that problem. The health check has a code for each problem too.\n- After the store updates itself, it shows what is new, one time.\n- The download links in the README, Getting started and the…",
+          "languages": [
+            "en",
+            "ar",
+            "bs",
+            "ca",
+            "cs",
+            "da",
+            "de",
+            "el",
+            "es",
+            "fi",
+            "fr",
+            "hr",
+            "hu",
+            "it",
+            "ja",
+            "lt",
+            "nl",
+            "pl",
+            "pt-BR",
+            "pt-PT",
+            "ru",
+            "sr",
+            "sr-Latn",
+            "th",
+            "tr",
+            "vi",
+            "zh-Hant"
+          ]
         }
       ],
       "fetchedAt": "2026-12-01T06:00:00Z",

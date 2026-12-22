@@ -1,113 +1,292 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The website's product pictures (site/assets/product/): the layers of the store's Home that the
-// opening moves, two close-ups of the store, and the installer beside the TV.
+// The website's product pictures (site/assets/product/), drawn from the real store and installer:
+// the layers of the store's Home that the opening moves, two close-ups of the store, and the
+// installer beside the TV. Run it after npm run build when one of those screens has changed.
 //
-//   node docs/screens/product.mjs <folder>   write them from <folder>/<name>.png, all in one run
-//   node docs/screens/product.mjs --check    exit 1 while the site still shows stand-ins
+//   node docs/screens/product.mjs           draw and write them all
+//   node docs/screens/product.mjs --check   exit 1 while the site still shows stand-ins
 //
-// Each PNG is a cut of a real render, at the size in the table or larger, in the same shape. A
-// layer of the TV's screen is transparent where the store shows what is behind it; its place on
-// the screen is in site-docs/src/lib/film.mjs. When a file is missing or has another shape, nothing
-// is written and the message names it. pages.yml runs --check, so stand-ins are never published.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// The apps are those of showcase.json, their icons those that pictures.mjs downloaded; the phone's
+// screens are the Android installer's recorded ones (SiteScreenshotTest). A layer of the TV's screen
+// is transparent where the store shows what is behind it; its place on the screen is in
+// site-docs/src/lib/film.mjs. pages.yml runs --check, so stand-ins are never published.
+import { createHmac } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const require = createRequire(import.meta.url);
 const out = path.join(repo, "site/assets/product");
 const provenance = path.join(repo, "site/assets/screens/PROVENANCE.md");
 const STAND_INS = "**Stand-ins: the product pictures are sketches, not renders.**";
-
-// name: [width, height, quality]. The TV's screen is 1920x1080, drawn here at 1600x900.
-const PICTURES = {
-  base: [1600, 900, 84], // Home without what moves: no words, tile, buttons or focus
-  "words-nuvio": [850, 197, 86], // the name and the line of the app that has the focus
-  "words-tizentube": [850, 197, 86],
-  "words-jellyfin": [850, 197, 86],
-  "st-nuvio": [583, 40, 86], // the status line under the buttons
-  "st-tizentube": [583, 40, 86],
-  "st-jellyfin": [583, 40, 86],
-  "st-down": [583, 40, 86], // the same line while the app downloads
-  "btn-install": [433, 97, 86], // Install with the focus, Details beside it
-  "btn-rest": [433, 97, 86], // both without the focus
-  "btn-well": [433, 97, 86], // the download's bar in their place, with the focus
-  "btn-down": [433, 97, 86], // and without it
-  "sub-video": [217, 37, 86], // the line under the first card: its category
-  "sub-down": [217, 37, 86], // Downloading
-  "sub-in": [217, 37, 86], // Installed
-  "tile-nuvio": [400, 400, 84], // the app's card
-  "tile-nuvio-dark": [400, 400, 80], // the same card before it is filled
-  "tile-tizentube": [400, 400, 84],
-  "tile-jellyfin": [400, 400, 84],
-  "close-app": [1180, 540, 82], // Nuvio's page in the store
-  "close-updates": [960, 456, 82], // My apps: an update of last night
-  "pc-check": [1480, 925, 84], // the installer on a computer, at the Developer mode step
-  "tv-before": [1396, 1132, 84], // the TV that the installer draws: its Home screen
-  "tv-check": [1396, 1132, 84], // Developer mode open
-  "tv-dialog": [1312, 920, 86], // the Developer mode dialog alone
-  "tv-installing": [1396, 1132, 84], // Home with the empty place for TizenShelf
-  "tv-tile": [344, 412, 86], // TizenShelf's tile alone
-  "tv-after": [1396, 1132, 84], // Home with TizenShelf in the row
-  "ph-find": [540, 1095, 80], // the installer on a phone, dark and light
-  "ph-find-light": [540, 1095, 80],
-  "ph-check": [540, 1095, 80],
-  "ph-check-light": [540, 1095, 80],
-  "ph-install": [540, 1095, 80],
-  "ph-install-light": [540, 1095, 80],
-  "ph-done": [540, 1095, 80],
-  "ph-done-light": [540, 1095, 80]
-};
+/** The apps that the opening goes along: the first two of the store's shelf. */
+const SHELF = ["nuvio", "tizentube"];
 
 const text = readFileSync(provenance, "utf8");
-const folder = process.argv[2];
-if (folder === "--check") {
+if (process.argv.includes("--check")) {
   if (text.includes(STAND_INS)) {
     console.error(
       "The site still shows stand-ins for the store and the installer (site/assets/product/).\n" +
-        "Replace them with renders: node docs/screens/product.mjs <folder>"
+        "Replace them with renders: npm run build && node docs/screens/product.mjs"
     );
     process.exitCode = 1;
   }
-} else if (folder) {
-  await write(folder);
 } else {
-  console.error("Usage: node docs/screens/product.mjs <folder> | --check");
-  process.exitCode = 1;
+  await draw();
 }
 
-async function write(from) {
+async function draw() {
   // the site's own copy: Astro brings it, so the picture tool is not a second one
   const sharp = createRequire(path.join(repo, "site-docs/package.json"))("sharp");
-  const problems = [];
-  const files = [];
-  for (const [name, [width, height, quality]] of Object.entries(PICTURES)) {
-    const file = path.join(from, name + ".png");
-    if (!existsSync(file)) {
-      problems.push(`${name}.png is missing`);
-      continue;
-    }
-    const real = await sharp(file).metadata();
-    const shape = Math.abs((real.width * height) / width - real.height);
-    if (real.width < width || shape > 3) {
-      problems.push(
-        `${name}.png is ${String(real.width)}x${String(real.height)}, not ${String(width)}x${String(height)} or larger in that shape`
-      );
-      continue;
-    }
-    const webp = await sharp(file)
-      .resize(width, height, { fit: "fill" })
-      .webp({ quality, alphaQuality: 90, effort: 6 })
-      .toBuffer();
-    files.push([name, webp]);
-  }
-  if (problems.length) {
-    console.error(problems.join("\n") + "\nNothing was written.");
-    process.exitCode = 1;
-    return;
+  const { chromium } = createRequire(path.join(repo, "packages/tizen-emulator/package.json"))(
+    "playwright-core"
+  );
+  const pictures = {};
+  const browser = await chromium.launch();
+  try {
+    Object.assign(pictures, await store(browser), await installer(browser), phone());
+  } finally {
+    await browser.close();
   }
   mkdirSync(out, { recursive: true });
-  for (const [name, webp] of files) writeFileSync(path.join(out, name + ".webp"), webp);
+  for (const [name, [png, width, quality]] of Object.entries(pictures)) {
+    const webp = sharp(png).resize(width).webp({ quality, alphaQuality: 90, effort: 6 });
+    writeFileSync(path.join(out, name + ".webp"), await webp.toBuffer());
+  }
   writeFileSync(provenance, text.replace(STAND_INS + "\n\n", ""));
-  console.log(`${String(files.length)} pictures written; the site shows no stand-ins`);
+  console.log(`${String(Object.keys(pictures).length)} pictures written`);
+}
+
+/** Only what `selector` names is drawn, on nothing. */
+function only(selector) {
+  return (
+    `html,body{background:transparent!important}body *{visibility:hidden!important}` +
+    `${selector},${selector} *{visibility:visible!important}`
+  );
+}
+
+/** The store's page with the showcase's apps, two of them installed. Returns name: [png, width, quality]. */
+async function store(browser) {
+  const scripts = "../../packages/store/scripts/";
+  const { buildPage } = await import(scripts + "build-page.mjs");
+  const { TOKEN, tizenApis } = await import(scripts + "bench-store.mjs");
+  const { listenFree, routeService } = await import(scripts + "service-route.mjs");
+  const state = storeState();
+  const dist = mkdtempSync(path.join(os.tmpdir(), "product-"));
+  await buildPage(dist);
+
+  const cors = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Headers": "X-TizenShelf-Token, Content-Type"
+  };
+  const service = createServer((req, res) => {
+    const url = new URL(req.url, "http://x");
+    req.resume();
+    const send = (type, body) => res.writeHead(200, { ...cors, "Content-Type": type }).end(body);
+    const json = (body) => send("application/json", JSON.stringify(body));
+    const icon = /^\/icon\/([0-9a-f]{64})$/.exec(url.pathname)?.[1];
+    if (req.method === "OPTIONS") return void res.writeHead(204, cors).end();
+    if (req.method === "POST") return void json({ ok: true });
+    if (icon && Object.values(state.icons).includes(icon))
+      return void send(
+        "image/png",
+        readFileSync(path.join(repo, "node_modules/.cache/tizenshelf/icons", icon))
+      );
+    if (url.pathname === "/whoami") {
+      const nonce = url.searchParams.get("nonce") ?? "";
+      return void json({ proof: createHmac("sha256", TOKEN).update(nonce).digest("hex") });
+    }
+    if (url.pathname === "/state") return void json(state);
+    if (url.pathname === "/health") return void json([]);
+    if (url.pathname === "/events")
+      return void res
+        .writeHead(200, { ...cors, "Content-Type": "text/event-stream" })
+        .write(": open\n\n");
+    // the page itself, from here too: a browser lets only a local page ask a local service
+    const file = path.join(dist, path.basename(url.pathname));
+    const type = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
+    if (url.pathname !== "/" && existsSync(file))
+      return void send(type[path.extname(file)] ?? "font/woff2", readFileSync(file));
+    res.writeHead(404, cors).end();
+  });
+  const port = await listenFree(service);
+  const context = await browser.newContext({
+    viewport: { width: 1920, height: 1080 },
+    timezoneId: "UTC",
+    locale: "en-US"
+  });
+  await routeService(context, port);
+  await context.addInitScript(tizenApis());
+  const page = await context.newPage();
+  await page.clock.setFixedTime(new Date("2026-12-22T20:00:00Z"));
+  const press = async (...keys) => {
+    for (const key of keys) {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(1000); // the move, then the words and the light of the new app
+    }
+  };
+  const at = async (id) => {
+    const now = await page.evaluate(() => document.querySelector(".f")?.id);
+    if (now !== "f-" + id) throw new Error(`the focus is on ${String(now)}, not on ${id}`);
+  };
+  const shoot = async (style, [x, y, width, height]) => {
+    const added = await page.addStyleTag({
+      content: "*{transition:none!important}.os-btn:before{visibility:inherit!important}" + style
+    });
+    const png = await page.screenshot({ omitBackground: true, clip: { x, y, width, height } });
+    await added.evaluate((el) => el.remove());
+    return png;
+  };
+  const pictures = {};
+  const WORDS = [84, 220, 1020, 236];
+  const STATUS = [84, 552, 700, 48];
+  const BUTTONS = [72, 448, 520, 116];
+  const app = async (id) => {
+    pictures["words-" + id] = [await shoot(only(".hm-tx"), WORDS), 850, 86];
+    pictures["st-" + id] = [await shoot(only(".hm-st"), STATUS), 583, 86];
+    pictures["tile-" + id] = [await shoot(only(".room-s"), [1424, 156, 400, 400]), 400, 84];
+  };
+  try {
+    await page.goto(`http://127.0.0.1:${String(port)}/index.html`);
+    await page.waitForSelector("#f-home-primary.f", { timeout: 20000 });
+    await page.waitForTimeout(3000); // the shelf's art is drawn while nothing happens
+    // the bar, the row and the next one's cards (at rest the store covers that one's heading)
+    const still =
+      "html,body,.os-frame{background:transparent!important}.room,.room *,.hm-tx,.hm-tx *,.hm-st," +
+      ".hm-st *,.os-acts,.os-acts *,.hm-sh-c,.hm-all h4{visibility:hidden!important}";
+    pictures.base = [await shoot(still, [0, 0, 1920, 1080]), 1600, 84];
+    pictures["btn-install"] = [await shoot(only(".os-acts"), BUTTONS), 433, 86];
+    await press("ArrowDown");
+    await at("home-card-" + SHELF[0]);
+    pictures["btn-rest"] = [await shoot(only(".os-acts"), BUTTONS), 433, 86];
+    await app(SHELF[0]);
+    for (const id of SHELF.slice(1)) {
+      await press("ArrowRight");
+      await at("home-card-" + id);
+      await app(id);
+    }
+    await press("ArrowLeft", "Enter");
+    await at("app-primary");
+    pictures["close-app"] = [await shoot("", [60, 150, 1180, 540]), 1180, 82];
+    await press("Escape", "ArrowUp", "ArrowUp", "ArrowRight", "Enter", "ArrowUp");
+    pictures["close-updates"] = [await shoot("", [72, 366, 600, 285]), 960, 82];
+  } finally {
+    await context.close();
+    service.closeAllConnections();
+    service.close();
+    rmSync(dist, { recursive: true, force: true });
+  }
+  return pictures;
+}
+
+/** The showcase as a TV has it: the catalog by name, Moonlight updated last night, Jellyfin. */
+function storeState() {
+  const { state } = JSON.parse(readFileSync(path.join(repo, "docs/screens/showcase.json"), "utf8"));
+  // each at the version that the catalog has now
+  const app = (id) => ({
+    ...state.apps.find((one) => one.entryId === id),
+    version: state.catalog.entries.find((entry) => entry.id === id).source.tag
+  });
+  const moonlight = {
+    ...app("moonlight"),
+    policy: "auto",
+    installedAt: "2026-12-22T03:12:00",
+    previous: { version: "", counter: 2, sha256: "", expires: "2026-12-29T03:12:00Z" }
+  };
+  state.catalog.entries.sort((a, b) => (a.id < b.id ? -1 : 1));
+  return {
+    ...state,
+    apps: [moonlight, app("jellyfin")],
+    queue: [],
+    failures: {},
+    screenshots: {},
+    made: [],
+    health: { ok: true, problems: 0 },
+    settings: { ...state.settings, language: "en", firstRunDone: true, phoneInvited: true }
+  };
+}
+
+/** The installer's page on a computer, and the TV that it draws. */
+async function installer(browser) {
+  const build = path.join(repo, "packages/installer/build");
+  const ui = require(path.join(build, "ui/page.js"));
+  const { initialState } = require(path.join(build, "engine/types.js"));
+  const tv = {
+    ip: "192.0.2.24",
+    name: "Living room",
+    model: "QE55QN90C",
+    developerMode: false,
+    developerIp: ""
+  };
+  const at = (step, more) => ({
+    ...initialState(),
+    step,
+    tv,
+    tvs: [tv],
+    hostIp: "192.0.2.18",
+    ...more
+  });
+  const extras = { update: null, lang: "en", quits: true };
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: 2,
+    colorScheme: "dark"
+  });
+  const page = await context.newPage();
+  const open = async (state) => {
+    await context.unrouteAll();
+    await context.route("http://installer.test/*", (route) => {
+      const name = path.basename(new URL(route.request().url()).pathname);
+      const [contentType, body] =
+        {
+          "style.css": ["text/css", ui.stylesheet()],
+          "app.js": ["text/javascript", ui.CLIENT_SCRIPT],
+          view: ["text/html", ui.renderView(state, extras)]
+        }[name] ?? (name ? ["text/plain", ""] : ["text/html", ui.renderPage(state, extras)]);
+      return route.fulfill({ contentType, body });
+    });
+    await page.goto("http://installer.test/");
+    await page.waitForTimeout(1500); // the drawing comes to rest
+  };
+  const window = async (part, style = "") => {
+    if (style) await page.addStyleTag({ content: style });
+    const { x, y, width, height } = await page.locator(".win").boundingBox();
+    const [left, top, w, h] = part ?? [0, 0, width, height];
+    return page.screenshot({
+      omitBackground: true,
+      clip: { x: x + left, y: y + top, width: w, height: h }
+    });
+  };
+  const pictures = {};
+  await open(at("find"));
+  pictures["tv-before"] = [await window(), 1396, 84];
+  await open(at("developer-mode", { remote: "sent", remoteFor: "type" }));
+  pictures["pc-check"] = [await page.screenshot(), 1480, 84];
+  pictures["tv-check"] = [await window(), 1396, 84];
+  pictures["tv-dialog"] = [await window([21, 53, 656, 460], only(".dlg")), 1312, 86];
+  await open(at("install", { busy: { key: "install_phase_install", values: [] } }));
+  pictures["tv-installing"] = [await window(), 1396, 84];
+  await open(at("done", { restartSeen: true }));
+  pictures["tv-after"] = [await window(), 1396, 84];
+  pictures["tv-tile"] = [await window([182, 330, 172, 206], only(".new")), 344, 86];
+  await context.close();
+  return pictures;
+}
+
+/** The installer on a phone, dark and light. */
+function phone() {
+  const shots = path.join(repo, "packages/installer-android/android-src/screenshots");
+  const steps = { find: "find-one", check: "dev-typed", install: "sending", done: "done" };
+  return Object.fromEntries(
+    Object.entries(steps).flatMap(([name, shot]) =>
+      ["dark", "light"].map((theme) => [
+        `ph-${name}${theme === "light" ? "-light" : ""}`,
+        [path.join(shots, `site-${shot}-android15-${theme}-1.0x.png`), 540, 80]
+      ])
+    )
+  );
 }
