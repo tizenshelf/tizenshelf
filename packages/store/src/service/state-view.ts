@@ -11,12 +11,12 @@ import type { DevApps } from "./dev-apps";
 import type { IconCache } from "./icons";
 import type { IdentityStore } from "./identity-store";
 import type { PhoneServer } from "./phone-server";
-import type { Previews } from "./previews";
 import type { JobFailure, Queue } from "./queue";
 import { offeredUpdate } from "./scheduler";
 import { STORE_ENTRY_ID } from "./self-update";
 import type { SettingsStore } from "./settings";
 import type { StoreHealth } from "./store-health";
+import type { Testing } from "./testing";
 
 declare const TIZENSHELF_RELEASE_BUILD: boolean | undefined;
 
@@ -26,7 +26,7 @@ export interface StateDeps {
   queue: Queue;
   asks: Asks;
   devApps: DevApps;
-  previews: Previews;
+  testing: Testing;
   settings: SettingsStore;
   icons: IconCache;
   identity: IdentityStore;
@@ -106,8 +106,8 @@ export function createStateView(d: StateDeps): () => StoreState {
       devtools: d.devApps.devtools(),
       catalog: catalogView(view, d.settings.get().unreviewed),
       // apart from the catalog: nobody approved them
-      previews: d.previews.list(),
-      pulls: d.previews.pulls(),
+      previews: d.testing.entries(),
+      pulls: d.testing.pulls(),
       icons: d.icons.kept(d.shown()),
       screenshots: d.icons.screenshots(d.shown()),
       made: d.icons.made(),

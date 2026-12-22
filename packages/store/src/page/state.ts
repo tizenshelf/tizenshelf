@@ -61,6 +61,8 @@ export interface StoreView {
   /** Entry id to its last job's failure, until another job for it starts or the person dismisses
    * it. */
   failed?: Record<string, Failure>;
+  /** Counts the service's "testing" events: Api.testing() has something new. */
+  testingTold?: number;
   /** How many times a phone had paired when the page first read the state. */
   pairedAtStart?: number;
   /** Hides a failure for good: it is not shown again when the page next connects. */
@@ -112,11 +114,11 @@ export interface Store {
   retry(): void;
 }
 
-const READS: (keyof Api)[] = ["state", "events", "health", "keepArt", "look"];
+const READS: (keyof Api)[] = ["state", "events", "health", "keepArt", "look", "testing"];
 const JOBS: (keyof Api)[] = ["install", "update", "undo", "remove"];
 // The screen that calls these waits for the answer: a refusal reaches it as a rejection, and it
 // says why. The other calls return nothing, and their refusal is the notice.
-const ANSWERED: (keyof Api)[] = ["qr", "devPreview"];
+const ANSWERED: (keyof Api)[] = ["qr", "devPreview", "devtools", "testingOpen", "testingAnswer"];
 
 // Failures the person dismissed, by entry id to code. A failure stays in the service's state until
 // the app's next job, so without this one dismissed would come back every time the page connects.
@@ -309,6 +311,12 @@ export function createStore(io: Io): Store {
   const onEvent = (api: Api, event: StoreEvent): void => {
     const sent = event.data as { id?: string; open?: boolean } | null;
     if (event.type === "preview" && sent?.open) show = sent.id ?? "";
+    if (event.type === "testing") {
+      set({ testingTold: (view.testingTold ?? 0) + 1 });
+      // (the list, the computers and the log are not in the state)
+      const what = (event.data as { what?: string }).what;
+      if (what !== "answer" && what !== "adopted") return;
+    }
     if (event.type === "queue") {
       const data = event.data as {
         entryId: string;

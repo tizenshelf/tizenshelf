@@ -1140,9 +1140,34 @@ const devBody = (extra = {}) => ({
   version: "1.2.3",
   appPath: "index.html",
   keys: ["MediaPlay"],
-  devUrl: "http://192.0.2.9:4567",
+  devUrl: "http://127.0.0.1:4567",
   ...extra
 });
+
+/** A computer that the TV knows: the person turned Testing on, opened the page and said yes. */
+async function computer(s) {
+  await s.call("POST", "/settings", { testing: true });
+  await s.call("POST", "/testing/computer", { open: true });
+  const { url } = (await s.call("GET", "/state")).body.phone;
+  let headers = {};
+  const send = async (method, route, body, more) => {
+    const raw = Buffer.isBuffer(body);
+    const reply = await fetch(new URL("/computer" + route, url), {
+      method,
+      headers: { ...headers, ...more },
+      body: raw || body === undefined ? body : JSON.stringify(body)
+    });
+    return { status: reply.status, body: await reply.json() };
+  };
+  const asked = (await send("POST", "", { name: "desk" })).body;
+  const { ask } = (await s.call("GET", "/testing")).body.computer;
+  assert.deepEqual([ask.name, ask.code, ask.address], ["desk", asked.code, "127.0.0.1"]);
+  await s.call("POST", "/testing/answer", { id: ask.id, allow: true });
+  const { body } = await send("GET", "/ask", undefined, { "X-TizenShelf-Ask": asked.ask });
+  assert.equal(body.state, "allowed");
+  headers = { Authorization: "TizenShelf " + body.secret };
+  return send;
+}
 
 test("a development app installs under TsDev, is marked DEV, is never updated and goes with remove all", async () => {
   const shells = [];
@@ -1151,18 +1176,19 @@ test("a development app installs under TsDev, is marked DEV, is never updated an
       packageCommand: (command, options) => s.tv.sdb.packageCommand(command, options),
       sdbShell: async (command) => {
         shells.push(command);
+        if (command.startsWith("0 debug ")) return "debug 1 port: 40352\n";
+        if (command.startsWith("0 ")) return s.tv.sdbShell(command);
         return "0 getduid\nABCDEF123456XYZ\n";
       }
     }
   });
   try {
     await s.call("POST", "/catalog/refresh");
-    assert.equal(
-      (await s.call("POST", "/dev/install", devBody({ devUrl: "https://x:1" }))).status,
-      400
-    );
-    assert.equal((await s.call("POST", "/dev/install", devBody({ id: "A" }))).status, 400);
-    assert.equal((await s.call("POST", "/dev/install", devBody())).status, 200);
+    const send = await computer(s);
+    const dev = (body) => send("POST", "/dev", body);
+    assert.equal((await dev(devBody({ devUrl: "https://x:1" }))).status, 400);
+    assert.equal((await dev(devBody({ id: "A" }))).status, 400);
+    assert.equal((await dev(devBody())).status, 200);
     await s.idle();
     const state = (await s.call("GET", "/state")).body;
     const app = state.apps.find((item) => item.entryId === "dev-my-mod");
@@ -1177,7 +1203,7 @@ test("a development app installs under TsDev, is marked DEV, is never updated an
       .find((entry) => entry.name === "config.xml");
     assert.match(core.zip.inflateEntry(config).toString("utf8"), /<name>DEV My Mod<\/name>/);
     // The same dev app again is a reinstall with the next counter; an update is not a thing.
-    assert.equal((await s.call("POST", "/dev/install", devBody())).status, 200);
+    assert.equal((await dev(devBody())).status, 200);
     await s.idle();
     assert.equal(
       (await s.call("GET", "/state")).body.apps.find((item) => item.entryId === "dev-my-mod")
@@ -1186,32 +1212,22 @@ test("a development app installs under TsDev, is marked DEV, is never updated an
     );
     assert.equal((await s.call("POST", "/update", { entryId: "dev-my-mod" })).status, 400);
 
-    // DevTools: opt in per app, switches itself off in an hour (in the state), a busy app is refused.
+    // DevTools: opt in per app; a running app is ended first, and "off" ends it too.
     const appId = app.packageId + ".App";
-    assert.equal(
-      (await s.call("POST", "/dev/devtools", { entryId: "dev-my-mod", on: true })).status,
-      200
-    );
-    assert.ok(shells.includes("0 debug " + appId));
-    assert.equal(
-      (await s.call("GET", "/state")).body.devtools["dev-my-mod"],
-      new Date(NOW.getTime() + 3600000).toISOString()
-    );
-    assert.equal(
-      (await s.call("POST", "/dev/devtools", { entryId: "dev-my-mod", on: false })).status,
-      200
-    );
-    assert.deepEqual((await s.call("GET", "/state")).body.devtools, {});
+    const devtools = (entryId, on) => s.call("POST", "/dev/devtools", { entryId, on });
     s.tv.running.add(appId);
-    assert.equal(
-      (await s.call("POST", "/dev/devtools", { entryId: "dev-my-mod", on: true })).status,
-      409
-    );
-    s.tv.running.clear();
-    assert.equal(
-      (await s.call("POST", "/dev/devtools", { entryId: "nothing", on: true })).status,
-      409
-    );
+    assert.deepEqual((await devtools("dev-my-mod", true)).body, { ok: true, port: 40352 });
+    assert.deepEqual(shells.slice(-2), ["0 was_kill " + appId, "0 debug " + appId]);
+    assert.deepEqual((await s.call("GET", "/state")).body.devtools["dev-my-mod"], {
+      port: 40352,
+      until: new Date(NOW.getTime() + 3600000).toISOString()
+    });
+    assert.equal((await send("GET", "/job?id=dev-my-mod")).body.port, 40352);
+    s.tv.running.add(appId);
+    assert.equal((await devtools("dev-my-mod", false)).status, 200);
+    assert.equal(s.tv.running.has(appId), false);
+    assert.deepEqual((await s.call("GET", "/state")).body.devtools, {});
+    assert.equal((await devtools("nothing", true)).status, 409);
 
     // Remove all development apps leaves the others alone.
     assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
@@ -1227,52 +1243,105 @@ test("a development app installs under TsDev, is marked DEV, is never updated an
   }
 });
 
-test("the phone route installs a development app only for a paired machine whose dev server is its own, while For developers is open on the TV", async () => {
+test("a computer sends apps only with the TV's yes, from its own address", async () => {
   const s = await running();
   try {
-    const phone = (await s.call("GET", "/state")).body.phone;
-    const url = new URL(phone.url);
-    const post = (route, body, cookie) =>
-      new Promise((resolve, reject) => {
-        const request = http.request(
-          {
-            host: url.hostname,
-            port: url.port,
-            path: url.pathname + route,
-            method: "POST",
-            headers: cookie ? { Cookie: cookie } : {}
-          },
-          (response) => {
-            response.resume();
-            response.on("end", () =>
-              resolve({ status: response.statusCode, cookie: response.headers["set-cookie"] })
-            );
-          }
-        );
-        request.on("error", reject);
-        request.end(JSON.stringify(body));
-      });
-    assert.equal(
-      (await post("dev/install", devBody({ devUrl: "http://127.0.0.1:4567" }))).status,
-      401
-    );
-    const pairing = await post("pair", { code: phone.code });
-    const cookie = pairing.cookie[0].split(";")[0];
-    // A paired guest cannot install code while nobody opened For developers on the TV.
-    assert.equal(
-      (await post("dev/install", devBody({ devUrl: "http://127.0.0.1:4567" }), cookie)).status,
-      403
-    );
-    assert.equal((await s.call("POST", "/dev/window")).status, 200);
-    assert.equal((await post("dev/install", devBody(), cookie)).status, 400);
-    assert.equal(
-      (await post("dev/install", devBody({ devUrl: "http://127.0.0.1:4567" }), cookie)).status,
-      200
-    );
+    const { url } = (await s.call("GET", "/state")).body.phone;
+    const plain = async (route, init) => {
+      const reply = await fetch(new URL(route, url), init);
+      return [reply.status, (await reply.json()).code];
+    };
+    const ask = { method: "POST", body: '{"name":"x"}' };
+    const hello = async () => (await fetch(new URL("/computer", url))).json();
+    assert.deepEqual(await hello(), { v: 1, testing: false, open: false });
+    assert.deepEqual(await plain("/computer", ask), [403, "TESTING_OFF"]);
+    await s.call("POST", "/settings", { testing: true });
+    assert.deepEqual(await plain("/computer", ask), [403, "COMPUTER_CLOSED"]);
+    assert.deepEqual(await plain("/computer/dev", ask), [401, "NOT_PAIRED"]);
+    const page = { headers: { Origin: "http://192.0.2.1" } };
+    assert.equal((await fetch(new URL("/computer", url), page)).status, 404);
+
+    const send = await computer(s);
+    const other = await send("POST", "/dev", devBody({ devUrl: "http://192.0.2.9:4567" }));
+    assert.deepEqual([other.status, other.body.code], [400, "DEV_URL_OTHER"]);
+    assert.deepEqual(other.body.args, { address: "127.0.0.1" });
+    const near = await send("POST", "/dev", devBody({ devUrl: "http://127.0.0.1.example.com:80" }));
+    assert.equal(near.body.code, "DEV_URL_OTHER");
+    assert.equal((await send("GET", "/job?id=demo-app")).status, 400);
+    assert.equal((await send("GET", "/job?id=dev-none")).body.state, "gone");
+    assert.equal((await send("GET", "/nothing")).status, 404);
+
+    // its lines are text for the page, cut and cleaned
+    const lines = [{ level: "<b>", text: "a\u202e\n" + "x".repeat(900) }];
+    assert.equal((await send("POST", "/log", { lines })).status, 200);
+    const { log } = (await s.call("GET", "/testing")).body;
+    assert.deepEqual([log[0].level, log[0].text.length], ["log", 500]);
+
+    await s.call("POST", "/testing/forget");
+    assert.equal((await send("GET", "/job?id=dev-none")).status, 401);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a computer's widget runs under a name of its own", async () => {
+  const s = await running();
+  try {
+    await s.call("POST", "/catalog/refresh");
+    const send = await computer(s);
+    const { data } = storeRelease("9.9.9");
+    const sent = await send("POST", "/widget", data);
+    assert.deepEqual(sent.body, { id: "dev-wgt-tizenshelf" });
     await s.idle();
-    assert.ok(
-      (await s.call("GET", "/state")).body.apps.some((item) => item.entryId === "dev-my-mod")
+    assert.equal((await send("GET", "/job?id=dev-wgt-tizenshelf")).body.state, "done");
+    const app = (await s.call("GET", "/state")).body.apps.find((item) => item.dev);
+    assert.match(app.packageId, /^TsDev[A-Z2-7]{5}$/);
+    assert.ok(s.launched.includes(app.packageId + ".App"), "it opens by itself");
+    assert.equal((await send("POST", "/widget", Buffer.from("no zip"))).status, 400);
+    // a failure reaches the computer
+    s.tv.failNext = "INSTALL_REFUSED_AUTHOR";
+    await send("POST", "/widget", data);
+    await s.idle();
+    assert.deepEqual((await send("GET", "/job?id=dev-wgt-tizenshelf")).body, {
+      state: "failed",
+      code: "INSTALL_REFUSED_AUTHOR"
+    });
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("an entry from a computer shows, is tried under its own name and goes", async () => {
+  const sent = moduleArtifact("sent-app");
+  const url = "https://registry.npmjs.org/sent-app/-/a.tgz";
+  const entry = { ...sent.entry, artifact: { ...sent.entry.artifact, url } };
+  const s = await running({ serve: { [url]: sent.data } });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    const send = await computer(s);
+    const bad = await send("POST", "/preview", { entry: { ...entry, hosts: "x" } });
+    assert.deepEqual([bad.status, bad.body.code], [400, "PREVIEW_INVALID"]);
+    const id = "try_pc-sent-app";
+    assert.deepEqual((await send("POST", "/preview", { entry })).body, { id });
+    let state = (await s.call("GET", "/state")).body;
+    assert.deepEqual(
+      state.previews.map((item) => item.id),
+      [id]
     );
+    assert.ok(!state.catalog.entries.some((item) => item.id === id));
+    assert.equal((await s.call("POST", "/install", { entryId: id })).status, 200);
+    await s.idle();
+    state = (await s.call("GET", "/state")).body;
+    const app = state.apps.find((item) => item.entryId === id);
+    assert.deepEqual([app.status, app.dev, app.policy], ["installed", true, "manual"]);
+    assert.match(app.packageId, /^TsTry/);
+    // off: nothing to try, and what is on the TV can still go
+    await s.call("POST", "/settings", { testing: false });
+    assert.deepEqual((await s.call("GET", "/state")).body.previews, []);
+    assert.equal((await s.call("POST", "/update", { entryId: id })).status, 400);
+    assert.equal((await s.call("POST", "/remove", { entryId: id })).status, 200);
+    await s.idle();
+    assert.ok(!(await s.call("GET", "/state")).body.apps.some((item) => item.entryId === id));
   } finally {
     s.store.stop();
   }
@@ -2381,64 +2450,6 @@ test("a start with a saved catalog finds the apps on the TV without a refresh", 
     await s.until(() => again.state().apps.some((app) => app.entryId === "demo-app"));
   } finally {
     again.stop();
-  }
-});
-
-test("previews: a waiting pull request and an entry file show apart from the catalog and install as development apps", async () => {
-  const github = (name) => readFileSync(path.join(here, "fixtures", "github", name));
-  const api = "https://api.github.com/repos/tizenshelf/tizenshelf-catalog";
-  const head = "6f3618f62cbd18952c499cfbed8a61a15a507505";
-  const sent = moduleArtifact("sent-app");
-  const s = await running({
-    serve: {
-      "https://api.github.com/search/issues?per_page=100&q=repo:tizenshelf/tizenshelf-catalog+is:pr+is:open+label:needs-review":
-        github("search.json"),
-      [api + "/pulls/142"]: github("pull-142.json"),
-      [api + "/pulls/142/files"]: github("files-142.json"),
-      [api + "/commits/" + head + "/status"]: github("status-142.json"),
-      ["https://raw.githubusercontent.com/tizenshelf/tizenshelf-catalog/" +
-      head +
-      "/apps/lumen.json"]: github("lumen.json"),
-      [sent.entry.artifact.url]: sent.data
-    }
-  });
-  try {
-    await s.call("POST", "/catalog/refresh");
-    assert.equal((await s.call("POST", "/dev/pulls")).status, 200);
-    assert.equal((await s.call("POST", "/dev/preview", { pull: 142 })).status, 200);
-    let state = (await s.call("GET", "/state")).body;
-    assert.equal(state.pulls.length, 3);
-    assert.deepEqual(
-      state.previews.map((entry) => [entry.id, entry.pull]),
-      [["preview-lumen", 142]]
-    );
-    assert.ok(!state.catalog.entries.some((entry) => entry.id === "preview-lumen"));
-
-    // `tizenshelf preview`: a paired computer, while For developers is open on the TV
-    const cookie = await pairPhone(s);
-    const { url } = state.phone;
-    const send = (entry) =>
-      fetch(url + "dev/preview", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Host: new URL(url).host, Cookie: cookie },
-        body: JSON.stringify({ entry })
-      });
-    assert.equal((await send(sent.entry)).status, 403);
-    await s.call("POST", "/dev/window");
-    const bad = await send({ ...sent.entry, hosts: "x" });
-    assert.deepEqual([bad.status, (await bad.json()).code], [400, "PREVIEW_INVALID"]);
-    assert.equal((await send(sent.entry)).status, 200);
-
-    assert.equal((await s.call("POST", "/install", { entryId: "preview-sent-app" })).status, 200);
-    await s.idle();
-    state = (await s.call("GET", "/state")).body;
-    const app = state.apps.find((item) => item.entryId === "preview-sent-app");
-    assert.deepEqual([app.status, app.dev, app.policy], ["installed", true, "manual"]);
-    assert.equal(app.updateVersion, null);
-    assert.equal((await s.call("POST", "/dev/preview/clear")).status, 200);
-    assert.deepEqual((await s.call("GET", "/state")).body.previews, []);
-  } finally {
-    s.store.stop();
   }
 });
 

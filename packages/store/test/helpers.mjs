@@ -143,6 +143,8 @@ export function fakeCatalog(...artifacts) {
     usable: () => !catalog.expired,
     late: () => false,
     fresh: () => !catalog.stale,
+    listed: (id) => byId.get(id)?.entry ?? null,
+    names: (packageId) => [...byId.keys()].some((id) => core.packageIdFor(id) === packageId),
     revokedVersions: new Set(),
     revoked: (entry, version) => catalog.revokedVersions.has(entry.id + "@" + version),
     artifact: async (entry, onBytes) => {
@@ -159,6 +161,9 @@ export function fakeCatalog(...artifacts) {
 
 /** What sdbd answers to `0 vd_applist`, as a TV with Tizen 9 writes it. */
 export const appList = (...ids) =>
+  "\r\nget app list...\r\napps count: " +
+  ids.length +
+  "\r\n" +
   ids
     .map((id) => `--------------app_tizen_id                          =${id}-------------\r\n`)
     .join("");
@@ -222,8 +227,12 @@ export function fakeTv() {
         return { ok: true, code: null, line: "", output: "", accepted: true };
       }
     },
-    sdbShell: async (command) =>
-      command === "0 vd_applist" ? appList(...tv.installed.keys()) : "0 getduid\nABCDEF123456XYZ\n",
+    sdbShell: async (command) => {
+      if (command.startsWith("0 was_kill ")) tv.running.delete(command.slice(11));
+      return command === "0 vd_applist"
+        ? appList(...tv.installed.keys())
+        : "0 getduid\nABCDEF123456XYZ\n";
+    },
     isRunning: async (appId) => tv.running.has(appId),
     /** What signed an app, when the TV says it: application id to certificate. */
     certs: new Map(),

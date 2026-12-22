@@ -582,47 +582,19 @@ test("a store state with parts missing reads as empty lists for the phone", asyn
   ctx.phone.close();
 });
 
-test("install and dev install failures map to the phone's status codes", async () => {
+test("install failures map to the phone's status codes", async () => {
   const ctx = await start({
     install: async (id) => {
       if (id === "odd-app") throw "not an error";
       if (id === "gone-app") throw Object.assign(new Error("x"), { code: "UNKNOWN_ENTRY" });
-    },
-    devInstall: async (body) => {
-      if (body.id === "busy") throw Object.assign(new Error("x"), { code: "JOB_RUNNING" });
-      if (body.id === "odd") throw "not an error";
-      if (body.id === "Bad Id") throw Object.assign(new Error("x"), { code: "BAD_REQUEST" });
     }
   });
   const cookie = await paired(ctx);
-  const post = (route, body) => call(ctx, { method: "POST", route, cookie, body });
-  assert.deepEqual([(await post("install", { entryId: "odd-app" })).status], [500]);
-  const gone = await post("install", { entryId: "gone-app" });
+  const install = (entryId) =>
+    call(ctx, { method: "POST", route: "install", cookie, body: { entryId } });
+  assert.equal((await install("odd-app")).status, 500);
+  const gone = await install("gone-app");
   assert.deepEqual([gone.status, gone.json], [400, { code: "UNKNOWN_ENTRY" }]);
-  const devUrl = "http://127.0.0.1:4567";
-  assert.equal((await post("dev/install", { id: "busy", devUrl })).status, 409);
-  assert.equal((await post("dev/install", { id: "odd", devUrl })).status, 500);
-  assert.equal((await post("dev/install", { id: "Bad Id", devUrl })).status, 400);
-  assert.equal((await post("dev/install", { id: "fine", devUrl })).status, 200);
-  // Only a dev server on the machine that asks; the checks of the body itself answer 400.
-  assert.equal(
-    (await post("dev/install", { id: "fine", devUrl: "http://192.0.2.1:4567" })).status,
-    400
-  );
-  assert.equal((await post("dev/install", { id: "fine", devUrl: 4567 })).status, 400);
-  ctx.phone.close();
-});
-
-test("a dev install is refused while the TV does not allow one", async () => {
-  const ctx = await start({ devInstall: async () => undefined, devAllowed: () => false });
-  const cookie = await paired(ctx);
-  const refused = await call(ctx, {
-    method: "POST",
-    route: "dev/install",
-    cookie,
-    body: { id: "fine", devUrl: "http://127.0.0.1:4567" }
-  });
-  assert.deepEqual([refused.status, refused.json], [403, { code: "DEV_CLOSED" }]);
   ctx.phone.close();
 });
 

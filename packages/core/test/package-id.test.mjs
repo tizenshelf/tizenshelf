@@ -4,7 +4,12 @@ import { createRequire } from "node:module";
 import test from "node:test";
 
 const require = createRequire(import.meta.url);
-const { counterOf, packageIdFor, trialPackageIdFor, widgetVersionFor } = require("../dist/index.js");
+const {
+  counterOf,
+  packageIdFor,
+  trialPackageIdFor,
+  widgetVersionFor
+} = require("../dist/index.js");
 
 test("the id of tizentube is fixed for good", () => {
   assert.equal(packageIdFor("tizentube"), "TsVGTH5PWI");

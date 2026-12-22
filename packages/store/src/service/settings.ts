@@ -21,6 +21,8 @@ export interface Settings {
   firstRunDone: boolean;
   /** The store version whose "What is new" the page showed ("" for none). */
   newShown: string;
+  /** Apps can be tried before they are in the catalog, and a computer can send them. */
+  testing: boolean;
 }
 
 export interface SettingsStore {
@@ -37,7 +39,8 @@ export const DEFAULT_SETTINGS: Settings = {
   earlyGroup: false,
   defaultPolicy: "ask",
   firstRunDone: false,
-  newShown: ""
+  newShown: "",
+  testing: false
 };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -67,6 +70,7 @@ function checked(key: keyof Settings, value: unknown): Settings[keyof Settings] 
     case "firstRunDone":
     case "unreviewed":
     case "earlyGroup":
+    case "testing":
       if (typeof value !== "boolean") throw bad(key);
       return value;
   }

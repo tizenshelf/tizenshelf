@@ -29,7 +29,8 @@ test("a request is checked, a refused queue forgets it, and an id of another app
     installer: {},
     identity: () => null,
     runtime: () => ({}),
-    isRunning: async () => false,
+    endApp: async () => true,
+    launch: async () => {},
     sdbShell: async () => "",
     platformVersion: () => "9.0",
     submit: async () => {
@@ -74,11 +75,12 @@ test("DevTools stops on stop() and a failing debug command leaves it off", async
     installer: {},
     identity: () => null,
     runtime: () => ({}),
-    isRunning: async () => false,
+    endApp: async () => true,
+    launch: async () => {},
     sdbShell: async (command) => {
       commands.push(command);
       if (fail) throw new Error("sdb");
-      return "";
+      return "launched pid = 4557 with debug 1 port: 40352\n";
     },
     platformVersion: () => "3.0",
     submit: async (job) => submitted.push(job.entryId),
@@ -86,7 +88,9 @@ test("DevTools stops on stop() and a failing debug command leaves it off", async
     log: () => {}
   });
   await dev.setDevtools("a", true);
-  assert.deepEqual(Object.keys(dev.devtools()), ["a"]);
+  assert.deepEqual(dev.devtools(), {
+    a: { port: 40352, until: new Date(DEVTOOLS_MS).toISOString() }
+  });
   assert.deepEqual(commands, ["0 debug TsDevAAAAA.App 0"], "Tizen 3.0 wants a last argument");
   fail = true;
   await assert.rejects(dev.setDevtools("a", true), /sdb/);
@@ -99,13 +103,14 @@ test("DevTools stops on stop() and a failing debug command leaves it off", async
 test("DevTools turns itself off after an hour, and says so in the log", async () => {
   const records = new Map([["a", { entryId: "a", packageId: "TsDevAAAAA", dev: true }]]);
   const logs = [];
+  const ended = [];
   const dev = createDevApps({
     apps: { get: (id) => records.get(id) ?? null, list: () => [...records.values()] },
     installer: {},
     identity: () => null,
     runtime: () => ({}),
-    isRunning: async () => false,
-    sdbShell: async () => "",
+    endApp: async (id) => Boolean(ended.push(id)),
+    sdbShell: async () => "port: 37460\n",
     platformVersion: () => "9.0",
     submit: async () => {},
     now: () => new Date(0),
@@ -122,8 +127,11 @@ test("DevTools turns itself off after an hour, and says so in the log", async ()
   } finally {
     globalThis.setTimeout = realSetTimeout;
   }
-  assert.deepEqual(dev.devtools(), { a: new Date(DEVTOOLS_MS).toISOString() });
+  assert.equal(dev.devtools().a.port, 37460);
+  ended.length = 0;
   expire();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(ended, ["TsDevAAAAA.App"], "only the app's end closes the port");
   assert.deepEqual(dev.devtools(), {});
   assert.deepEqual(logs, [["devtools-expired", { entry: "a" }]]);
   // Turning it off, or asking for an app that is not there, needs no debug command.
@@ -131,23 +139,24 @@ test("DevTools turns itself off after an hour, and says so in the log", async ()
   await assert.rejects(dev.setDevtools("b", true), { code: "NOT_INSTALLED" });
 });
 
-test("a development app that is running is not replaced, a failure of any kind is a failed job, and remove all skips a busy app", async () => {
+test("an app that the TV does not end is replaced, and keeps its port", async () => {
   const records = new Map([
     ["dev-a", { entryId: "dev-a", packageId: "TsDevAAAAA", dev: true }],
     ["dev-b", { entryId: "dev-b", packageId: "TsDevBBBBB", dev: true }]
   ]);
   let running = true;
+  let answer = "";
   const removed = [];
   const dev = createDevApps({
     apps: { get: (id) => records.get(id) ?? null, list: () => [...records.values()] },
     installer: {},
     identity: () => null,
     runtime: () => ({}),
-    isRunning: async () => {
+    endApp: async () => {
       if (running === "odd") throw "tizen stumbled";
-      return running;
+      return !running;
     },
-    sdbShell: async () => "",
+    sdbShell: async () => answer,
     platformVersion: () => "9.0",
     submit: async (job) => {
       if (job.kind === "remove" && job.entryId === "dev-a") throw new Error("busy");
@@ -158,8 +167,20 @@ test("a development app that is running is not replaced, a failure of any kind i
   });
   const job = { kind: "install", entryId: "dev-my-mod", reason: "user" };
   await dev.request(body);
-  assert.equal((await dev.run(job, () => {})).code, "BUSY_APP_RUNNING");
+  // past the running app, to the next thing that is missing
+  assert.equal((await dev.run(job, () => {})).code, "NO_IDENTITY");
+  await assert.rejects(dev.setDevtools("dev-a", false), { code: "BUSY_APP_RUNNING" });
   await assert.rejects(dev.setDevtools("dev-a", true), { code: "BUSY_APP_RUNNING" });
+  running = false;
+  await assert.rejects(dev.setDevtools("dev-a", true), { code: "DEVTOOLS_FAILED" });
+  answer = "port: 37460\n";
+  await dev.setDevtools("dev-a", true);
+  running = true;
+  assert.deepEqual(await dev.setDevtools("dev-a", true), { port: 37460 });
+  await assert.rejects(dev.setDevtools("dev-a", false), { code: "BUSY_APP_RUNNING" });
+  assert.equal(dev.devtools()["dev-a"].port, 37460, "still open, so still shown");
+  running = false;
+  await dev.setDevtools("dev-a", false);
   assert.deepEqual(dev.devtools(), {});
   running = "odd";
   await dev.request(body);
