@@ -1373,10 +1373,12 @@ private fun FindPage(state: EngineState, memory: Memory) {
     val context = LocalContext.current
     // Android 17 asks before the app may reach the TV: the find step asks when it opens.
     val activity = LocalActivity.current
-    val localNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        LocalNetwork.answered(activity, it)
+    // (the contract for several: a dialog that closed without an answer gives an empty map, not a no)
+    val localNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        LocalNetwork.answered(activity, granted = it[LocalNetwork.PERMISSION] == true, closed = it.isEmpty())
     }
-    LaunchedEffect(Unit) { if (LocalNetwork.missing(context) && !LocalNetwork.refused) localNetwork.launch(LocalNetwork.PERMISSION) }
+    val ask = { localNetwork.launch(arrayOf(LocalNetwork.PERMISSION)) }
+    LaunchedEffect(Unit) { if (LocalNetwork.missing(context) && !LocalNetwork.refused) ask() }
     LifecycleResumeEffect(Unit) {
         LocalNetwork.recheck(context)
         onPauseOrDispose {}
@@ -1411,7 +1413,7 @@ private fun FindPage(state: EngineState, memory: Memory) {
                         4 -> if (LocalNetwork.settingsOnly) {
                             Primary(stringResource(R.string.find_local_settings), { LocalNetwork.openSettings(context) })
                         } else {
-                            Primary(stringResource(R.string.find_local_allow), { localNetwork.launch(LocalNetwork.PERMISSION) })
+                            Primary(stringResource(R.string.find_local_allow), ask)
                         }
                         5 -> {
                             val asking = state.busy != null
