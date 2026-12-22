@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import { createRequire } from "node:module";
@@ -16,6 +16,27 @@ const {
   PHONE_PORT,
   sixDigits
 } = require("../build/service/phone-server.js");
+const { createPhones } = require("../build/service/phones.js");
+
+const TV = { name: "Samsung QN90C", page: "home", app: "", letters: "" };
+/** What every start needs; `now` is the clock's milliseconds. */
+const basics = (now = () => 0) => ({
+  widgetDir: tempDir("os-phone-"),
+  address: "127.0.0.1",
+  port: 0,
+  now,
+  phones: createPhones({
+    dir: tempDir("os-phones-"),
+    now: () => new Date(now()),
+    makeDigits: sixDigits
+  }),
+  state: () => ({}),
+  tv: () => TV,
+  subscribe: () => () => undefined,
+  install: async () => {},
+  stop: () => false,
+  log: () => {}
+});
 
 async function start(extra = {}) {
   const widgetDir = tempDir("os-phone-");
@@ -26,10 +47,8 @@ async function start(extra = {}) {
   const listeners = [];
   const events = [];
   const phone = startPhoneServer({
+    ...basics(() => clock),
     widgetDir,
-    address: "127.0.0.1",
-    port: 0,
-    now: () => clock,
     state: () => ({
       apps: [{ entryId: "demo-app", status: "installed", version: "1.0.0", counter: 7 }],
       queue: [],
@@ -39,15 +58,14 @@ async function start(extra = {}) {
     }),
     subscribe: (listener) => {
       listeners.push(listener);
-      return () => listeners.splice(listeners.indexOf(listener), 1);
+      return () => listeners.includes(listener) && listeners.splice(listeners.indexOf(listener), 1);
     },
-    install: async (id) => {
-      installs.push(id);
+    install: async (id, agreed) => {
+      installs.push(agreed ? id + " yes" : id);
       if (id === "taken-app") throw Object.assign(new Error("x"), { code: "JOB_RUNNING" });
     },
     emit: (event) => events.push(event),
     ready: async () => true,
-    log: () => {},
     ...extra
   });
   assert.equal(await phone.ready, true);
@@ -104,12 +122,12 @@ test("the code uses the allowed alphabet and the url holds six random digits and
     others.push(other);
     paths.add(other.base.pathname);
   }
-  assert.equal(paths.size, 4, "a new path each start");
+  assert.equal(paths.size, 4, "each TV has its own path");
   assert.equal((await call(ctx, { raw: "/p/0000000000000000/" })).status, 404);
   assert.equal((await call(ctx, { raw: "/" })).status, 404);
   // the address as the TV shows it, without the last slash, leads to the page
   const bare = await call(ctx, { raw: ctx.base.pathname.slice(0, -1) });
-  assert.equal(bare.status, 301);
+  assert.equal(bare.status, 302);
   assert.equal(bare.headers.location, ctx.base.pathname);
   ctx.phone.close();
   for (const other of others) other.phone.close();
@@ -136,19 +154,23 @@ test("five wrong paths lock that address for a minute, even for the right path a
   assert.equal((await call(ctx, {})).status, 200);
   for (let i = 0; i < 5; i += 1)
     assert.equal((await call(ctx, { raw: wrongPath(ctx) })).status, 404);
-  const page = await call(ctx, {});
+  ctx.tick(12 * 1000);
+  const page = await call(ctx, { route: "state" });
   assert.equal(page.status, 429);
-  assert.equal(page.headers["retry-after"], "60");
+  assert.equal(page.headers["retry-after"], "48", "the true rest of the minute");
+  assert.deepEqual(page.json, { code: "TOO_MANY", seconds: 48 });
   assert.equal((await pairWith(ctx, ctx.phone.code)).status, 429);
-  assert.equal(
-    (await call(ctx, { raw: wrongPath(ctx) })).status,
-    429,
-    "the same answer either way"
-  );
+  // the same answers either way: the page itself, which says how long to wait, and nothing else
+  for (const route of ["", "state"]) {
+    const right = await call(ctx, { route });
+    const wrong = await call(ctx, { raw: wrongPath(ctx) + route });
+    assert.deepEqual([wrong.status, wrong.text], [right.status, right.text]);
+    assert.equal(right.status, route === "" ? 200 : 429);
+  }
   // another address is not locked
   assert.equal((await call(ctx, { from: "127.0.0.2" })).status, 200);
-  ctx.tick(60 * 1000);
-  assert.equal((await call(ctx, {})).status, 200);
+  ctx.tick(48 * 1000);
+  assert.equal((await call(ctx, { route: "state" })).status, 401);
   assert.equal((await pairWith(ctx, ctx.phone.code)).status, 200);
   ctx.phone.close();
 });
@@ -167,7 +189,7 @@ test("wrong paths from many addresses lock no one else: a phone still opens the 
   // a fifth wrong path still locks the address that guesses, for the right path too
   const from = "127.0.0.2";
   assert.equal((await call(ctx, { raw: wrongPath(ctx), from })).status, 404);
-  assert.equal((await call(ctx, { from })).status, 429);
+  assert.equal((await call(ctx, { route: "state", from })).status, 429);
   ctx.phone.close();
 });
 
@@ -186,7 +208,7 @@ test("wrong codes from many addresses change the code and lock everyone but a pa
       assert.equal(reply.status, 403);
     }
   }
-  assert.equal((await call(ctx, { from: "127.0.0.9" })).status, 429);
+  assert.equal((await call(ctx, { route: "state", from: "127.0.0.9" })).status, 429);
   assert.notEqual(ctx.phone.code, code, "the code changed");
   // the phone already paired goes on
   assert.equal((await call(ctx, { route: "state", cookie })).status, 200);
@@ -199,7 +221,10 @@ test("serves the page files without a session and nothing else", async () => {
   const ctx = await start();
   const page = await call(ctx, {});
   assert.equal(page.status, 200);
-  assert.match(page.headers["content-security-policy"], /default-src 'none'/);
+  assert.match(
+    page.headers["content-security-policy"],
+    /default-src 'none'.*frame-ancestors 'none'/
+  );
   assert.equal((await call(ctx, { route: "../../etc/passwd" })).status, 401);
   assert.equal((await call(ctx, { route: "phone.js" })).status, 404); // listed but not built here
   ctx.phone.close();
@@ -209,7 +234,7 @@ test("a code pairs once; the old code and a second phone's reuse fail (Review Fo
   const ctx = await start();
   const first = ctx.phone.code;
   const cookie = await paired(ctx);
-  assert.match(cookie, /^os_phone=[0-9a-f]{32}$/);
+  assert.match(cookie, /^os_phone=[0-9a-f]{64}$/);
   assert.equal(ctx.phone.paired, 1);
   assert.notEqual(ctx.phone.code, first);
   assert.equal((await pairWith(ctx, first)).status, 403);
@@ -236,6 +261,7 @@ test("the cookie is HttpOnly and SameSite=Strict, scoped to the path", async () 
   assert.match(header, /HttpOnly/);
   assert.match(header, /SameSite=Strict/);
   assert.ok(header.includes("Path=" + ctx.base.pathname));
+  assert.match(header, /Max-Age=2592000;/, "thirty days");
   ctx.phone.close();
 });
 
@@ -326,7 +352,7 @@ test("everything but the page and pairing needs the session", async () => {
   }
   assert.equal((await call(ctx, { method: "POST", route: "install", body: {} })).status, 401);
   assert.equal(
-    (await call(ctx, { route: "state", cookie: "os_phone=" + "0".repeat(32) })).status,
+    (await call(ctx, { route: "state", cookie: "os_phone=" + "0".repeat(64) })).status,
     401
   );
   ctx.phone.close();
@@ -342,9 +368,13 @@ test("state is trimmed: no settings, certificate or install counters", async () 
     "catalog",
     "failures",
     "icons",
-    "queue"
+    "mine",
+    "queue",
+    "screenshots",
+    "tv"
   ]);
   assert.deepEqual(reply.json.icons, {});
+  assert.deepEqual(reply.json.tv, TV);
   assert.deepEqual(reply.json.apps[0], {
     entryId: "demo-app",
     status: "installed",
@@ -360,7 +390,9 @@ test("install is queued by entry id; bad ids and a running job are refused", asy
   const cookie = await paired(ctx);
   const post = (body) => call(ctx, { method: "POST", route: "install", cookie, body });
   assert.equal((await post({ entryId: "demo-app" })).status, 200);
-  assert.deepEqual(ctx.installs, ["demo-app"]);
+  assert.equal((await post({ entryId: "demo-app", agreed: true })).status, 200);
+  assert.equal((await post({ entryId: "demo-app", agreed: "yes" })).status, 200);
+  assert.deepEqual(ctx.installs, ["demo-app", "demo-app yes", "demo-app"]);
   assert.equal((await post({ entryId: "../x" })).status, 400);
   assert.equal((await post({})).status, 400);
   assert.equal((await post({ entryId: "taken-app" })).status, 409);
@@ -393,10 +425,22 @@ test("undo, remove, update, policy, settings and the store's own api have no rou
   ctx.phone.close();
 });
 
-test("queue events stream to a paired phone; other event types do not", async () => {
-  const ctx = await start();
-  const cookie = await paired(ctx);
-  const seen = await new Promise((resolve, reject) => {
+/** The phone's event stream: `next(name)` waits for the next event of that name, `ended` for its end. */
+function listen(ctx, cookie) {
+  const seen = [];
+  const waits = [];
+  const look = () => {
+    for (const wait of waits.slice()) {
+      const at = seen.findIndex(([name]) => name === wait.name);
+      if (at < 0) continue;
+      waits.splice(waits.indexOf(wait), 1);
+      wait.resolve(seen.splice(at, 1)[0][1]);
+    }
+  };
+  const stream = {
+    next: (name) => new Promise((resolve) => (waits.push({ name, resolve }), look()))
+  };
+  stream.ended = new Promise((resolve, reject) => {
     const request = http.request(
       {
         host: "127.0.0.1",
@@ -408,24 +452,156 @@ test("queue events stream to a paired phone; other event types do not", async ()
         let text = "";
         response.on("data", (chunk) => {
           text += chunk;
-          if (text.includes("event: queue")) {
-            request.destroy();
-            resolve(text);
+          const parts = text.split("\n\n");
+          text = parts.pop();
+          for (const part of parts) {
+            const [, name, data] = /^event: (\w+)\ndata: (.*)$/.exec(part);
+            seen.push([name, JSON.parse(data)]);
           }
+          look();
         });
-        setTimeout(() => {
-          ctx.listeners.forEach((l) => {
-            l({ type: "notice", data: { secret: 1 } });
-            l({ type: "queue", data: { entryId: "demo-app", step: "queued" } });
-          });
-        }, 30);
+        response.on("end", () => resolve(seen.map(([name]) => name)));
       }
     );
     request.on("error", reject);
+    stream.close = () => request.destroy();
     request.end();
   });
-  assert.match(seen, /event: queue\ndata: \{"entryId":"demo-app","step":"queued"\}/);
-  assert.doesNotMatch(seen, /secret/);
+  stream.ended.catch(() => {});
+  return stream;
+}
+
+test("a paired phone hears of jobs, of a changed state and of the TV; of nothing else", async () => {
+  const ctx = await start();
+  const stream = listen(ctx, await paired(ctx));
+  await stream.next("alive");
+  for (const listener of ctx.listeners) {
+    listener({ type: "notice", data: { secret: 1 } });
+    listener({ type: "phone", data: { search: "secret" } });
+    listener({ type: "queue", data: { entryId: "demo-app", step: "queued" } });
+    listener({ type: "catalog", data: { secret: 1 } });
+  }
+  ctx.phone.tvChanged();
+  assert.deepEqual(await stream.next("queue"), { entryId: "demo-app", step: "queued" });
+  assert.deepEqual(await stream.next("state"), {});
+  assert.deepEqual(await stream.next("tv"), TV);
+  ctx.phone.close();
+  assert.deepEqual(await stream.ended, ["closed"], "the last word, and nothing more");
+});
+
+test("a phone stays in over a restart, for 30 days without use; the TV keeps only a hash", async () => {
+  let now = 1000000;
+  const dir = tempDir("os-phones-");
+  const phones = () => createPhones({ dir, now: () => new Date(now), makeDigits: sixDigits });
+  const again = () => start({ phones: phones(), now: () => now });
+  const first = await again();
+  const cookie = await paired(first);
+  const kept = readFileSync(dir + "/phones.json", "utf8");
+  assert.ok(!kept.includes(cookie.split("=")[1]));
+  first.phone.close();
+  const days = async (n) => {
+    now += n * 86400000;
+    const ctx = await again();
+    assert.equal(ctx.base.pathname, first.base.pathname, "the same address");
+    const reply = await call(ctx, { route: "state", cookie });
+    ctx.phone.close();
+    return [reply.status, (reply.headers["set-cookie"] ?? []).join().includes(cookie)];
+  };
+  assert.deepEqual(await days(0), [200, false]);
+  assert.deepEqual(await days(29), [200, true], "used: thirty more days, in the browser too");
+  assert.deepEqual(await days(29), [200, true]);
+  assert.deepEqual(await days(30), [401, false], "a guest who does not come back is forgotten");
+});
+
+test("Forget phones ends every phone at once, and the old address leads nowhere", async () => {
+  const ctx = await start();
+  const cookie = await paired(ctx);
+  const stream = listen(ctx, cookie);
+  await stream.next("alive");
+  const { code } = ctx.phone;
+  ctx.phone.forget();
+  assert.deepEqual(await stream.ended, ["forgotten"]);
+  assert.notEqual(ctx.phone.url, ctx.base.href);
+  assert.notEqual(ctx.phone.code, code);
+  const asks = [
+    { route: "state" },
+    { route: "events" },
+    { method: "POST", route: "install", body: { entryId: "demo-app" } },
+    { raw: new URL(ctx.phone.url).pathname + "state" }
+  ];
+  const answers = [];
+  for (const ask of asks) answers.push((await call(ctx, { ...ask, cookie })).status);
+  assert.deepEqual(answers, [404, 404, 404, 401], "neither the old address nor the old cookie");
+  assert.deepEqual(ctx.installs, []);
+  ctx.phone.close();
+});
+
+test("a phone leaves by itself, and the ninth phone takes the place of the one longest away", async () => {
+  const ctx = await start();
+  const cookies = [];
+  for (let i = 0; i < 2; i += 1) cookies.push(await paired(ctx));
+  const oldest = listen(ctx, cookies[0]);
+  const leaving = listen(ctx, cookies[1]);
+  await Promise.all([oldest.next("alive"), leaving.next("alive")]);
+  const reply = await call(ctx, { method: "POST", route: "leave", cookie: cookies[1] });
+  assert.match(reply.headers["set-cookie"][0], /^os_phone=;.*Max-Age=0;/);
+  assert.deepEqual(await leaving.ended, ["forgotten"]);
+  const status = async (cookie) => (await call(ctx, { route: "state", cookie })).status;
+  assert.deepEqual([await status(cookies[0]), await status(cookies[1])], [200, 401]);
+  for (let i = 0; i < 8; i += 1) await paired(ctx);
+  assert.deepEqual(await oldest.ended, ["forgotten"]);
+  ctx.phone.close();
+});
+
+test("a phone stops only the download that it started", async () => {
+  const stopped = [];
+  const ctx = await start({ stop: (id) => stopped.push(id) > 0 });
+  const [mine, other] = [await paired(ctx), await paired(ctx)];
+  const post = (route, cookie, entryId) =>
+    call(ctx, { method: "POST", route, cookie, body: { entryId } });
+  await post("install", mine, "demo-app");
+  assert.deepEqual((await call(ctx, { route: "state", cookie: mine })).json.mine, ["demo-app"]);
+  assert.deepEqual((await call(ctx, { route: "state", cookie: other })).json.mine, []);
+  assert.equal((await post("stop", other, "demo-app")).json.code, "NOT_STOPPED");
+  assert.equal((await post("stop", mine, "constructor")).json.code, "NOT_STOPPED");
+  assert.deepEqual(stopped, []);
+  assert.equal((await post("stop", mine, "demo-app")).status, 200);
+  assert.deepEqual(stopped, ["demo-app"]);
+  ctx.phone.close();
+});
+
+test("words for Search: plain and short, ten a second, and only on Home and Search", async () => {
+  let page = "search";
+  const ctx = await start({ tv: () => ({ ...TV, page }) });
+  const cookie = await paired(ctx);
+  const type = (text) => call(ctx, { method: "POST", route: "search", cookie, body: { text } });
+  const typed = () => ctx.events.filter((e) => e.type === "phone").map((e) => e.data.search);
+  await type(" <b>\u202etwi\n" + "x".repeat(99));
+  assert.deepEqual(typed(), ["<b>twi " + "x".repeat(33)]);
+  assert.equal((await type(7)).status, 400);
+  page = "settings";
+  assert.equal((await type("quiet")).status, 200);
+  assert.equal(typed().length, 1, "nothing for another screen");
+  page = "home";
+  for (let i = 0; i < 8; i += 1) await type("a" + i);
+  assert.equal((await type("too much")).json.code, "TOO_FAST");
+  ctx.tick(1000);
+  await type("");
+  assert.equal(typed().length, 10);
+  assert.equal(typed().at(-1), "", "the text can be taken away");
+  ctx.phone.close();
+});
+
+test("a phone that opens many streams keeps the last sixteen", async () => {
+  const ctx = await start();
+  const cookie = await paired(ctx);
+  const streams = [];
+  for (let i = 0; i < 17; i += 1) {
+    streams.push(listen(ctx, cookie));
+    await streams[i].next("alive");
+  }
+  assert.deepEqual(await streams[0].ended, []);
+  assert.equal(ctx.listeners.length, 16);
   ctx.phone.close();
 });
 
@@ -441,6 +617,16 @@ test("a foreign origin or host is refused, even with a session", async () => {
     (await call(ctx, { route: "state", cookie, headers: { Host: "evil.example" } })).status,
     404
   );
+  // a page on the same TV's other port, and one with no origin of its own (a file, a sandbox)
+  for (const Origin of ["http://127.0.0.1:8001", "null"]) {
+    for (const route of ["install", "stop", "search", "leave", "pair"]) {
+      const body = { entryId: "demo-app", text: "x", code: ctx.phone.code };
+      const reply = await call(ctx, { method: "POST", route, cookie, body, headers: { Origin } });
+      assert.equal(reply.status, 404, Origin + " " + route);
+    }
+  }
+  assert.deepEqual(ctx.installs, []);
+  assert.equal((await call(ctx, { route: "state", cookie })).status, 200, "still in");
   ctx.phone.close();
 });
 
@@ -471,6 +657,10 @@ test("a paired phone gets the kept icons by their hash, and nothing else by that
   const reply = await call(ctx, { route: "icon/" + sha, cookie });
   assert.equal(reply.status, 200);
   assert.equal(reply.headers["content-type"], "image/png");
+  const jpeg = await start({ icon: () => Buffer.from([0xff, 0xd8]) });
+  const shot = await call(jpeg, { route: "icon/" + sha, cookie: await paired(jpeg) });
+  assert.equal(shot.headers["content-type"], "image/jpeg", "a screenshot");
+  jpeg.phone.close();
   for (const route of ["icon/" + "f".repeat(64), "icon/../state", "icon/" + sha.toUpperCase()]) {
     assert.equal((await call(ctx, { route, cookie })).status, 404, route);
   }
@@ -483,11 +673,8 @@ test("a TV without a network has no phone page, and one whose port is taken says
   os.networkInterfaces = () => ({ lo: [{ address: "127.0.0.1", family: "IPv4", internal: true }] });
   try {
     const none = startPhoneServer({
-      widgetDir: tempDir("os-phone-"),
-      now: () => 0,
-      state: () => ({}),
-      subscribe: () => () => undefined,
-      install: async () => {},
+      ...basics(),
+      address: undefined,
       log: (event) => logs.push(event)
     });
     assert.equal(none, null);
@@ -497,13 +684,8 @@ test("a TV without a network has no phone page, and one whose port is taken says
   }
   const ctx = await start();
   const taken = startPhoneServer({
-    widgetDir: tempDir("os-phone-"),
-    address: "127.0.0.1",
+    ...basics(),
     port: ctx.phone.port,
-    now: () => 0,
-    state: () => ({}),
-    subscribe: () => () => undefined,
-    install: async () => {},
     log: (event, detail) => logs.push([event, detail])
   });
   assert.equal(taken.url, "", "no address before it listens");
@@ -512,12 +694,8 @@ test("a TV without a network has no phone page, and one whose port is taken says
   assert.equal(taken.port, 0);
   // Without a port it takes the phone page's own, when it is free.
   const own = startPhoneServer({
-    widgetDir: tempDir("os-phone-"),
-    address: "127.0.0.1",
-    now: () => 0,
-    state: () => ({}),
-    subscribe: () => () => undefined,
-    install: async () => {},
+    ...basics(),
+    port: undefined,
     log: (event, detail) => logs.push([event, detail])
   });
   if (await own.ready) assert.equal(own.port, PHONE_PORT);
@@ -562,7 +740,10 @@ test("a store state with parts missing reads as empty lists for the phone", asyn
     queue: [],
     failures: {},
     catalog: null,
-    icons: {}
+    icons: {},
+    screenshots: {},
+    tv: TV,
+    mine: []
   });
   state = {
     apps: [{ entryId: "a-app", status: "installed", version: "1", updateVersion: "2" }],
@@ -607,38 +788,22 @@ test("without kept pictures a paired phone gets no icon, and a route it does not
   ctx.phone.close();
 });
 
-test("the phone's event stream sends a keepalive comment and ends when the page closes", async () => {
+test("the stream gives a sign of life every two seconds, and ends with the phone's 30 days", async () => {
   const realSetInterval = globalThis.setInterval;
-  const pings = [];
+  const beats = [];
   globalThis.setInterval = (fn, ms, ...rest) =>
-    ms === 15000
-      ? (pings.push(fn), realSetInterval(() => {}, 1e9))
+    ms === 2000
+      ? (beats.push(fn), realSetInterval(() => {}, 1e9))
       : realSetInterval(fn, ms, ...rest);
   const ctx = await start();
   try {
-    const cookie = await paired(ctx);
-    const text = await new Promise((resolve, reject) => {
-      const request = http.request(
-        {
-          host: "127.0.0.1",
-          port: ctx.phone.port,
-          path: ctx.base.pathname + "events",
-          headers: { Cookie: cookie }
-        },
-        (response) => {
-          let seen = "";
-          response.on("data", (chunk) => {
-            seen += chunk;
-            if (seen.includes(": ping") && pings.length === 1) ctx.phone.close();
-            else if (pings.length === 1) pings[0]();
-          });
-          response.on("end", () => resolve(seen));
-        }
-      );
-      request.on("error", reject);
-      request.end();
-    });
-    assert.match(text, /: ready\n\n: ping\n\n/);
+    const stream = listen(ctx, await paired(ctx));
+    await stream.next("alive");
+    beats[0]();
+    await stream.next("alive");
+    ctx.tick(30 * 86400000);
+    beats[0]();
+    assert.deepEqual(await stream.ended, ["alive", "forgotten"]);
   } finally {
     globalThis.setInterval = realSetInterval;
     ctx.phone.close();
@@ -651,14 +816,8 @@ test("a phone page closed before it listens lets its port go", async () => {
   const port = probe.address().port;
   await new Promise((resolve) => probe.close(resolve));
   const phone = startPhoneServer({
-    widgetDir: tempDir("os-phone-"),
-    address: "127.0.0.1",
-    port,
-    now: () => 0,
-    state: () => ({}),
-    subscribe: () => () => undefined,
-    install: async () => {},
-    log: () => {}
+    ...basics(),
+    port
   });
   phone.close();
   assert.equal(await phone.ready, false);
@@ -698,9 +857,9 @@ test("anyone may ask /ready: one boolean, no path, no code, no lockout", async (
   assert.equal((await call(ctx, {})).status, 200);
   // An address locked out for its guesses still gets this answer, and stays locked out.
   for (let i = 0; i < 5; i += 1) await call(ctx, { raw: wrongPath(ctx) });
-  assert.equal((await call(ctx, {})).status, 429);
+  assert.equal((await call(ctx, { route: "state" })).status, 429);
   assert.equal((await ask()).status, 200);
-  assert.equal((await call(ctx, {})).status, 429);
+  assert.equal((await call(ctx, { route: "state" })).status, 429);
   ctx.phone.close();
 });
 

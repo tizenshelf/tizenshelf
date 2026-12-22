@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The phone page is open while the store page is: closed (with its pairings) a minute after the
-// page's last event stream is gone, opened again with a new address and code when the page comes
-// back. A computer that works on an app keeps it open: the app covers the store's page then. The
-// service outlives the page.
+// The phone page is open while the store page is: closed a minute after the page's last event stream
+// is gone, opened again with the same address and a new code when the page comes back. A computer
+// that works on an app keeps it open (the app covers the store's page then), and so does an install
+// that a phone started, until it ends. The service outlives the page.
 
-import { hiddenOnPhone } from "./actions";
 import { createComputerRoutes, type ComputerRoutesDeps } from "./computer-routes";
-import { startPhoneServer, type PhoneDeps, type PhoneServer } from "./phone-server";
-import type { SettingsStore } from "./settings";
+import { sixDigits, startPhoneServer, type PhoneDeps, type PhoneServer } from "./phone-server";
+import { createPhones } from "./phones";
+import type { Actions } from "./actions";
+import type { Showing, StoreEvent } from "./api";
+import type { StoreState } from "../page/state-types";
 
 export const PHONE_IDLE_MS = 60 * 1000;
 
@@ -18,51 +20,63 @@ export interface PhoneWindow {
   /** A page event stream opened or closed. */
   streamOpened: () => void;
   streamClosed: () => void;
+  /** The store's page shows something else. */
+  showing: (view: Showing) => void;
+  /** "Forget phones": all of them, and the address. */
+  forget: () => void;
   close: () => void;
 }
 
+const NOTHING: Showing = { page: "other", app: "", letters: "" };
+
 export interface PhoneWindowDeps
-  extends Omit<PhoneDeps, "address" | "port" | "computer">, Omit<ComputerRoutesDeps, "used"> {
+  extends
+    Omit<
+      PhoneDeps,
+      "address" | "port" | "now" | "computer" | "phones" | "tv" | "state" | "install" | "stop"
+    >,
+    Omit<ComputerRoutesDeps, "used"> {
+  /** The store's private data folder. */
+  dir: string;
+  state: () => StoreState;
+  /** The TV's name, "" when it does not say. */
+  tvName?: () => Promise<string>;
+  now: () => Date;
+  actions: Pick<Actions, "onPhone" | "installFromPhone" | "stopFromPhone">;
   /** The listener: the TV's own address and port 2792 unless given; false turns it off. */
   listen?: { address?: string; port?: number } | false;
   /** How long the phone page stays open after the store page's last stream closed. */
   idleMs: number;
-  settings: SettingsStore;
 }
 
-/** The store's state as the phone sees it: no unreviewed apps while the switch is off. */
-function phoneState(full: unknown, settings: SettingsStore): unknown {
-  const state = full as { catalog: { entries: { badge?: string }[] } | null };
-  if (!state.catalog) return state;
-  const entries = state.catalog.entries.filter(function (entry) {
-    return !hiddenOnPhone(entry, settings);
+/** Those of the table whose app is in the phone's list. */
+function only<T>(
+  table: Record<string, T> | undefined,
+  on: (id: string) => boolean
+): Record<string, T> {
+  const kept: Record<string, T> = {};
+  Object.keys(table ?? {}).forEach(function (id) {
+    if (table && on(id)) kept[id] = table[id];
   });
-  return { ...state, catalog: { ...state.catalog, entries: entries } };
+  return kept;
 }
 
-function serverDeps(d: PhoneWindowDeps, used: () => void): PhoneDeps | null {
-  if (d.listen === false) return null;
+/** The store's state as a phone sees it: nothing of an app that is not in its list. */
+function phoneState(state: StoreState, on: (id: string) => boolean): unknown {
+  const listed = function (one: { entryId: string }): boolean {
+    return on(one.entryId);
+  };
   return {
-    address: d.listen ? d.listen.address : undefined,
-    port: d.listen ? d.listen.port : undefined,
-    widgetDir: d.widgetDir,
-    now: d.now,
-    state: function () {
-      return phoneState(d.state(), d.settings);
-    },
-    subscribe: d.subscribe,
-    emit: d.emit,
-    icon: d.icon,
-    install: d.install,
-    computer: createComputerRoutes({
-      testing: d.testing,
-      devApps: d.devApps,
-      queue: d.queue,
-      apps: d.apps,
-      used: used
-    }),
-    ready: d.ready,
-    log: d.log
+    apps: state.apps.filter(listed),
+    queue: state.queue.filter(listed),
+    failures: only(state.failures, on),
+    icons: only(state.icons, on),
+    screenshots: only(state.screenshots, on),
+    catalog: state.catalog && {
+      entries: state.catalog.entries.filter(function (entry) {
+        return on(entry.id);
+      })
+    }
   };
 }
 
@@ -71,20 +85,75 @@ export function createPhoneWindow(d: PhoneWindowDeps): PhoneWindow {
   let streams = 0;
   let idle: ReturnType<typeof setTimeout> | null = null;
   let closed = false;
-
-  // A remembered computer is at work: the minute starts again.
-  const server = serverDeps(d, function () {
-    if (!idle) return;
-    clearTimeout(idle);
-    armIdle();
+  let view = NOTHING;
+  let name = "";
+  const phones = createPhones({
+    dir: d.dir,
+    now: d.now,
+    makeDigits: sixDigits
   });
+
+  const show = function (next: Showing): void {
+    view = next.app === "" || d.actions.onPhone(next.app) ? next : { ...next, app: "" };
+    if (phone) phone.tvChanged();
+  };
+  const listen = d.listen;
+  const server: PhoneDeps | null =
+    listen === false
+      ? null
+      : {
+          ...d,
+          address: listen?.address,
+          port: listen?.port,
+          now: function () {
+            return d.now().getTime();
+          },
+          install: d.actions.installFromPhone,
+          stop: d.actions.stopFromPhone,
+          phones: phones,
+          state: function () {
+            return phoneState(d.state(), d.actions.onPhone);
+          },
+          tv: function () {
+            return { ...view, name: name };
+          },
+          subscribe: function (listener: (event: StoreEvent) => void) {
+            return d.subscribe(function (event) {
+              const about = event.type === "queue" ? (event.data as { entryId: string }) : null;
+              if (!about || d.actions.onPhone(about.entryId)) listener(event);
+            });
+          },
+          computer: createComputerRoutes({
+            ...d,
+            // A remembered computer is at work: the minute starts again.
+            used: function () {
+              if (!idle) return;
+              clearTimeout(idle);
+              armIdle();
+            }
+          })
+        };
   const open = function (): PhoneServer | null {
-    return server ? startPhoneServer(server) : null;
+    if (!server) return null;
+    void d.tvName?.().then(function (found) {
+      name = found;
+      if (phone) phone.tvChanged();
+    });
+    return startPhoneServer(server);
+  };
+  const phoneInstalls = function (): boolean {
+    return d.state().queue.some(function (job) {
+      return job.reason === "phone";
+    });
   };
   // Only called with no idle timer pending: at start, and when the last page stream closes.
   const armIdle = function (): void {
     idle = setTimeout(function () {
       idle = null;
+      if (phoneInstalls()) {
+        armIdle();
+        return;
+      }
       if (phone) phone.close();
       phone = null;
       d.testing.computers.open(false);
@@ -110,7 +179,14 @@ export function createPhoneWindow(d: PhoneWindowDeps): PhoneWindow {
     },
     streamClosed: function () {
       streams -= 1;
-      if (streams === 0 && !closed) armIdle();
+      if (streams > 0 || closed) return;
+      show(NOTHING);
+      armIdle();
+    },
+    showing: show,
+    forget: function () {
+      if (phone) phone.forget();
+      else phones.forget();
     },
     close: function () {
       closed = true;

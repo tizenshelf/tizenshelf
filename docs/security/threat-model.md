@@ -115,15 +115,18 @@ data that we can lose.
   objects with strict fields. The page first asks `/whoami` with a random
   nonce. Only the real service can answer with the HMAC of the nonce under
   the token. So a program that took the port first gets no token.
-- **Phone page (port 2792).** It is open only while the store is open, at a
-  random path. Pairing needs the 4-character code on the TV. A code works
+- **Phone page (port 2792).** It is open while the store is open, and until an
+  install from a phone ends. Its path has six random digits, which stay until
+  **Forget phones**. Pairing needs the 4-character code on the TV. A code works
   once and changes every ten minutes. Five wrong codes lock that address for
   one minute. Twenty wrong codes from all addresses together lock pairing
   for everyone for one minute, and change the code. A paired phone gets a
-  session cookie (`HttpOnly`, `SameSite=Strict`). The server checks the
-  `Host` and `Origin` headers. It sends a strict content security policy. A
-  phone can browse and queue installs. It cannot undo, remove, change settings
-  or send an app.
+  cookie (`HttpOnly`, `SameSite=Strict`) for 30 days after its last use. The TV
+  keeps only its hash. The server checks the `Host` and `Origin` headers. It
+  sends a strict content security policy. A phone can browse, queue installs,
+  stop its own downloads and put words in the TV's Search. It cannot undo,
+  remove, change settings or send an app
+  ([who can do what](../security-model.md#phones-that-you-let-in)).
 
   A computer sends apps on the same port, under `/computer`, only while
   Testing is on. A person allows each computer on the TV
@@ -291,7 +294,8 @@ after it checks the signature.
   handoff before the store deletes them. See [Certificate handoff](../handoff.md).
 - **Your network.** Pairing codes, the certificate handoff and the phone page
   cross your home network without TLS. Someone who records that traffic at
-  the right moment can see what a paired phone sees.
+  the right moment can see what a paired phone sees, and can act as that
+  phone until it is forgotten.
 - **A device on your network can keep pairing locked** by sending wrong
   codes. That costs you the phone page for a while, not your TV.
 - **The emulator run can be fooled.** An app can see that it is not on a

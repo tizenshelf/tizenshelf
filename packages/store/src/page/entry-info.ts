@@ -135,10 +135,7 @@ export function artColor(entry: CatalogEntry): string {
   return [0, 2, 4].map((at) => parseInt(hex.substr(at, 2), 16)).join(",");
 }
 
-/** An app nobody reviewed, or one that any device on the Wi-Fi can reach, asks before it installs. */
-export function asksFirst(e: CatalogEntry): boolean {
-  return e.badge === "community" || e.effects?.includes("listens") === true;
-}
+export { asksFirst } from "@tizenshelf/core/dist/labels";
 
 /**
  * The app's last update ended with the TV's refusal of its key: no failure to report, the page has

@@ -55,6 +55,7 @@ test("the phone page builds for modern browsers and is served by the phone serve
     address: "127.0.0.1",
     port: 0,
     now: () => 0,
+    phones: { digits: () => "123456", find: () => null },
     state: () => ({}),
     subscribe: () => () => {},
     install: async () => {},

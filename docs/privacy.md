@@ -20,7 +20,9 @@ list of your apps, no usage data and no crash reports.
 A failure report is a QR code on the TV. Your phone opens a GitHub form with
 the text. Nothing is sent until you send the form yourself.
 
-The phone page and the certificate handoff stay on your home network.
+The phone page and the certificate handoff stay on your home network. A phone
+that you let in sees which page and app the store shows on the TV, and the
+words in its Search. It sees nothing of other apps.
 
 The apps that you install are not part of the store. Each app contacts its
 own services. The app page in the store shows the hosts that the catalog's

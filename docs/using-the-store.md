@@ -168,15 +168,17 @@ To install TizenShelf again later, run the installer again.
 1. On the TV, open the page of any app and choose **Open on your phone**.
 2. Scan the first code with your phone's camera.
 3. Enter the four-character code that the TV shows.
-4. Type on your phone. To install an app, choose **Install on TV**. It
-   appears in **My apps** on the TV.
+4. Choose an app, then choose **Install**. You can put the phone away: the TV
+   goes on by itself.
+
+The TV remembers your phone for 30 days after its last use. To end that on the
+phone, touch the picture of the TV and choose **Disconnect this phone**.
 
 Undo, remove and settings are not available on the phone page.
 
 The page works only on your own network and only while the store is open. A
-code pairs one phone and is valid for 10 minutes. The
-[threat model](security/threat-model.md#the-store-on-the-tv) has each
-protection.
+code pairs one phone and is valid for 10 minutes. The page on
+[safety](security-model.md#phones-that-you-let-in) says what a phone can do.
 
 ## Settings
 

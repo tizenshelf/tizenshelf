@@ -126,9 +126,9 @@ test("a TV with its own address that still refuses needs only the restart", asyn
   assert.equal((await rows("SDB_TIMEOUT", true))["install-service"].code, "no-answer");
 });
 
-test("the TV's own address is read from its REST port, in either byte order", async (t) => {
+test("the TV's own address and its name are read from its REST port", async (t) => {
   const http = await import("node:http");
-  const { hasOwnAddress } = require("../build/service/tv-rest.js");
+  const { hasOwnAddress, tvName } = require("../build/service/tv-rest.js");
   let body = "";
   const server = http.createServer((_request, response) => response.end(body));
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -144,6 +144,12 @@ test("the TV's own address is read from its REST port, in either byte order", as
   for (const text of [device("0", "127.0.0.1"), device("1", "192.0.2.18"), "{}", "null", "no"])
     assert.equal(await says(text), false, text);
   assert.equal(await hasOwnAddress("http://127.0.0.1:1"), false);
+  body = JSON.stringify({ device: { name: "[TV] Samsung\u202e QN90C " + "x".repeat(99) } });
+  const name = await tvName("http://127.0.0.1:" + server.address().port);
+  assert.deepEqual([name.slice(0, 14), name.length], ["Samsung QN90C ", 40]);
+  body = "{}";
+  assert.equal(await tvName("http://127.0.0.1:" + server.address().port), "");
+  assert.equal(await tvName("http://127.0.0.1:1"), "");
 });
 
 test("free space is a row of its own", async () => {

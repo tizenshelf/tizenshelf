@@ -89,6 +89,27 @@ from home networks only, and none from a web page.
 Code: `trials.ts`, `testing.ts` and `computers.ts` in
 `packages/store/src/service/`.
 
+### Phones that you let in
+
+A phone opens the store's page on the TV with the code that the TV shows. The
+TV remembers it for 30 days after its last use, as it does with a computer.
+It keeps only a hash. **Forget phones** ends all of them and changes the
+address. The page is open while the store is open, and until an install from a
+phone ends.
+
+| Who                                               | What they can do                                                                                                                | What stops the rest                                                                                                                                                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A stranger in your Wi-Fi                          | Ask whether the store can install apps. Guess the six digits of the address and the code                                        | Five wrong tries in a minute lock their address. Twenty wrong codes in a minute lock everyone out and change the code. The address stays the same between starts, so somebody who knows it can try codes on many evenings |
+| A stranger who records your Wi-Fi                 | Take over a phone that is in: the page has no `https`. They can do what that phone can, for up to 30 days after its last use    | **Forget phones**                                                                                                                                                                                                         |
+| A phone that was forgotten                        | Nothing. Its page ends at once, and its address leads nowhere                                                                   | The TV looks for the hash at each request                                                                                                                                                                                 |
+| A website that you open on a device in your Wi-Fi | Nothing                                                                                                                         | The TV refuses a request from another origin or for another host name. The cookie does not go with a request from another site, and no site can show the page in a frame                                                  |
+| A phone that you let in                           | Install apps from the catalog, stop its own downloads, put words in the TV's Search, and see which page and app the store shows | It cannot remove, undo or update an app, change settings, send an app, stop another phone's download or let a phone in. It does not see an app that you only try, or what other apps show                                 |
+
+An app that nobody reviewed, or that opens a port to your network, asks on the
+phone before the install. The TV refuses the install if the page does not say
+that you agreed. This protects a person from a wrong touch. It does not stop a
+program on a phone that is in: a program can say yes.
+
 ## 4. Sigstore keyless signing
 
 Nobody holds a key that signs the catalog. The catalog's `publish` and
