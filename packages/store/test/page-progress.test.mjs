@@ -98,7 +98,10 @@ test("every code a failed job can carry has words, or is named here as one with 
     "KEYS_NEEDED",
     // a file that did not change since the last fetch
     "NOT_MODIFIED",
+    // a phone's request, which starts no job
+    "NOT_AGREED",
     "NOT_PAIRED",
+    "NOT_STOPPED",
     "PULL_NOT_ENTRY",
     "PULL_NOT_SCANNED",
     // the installer's key presses on the TV: its own lines say what happened
@@ -109,6 +112,7 @@ test("every code a failed job can carry has words, or is named here as one with 
     "REPACK_STALE",
     "REVOCATIONS_INVALID",
     "ROLLBACK",
+    "TOO_FAST",
     "TOO_MANY",
     "UNSUPPORTED_IDENTITY_FORMAT",
     "WS_CONNECT",
