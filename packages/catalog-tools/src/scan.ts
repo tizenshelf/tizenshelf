@@ -64,6 +64,9 @@ export interface ScanResult {
 
 const MEDIA =
   /\.(?:png|jpe?g|gif|webp|bmp|ico|woff2?|ttf|otf|eot|mp3|m4a|ogg|oga|wav|mp4|webm|mkv|mov|avif|svgz)$/i;
+// How a file of one of those types starts, read as latin1; a gzip counts for .svgz alone.
+const MEDIA_START =
+  /^(?:\x89PNG|\xff\xd8\xff|GIF8|RIFF[^]{4}(?:WEBP|WAVE)|BM|\0\0\x01\0|wOF[F2]|\0\x01\0\0|OTTO|true|ttcf|[^]{34}LP|ID3|\xff[\xe0-\xff]|OggS|\x1aE\xdf\xa3|[^]{4}(?:ftyp|moov|mdat|wide|free|skip))/;
 const EXECUTABLE_EXTENSIONS = /\.(?:node|so|dll|exe|dylib)$/i;
 const MANIFEST_FIELDS = [
   "packageType",
@@ -143,6 +146,12 @@ function isNative(name: string, data: Buffer): boolean {
   if (is([0xfe, 0xed, 0xfa, 0xce]) || is([0xfe, 0xed, 0xfa, 0xcf])) return true; // Mach-O
   if (is([0xce, 0xfa, 0xed, 0xfe]) || is([0xcf, 0xfa, 0xed, 0xfe])) return true;
   return data[0] === 0x4d && data[1] === 0x5a && data.subarray(0, 1024).includes("PE\0\0"); // PE
+}
+
+/** Whether a file is the media its name says: by its first bytes too, since anything can be named x.png. */
+function isMedia(name: string, data: Buffer): boolean {
+  const start = data.toString("latin1", 0, 36);
+  return MEDIA.test(name) && (/\.svgz$/i.test(name) ? /^\x1f\x8b/ : MEDIA_START).test(start);
 }
 
 // The text of a file, or null when it is not text. UTF-16 with a BOM is decoded;
@@ -290,7 +299,7 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
     }
     const text = decode(data);
     if (text === null) {
-      if (!MEDIA.test(name)) found("binary-data", "not text and not a known media type");
+      if (!isMedia(name, data)) found("binary-data", "not text and not a known media type");
       continue;
     }
     if (name === "package.json") manifest = manifestFacts(text);

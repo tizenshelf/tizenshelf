@@ -152,11 +152,18 @@ test("a file that is neither text nor a known media type is a finding; media is 
   const blob = Buffer.alloc(400, 0);
   blob.write("abc", 100);
   const result = scanPackage(
-    pkg({ "payload.dat": blob, "icon.png": blob, "font.woff2": blob, "page.js": blob })
+    pkg({
+      "payload.dat": blob,
+      "logo.png": blob,
+      "icon.png": Buffer.concat([Buffer.from("\x89PNG\r\n\x1a\n", "latin1"), blob]),
+      "font.woff2": Buffer.concat([Buffer.from("wOF2"), blob]),
+      "clip.mp4": Buffer.concat([Buffer.from("\0\0\0\x20ftypisom", "latin1"), blob]),
+      "page.js": blob
+    })
   );
   assert.deepEqual(
     result.findings.map((f) => `${f.rule}:${f.file}`),
-    ["binary-data:page.js", "binary-data:payload.dat"]
+    ["binary-data:logo.png", "binary-data:page.js", "binary-data:payload.dat"]
   );
 });
 
