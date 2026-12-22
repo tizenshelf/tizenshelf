@@ -305,8 +305,8 @@ addCss(
     ".set-l .os-li:after{will-change:opacity}",
     ".os-li.f:after{opacity:1;transition-duration:0s}",
     ".os-li-t{min-width:0}",
-    // a long label, and the answer under it, wrap instead of running as a marquee
-    ".os-li-t .os-mq{white-space:normal}",
+    // a long label, and the answer under it, wrap instead of running as a marquee: nothing to hide
+    ".os-li-t .os-mq{white-space:normal;overflow:visible}",
     // the open page's row, while the focus is in the page: full white words and a short bar at its
     // start, no plate (the plate is focus)
     ".os-li.f,.os-li.on{color:" + ev.text + "}",
