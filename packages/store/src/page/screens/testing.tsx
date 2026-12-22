@@ -472,6 +472,10 @@ function usePlace(
 }
 type Place = ReturnType<typeof usePlace>;
 
+/** The place is about a computer, not about an app of it. */
+const aboutComputer = ({ computer, allowed, apps }: Place): boolean =>
+  !!computer && (!!computer.ask || allowed || computer.ended || !apps.length);
+
 /**
  * The rows come one a frame: no frame has more than six tiles to make. A new choice has its first
  * row at once (its field is over it); as the list comes, the words and the choices are before it.
@@ -710,7 +714,7 @@ function Testing(props: { id?: string }): VNode | null {
   // (its tab in the bar keeps the focus that opened it, also when the list comes later)
   const [enters] = useState(() => focusAt() !== "rail-testing");
   // the frame is about a computer, not an app
-  const about = place.computer !== undefined && (!!question || place.allowed || !apps.length);
+  const about = aboutComputer(place);
   const down = !place.page && follow.row > 0 && !asks;
 
   useComputer(!reading && pick === "pc", view);

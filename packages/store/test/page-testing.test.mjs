@@ -328,6 +328,9 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   assert.equal(focus.current(), "tg-b-1");
   focus.select();
   await posted("/testing/answer", { id: "c0", allow: false });
+  // ten wrong tries are said with an app there too
+  set(mine, answer([], { computer: { open: true, ended: true, ask: null, known: [] } }));
+  await sees(t("pc.endedText"));
   set([onTv("try_7", { name: "App 7", trial })], answer(rows));
   await press("tg-c-here");
 
