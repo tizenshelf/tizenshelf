@@ -336,10 +336,16 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
         view.keepScreenOn = remoteInHand
         onDispose { view.keepScreenOn = false }
     }
-    LaunchedEffect(waiting) {
+    // A TV that is off is restarting, which takes longer than LATE_MS: nothing is asked meanwhile.
+    val off = state.problem?.code == "TV_SILENT"
+    LaunchedEffect(waiting, off) {
         memory.late = false
         memory.stillWaiting = false
-        if (waiting) {
+        if (waiting && off) {
+            delay(STILL_WAITING_MS)
+            memory.late = true
+            memory.stillWaiting = true
+        } else if (waiting) {
             delay(LATE_MS)
             memory.late = true
             delay(STILL_WAITING_MS - LATE_MS)
@@ -2018,6 +2024,7 @@ private fun DonePage(state: EngineState, leave: () -> Unit) {
             ),
         )
         if (!state.updated) Body(html(if (!seen) R.string.unproven_body else if (renewed) R.string.renewed_body else R.string.done_body))
+        if (state.atOnce && !state.updated) Body(html(R.string.done_at_once))
         val version = state.store?.version
         if (state.updated && version != null) Seen(Icons.check, LocalExtra.current.ok, stringResource(R.string.updated_version, version))
         if (!over) {

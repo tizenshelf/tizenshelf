@@ -340,7 +340,7 @@ export const INSTALLER_STRINGS = {
   done_title: "TizenShelf is on your TV",
   done_body: "Open it from <b>Apps</b> on the TV.",
   done_on_tv: "TizenShelf is on the TV",
-  done_restarted: "The TV restarted and can install apps",
+  done_at_once: "This TV needs no restart.",
   renewed_title: "The certificate is renewed",
   renewed_body: "Open TizenShelf from <b>Apps</b> on the TV. It updates itself there.",
   unproven_title: "Check one thing on the TV",

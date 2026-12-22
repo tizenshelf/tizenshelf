@@ -270,7 +270,7 @@
   "done_title": "TizenShelf staat op je tv",
   "done_body": "Open het via <b>Apps</b> op de tv.",
   "done_on_tv": "TizenShelf staat op de tv",
-  "done_restarted": "De tv is opnieuw opgestart en kan apps installeren",
+  "done_at_once": "Deze tv hoeft niet opnieuw op te starten.",
   "unproven_title": "Controleer één ding op de tv",
   "unproven_body": "TizenShelf op de tv heeft niet bevestigd dat het apps kan installeren. Zonder herstart kan het dat niet.",
   "unproven_row": "Niet bevestigd door de tv",

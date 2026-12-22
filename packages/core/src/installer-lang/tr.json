@@ -270,7 +270,7 @@
   "done_title": "TizenShelf TV'nizde",
   "done_body": "TV'de <b>Apps</b> ekranından açın.",
   "done_on_tv": "TizenShelf TV'de",
-  "done_restarted": "TV yeniden başladı ve uygulama yükleyebilir",
+  "done_at_once": "Bu TV'nin yeniden başlatılması gerekmez.",
   "unproven_title": "TV'de bir şeyi denetleyin",
   "unproven_body": "TV'deki TizenShelf uygulama yükleyebildiğini doğrulamadı. Yeniden başlatma olmadan yükleyemez.",
   "unproven_row": "TV doğrulamadı",

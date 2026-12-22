@@ -270,7 +270,7 @@
   "done_title": "TizenShelf er på dit tv",
   "done_body": "Åbn det fra <b>Apps</b> på tv'et.",
   "done_on_tv": "TizenShelf er på tv'et",
-  "done_restarted": "Tv'et er genstartet og kan installere apps",
+  "done_at_once": "Dette tv skal ikke genstartes.",
   "unproven_title": "Tjek en enkelt ting på tv'et",
   "unproven_body": "TizenShelf på tv'et bekræftede ikke, at det kan installere apps. Uden en genstart kan det ikke.",
   "unproven_row": "Ikke bekræftet af tv'et",

@@ -270,7 +270,7 @@
   "done_title": "TizenShelf è sulla tua TV",
   "done_body": "Aprilo da <b>Apps</b> sulla TV.",
   "done_on_tv": "TizenShelf è sulla TV",
-  "done_restarted": "La TV si è riavviata e può installare app",
+  "done_at_once": "Questa TV non va riavviata.",
   "unproven_title": "Controlla una cosa sulla TV",
   "unproven_body": "TizenShelf sulla TV non ha confermato di poter installare app. Senza un riavvio, non può.",
   "unproven_row": "Non confermato dalla TV",

@@ -83,9 +83,9 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
   }
   const restarted = restartedInStep(ctx, live);
   const { duid, failure } = await asked;
-  // Let in, and the TV started with this address (or gives no address at all): the step is done.
-  // Let in before that is a TV that trusts a new address at once (Tizen 9): it restarts first.
-  if (duid && live && (!live.developerIp || hasAddress(live, hostIp))) {
+  // Let in is the proof, with or without a restart: Tizen 9 trusts a new address at OK, while its
+  // REST answer still gives the one it started with.
+  if (duid && live) {
     ctx.secret.duid = duid;
     ctx.set({ busy: null, hostIp, duid, problem: null, rows: rows(duid) });
     return true;
@@ -96,12 +96,11 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
   }
   // After a restart during the step, what the TV says is what it started with after the person's
   // change. Before that the steps are shown, and only a network that fails is said.
-  const problem =
-    restarted && !duid
-      ? explain(live, hostIp, failure)
-      : failure === "SDB_TIMEOUT"
-        ? NO_ANSWER
-        : null;
+  const problem = restarted
+    ? explain(live, hostIp, failure)
+    : failure === "SDB_TIMEOUT"
+      ? NO_ANSWER
+      : null;
   ctx.set({ busy: null, hostIp, duid: null, problem, rows: rows(null) });
   return false;
 }

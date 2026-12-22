@@ -66,14 +66,11 @@ test("before a restart only the steps are shown, whatever the TV started with", 
   }
 });
 
-test("let in before the TV started with this address is not done: it restarts first", async () => {
+test("let in is done, also before a restart", async () => {
   // Tizen 9 trusts a new address at OK; its REST answer gives the one it started with.
-  let live = { ...TV, developerIp: "127.0.0.1" };
-  const engine = await atDeveloperMode({ probeTv: () => Promise.resolve(live) });
-  await engine.act({ type: "check" });
-  assert.equal(engine.state().step, "developer-mode");
-  assert.equal(engine.state().problem, null);
-  live = { ...TV, developerIp: "192.0.2.18" };
+  const engine = await atDeveloperMode({
+    probeTv: () => Promise.resolve({ ...TV, developerIp: "127.0.0.1" })
+  });
   await engine.act({ type: "check" });
   assert.equal(engine.state().step, "sign-in");
 });

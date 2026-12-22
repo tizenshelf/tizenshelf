@@ -270,7 +270,7 @@
   "done_title": "TizenShelf yra jūsų televizoriuje",
   "done_body": "Atidarykite ją iš <b>Apps</b> televizoriuje.",
   "done_on_tv": "TizenShelf yra televizoriuje",
-  "done_restarted": "Televizorius pasileido iš naujo ir gali diegti programas",
+  "done_at_once": "Šio televizoriaus iš naujo paleisti nereikia.",
   "unproven_title": "Patikrinkite vieną dalyką televizoriuje",
   "unproven_body": "TizenShelf televizoriuje nepatvirtino, kad gali diegti programas. Nepaleidus televizoriaus iš naujo, negali.",
   "unproven_row": "Televizorius nepatvirtino",

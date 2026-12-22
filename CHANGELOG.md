@@ -27,6 +27,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - My apps has a dot when an update waits, in place of a number
 - Settings and My apps say when automatic updates wait for you: after a restart, a TV from before 2023
   needs TizenShelf opened once, and TizenShelf updates itself only while it is open
+- Settings, Phones has the code that connects a phone
+- The installer asks for no restart when the TV does not need one
 - In Settings, the mark of a choice glides to the new one, the hours roll, and Testing comes into the
   bar at the top and leaves it in one motion
 - An app that an earlier TizenShelf installed can be updated: the store asks first, because the TV
