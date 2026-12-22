@@ -1306,8 +1306,10 @@ const ART_IN =
   "Array.prototype.every.call(document.querySelectorAll('.os-art-w'), function (w) {" +
   " var c = w.firstElementChild; return c !== null && /\\bon\\b/.test(c.className); })";
 /** Nothing glides or fades: no CSS transition runs (a page scroll, a strip sliding, a crossfade). */
+// (and Testing shows the apps of the choice that has the focus: they come once it rests)
 const STILL =
-  "document.getAnimations().every(function (a) { return a.constructor.name !== 'CSSTransition'; })";
+  "document.getAnimations().every(function (a) { return a.constructor.name !== 'CSSTransition'; })" +
+  " && document.querySelector('.tg-c.f:not([data-open])') === null";
 // A whole-page scroll area glides to where it scrolled: measured before it lands, its end is not in
 // view yet.
 const LANDED =
@@ -1644,7 +1646,7 @@ async function check(page, r) {
     const moved = await page.evaluate(
       "(function () { var bar = document.getElementById('os-bar');" +
         " if (bar && bar.classList.contains('hide')) return 'the top bar is hidden';" +
-        ' var m = document.querySelector(\'.os-frame [style*="translateY"],.os-frame [data-off]:not([data-off="0"])\');' +
+        ' var m = document.querySelector(\'.os-scr [style*="translateY"],.os-frame [data-off]:not([data-off="0"])\');' +
         " return m ? m.className + ' moved' : ''; })()"
     );
     record(r.name, "a screen that fits stays still", moved === "", moved);
