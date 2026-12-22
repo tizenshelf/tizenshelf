@@ -427,9 +427,9 @@ function statusOf(e: CatalogEntry, installed: AppView | null, failed: string | n
 const isGone = (failed: Failure | undefined, installed: AppView | null): boolean =>
   failed?.kind === "update" && !installed;
 
-/** A cause in one sentence, and what to do about it. */
+/** A cause in one sentence, and what to do about it. (The full stop in "Tizen 5.0" ends none.) */
 function twoParts(text: string): [string, string] {
-  const at = /[.\u3002]\s*(?=\S)/.exec(text);
+  const at = /(\.\s+|\u3002\s*)(?=\S)/.exec(text);
   return at ? [text.slice(0, at.index), text.slice(at.index + at[0].length)] : [text, ""];
 }
 
