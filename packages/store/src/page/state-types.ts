@@ -27,12 +27,119 @@ export interface AppView {
   unlisted?: boolean;
   /** An earlier TizenShelf installed it: an update removes it first, with its data. */
   otherKey?: boolean;
-  /** A development app installed from a computer. */
+  /** A development app, or one that is only tried. */
   dev?: boolean;
+  /** Where a tried app is from, and what became of its pull request. */
+  trial?: TrialView;
   /** The tile name the store kept for a development app. */
   name?: string;
   /** Why the catalog withdrew the version the TV runs, or null. */
   withdrawn?: string | null;
+}
+/** A tried app: the id of its entry, its pull request (none from a computer) and who opened that. */
+export interface TrialView {
+  id: string;
+  pull?: number;
+  author: string;
+  commit?: string;
+  sha256: string;
+  /** The pull request was approved or closed, and when (ISO). */
+  answer?: { what: "approved" | "closed"; at: string };
+  /** The person read the answer and keeps the app. */
+  kept?: true;
+}
+/** What the catalog's scan said of a waiting app; `kinds` null when the list does not say. */
+export interface WaitingCard {
+  findings: number;
+  kinds: Record<string, number> | null;
+  /** "clean", or anything else. */
+  clamav: string;
+  osv: string;
+  yara: string;
+  emulator: string;
+  emulatorKinds: Record<string, number> | null;
+  virustotal: { malicious: number; suspicious: number } | null;
+  /** Up to six sentences on why a person must decide, in English and a stranger's: plain text. */
+  reasons: string[];
+}
+/** An open pull request of the catalog. `card` and `app` are null when only its name is known. */
+export interface WaitingRow {
+  pull: number;
+  title: string;
+  author: string;
+  /** ISO, "" when not known. */
+  opened: string;
+  draft: boolean;
+  commit: string;
+  change: "new" | "update";
+  card: WaitingCard | null;
+  app: {
+    id: string;
+    name: string;
+    summary: string;
+    author: string;
+    category: string;
+    kind: string;
+    version: string;
+    size: number;
+    minTizen: string;
+  } | null;
+  /** The hash of its small picture: /icon/<hash> once `pictures` of the answer names it. */
+  picture: string | null;
+  /** Why the list has no entry of it: a code of the catalog's docs/waiting-list.md. */
+  blocked: string | null;
+}
+/** Why an app cannot be tried: a code, and what its words need. */
+export interface Refusal {
+  code: string;
+  args?: Record<string, string>;
+}
+export interface ComputerView {
+  id: string;
+  name: string;
+  added: string;
+  until: string;
+}
+/** A computer that asks: it shows the same `code`. */
+export interface ComputerAsk {
+  id: string;
+  name: string;
+  address: string;
+  code: string;
+  expires: string;
+}
+export interface LogLine {
+  at: string;
+  level: string;
+  text: string;
+}
+/** What the service's /testing answers. */
+export interface TestingState {
+  on: boolean;
+  list: {
+    /**
+     * "old": the last list, more than 12 hours old or not fetched again. "names": no list, only
+     * the names that GitHub gives. "offline": neither.
+     */
+    state: "loading" | "ok" | "old" | "names" | "offline";
+    made: string | null;
+    checked: string | null;
+    /** Apps that wait and did not fit in the list. */
+    left: number;
+  };
+  rows: (WaitingRow & { refused: Refusal | null; entryId: string })[];
+  /** The hashes of the small pictures the TV has. */
+  pictures: string[];
+  /** The apps on the TV that are tried or in development; `update`: the list has a new build. */
+  apps: { entryId: string; update: boolean }[];
+  computer: {
+    open: boolean;
+    /** Ten tries went wrong: closed until the page opens again. */
+    ended: boolean;
+    ask: ComputerAsk | null;
+    known: ComputerView[];
+  };
+  log: LogLine[];
 }
 /** A community row: a catalog entry nobody reviewed, with what the last scan of its file found. */
 export interface CommunityView extends CatalogEntry {
@@ -117,10 +224,10 @@ export interface StoreState {
   certificate: CertificateView;
   /** `tv` false: the TV refuses the store's own connection (Developer Mode points elsewhere). */
   health: { ok: boolean; problems: number; tv?: boolean; restart?: boolean } | null;
-  /** App ids with DevTools on and when each switches off (ISO). */
+  /** The apps with DevTools on: the port on the TV, and when they switch off (ISO). */
   devtools?: Record<string, string>;
   /** Entry id to its last job's failure, kept until another job for it starts. */
   failures?: Record<string, { kind: string; code: string }>;
 }
-/** An entry from a pull request (`pull`) or a computer, not in the catalog. */
-export type Preview = CatalogEntry & { preview: true; pull?: number };
+/** An entry from a pull request (`pull`) or a computer, not in the catalog; `trial.id` is its own id. */
+export type Preview = CatalogEntry & { preview: true; pull?: number; trial?: { id: string } };
