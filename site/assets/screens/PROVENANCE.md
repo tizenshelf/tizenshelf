@@ -36,10 +36,10 @@ documentation address) and the pairing code. The installer's TV address
 | `hero-1600.jpg`      | Home's All apps on a TV and the installer's last step, without the name |
 | `hero-800.jpg`       | The same at 800x1000, the TV above the phone                            |
 | `install-*.jpg`      | Android installer: Developer Mode, installing, Developer Mode back      |
-| `home-*.jpg`         | Home: TizenTube featured, the For the evening row; the screen alone     |
+| `home-*.jpg`         | Home: TizenTube featured, the row Reviewed, then the newest             |
 | `app-*.jpg`          | App page of TizenTube                                                   |
-| `updates-*.jpg`      | My apps, focus on an app updated within the last seven days             |
-| `phone-*.jpg`        | Search, the Video line                                                  |
+| `updates-*.jpg`      | My apps: an install in progress, an update that waits                   |
+| `phone-*.jpg`        | Search, the letter T typed                                              |
 | `settings-*.jpg`     | Settings, updates and quiet hours                                       |
 | `first-run-*.jpg`    | First run, its question about when apps may update                      |
 | `store-art.jpg`      | Not a screen: the picture Home shows for the store's own catalog entry  |
@@ -48,7 +48,7 @@ documentation address) and the pairing code. The installer's TV address
 
 `../product/` holds the store and the installer as the website shows them: the
 layers of Home that the opening moves, two close-ups, and the installer beside
-the TV. One command draws all of them from the real pages, with the apps of
+the TV. `home.webp` and `apps.webp` are the READMEs' pictures. One command draws all of them from the real pages, with the apps of
 `docs/screens/showcase.json`. The phone's screens are the Android installer's
 recorded ones.
 

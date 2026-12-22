@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The website's product pictures (site/assets/product/), drawn from the real store and installer:
-// the layers of the store's Home that the opening moves, two close-ups of the store, and the
-// installer beside the TV. Run it after npm run build when one of those screens has changed.
+// the layers of the store's Home that the opening moves, two close-ups of the store, the installer
+// beside the TV, and Home and the row of all apps for the READMEs. Run it after npm run build when
+// one of those screens has changed.
 //
 //   node docs/screens/product.mjs           draw and write them all
 //   node docs/screens/product.mjs --check   exit 1 while the site still shows stand-ins
@@ -158,6 +159,8 @@ async function store(browser) {
     const still =
       "html,body,.os-frame{background:transparent!important}.room,.room *,.hm-tx,.hm-tx *,.hm-st," +
       ".hm-st *,.os-acts,.os-acts *,.hm-sh-c,.hm-all h4{visibility:hidden!important}";
+    pictures.home = [await page.screenshot(), 1600, 82];
+    pictures.apps = [await row(page, state.catalog.entries), 1600, 84];
     pictures.base = [await shoot(still, [0, 0, 1920, 1080]), 1600, 84];
     pictures["btn-install"] = [await shoot(only(".os-acts"), BUTTONS), 433, 86];
     await press("ArrowDown");
@@ -183,14 +186,38 @@ async function store(browser) {
   return pictures;
 }
 
+/** Every app's card in one row, the reviewed ones, then the newest: for the catalog's README. */
+async function row(page, entries) {
+  const cards = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("[id^=f-home-all-]"), (card) => {
+      const art = card.querySelector(".os-art.on"); // a canvas, or a picture of one drawn before
+      const copy = Object.assign(document.createElement("canvas"), { width: 278, height: 278 });
+      copy.getContext("2d").drawImage(art, 0, 0, 278, 278);
+      return [card.id.replace("f-home-all-", ""), copy.toDataURL()];
+    })
+  );
+  const order = (id) => {
+    const app = entries.find((entry) => entry.id === id);
+    return (app.badge === "reviewed" ? "1 " : "0 ") + app.released;
+  };
+  cards.sort(([a], [b]) => (order(a) < order(b) ? 1 : -1));
+  const size = Math.floor((1440 + 28) / cards.length) - 28;
+  const images = cards.map(
+    ([, card]) => `<img src="${card}" width="${String(size)}" style="border-radius:9%">`
+  );
+  const sheet = await page.context().newPage();
+  await sheet.setContent(
+    `<body style="margin:0;width:1600px;height:440px;display:flex;gap:28px;align-items:center;` +
+      `justify-content:center;background:radial-gradient(900px 420px at 100% 0,` +
+      `rgb(81 90 208/.55),transparent),#0d0c0b">${images.join("")}`
+  );
+  return sheet.screenshot({ clip: { x: 0, y: 0, width: 1600, height: 440 } });
+}
+
 /** The showcase as a TV has it: the catalog by name, Moonlight updated last night, Jellyfin. */
 function storeState() {
   const { state } = JSON.parse(readFileSync(path.join(repo, "docs/screens/showcase.json"), "utf8"));
-  // each at the version that the catalog has now
-  const app = (id) => ({
-    ...state.apps.find((one) => one.entryId === id),
-    version: state.catalog.entries.find((entry) => entry.id === id).source.tag
-  });
+  const app = (id) => state.apps.find((one) => one.entryId === id);
   const moonlight = {
     ...app("moonlight"),
     policy: "auto",
