@@ -202,7 +202,7 @@ test("the app page shows the app's description, facts and phone links in its lan
   assert.match(html, /GPL-3\.0-only/);
   assert.match(html, /English, Italiano, xx/);
   assert.match(html, /Listed since.*Oct 2/);
-  assert.match(html, /Open on your phone/);
+  assert.match(html, /<span>Links<\/span>/);
   const { linksOf } = await import("../build/page/app-extra.js");
   assert.deepEqual(linksOf(described), [
     ["Website", "https://doc.example/"],
@@ -211,7 +211,7 @@ test("the app page shows the app's description, facts and phone links in its lan
   // a website that is the source code is listed once
   const same = { ...described, links: { homepage: "https://g/x", source: "https://g/x" } };
   assert.deepEqual(linksOf(same), [["Source code", "https://g/x"]]);
-  assert.doesNotMatch(page(entry("bare", "reviewed")), /Open on your phone/);
+  assert.doesNotMatch(page(entry("bare", "reviewed")), /<span>Links<\/span>|On your phone/);
   assert.doesNotMatch(page(entry("bare", "reviewed")), />About</);
   setLanguage("it");
   try {

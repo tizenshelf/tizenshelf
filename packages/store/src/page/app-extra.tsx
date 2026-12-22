@@ -10,8 +10,7 @@ import { ScrollArea } from "./scroll";
 import { addCss } from "./css";
 import { addStrings, t } from "./i18n";
 import { At, Button } from "./kit";
-import { phoneText, Qr } from "./search-qr";
-import type { PhoneLink } from "./api";
+import { Qr } from "./search-qr";
 import { FRAME, colX, ev, spanW, type } from "./tokens";
 
 addStrings({
@@ -24,11 +23,10 @@ addStrings({
   "replace.yes": "Remove and install",
   "replace.no": "Not now",
   "app.report": "Report this app",
-  "app.phone": "Open on your phone",
+  "app.phone": "On your phone",
+  "app.phoneScan": "Scan the code: {name} opens on your phone.",
+  "app.links": "Links",
   "app.phoneLead": "Scan a code with your phone's camera.",
-  "app.phoneLeadApp": "The first code opens {name} in TizenShelf on your phone.",
-  "app.phoneApp": "{name} in TizenShelf",
-  "app.phoneCode": "Code {code}",
   "app.homepage": "Website",
   "app.sourceCode": "Source code",
   "app.support": "Support",
@@ -183,31 +181,13 @@ function linkText(url: string): string {
 }
 
 /** The app's addresses as QR codes: the TV has no browser, a phone does. */
-export function PhoneView(props: {
-  entry: CatalogEntry;
-  /** The phone page: its code comes first and opens this app there. */
-  phone: PhoneLink | null;
-  onClose: () => void;
-}): VNode {
-  const e = props.entry;
-  const p = props.phone;
+export function PhoneView(props: { entry: CatalogEntry; onClose: () => void }): VNode {
   return (
     <div>
       <At x={colX(0)} y={TOP} w={spanW(12)} grid>
-        <div class="ax-t">{t("app.phone")}</div>
-        <div class="ax-p">
-          <bdi>{p ? t("app.phoneLeadApp", { name: e.name }) : t("app.phoneLead")}</bdi>
-        </div>
+        <div class="ax-t">{t("app.links")}</div>
+        <div class="ax-p">{t("app.phoneLead")}</div>
         <div class="ax-qrs">
-          {p ? (
-            <div class="ax-qr">
-              <Qr text={phoneText(p) + "/" + e.id} size={QR} />
-              <b>
-                <bdi>{t("app.phoneApp", { name: e.name })}</bdi>
-              </b>
-              <em>{t("app.phoneCode", { code: p.code })}</em>
-            </div>
-          ) : null}
           {linksOf(props.entry).map(([title, url]) => (
             <div key={title} class="ax-qr">
               <Qr text={url} size={QR} />

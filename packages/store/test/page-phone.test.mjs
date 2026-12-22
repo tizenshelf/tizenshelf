@@ -212,6 +212,19 @@ test("an install from a phone takes Home to its app; not while the remote is in 
   await now({ queue: [] });
 });
 
+test("an app's page has a code that opens it on a phone, while its button has the focus", async () => {
+  await now({ phone: LINK });
+  router.push("app", { id: "nuvio" });
+  await until(() => focus.set("app-on-phone"), "the button is there");
+  await key(13);
+  await until(() => place() === "room-s code", "the code is the picture");
+  assert.equal(sent("/qr").at(-1).text, LINK.url + "#K7QF/nuvio");
+  assert.match(root.textContent, /Scan the code: Nuvio opens on your phone\./);
+  focus.set("app-primary");
+  await until(() => place() !== "room-s code", "the app's picture is back");
+  assert.doesNotMatch(root.textContent, /Scan the code/);
+});
+
 test.after(() => {
   store.stop();
   preact.render(null, root);
