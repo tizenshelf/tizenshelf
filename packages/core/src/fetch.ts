@@ -6,7 +6,15 @@ import * as https from "https";
 import * as urlModule from "url";
 import { codedError } from "./errors";
 
-export interface HttpFetchOptions {
+/** For a file that is asked for again and again: only a changed one comes whole. */
+export interface FetchHead {
+  /** The `etag` of the copy the caller has; an unchanged file rejects with NOT_MODIFIED. */
+  etag?: string;
+  /** Told the headers of every answer but a redirect. */
+  told?: (headers: http.IncomingHttpHeaders) => void;
+}
+
+export interface HttpFetchOptions extends FetchHead {
   /** The whole request, redirects included; default 30,000 ms. */
   timeoutMs?: number;
   /**
@@ -44,7 +52,8 @@ const MAX_REDIRECTS = 3;
  * TOO_LARGE as soon as more than `maxBytes` arrive (the request is aborted, the
  * rest is never read), FETCH_TIMEOUT when the time is up or the server stays
  * silent for `idleMs`, SERVER_ERROR when the server answers with a 5xx status,
- * and FETCH_FAILED for any other status or a network error. Matches the `Fetch`
+ * NOT_MODIFIED when the copy with `etag` is still the newest, and FETCH_FAILED
+ * for any other status or a network error. Matches the `Fetch`
  * of the catalog client.
  */
 export function httpFetch(
@@ -136,6 +145,7 @@ export function httpFetch(
         // GitHub's API refuses a request that does not name its client
         headers: {
           "User-Agent": "TizenShelf",
+          ...(options?.etag ? { "If-None-Match": options.etag } : {}),
           ...(offset ? { Range: "bytes=" + String(offset) + "-" } : {})
         },
         ...(options?.ca ? { ca: options.ca } : {})
@@ -160,6 +170,12 @@ export function httpFetch(
             return;
           }
           get(next, redirects + 1);
+          return;
+        }
+        if (options?.told) options.told(response.headers);
+        if (status === 304) {
+          response.resume();
+          finish(codedError("NOT_MODIFIED", address + " has not changed"));
           return;
         }
         if (status === 404) {
