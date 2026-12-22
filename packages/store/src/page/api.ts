@@ -489,7 +489,7 @@ export function browserIo(): Io {
       }),
     openEvents: (path, onEvent, onError) => {
       const source = new EventSource(BASE + path);
-      (["queue", "catalog", "notice"] as const).forEach((type) => {
+      (["queue", "catalog", "notice", "preview"] as const).forEach((type) => {
         source.addEventListener(type, (event) => {
           try {
             onEvent({ type: type, data: JSON.parse(event.data as string) });
