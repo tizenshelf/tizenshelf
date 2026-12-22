@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// <Shell>: the routed screen with its chrome, or the animated "Starting TizenShelf..." splash while
-// the service is not answering or has no data to show yet (splash.tsx; never a blank or empty
-// screen, never a reload).
+// <Shell>: the routed screen with its chrome, or the start while the service is not answering or has
+// no data to show yet (start-frame.tsx; never a blank or empty screen, never a reload).
 // Screens are looked up in the registry (router.ts). Each sits over the room under the top bar,
 // on the grid between the 96 px margins. Each screen comes in with the same short rise (.os-scr).
 
@@ -14,14 +13,13 @@ import { addCss } from "./css";
 import { applyLanguage, stringsPending, t } from "./i18n";
 import { Icon } from "./icons";
 import { colors, radius, type } from "./tokens";
-import { At, Button, Empty } from "./kit";
-import { Mark } from "./mark";
+import { At, Button } from "./kit";
 import { landing, takeBarKeep, TopBar } from "./rail";
 import { ResultBox } from "./result-box";
 import { Room, scrollRoom, setRoom } from "./room";
 import { router, screenFor, type Params, type Screen } from "./router";
 import type { StoreState } from "./api";
-import { Splash } from "./splash";
+import { StartFrame, Stuck, useArrival } from "./start-frame";
 import { sharedStore, useStore, type Store } from "./state";
 
 addCss(
@@ -56,30 +54,15 @@ function Notice(props: { code: string }): VNode {
 /** A start that cannot finish: what happened, the one thing to do, and OK to look again. */
 export type StartProblem = "impostor" | "port" | "silent";
 
-export function StartScreen(props: { problem?: StartProblem; onRetry?: () => void }): VNode {
-  if (props.problem) {
-    const key = "start." + props.problem;
-    return (
-      <div>
-        <TopBar brandOnly />
-        <Empty title={t(key + ".title")} lead={t(key + ".body")}>
-          <Button
-            id="start-retry"
-            initial
-            icon="refresh"
-            label={t("start.retry")}
-            onSelect={props.onRetry}
-          />
-        </Empty>
-      </div>
-    );
-  }
+export function StartScreen(props: { problem: StartProblem; onRetry?: () => void }): VNode {
+  const key = "start." + props.problem;
   return (
-    <At x={0} y={0} w={1920} h={1080} class="os-start">
-      <Mark size={128} />
-      <h1>{t("start.title")}</h1>
-      <p>{t("start.body")}</p>
-    </At>
+    <div>
+      <TopBar brandOnly />
+      <Stuck title={t(key + ".title")} lead={t(key + ".body")}>
+        <Button id="start-retry" initial label={t("start.retry")} onSelect={props.onRetry} />
+      </Stuck>
+    </div>
   );
 }
 
@@ -253,24 +236,43 @@ export function Shell(props: { store?: Store }): VNode {
   useLayoutEffect(() => {
     if (plain) setRoom({ picture: null });
   }, [plain, opened]);
+  const problem =
+    store.status === "impostor" || store.status === "port" || store.status === "silent"
+      ? store.status
+      : null;
+  // (never an empty frame: the start stays until the first real data can be drawn)
+  const state =
+    store.status === "ready" && store.state?.catalogLoading !== true && !stringsPending()
+      ? store.state
+      : null;
+  const { phase, frame } = useArrival(state !== null, route.name, problem !== null);
   return (
-    <div class="os-frame">
+    <div
+      class={
+        "os-frame" +
+        (phase === "leave"
+          ? " arr-l"
+          : phase === "rows"
+            ? " arr"
+            : phase === "hero"
+              ? " arr w"
+              : "")
+      }
+    >
       <Room />
-      {store.status === "impostor" || store.status === "port" || store.status === "silent" ? (
+      {problem ? (
         <StartScreen
-          problem={store.status}
+          problem={problem}
           onRetry={() => {
             source.retry();
           }}
         />
-      ) : store.status !== "ready" ||
-        !store.state ||
-        store.state.catalogLoading === true ||
-        stringsPending() ? (
-        // Never an empty frame: the splash stays until the first real data can render.
-        <Splash />
-      ) : (
-        <div>
+      ) : frame ? (
+        // (its words and places stay a moment under the screen that takes their place)
+        <StartFrame key="start" reads={store.status === "ready"} />
+      ) : null}
+      {problem || !state ? null : (
+        <div key="screens">
           <Screens home={home} route={route} opened={opened} gone={gone} />
           {store.away ? (
             <At x={96} y={984} w={1200} h={72} class="os-notice os-away" layer>
@@ -283,7 +285,7 @@ export function Shell(props: { store?: Store }): VNode {
           ) : store.notice ? (
             <Notice code={store.notice} />
           ) : null}
-          {topBar(screen, store.state)}
+          {topBar(screen, state)}
           <ResultBox store={source} />
         </div>
       )}

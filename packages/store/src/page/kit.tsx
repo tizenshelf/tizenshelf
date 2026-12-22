@@ -301,21 +301,14 @@ export function AppIcon(props: {
 
 /**
  * Never a blank screen: says why there is nothing, and gives focus a button that leads somewhere.
- * Set left on the grid where a screen's title sits. `status` goes under the buttons (what a
- * pressed button is doing), so they never move.
+ * Set left on the grid where a screen's title sits.
  */
-export function Empty(props: {
-  title: string;
-  lead: string;
-  children: ComponentChildren;
-  status?: ComponentChildren;
-}): VNode {
+export function Empty(props: { title: string; lead: string; children: ComponentChildren }): VNode {
   return (
     <At x={GRID.left} y={TOP} w={spanW(12)} class="os-empty" grid>
       <h1>{props.title}</h1>
       <p>{props.lead}</p>
       <div class="os-acts">{props.children}</div>
-      {props.status}
     </At>
   );
 }
