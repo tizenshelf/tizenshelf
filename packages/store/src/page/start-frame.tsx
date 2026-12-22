@@ -104,6 +104,8 @@ function Places(props: { outline?: boolean }): VNode {
   );
 }
 
+/** The running line, and over it the name (larger text grows upwards). */
+const LINE_TOP = 484;
 /** What stands until there is something to show; `reads`: the service answers, its list is on the way. */
 export function StartFrame(props: { reads: boolean }): VNode {
   const [slow, setSlow] = useState(false);
@@ -116,14 +118,16 @@ export function StartFrame(props: { reads: boolean }): VNode {
     };
   }, []);
   return (
-    <div class="os-start">
-      <At x={ev.safe.x} y={330} w={1100} class="st-w">
+    <At x={0} y={0} w={1920} h={1080} class="os-start">
+      <At x={ev.safe.x} y={0} w={1100} h={LINE_TOP - 54} class="st-w">
         <h1>TizenShelf</h1>
+      </At>
+      <At x={ev.safe.x} y={LINE_TOP} w={1100} class="st-w">
         <RunLine width={440} />
         <p>{t(slow ? "start.slow" : props.reads ? "search.reading" : "start.starting")}</p>
       </At>
       <Places />
-    </div>
+    </At>
   );
 }
 
@@ -140,7 +144,7 @@ export function Stuck(props: {
     <div class="st-stuck">
       <At x={ev.safe.x} y={0} w={1100} h={LINES.words}>
         <div class="hm-tx">
-          <h2 class={"os-clamp" + (props.title.length > 24 ? " l" : "")}>{props.title}</h2>
+          <h2 class={props.title.length > 24 ? "l" : undefined}>{props.title}</h2>
           <p>{props.lead}</p>
         </div>
       </At>
@@ -173,8 +177,7 @@ const comes = (wait: number): string =>
 
 addCss(
   [
-    ".st-w h1{margin:0;height:100px;font-size:96px;letter-spacing:-.035em;line-height:1.04}",
-    ".st-w .os-run{margin-top:54px}",
+    ".st-w h1{position:absolute;left:0;bottom:0;margin:0;font-size:96px;letter-spacing:-.035em;line-height:1.04}",
     ".st-w p{margin:22px 0 0;font-weight:500;line-height:1.35;color:" + ev.text2 + "}",
     ".st-w{transition:" + move("opacity", MS.leave, ev.fadeEase) + "}",
     ".st-p>div{position:absolute;left:0;width:1728px;height:" + String(ev.card.h) + "px}",

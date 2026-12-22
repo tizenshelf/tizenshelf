@@ -335,7 +335,13 @@ export function measure(cfg) {
       var tag = d.tagName.toLowerCase();
       if (tag === "img" || tag === "svg" || tag === "canvas" || surface(d))
         add(box(d.getBoundingClientRect()));
-      else add(textBox(ownText(d)));
+      else {
+        var t = textBox(ownText(d));
+        // (lines that a box of a few lines cuts away are not drawn)
+        var cut = d.closest(".os-clamp");
+        if (t && cut) t.b = Math.min(t.b, box(cut.getBoundingClientRect()).b);
+        add(t);
+      }
     });
     return u;
   }

@@ -89,7 +89,7 @@ addCss(
   // was split into layers too and merged again when the move ended: the page was drawn anew
   // both times, over a hundred tiles for one step of the focus and three times over while the
   // page opened. Now a move inside a row of buttons draws that row again and nothing else.
-  ".ap,.ap-acts{will-change:transform}" +
+  ".ap,.ap-acts{will-change:transform}.ap .hm-st{margin-top:0}" +
     ".ap{padding:0 " +
     String(ev.safe.x) +
     "px 24px}" +
