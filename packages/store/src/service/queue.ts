@@ -35,8 +35,6 @@ export interface JobFailure {
 export interface QueueDeps {
   /** Runs a job; a download stops and rejects with CANCELLED once `cancel` resolves. */
   run(job: Job, report: (event: StepEvent) => void, cancel: Promise<void>): Promise<JobResult>;
-  /** Failures from before this start. */
-  failed?: Record<string, JobFailure>;
 }
 
 export interface Queue {
@@ -49,6 +47,8 @@ export interface Queue {
    * was not listening when it failed (closed, reconnecting, the phone's install) still learns why.
    */
   failures(): Record<string, JobFailure>;
+  /** Tells the failure of a job that an earlier start of the store did not end. */
+  fail(job: Job, code: string): void;
   /** Stops the app's job while it downloads; false when it is in any other step, or has none. */
   cancel: (entryId: string) => boolean;
   onChange(listener: (event: JobEvent) => void): void;
@@ -69,7 +69,7 @@ function noop(): void {
 export function createQueue(deps: QueueDeps): Queue {
   const waiting: Waiting[] = [];
   const listeners: ((event: JobEvent) => void)[] = [];
-  let failed = deps.failed ?? {};
+  let failed: Record<string, JobFailure> = {};
   const forget = function (entryId: string): void {
     const rest: Record<string, JobFailure> = {};
     Object.keys(failed).forEach(function (id) {
@@ -218,6 +218,11 @@ export function createQueue(deps: QueueDeps): Queue {
         copy[id] = { ...failed[id] };
       });
       return copy;
+    },
+    fail: function (job, code) {
+      const stamp = { entryId: job.entryId, kind: job.kind, reason: job.reason };
+      failed = { ...failed, [job.entryId]: { kind: job.kind, reason: job.reason, code: code } };
+      tell({ ...stamp, step: "failed", code: code, message: "The job did not end" });
     },
     list: function () {
       return waiting.map(function (item) {

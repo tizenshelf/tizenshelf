@@ -72,6 +72,8 @@ export interface JobsDeps {
 }
 
 export interface Jobs {
+  /** Says that the last install was cut off, unless the TV has the app: after installer.reconcile(). */
+  tellCutOff: () => void;
   queue: Queue;
   installer: Installer;
   selfUpdate: SelfUpdate;
@@ -200,8 +202,6 @@ export function createJobs(d: JobsDeps): Jobs {
     log: d.log
   });
   const queue = createQueue({
-    failed:
-      cutOff === null ? {} : { [cutOff]: { kind: "install", reason: "user", code: "CUT_OFF" } },
     run: function (job, report, cancel) {
       if (job.kind === "update" && job.reason !== "repack") d.asks.trying(job.entryId);
       if (job.kind === "undo") return undo.run(job, report);
@@ -277,6 +277,15 @@ export function createJobs(d: JobsDeps): Jobs {
     usesTv: function () {
       return handedOver || queue.list().length > 0;
     },
-    submit: submit
+    submit: submit,
+    tellCutOff: function () {
+      if (cutOff === null) return;
+      if (d.apps.get(cutOff)?.status !== "installed") {
+        queue.fail({ kind: "install", entryId: cutOff, reason: "user" }, "CUT_OFF");
+        return;
+      }
+      cutOff = null;
+      noteInstalling(null);
+    }
   };
 }
