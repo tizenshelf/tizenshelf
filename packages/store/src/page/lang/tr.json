@@ -303,7 +303,7 @@
   "pc.notNow": "Şimdi değil",
   "pc.openBuild": "Derleme {n} sürümünü aç",
   "pc.platform": "config.xml dosyasında required_version değerini bu TV'nin sürümüne veya altına ayarlayıp kaydedin.",
-  "pc.risk": "O zamana kadar Wi-Fi ağınızdaki herkes içine bakabilir.",
+  "pc.risk": "O ana dek ağınızdaki herkes içine bakabilir.",
   "pc.same": "İkisinde de aynı kod mu?",
   "pc.save": "Bir dosya kaydedin, yeniden yüklensin",
   "pc.stays": "Derleme {n} hâlâ çalışıyor ve bu TV'de kalıyor.",
