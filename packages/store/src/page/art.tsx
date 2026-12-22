@@ -812,6 +812,20 @@ if (typeof document !== "undefined") {
 /** How long until the remote has rested long enough for work nobody waits for (0 or less: now). */
 export const keysRest = (): number => lastKey + QUIET_MS - performance.now();
 
+/** Runs `then` once the remote rests; the function returned calls it off. */
+export function atRest(then: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout>;
+  const look = (): void => {
+    const wait = keysRest();
+    if (wait > 0) timer = setTimeout(look, wait);
+    else then();
+  };
+  timer = setTimeout(look, 0);
+  return () => {
+    clearTimeout(timer);
+  };
+}
+
 /** Starts the queue when it is not running. */
 function wake(): void {
   if (running) return;

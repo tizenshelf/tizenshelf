@@ -205,10 +205,11 @@ export function measure(cfg) {
       var area = el.closest('[data-scroll="1"]');
       if (t && area && Number(area.getAttribute("data-off") || 0) > 0) {
         var at = box(area.getBoundingClientRect()).t;
-        // (the ground over its first px; over a picture, a mask)
+        // (the ground over its first px, a box of its own on a page; over a picture, a mask)
         var cover = getComputedStyle(area, ":before");
         var fades =
           (cover.content !== "none" && cover.display !== "none") ||
+          area.querySelector(".os-sa-e.t") ||
           /^linear-gradient\(rgba\(0, 0, 0, 0\)/.test(getComputedStyle(area).webkitMaskImage);
         if (t.t < at - 1 && t.b > at + 1 && !fades)
           out.text.push(label(el) + " cut at the top of a scrolled area " + where(t));
@@ -484,7 +485,8 @@ export function focusRing() {
   );
   // (a row of My apps has the plate alone)
   if (!el) return null;
-  var r = el.getBoundingClientRect();
+  // (a screenshot stays, and a copy over it lifts)
+  var r = (el.querySelector(".lf") || el).getBoundingClientRect();
   var f = el.closest(".f");
   var name = f.querySelector(".lab>:first-child");
   // (a screenshot is large, and its neighbours close: the ring is its focus, it grows little)
