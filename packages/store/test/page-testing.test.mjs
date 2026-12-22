@@ -281,6 +281,19 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   await press("tg-b-2");
   await posted("/remove", { entryId: "try_7" });
 
+  // approved, but the store's app of that name is somebody else's: no promise of updates
+  const approved = { ...trial, answer: { what: "approved", at: "2026-12-02T10:00:00Z" } };
+  set([onTv("try_7", { name: "App 7", trial: approved })], {
+    ...answer([rows[0]]),
+    apps: [{ entryId: "try_7", update: false, apart: "maker" }]
+  });
+  await press("tg-t-try_7");
+  await sees(t("fail.TRIAL_OTHER_APP"));
+  assert.equal(root.textContent.includes(t("testing.approvedText")), false);
+  router.back();
+
+  set([onTv("try_7", { name: "App 7", trial })], answer(rows));
+
   // the same from Settings, and every computer forgotten
   router.go("settings", { pane: "dev" });
   await press("set-dev-removeall");
