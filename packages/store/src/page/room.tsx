@@ -134,6 +134,33 @@ const flat = (i: number, j: number): number => {
   return 0.36 * Math.max(0, Math.min(1, r + 0.5 - Math.sqrt(dx * dx + dy * dy)));
 };
 
+/** Colours along the first frame's gradient: between two of them it is a tenth of a level off. */
+const STOPS = 32;
+/**
+ * The light as the engine draws it, for the first frame: at once, but in whole levels. `shape`
+ * takes its place without a change that shows.
+ */
+function sketch(el: HTMLCanvasElement): void {
+  const { x, y, w, h: hh, k } = LIGHT;
+  const c = contextOf(el);
+  c.globalCompositeOperation = "copy";
+  if (FORM === "panel") {
+    c.fillStyle = "rgba(0,0,0,.36)";
+    c.fillRect(0, 0, w, hh);
+    return;
+  }
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+  for (let n = 0; n <= STOPS; n += 1)
+    g.addColorStop(n / STOPS, "rgba(0,0,0," + (0.58 * smooth(1 - n / STOPS)).toFixed(4) + ")");
+  c.fillStyle = g;
+  c.save();
+  if (isRtl()) c.transform(-1, 0, 0, 1, w, 0);
+  // the ellipse of farX and farY as a circle of 1
+  c.transform(1520 / k, 0, 0, 1120 / k, (2040 - x) / k, (-120 - y) / k);
+  c.fillRect(-2, -2, 4, 4);
+  c.restore();
+}
+
 /** Rows of the light worked out in one task: all of it takes four frames' time on a TV. */
 const ROWS = 40;
 /**
@@ -349,8 +376,7 @@ function painter(
   let outBy = 0;
   let lightTimer: ReturnType<typeof setTimeout> | undefined;
   let flipped: boolean | null = null;
-  /** Which way its shape is being made for, while it is. */
-  let shaping: boolean | null = null;
+  let shade: number[] = [];
   let stopShape = (): void => undefined;
   let covered = false;
   const hidden = (s: RoomState): boolean => s.picture === null || s.away === true;
@@ -397,18 +423,14 @@ function painter(
         return;
       }
       if (flipped !== isRtl()) {
-        const rtl = isRtl();
-        if (shaping === rtl) return;
+        flipped = isRtl();
         stopShape();
-        shaping = rtl;
+        sketch(light);
         stopShape = shape(light, () => {
-          shaping = null;
-          flipped = rtl;
-          colour = "";
-          shine(ms);
+          tint(light, shade);
         });
-        return;
       }
+      shade = rgb;
       tint(light, rgb);
       colour = key;
     }
