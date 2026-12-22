@@ -432,31 +432,23 @@ function fitFor(src: Source, fld: Field): Fit {
 function rim(c: CanvasRenderingContext2D, s: number, faint: boolean): void {
   const r = (ev.radius.card * s) / ev.card.w;
   let a = 0.1;
-  const d = faint ? null : pixelsOf(c, s, s);
   const ground = luminance(GROUND);
-  if (d) {
-    const p = d.data;
-    const mean = (x0: number, y0: number, x1: number, y1: number): number[] => {
-      const sum = [0, 0, 0];
-      let count = 0;
-      for (let y = y0; y < y1; y += 1)
-        for (let x = x0; x < x1; x += 1) {
-          const i = (y * s + x) * 4;
-          sum[0] += p[i];
-          sum[1] += p[i + 1];
-          sum[2] += p[i + 2];
-          count += 1;
-        }
-      return sum.map((v) => v / count);
-    };
-    const m = Math.round(r);
-    const sides = [
-      mean(m, 0, s - m, 3),
-      mean(m, s - 3, s - m, s),
-      mean(0, m, 3, s - m),
-      mean(s - 3, m, s, s - m)
-    ];
-    for (const side of sides) {
+  const m = Math.round(r);
+  // (the four edges alone are read: the whole card was a third of its drawing's time)
+  const edges = faint
+    ? []
+    : [
+        [m, 0, s - 2 * m, 3],
+        [m, s - 3, s - 2 * m, 3],
+        [0, m, 3, s - 2 * m],
+        [s - 3, m, 3, s - 2 * m]
+      ].map((at) => pixelsOf(c, at[0], at[1], at[2], at[3]));
+  if (!faint && edges.every((d) => d !== null)) {
+    for (const d of edges) {
+      const p = d.data;
+      const side = [0, 0, 0];
+      for (let i = 0; i < p.length; i += 4)
+        for (let k = 0; k < 3; k += 1) side[k] += (4 * p[i + k]) / p.length;
       while (a < 1) {
         const lit = luminance(side.map((v) => a * 255 + (1 - a) * v));
         if (contrast(lit, ground) >= EDGE_RATIO) break;
@@ -483,9 +475,15 @@ function rim(c: CanvasRenderingContext2D, s: number, faint: boolean): void {
 }
 
 /** A canvas's pixels, or null once a picture served without CORS has tainted it. */
-function pixelsOf(c: CanvasRenderingContext2D, w: number, hh: number): ImageData | null {
+function pixelsOf(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  hh: number
+): ImageData | null {
   try {
-    return c.getImageData(0, 0, w, hh);
+    return c.getImageData(x, y, w, hh);
   } catch {
     return null;
   }
@@ -499,7 +497,7 @@ function pixelsOf(c: CanvasRenderingContext2D, w: number, hh: number): ImageData
 function onPlate(c: CanvasRenderingContext2D, img: Pic, s: number, src: Source): boolean {
   const small = ctx(canvas(SAMPLE, SAMPLE));
   small.drawImage(img, 0, 0, SAMPLE, SAMPLE);
-  const px = pixelsOf(small, SAMPLE, SAMPLE);
+  const px = pixelsOf(small, 0, 0, SAMPLE, SAMPLE);
   const ratio = img.height / img.width;
   const wide = ratio < 1 / 1.2;
   const screen = wide && !!px && px.data[3] > 200 && px.data[px.data.length - 1] > 200;
