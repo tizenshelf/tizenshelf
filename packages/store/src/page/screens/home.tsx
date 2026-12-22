@@ -59,6 +59,13 @@ function drawnPitch(ids: string[]): number {
   return a && b ? b.offsetTop - a.offsetTop : GRID.pitch;
 }
 
+/**
+ * What of the cards on the light fades, each a layer: the icon, the ring, a job's cover. By their
+ * names: with "*" the engine works out every box of Home again when the class of the screen changes.
+ */
+const lit = (when: string): string =>
+  [".os-art-w", ".hm-cm", ".job-c", ".art:after"].map((x) => when + " .hm-lit " + x).join(",");
+
 addCss(
   ".hm{position:absolute;left:0;top:0;width:1920px;height:1080px;transition:" +
     move("transform", ev.ms.scroll) +
@@ -70,14 +77,31 @@ addCss(
     // up (24 tiles on a TV in the move's first 150 ms)
     ".hm-hero{position:absolute;left:0;top:0;width:1920px;height:1080px}" +
     ".hm-hero,.hm-sh{will-change:transform}" +
-    // (the rows as one: they go and come back together as an app's page opens over Home and closes)
-    ".hm-low{position:absolute;left:0;top:0;width:1920px;height:1080px;will-change:opacity,transform;transition:" +
+    // The rows go and come back together as an app's page opens over Home and closes. The rows as
+    // one box would be drawn into a picture of the frame's size first, in each frame of the fade
+    // (10 ms of a frame's 16.7 under the throttle). So what lies on the light fades card by card,
+    // and what lies on the plain ground goes under two fields of the ground.
+    ".hm-low{position:absolute;left:0;top:0;width:1920px;height:1080px;will-change:transform}" +
+    ".hm-lit .os-art-w{will-change:opacity}" +
+    lit(".back") +
+    "{transition:" +
     move("opacity", ev.ms.text, ev.fadeEase) +
     " 40ms}" +
+    // (the heading; and from under the cards on, where a lifted one's ring ends)
+    ".hm-fd{position:absolute;left:0;top:588px;width:900px;height:56px;background:" +
+    ev.ground +
+    ";opacity:0;will-change:opacity;transition:" +
+    move("opacity", ev.ms.text, ev.fadeEase) +
+    " 40ms}.hm-fd+.hm-fd{top:936px;width:1920px;height:9999px}" +
     ".under .hm-hero{transform:translateX(-1920px)}" +
-    ".under .hm-low{opacity:0;transform:translateX(-1920px);transition:" +
+    ".under .hm-low{transform:translateX(-1920px);transition:transform 0s linear 120ms}" +
+    lit(".under") +
+    "{opacity:0;transition:" +
     move("opacity", 120, ev.fadeEase) +
-    ",transform 0s linear 120ms}" +
+    "}" +
+    ".under .hm-fd{opacity:1;transition:" +
+    move("opacity", 120, ev.fadeEase) +
+    "}" +
     "@keyframes hm-up{from{transform:translateY(24px)}to{transform:none}}" +
     ".back .hm-low{animation:hm-up 300ms " +
     ev.ease +
@@ -85,7 +109,9 @@ addCss(
     ".hm-run{margin-right:18px}" +
     ".hm.down .hm-hero,.hm.down .hm-sh{transform:translateX(-1920px)}" +
     // (over the rule that ends every move with the TV's setting for less motion: short fades stay)
-    "@media (prefers-reduced-motion:reduce){.back .hm-low{animation:none}.ev .hm-low,.ev .hm-tx,.ev .hm-st,.ev .hm-sh-c{transition-duration:160ms,0s!important;transition-delay:0s!important}}"
+    "@media (prefers-reduced-motion:reduce){.back .hm-low{animation:none}.ev .hm-low," +
+    lit(".ev") +
+    ",.ev .hm-fd,.ev .hm-tx h2,.ev .hm-tx p,.ev .hm-st,.ev .hm-sh-c{transition-duration:160ms,0s!important;transition-delay:0s!important}}"
 );
 
 /** What Home showed last: the same app, card and icon when it comes back (to the same store). */
@@ -353,7 +379,7 @@ function Home(): VNode | null {
             String(peeks)
           ].join("|")}
         >
-          <At x={0} y={allTop} w={1920} class="hm-all">
+          <At x={0} y={allTop} w={1920} class={"hm-all" + (shelf.length > 0 ? "" : " hm-lit")}>
             <AllApps
               entries={all}
               community={community}
@@ -371,11 +397,13 @@ function Home(): VNode | null {
         </Same>
         {shelf.length > 0 ? (
           <Same k={[key, col, failedKey, iconsKey, ownedKey, jobsKey].join("|")}>
-            <At x={0} y={ROWS.shelf} w={1920} class="hm-sh">
+            <At x={0} y={ROWS.shelf} w={1920} class="hm-sh hm-lit">
               <Shelf entries={shelf} col={col} failed={store.failed} owned={owned} jobs={jobs} />
             </At>
           </Same>
         ) : null}
+        <i class="hm-fd" />
+        <i class="hm-fd" />
       </div>
     </div>
   );

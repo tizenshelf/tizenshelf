@@ -135,13 +135,14 @@ addCss(
     ".ap.pre .ap-low{opacity:0;transform:translateY(32px)}" +
     ".ap.pre .ap-sh{opacity:0;transform:translateY(48px)}" +
     '.os-scr.gone[data-held="1"]{transform:none}' +
-    ".gone .ap .ap-low,.gone .ap .ap-sh{opacity:0;transition:" +
+    // (a picture drawn on this visit is a canvas, a layer by itself: the pictures fade one by one)
+    ".gone .ap .ap-low,.gone .ap .ap-shot:before,.gone .ap .ap-shot>span,.gone .ap-pic canvas,.gone .ap-pic img,.gone .ap-pic b,.gone .ap-pic s{opacity:0;transition:" +
     move("opacity", 120, ev.fadeEase) +
     "}" +
-    ".gone .hm-tx{opacity:0;transition:" +
+    ".gone .hm-tx .ap-mk,.gone .hm-tx p{opacity:0;transition:" +
     move("opacity", 100, ev.fadeEase) +
     "}.gone .hm-tx h2,.gone .ap-acts,.gone .hm-st{opacity:0;transition:none}" +
-    "@media (prefers-reduced-motion:reduce){.ev .ap-mk,.ev .ap-low,.ev .ap-sh{transition-duration:160ms,0s!important;transition-delay:0s!important}}" +
+    "@media (prefers-reduced-motion:reduce){.ev .ap-mk,.ev .ap-low,.ev .ap-sh,.gone .ap-pic canvas,.gone .ap-pic img{transition-duration:160ms,0s!important;transition-delay:0s!important}}" +
     // what went wrong, in the room of the facts and the screenshots
     ".ap-why{position:relative;min-height:364px;margin-top:36px;padding-right:500px;animation:os-ld-in 240ms ease-out 120ms backwards,ap-up 300ms " +
     ev.ease +

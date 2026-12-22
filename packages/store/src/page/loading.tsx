@@ -51,7 +51,8 @@ export const loadingCss = [
   ".os-ld.out{position:absolute;left:0;top:0;right:0;animation:os-ld-out " +
     FADE_MS +
     "ms ease-in both}",
-  ".os-ld-in{animation:os-ld-in " + FADE_MS + "ms ease-out both}",
+  // (not held at its end: a held opacity stands over any later fade of the same thing)
+  ".os-ld-in{animation:os-ld-in " + FADE_MS + "ms ease-out backwards}",
   "@keyframes os-run{0%{transform:translateX(-100%)}100%{transform:translateX(334%)}}",
   "@keyframes os-ld-in{0%{opacity:0}100%{opacity:1}}",
   "@keyframes os-ld-out{0%{opacity:1}100%{opacity:0}}",

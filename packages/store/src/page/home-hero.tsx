@@ -35,12 +35,14 @@ export const LINES = { words: 446, buttons: 466, status: 558, below: 628 };
 addCss(
   // the words grow upwards from their last line, so a long name never meets the buttons. The
   // stylesheet alone decides: nothing is measured while the focus moves along the shelf
-  ".hm-tx{position:absolute;left:0;right:0;bottom:0;max-width:1100px;will-change:opacity;transition:" +
+  ".hm-tx{position:absolute;left:0;right:0;bottom:0;max-width:1100px}" +
+    // (each on its own: words that fade as one are drawn into a picture of their own first)
+    ".hm-tx h2,.hm-tx p{will-change:opacity;transition:" +
     move("opacity", ev.ms.text, ev.fadeEase) +
     "}" +
-    ".hm-tx.out,.hm-st.out{opacity:0;transition-duration:90ms}" +
+    ".hm-tx.out h2,.hm-tx.out p,.hm-st.out{opacity:0;transition-duration:90ms}" +
     // (set tight: at the largest text size the name still starts clear under the top bar)
-    ".hm-tx h2{margin:0;font-size:96px;letter-spacing:-.035em;line-height:1.04;-webkit-line-clamp:2;word-wrap:break-word;will-change:transform}" +
+    ".hm-tx h2{margin:0;font-size:96px;letter-spacing:-.035em;line-height:1.04;-webkit-line-clamp:2;word-wrap:break-word;will-change:opacity,transform}" +
     // a long name takes two lines: set smaller, with one line of summary under it, so the words
     // stay under the top bar at the largest text size too
     ".hm-tx h2.l{font-size:68px}" +

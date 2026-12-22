@@ -17,6 +17,7 @@ const box = (rect) => ({
 const words = (app, top, more = {}) => ({
   ...box({ top: 0, width: 1100 }),
   firstElementChild: box({ top, width: 600, ...more }),
+  children: [box({ top: 0, width: 600 })],
   getAttribute: () => app
 });
 let shown = null;
@@ -28,7 +29,7 @@ const go = (from, to, fresh = true) => {
   flipLeave();
   shown = to;
   flipArrive(fresh);
-  return [to.firstElementChild.animated?.[0].transform ?? null, to.animated !== null];
+  return [to.firstElementChild.animated?.[0].transform ?? null, to.children[0].animated !== null];
 };
 
 test("the same app's name starts where it stood on the screen before", () => {
