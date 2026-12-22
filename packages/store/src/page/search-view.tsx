@@ -392,25 +392,20 @@ function useRowFocus(row: Row, start: string): [string, number, (col: number) =>
   return [over, col, setCol];
 }
 
-export function SearchView(props: {
-  state: StoreState;
-  /** The query and the app to start on: kept on the route for the way back. */
-  start?: { query?: string; at?: string; phone?: boolean };
-}): VNode {
-  const state = props.state;
-  const s = props.start ?? {};
-  const [query, setQuery] = useState(s.query ?? "");
-  // the letter is on the screen in the key's own frame; the cards it finds change in the next one
-  // (opened from its tab, the focus stays there: the words come first, the keys a frame after them,
-  // then the cards)
+/**
+ * What of the screen is drawn. The letter is on the screen in the key's own frame; the cards it
+ * finds change in the next one. Opened from its tab, the focus stays there: the words come first,
+ * the keys in the two frames after them, then the cards.
+ */
+function useParts(query: string): { rowQuery: string; keys: number; rows: boolean; tab: boolean } {
   const [rowQuery, setRowQuery] = useState(query);
   const [tab] = useState((focusAt() ?? "").startsWith("rail-"));
-  const [keys, setKeys] = useState(!tab);
+  const [keys, setKeys] = useState(tab ? 0 : 2);
   const [rows, setRows] = useState(!tab);
   useEffect(() => {
     const next = (): void => {
-      setKeys(true);
-      setRows(keys);
+      setKeys(Math.min(keys + 1, 2));
+      setRows(keys === 2);
       setRowQuery(query);
     };
     if (rows) {
@@ -422,13 +417,25 @@ export function SearchView(props: {
   // (a key of the remote pressed before that finds them: they are drawn before it is handled)
   useLayoutEffect(() => {
     const now = (): void => {
-      setKeys(true);
+      setKeys(2);
     };
     window.addEventListener("keydown", now, true);
     return () => {
       window.removeEventListener("keydown", now, true);
     };
   }, []);
+  return { rowQuery, keys, rows, tab };
+}
+
+export function SearchView(props: {
+  state: StoreState;
+  /** The query and the app to start on: kept on the route for the way back. */
+  start?: { query?: string; at?: string; phone?: boolean };
+}): VNode {
+  const state = props.state;
+  const s = props.start ?? {};
+  const [query, setQuery] = useState(s.query ?? "");
+  const { rowQuery, keys, rows, tab } = useParts(query);
   const [last] = useState(lastSearched);
 
   // (worked out once for a query: a key along the row or a letter draws this screen again)
@@ -522,9 +529,10 @@ export function SearchView(props: {
       </At>
       <Spoken text={app || !typed ? "" : line} />
       <At x={ev.safe.x} y={Y.keys} w={KB.w}>
-        {keys ? (
-          <Same k={language()}>
+        {keys > 0 ? (
+          <Same k={language() + String(keys)}>
             <Keyboard
+              whole={keys === 2}
               initial={!tab}
               value={() => params.q}
               onKey={type}

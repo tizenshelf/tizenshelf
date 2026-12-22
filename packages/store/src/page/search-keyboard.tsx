@@ -4,7 +4,7 @@
 // key. "123" turns the top row into numbers in place (the remote's number keys type too).
 // "TV keyboard" opens the TV's own. Latin letters in every language: app names are Latin.
 
-import { h, type VNode } from "preact";
+import { Fragment, h, type VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { addCss } from "./css";
 import { focus } from "./focus";
@@ -53,6 +53,8 @@ const IME_ENDS = [65376, 65385, 13];
 export function Keyboard(props: {
   /** The focus starts on its first key (not when it stays on Search's tab). */
   initial: boolean;
+  /** Not yet: only the first two rows of letters, where the focus comes in. */
+  whole: boolean;
   /** The query now, for the TV's own keyboard to go on from. */
   value: () => string;
   onKey: (key: string) => void;
@@ -101,7 +103,7 @@ export function Keyboard(props: {
     );
   return (
     <div class="sk-board" data-rows>
-      {ROWS.map(([row, inset], j) =>
+      {(props.whole ? ROWS : ROWS.slice(0, 2)).map(([row, inset], j) =>
         row.split("").map((letter, i) => {
           // (the same key with another sign: nothing is made or placed again)
           const c = numbers && j === 0 ? NUMBERS.charAt(i) : letter;
@@ -116,32 +118,36 @@ export function Keyboard(props: {
           );
         })
       )}
-      {wide("delete", 0, 0, 164, t("search.delete"))}
-      {wide("clear", 172, 0, 164, t("search.clear"))}
-      {wide("space", 0, 1, 336, t("search.space"))}
-      {key(
-        "123",
-        [WIDE, 2],
-        92,
-        () => {
-          setNumbers(!numbers);
-        },
-        numbers ? "abc" : "123"
-      )}
-      {key(
-        "tv",
-        [WIDE + 100, 2],
-        236,
-        () => {
-          const el = field.current;
-          if (!el) return;
-          el.value = props.value();
-          // (its keyboard may have been closed with the field still in use)
-          el.blur();
-          el.focus();
-        },
-        t("search.tvKeyboard")
-      )}
+      {props.whole ? (
+        <Fragment>
+          {wide("delete", 0, 0, 164, t("search.delete"))}
+          {wide("clear", 172, 0, 164, t("search.clear"))}
+          {wide("space", 0, 1, 336, t("search.space"))}
+          {key(
+            "123",
+            [WIDE, 2],
+            92,
+            () => {
+              setNumbers(!numbers);
+            },
+            numbers ? "abc" : "123"
+          )}
+          {key(
+            "tv",
+            [WIDE + 100, 2],
+            236,
+            () => {
+              const el = field.current;
+              if (!el) return;
+              el.value = props.value();
+              // (its keyboard may have been closed with the field still in use)
+              el.blur();
+              el.focus();
+            },
+            t("search.tvKeyboard")
+          )}
+        </Fragment>
+      ) : null}
       <input
         ref={field}
         class="sk-tv"
