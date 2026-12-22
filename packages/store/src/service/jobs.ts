@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The queue and what runs each kind of job: installs, updates and removals (installer.ts), the
-// store's own update (self-update.ts), undo (undo.ts), development apps (dev-apps.ts) and
-// previews (previews.ts), which install as a catalog entry does and are kept as development apps.
+// store's own update (self-update.ts), undo (undo.ts), development apps (dev-apps.ts) and tried
+// apps (trials.ts), which install as a catalog entry does.
 
 import * as fs from "fs";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
@@ -16,16 +16,19 @@ import type { CatalogSync } from "./catalog-sync";
 import { createDevApps, type DevApps } from "./dev-apps";
 import type { IconCache } from "./icons";
 import { createInstaller, type Installer, type Job, type JobResult } from "./installer";
-import type { Previews } from "./previews";
 import { createQueue, type Queue } from "./queue";
 import { createSelfUpdate, STORE_ENTRY_ID, type SelfUpdate } from "./self-update";
 import type { SettingsStore } from "./settings";
 import type { TizenFacade } from "./tizen-facade";
+import { createTrials, type TrialEntry, type Trials } from "./trials";
 import { createUndo, type Undo } from "./undo";
 
 export interface Sdb {
   packageCommand: (command: string, options?: SdbOptions) => Promise<PackageResult>;
-  sdbShell: (command: string, options: { timeoutMs: number }) => Promise<string>;
+  sdbShell: (
+    command: string,
+    options: { timeoutMs: number; doneMarker?: RegExp }
+  ) => Promise<string>;
 }
 
 /** The store's own version, from its own config.xml at every start, never from a shared file. */
@@ -44,7 +47,8 @@ export interface JobsDeps {
   /** Where the update helper leaves its result (tests). */
   resultFile?: string;
   catalog: CatalogSync;
-  previews: Pick<Previews, "get">;
+  /** The entry of an app to try, by its id (testing.ts). */
+  tried: (entryId: string) => TrialEntry | null;
   apps: AppsStore;
   settings: SettingsStore;
   icons: IconCache;
@@ -52,7 +56,7 @@ export interface JobsDeps {
   identity: () => SigningIdentity | null;
   runtime: () => RuntimeFiles;
   sdb: Sdb;
-  tizen: Pick<TizenFacade, "runningApps" | "appInfo" | "freeSpace" | "platformVersion">;
+  tizen: Pick<TizenFacade, "runningApps" | "appInfo" | "freeSpace" | "platformVersion" | "launch">;
   /** The store's clock. */
   now: () => Date;
   /** Records an app the TV has and the store does not know, before it is installed. */
@@ -70,6 +74,7 @@ export interface Jobs {
   selfUpdate: SelfUpdate;
   undo: Undo;
   devApps: DevApps;
+  trials: Trials;
   /** Queues a job; its result is logged. */
   begin: (job: Job) => void;
   /** Whether the TV's sdbd is in use: a job waits or runs, or the update helper has the store's update. */
@@ -77,6 +82,11 @@ export interface Jobs {
   /** One job at a time per app: a request for another kind of job on a busy app is refused, not lost. */
   submit: (job: Job) => Promise<void>;
 }
+
+const SDB_MS = 10000;
+/** How often and how many times to ask whether an app has ended. */
+const END_MS = 500;
+const END_TRIES = 6;
 
 export function createJobs(d: JobsDeps): Jobs {
   const isRunning = function (appId: string): Promise<boolean> {
@@ -86,15 +96,45 @@ export function createJobs(d: JobsDeps): Jobs {
       });
     });
   };
+  const ended = function (appId: string, tries: number): Promise<boolean> {
+    return isRunning(appId).then(function (runs) {
+      if (!runs || tries <= 0) return !runs;
+      return new Promise<void>(function (resolve) {
+        setTimeout(resolve, END_MS);
+      }).then(function () {
+        return ended(appId, tries - 1);
+      });
+    });
+  };
+  const endApp = function (appId: string): Promise<boolean> {
+    return isRunning(appId).then(function (runs) {
+      if (!runs) return true;
+      return d.sdb.sdbShell("0 was_kill " + appId, { timeoutMs: SDB_MS }).then(function () {
+        return ended(appId, END_TRIES);
+      });
+    });
+  };
+  const trials = createTrials({
+    apps: d.apps,
+    catalog: d.catalog,
+    installedList: function () {
+      return d.sdb.sdbShell("0 vd_applist", { timeoutMs: SDB_MS });
+    },
+    policy: function () {
+      return d.settings.get().defaultPolicy;
+    }
+  });
   const installer = createInstaller({
     icon: function (entry) {
       return d.icons.iconOf(entry);
     },
-    // a preview installs from its own entry, never from the catalog's
+    trialName: trials.nameFor,
+    endApp: endApp,
+    // a tried app installs from its own entry, never from the catalog's
     catalog: {
       ...d.catalog,
       installable: function (id, community) {
-        return d.previews.get(id) ?? d.catalog.installable(id, community);
+        return d.tried(id) ?? d.catalog.installable(id, community);
       }
     },
     apps: d.apps,
@@ -145,16 +185,7 @@ export function createJobs(d: JobsDeps): Jobs {
       if (job.kind === "undo") return undo.run(job, report);
       if (job.kind === "install" && devApps.owns(job.entryId)) return devApps.run(job, report);
       if (job.entryId === STORE_ENTRY_ID) return selfUpdate.run(job, report, cancel);
-      const preview = job.kind === "install" ? d.previews.get(job.entryId) : null;
-      if (!preview) return installer.run(job, report, cancel);
-      return installer.run(job, report, cancel).then(function (result) {
-        const record = d.apps.get(job.entryId);
-        // never updated by the store; removed with the other development apps
-        if (result.ok && record) {
-          d.apps.put({ ...record, dev: true, name: preview.name, policy: "manual" });
-        }
-        return result;
-      });
+      return installer.run(job, report, cancel);
     }
   });
   const undo = createUndo({
@@ -190,7 +221,8 @@ export function createJobs(d: JobsDeps): Jobs {
     installer: installer,
     identity: d.identity,
     runtime: d.runtime,
-    isRunning: isRunning,
+    endApp: endApp,
+    launch: d.tizen.launch,
     sdbShell: d.sdb.sdbShell,
     platformVersion: d.tizen.platformVersion,
     submit: submit,
@@ -203,6 +235,7 @@ export function createJobs(d: JobsDeps): Jobs {
     selfUpdate: selfUpdate,
     undo: undo,
     devApps: devApps,
+    trials: trials,
     begin: begin,
     usesTv: function () {
       return handedOver || queue.list().length > 0;

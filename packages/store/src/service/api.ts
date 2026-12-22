@@ -13,8 +13,12 @@ export const API_PORT = 2790;
 export type Policy = "auto" | "ask" | "manual";
 
 export interface StoreEvent {
-  /** "preview": an entry to preview arrived (`open`: from a computer, so the page shows it). */
-  type: "queue" | "catalog" | "notice" | "preview";
+  /**
+   * "preview": an entry to preview arrived (`open`: from a computer, so the page shows it).
+   * "testing": /testing changed; `what` is "list", "answer", "computer" or "adopted" (then `from`
+   * and `id` are the app's old and new entry id).
+   */
+  type: "queue" | "catalog" | "notice" | "preview" | "testing";
   data: unknown;
 }
 
@@ -37,16 +41,18 @@ export interface StoreActions {
   health(): Promise<unknown>;
   open(entryId: string): Promise<void>;
   certRemoveShared(): Promise<{ removed: boolean }>;
-  /** Development apps (`tizenshelf dev`): install one, remove them all, DevTools per app. */
-  devInstall(body: Record<string, unknown>): Promise<void>;
+  /** Development apps and tried ones: remove them all, DevTools per app. */
   devRemoveAll(): Promise<void>;
-  /** For developers is open on the TV: a paired computer may install development apps for a while. */
-  devWindow(): Promise<void>;
-  /** Previews: the pull requests waiting for review, one shown, all forgotten. */
-  devPulls(): Promise<void>;
-  devPreview(pull: number): Promise<{ id: string }>;
-  devPreviewClear(): Promise<void>;
-  setDevtools(entryId: string, on: boolean): Promise<void>;
+  setDevtools(entryId: string, on: boolean): Promise<{ port?: number }>;
+  /** The place "Testing" (testing.ts). */
+  testing(): unknown;
+  testingRefresh(): Promise<void>;
+  testingOpen(pull: number): Promise<{ id: string }>;
+  testingClose(): Promise<void>;
+  testingKeep(entryId: string): Promise<void>;
+  testingComputer(open: boolean): Promise<void>;
+  testingAnswer(id: string, allow: boolean): Promise<void>;
+  testingForget(): Promise<void>;
 }
 
 export interface ApiDeps {
@@ -72,7 +78,8 @@ export interface RunningApi {
 
 const MAX_BODY_BYTES = 16 * 1024;
 const KEEPALIVE_MS = 15000;
-const ENTRY_ID = /^[a-z0-9-]{3,48}$/;
+// (the "_" of an app that is only tried is in no id of the catalog)
+const ENTRY_ID = /^[a-z0-9_-]{3,48}$/;
 const POLICIES = ["auto", "ask", "manual"];
 const CONFLICTS = [
   "BUSY_APP_RUNNING",
@@ -88,7 +95,16 @@ const CONFLICTS = [
   "UNSUPPORTED_IDENTITY_FORMAT",
   "BAD_PASSWORD",
   "PULL_NOT_ENTRY",
-  "PULL_NOT_SCANNED"
+  "PULL_NOT_SCANNED",
+  "TESTING_OFF",
+  "TRIAL_BLOCKED",
+  "TRIAL_GONE",
+  "TRIAL_NEEDS_TIZEN",
+  "TRIAL_VIRUS",
+  "TRIAL_WITHDRAWN",
+  "COMPUTER_GONE",
+  "DEVTOOLS_FAILED",
+  "GITHUB_UNREACHABLE"
 ];
 const BAD_REQUESTS = ["UNKNOWN_ENTRY", "BAD_REQUEST", "PREVIEW_INVALID"];
 
@@ -227,8 +243,7 @@ function appRoute(actions: StoreActions, route: string, body: Body): Promise<unk
     case "/open":
       return actions.open(entryIdOf(body));
     case "/dev/devtools":
-      if (typeof body.on !== "boolean") throw codedError("BAD_REQUEST", "on must be true or false");
-      return actions.setDevtools(entryIdOf(body), body.on);
+      return actions.setDevtools(entryIdOf(body), flag(body, "on"));
     default:
       return null;
   }
@@ -245,21 +260,8 @@ function storeRoute(actions: StoreActions, route: string, body: Body): Promise<u
       return actions.refreshCatalog();
     case "/look":
       return actions.look();
-    case "/dev/install":
-      return actions.devInstall(body);
     case "/dev/remove-all":
       return actions.devRemoveAll();
-    case "/dev/window":
-      return actions.devWindow();
-    case "/dev/pulls":
-      return actions.devPulls();
-    case "/dev/preview":
-      if (typeof body.pull !== "number" || !(body.pull > 0 && body.pull % 1 === 0)) {
-        throw codedError("BAD_REQUEST", "pull must be a pull request number");
-      }
-      return actions.devPreview(body.pull);
-    case "/dev/preview/clear":
-      return actions.devPreviewClear();
     case "/qr": {
       const text = body.text;
       if (typeof text !== "string" || text.length < 1 || text.length > QR_MAX) {
@@ -272,9 +274,45 @@ function storeRoute(actions: StoreActions, route: string, body: Body): Promise<u
   }
 }
 
+function flag(body: Body, name: string): boolean {
+  const value = body[name];
+  if (typeof value !== "boolean") throw codedError("BAD_REQUEST", name + " must be true or false");
+  return value;
+}
+
+/** The routes of the place "Testing". */
+function testingRoute(actions: StoreActions, route: string, body: Body): Promise<unknown> | null {
+  switch (route) {
+    case "/testing/refresh":
+      return actions.testingRefresh();
+    case "/testing/open":
+      if (typeof body.pull !== "number" || !(body.pull > 0 && body.pull % 1 === 0)) {
+        throw codedError("BAD_REQUEST", "pull must be a pull request number");
+      }
+      return actions.testingOpen(body.pull);
+    case "/testing/close":
+      return actions.testingClose();
+    case "/testing/keep":
+      return actions.testingKeep(entryIdOf(body));
+    case "/testing/computer":
+      return actions.testingComputer(flag(body, "open"));
+    case "/testing/answer":
+      if (typeof body.id !== "string") throw codedError("BAD_REQUEST", "id must be a question's");
+      return actions.testingAnswer(body.id, flag(body, "allow"));
+    case "/testing/forget":
+      return actions.testingForget();
+    default:
+      return null;
+  }
+}
+
 /** The routes that change something: each reads the body and calls one action. */
 function postRoute(actions: StoreActions, route: string, body: Body): Promise<unknown> | null {
-  return appRoute(actions, route, body) ?? storeRoute(actions, route, body);
+  return (
+    appRoute(actions, route, body) ??
+    storeRoute(actions, route, body) ??
+    testingRoute(actions, route, body)
+  );
 }
 
 /** An icon or screenshot by its hash, or a drawing of one by its name. */
@@ -295,7 +333,9 @@ function fail(response: http.ServerResponse, error: unknown, headers: object): v
   const code = typeof coded.code === "string" ? coded.code : "INTERNAL";
   const status = statusFor(code);
   const message = status === 500 ? "The store could not do that" : String(coded.message);
-  send(response, status, { code: code, message: message }, headers);
+  // (what the page's words for the code need)
+  const args = (error as { args?: unknown }).args;
+  send(response, status, { code: code, message: message, args: args }, headers);
 }
 
 function notFound(response: http.ServerResponse, cors: Headers): void {
@@ -508,6 +548,9 @@ export function startApi(deps: ApiDeps): RunningApi {
     switch (route) {
       case "/state":
         send(response, 200, deps.state(), cors);
+        return;
+      case "/testing":
+        send(response, 200, deps.actions.testing(), cors);
         return;
       case "/events":
         openStream(response, cors);

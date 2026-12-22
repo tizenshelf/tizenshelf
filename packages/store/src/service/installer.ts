@@ -21,9 +21,10 @@ import { checkArchive, inflateEntry, readZip, writeZip } from "@tizenshelf/core/
 import { makeFolders } from "@tizenshelf/runtime/build/service/files";
 import { stageFile, unstage } from "./stage";
 import { appIdOf, type AppRecord, type AppsStore, type PreviousVersion } from "./apps";
-import { readConfigXml } from "@tizenshelf/core/dist/config-xml";
+import { readConfigXml, type ReadConfig } from "@tizenshelf/core/dist/config-xml";
 import { entryVersion, outOfDate, sameVersion, type CatalogSync } from "./catalog-sync";
 import { withPackageKind } from "./community";
+import { trialFacts, type TrialEntry, type TrialFacts, type Trials } from "./trials";
 import {
   currentFile,
   findTampered,
@@ -83,6 +84,10 @@ export interface InstallerDeps {
   find?: (entry: CatalogEntry) => Promise<void>;
   /** Whether the TV's copy of an app is signed with another key than the store's own. */
   otherKey?: (appId: string) => boolean;
+  /** Decides the package id of a tried app (trials.ts). */
+  trialName: Trials["nameFor"];
+  /** Ends an app if it runs; `false` when the TV left it running (Tizen 3.0 does). */
+  endApp: (appId: string) => Promise<boolean>;
   /** Free bytes on the TV's app storage; a TV that cannot say installs as before. */
   freeSpace?: () => Promise<number>;
   /** Waits (tests make it instant). */
@@ -106,6 +111,10 @@ export interface SignedInstall {
   runtime?: string;
   /** The TV's copy is removed first, with its data. */
   replace?: boolean;
+  /** A development app or a tried one: never updated by the store, removed with the others. */
+  dev?: { name: string; trial?: TrialFacts };
+  /** The entry of a tried app, for the last check of its name. */
+  trial?: TrialEntry;
 }
 
 export interface Installer {
@@ -139,7 +148,7 @@ function failure(job: Job, error: unknown): JobResult {
 }
 
 /** The files of a widget archive, by name, once the archive is known to be safe. */
-function unzipWidget(data: Buffer): Promise<Map<string, Buffer>> {
+export function unzipWidget(data: Buffer): Promise<Map<string, Buffer>> {
   return checkArchive(data).then(function () {
     const files = new Map<string, Buffer>();
     readZip(data).forEach(function (entry) {
@@ -178,20 +187,20 @@ export function withVersion(archive: Buffer, version: string): Promise<Buffer> {
 }
 
 /** The application id the packed app will have: a widget keeps its own name after the store's package id. */
-function packedAppId(entry: CatalogEntry, files: Map<string, Buffer>): string {
+function packedAppId(entry: CatalogEntry, packageId: string, files: Map<string, Buffer>): string {
   const config = entry.kind === "wgt" ? files.get("config.xml") : undefined;
   const read = config ? readConfigXml(config.toString("utf8")) : undefined;
   const name = read?.appId ? read.appId.slice(read.packageId.length) : ".App";
-  return packageIdFor(entry.id) + name;
+  return packageId + name;
 }
 
-/** The application id in a signed package's config.xml; undefined without one. */
-function appIdIn(signed: Buffer): string | undefined {
+/** What a signed package's config.xml says it is; undefined without one. */
+function configIn(signed: Buffer): ReadConfig | undefined {
   // the package was read whole when it was signed: it reads again
   const config = readZip(signed).find(function (entry) {
     return entry.name === "config.xml";
   });
-  return config ? readConfigXml(inflateEntry(config).toString("utf8")).appId : undefined;
+  return config ? readConfigXml(inflateEntry(config).toString("utf8")) : undefined;
 }
 
 /**
@@ -248,17 +257,17 @@ function signingIdentity(d: InstallerDeps): SigningIdentity {
 function waitUntilLanded(
   d: InstallerDeps,
   appId: string,
-  counter: number,
+  version: string,
   tries: number
 ): Promise<boolean> {
   if (tries <= 0) return Promise.resolve(false);
   const askAgain = function (): Promise<boolean> {
     return (d.sleep ?? sleepFor)(d.settleMs ?? 5000).then(function () {
-      return waitUntilLanded(d, appId, counter, tries - 1);
+      return waitUntilLanded(d, appId, version, tries - 1);
     });
   };
   return d.appInfo(appId).then(function (info) {
-    return info?.version === widgetVersionFor(counter) ? true : askAgain();
+    return info?.version === version ? true : askAgain();
   }, askAgain);
 }
 
@@ -278,14 +287,53 @@ function installingRecord(d: InstallerDeps, input: SignedInstall, before: AppRec
     installedAt: before ? before.installedAt : d.now().toISOString(),
     next: { version: input.version, counter: input.counter }
   };
-  const appId = appIdIn(input.signed) ?? before?.appId;
+  const appId = configIn(input.signed)?.appId ?? before?.appId;
   if (appId !== undefined) record.appId = appId;
+  if (record.next && input.dev?.trial) record.next.low = true;
+  markDev(record, before?.dev ? { name: before.name ?? "", trial: before.trial } : input.dev);
   if (before) {
+    if (before.low) record.low = true;
     if (before.sha256 !== undefined) record.sha256 = before.sha256;
     if (before.previous) record.previous = before.previous;
     if (before.otherKey) record.otherKey = true;
   }
   return record;
+}
+
+function markDev(record: AppRecord, dev: SignedInstall["dev"]): void {
+  if (!dev) return;
+  record.dev = true;
+  record.name = dev.name;
+  record.policy = "manual";
+  if (dev.trial) record.trial = dev.trial;
+}
+
+/** Fails when another app that the store installed has the package's name. */
+function checkHolder(d: InstallerDeps, entryId: string, packageId: string): void {
+  const holder = d.apps.list().find(function (record) {
+    return record.packageId === packageId && record.entryId !== entryId;
+  });
+  if (!holder) return;
+  throw holder.trial
+    ? codedError("TRIAL_HOLDS_NAME", "An app that you try has that name: remove it first")
+    : codedError("PACKAGE_NAME_TAKEN", "Another app has that name");
+}
+
+/**
+ * The last look before the TV gets the package. The TV replaces any app that has the package's
+ * name, so the name is read from the signed package itself, and a tried app's is decided again.
+ */
+function checkName(d: InstallerDeps, input: SignedInstall, before: AppRecord | null) {
+  if (configIn(input.signed)?.packageId !== input.packageId) {
+    throw codedError("PACKAGE_NAME_TAKEN", "The package has another name than the store gave it");
+  }
+  checkHolder(d, input.entryId, input.packageId);
+  if (!input.trial) return Promise.resolve();
+  return d.trialName(input.trial, before).then(function (name) {
+    if (name !== input.packageId) {
+      throw codedError("TRIAL_NAME_TAKEN", "Another app on this TV has that name");
+    }
+  });
 }
 
 /** Reads the TV installer's percent lines ("installing[42]") as they come. */
@@ -315,7 +363,7 @@ function confirmInstall(
   d: InstallerDeps,
   result: PackageResult,
   started: AppRecord,
-  counter: number
+  version: string
 ): Promise<void> {
   if (result.ok) return Promise.resolve();
   if (!uncertain(result)) {
@@ -325,7 +373,7 @@ function confirmInstall(
   }
   // The TV took the package and went quiet: it may still be installing. Keep the record
   // and the staged file, and wait for the version to show up before anything else runs.
-  return waitUntilLanded(d, appIdOf(started), counter, d.settleTries ?? 120).then(function (done) {
+  return waitUntilLanded(d, appIdOf(started), version, d.settleTries ?? 120).then(function (done) {
     // Its own code, not the connection's: SDB_CLOSED alone means the TV refused the
     // store's connection (the Host PC IP), and this TV took the package.
     if (!done) {
@@ -374,6 +422,9 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
       );
     })
     .then(function () {
+      return checkName(d, input, before);
+    })
+    .then(function () {
       report({ step: "install", percent: 0 });
       return d.sdb.packageCommand("0 vd_appinstall " + input.packageId + " " + String(staged), {
         timeoutMs: PACKAGE_TIMEOUT_MS,
@@ -381,7 +432,12 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
       });
     })
     .then(function (result) {
-      return confirmInstall(d, result, started, input.counter);
+      return confirmInstall(
+        d,
+        result,
+        started,
+        widgetVersionFor(input.counter, input.dev?.trial !== undefined)
+      );
     })
     .then(function () {
       unstageAny();
@@ -410,7 +466,14 @@ function previousAfter(
   const current = currentFile(d, input.packageId);
   const kept = keptFile(d, input.packageId);
   const previousSha = before ? before.sha256 : undefined;
-  if (input.mode === "update" && before && previousSha !== undefined && fs.existsSync(current)) {
+  // (nothing of a tried app can be undone to: the catalog cannot say whether that version is good)
+  if (
+    input.mode === "update" &&
+    !input.dev &&
+    before &&
+    previousSha !== undefined &&
+    fs.existsSync(current)
+  ) {
     unlinkQuietly(kept);
     fs.renameSync(current, kept);
     return {
@@ -446,8 +509,10 @@ function commit(
     installedAt: d.now().toISOString(),
     sha256: digest
   };
-  const appId = appIdIn(input.signed) ?? before?.appId;
+  const appId = configIn(input.signed)?.appId ?? before?.appId;
   if (appId !== undefined) record.appId = appId;
+  markDev(record, input.dev);
+  if (input.dev?.trial) record.low = true;
   if (input.runtime !== undefined) record.runtime = input.runtime;
   // An undone version is not offered again (and not re-applied in quiet hours) until another comes.
   if (input.mode === "undo" && before) record.skip = before.version;
@@ -472,7 +537,7 @@ function commit(
  * before the store was reinstalled: the package must count on from that one. A TV that cannot be
  * asked decides by itself.
  */
-function firstCounter(d: InstallerDeps, appId: string): Promise<number> {
+function firstCounter(d: InstallerDeps, appId: string, trial: boolean): Promise<number> {
   return d
     .appInfo(appId)
     .then(undefined, function () {
@@ -480,7 +545,7 @@ function firstCounter(d: InstallerDeps, appId: string): Promise<number> {
     })
     .then(function (info) {
       if (!info) return 1;
-      const there = counterOf(info.version ?? "");
+      const there = counterOf(info.version ?? "", trial);
       if (there === null) {
         throw codedError("INSTALL_REFUSED_AUTHOR", "The TV has this app from somewhere else");
       }
@@ -520,14 +585,19 @@ function roomFor(d: InstallerDeps, size: number): Promise<void> {
 function pack(
   d: InstallerDeps,
   entry: CatalogEntry,
+  packageId: string,
   files: Map<string, Buffer>,
   counter: number
 ): Promise<{ packed: Map<string, Buffer>; runtime: string }> {
   const icon = entry.kind === "wgt" || !d.icon ? Promise.resolve(null) : d.icon(entry);
   return icon.then(function (image) {
     const runtime = d.runtime();
+    const trial = trialOf(entry);
+    const kind = withPackageKind(entry, files);
     const input = {
-      entry: withPackageKind(entry, files),
+      entry: trial ? { ...kind, id: trial.trial.id } : kind,
+      packageId: packageId,
+      trial: trial !== undefined,
       files: files,
       counter: counter,
       runtime: runtime,
@@ -542,6 +612,7 @@ function pack(
 function build(
   d: InstallerDeps,
   entry: CatalogEntry,
+  packageId: string,
   before: AppRecord | null,
   identity: SigningIdentity,
   report: Report,
@@ -557,9 +628,9 @@ function build(
     .then(function (files) {
       const counted = before
         ? Promise.resolve(before.counter + 1)
-        : firstCounter(d, packedAppId(entry, files));
+        : firstCounter(d, packedAppId(entry, packageId, files), trialOf(entry) !== undefined);
       return counted.then(function (counter) {
-        return pack(d, entry, files, counter).then(function (result) {
+        return pack(d, entry, packageId, files, counter).then(function (result) {
           report({ step: "sign" });
           // The packed files are the store's own, in memory: signed as they are, not zipped,
           // checked and unzipped again first.
@@ -571,6 +642,20 @@ function build(
         });
       });
     });
+}
+
+/** The entry as a tried app's; undefined for one of the catalog. */
+function trialOf(entry: CatalogEntry): TrialEntry | undefined {
+  return "trial" in entry ? (entry as TrialEntry) : undefined;
+}
+
+/**
+ * Resolves once the app may be replaced or removed: a development app is ended, any other is the
+ * person's to close. One that Tizen 3.0 left running is ended by the TV's own installer.
+ */
+function closed(d: InstallerDeps, record: AppRecord, message: string): Promise<unknown> {
+  const appId = appIdOf(record);
+  return record.dev ? d.endApp(appId) : notRunning(d, appId, message);
 }
 
 function notRunning(d: InstallerDeps, appId: string, message: string): Promise<void> {
@@ -597,6 +682,7 @@ function checkInstall(
   if (job.kind === "install" && before) {
     throw codedError("JOB_RUNNING", "That app is already installed");
   }
+  if (!trialOf(entry)) checkHolder(d, entry.id, packageIdFor(entry.id));
   // A repack packs the version installed: the author's newer one waits for the person's rule.
   if (job.reason === "repack" && !sameVersion(entryVersion(entry), before?.version ?? "")) {
     throw codedError("REPACK_STALE", "The catalog offers another version now");
@@ -629,9 +715,13 @@ function install(
   return looked.then(function () {
     const before = d.apps.get(entry.id);
     const running = before
-      ? notRunning(d, appIdOf(before), "Close the app first, then update it")
+      ? closed(d, before, "Close the app first, then update it")
       : Promise.resolve();
-    return running.then(function () {
+    const trial = trialOf(entry);
+    const named = running.then(function () {
+      return trial ? d.trialName(trial, before) : packageIdFor(entry.id);
+    });
+    return named.then(function (packageId) {
       const other = before !== null && signedByOther(d, before);
       if (other && job.replace !== true) {
         throw codedError("INSTALL_REFUSED_AUTHOR", "The TV's copy is signed with another key");
@@ -640,14 +730,14 @@ function install(
       const identity = signingIdentity(d);
       return roomFor(d, entry.artifact.size)
         .then(function () {
-          return build(d, entry, before, identity, report, cancel);
+          return build(d, entry, packageId, before, identity, report, cancel);
         })
         .then(function (built) {
           return installSigned(
             d,
             {
               entryId: entry.id,
-              packageId: packageIdFor(entry.id),
+              packageId: packageId,
               version: entryVersion(entry),
               counter: built.counter,
               signed: built.signed,
@@ -657,7 +747,9 @@ function install(
               // Nobody reviewed a community app: its updates are only ever offered, never applied quietly.
               policy: entry.badge === "community" ? "ask" : undefined,
               replace: other,
-              runtime: built.runtime
+              runtime: built.runtime,
+              dev: trial && { name: entry.name, trial: trialFacts(trial) },
+              trial: trial
             },
             report
           );
@@ -679,10 +771,8 @@ function uninstall(d: InstallerDeps, packageId: string): Promise<void> {
 function remove(d: InstallerDeps, job: Job): Promise<void> {
   const before = d.apps.get(job.entryId);
   if (!before) return rejected(codedError("NOT_INSTALLED", "That app is not installed"));
-  return d
-    .isRunning(appIdOf(before))
-    .then(function (busy) {
-      if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first, then remove it");
+  return closed(d, before, "Close the app first, then remove it")
+    .then(function () {
       return d.appInfo(appIdOf(before));
     })
     .then(function (info) {
@@ -726,7 +816,7 @@ function repair(d: InstallerDeps, job: Job, report: Report): Promise<void> {
     const kept = readKeptCopy(d, record, sha);
     const counter = record.counter + 1;
     report({ step: "sign" });
-    return withVersion(kept, widgetVersionFor(counter))
+    return withVersion(kept, widgetVersionFor(counter, record.trial !== undefined))
       .then(function (archive) {
         return signCheckedWgt(archive, identity);
       })
@@ -739,7 +829,8 @@ function repair(d: InstallerDeps, job: Job, report: Report): Promise<void> {
           signed: signed,
           mode: "repair",
           // the kept package again: the runtime it was packed with
-          runtime: record.runtime
+          runtime: record.runtime,
+          dev: record.dev ? { name: record.name ?? "", trial: record.trial } : undefined
         };
         return installSigned(d, again, report);
       });

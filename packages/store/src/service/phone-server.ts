@@ -7,6 +7,7 @@
 // from elsewhere never keep the owner's phone out; the code is the guard that counts for everyone.
 // Reachable from the phone: browse, install (queued as "phone") and queue events. Undo, remove
 // and settings have no route here at all.
+// Under /computer, with a secret of its own, a computer sends apps to try (computer-routes.ts).
 // GET /ready needs no path and no code: one boolean for the installer (ready.ts, docs/handoff.md).
 
 import * as crypto from "crypto";
@@ -17,6 +18,7 @@ import * as os from "os";
 import { codedError } from "@tizenshelf/core/dist/errors";
 import { READY_PATH, READY_PORT } from "@tizenshelf/core/dist/store-ready";
 import type { StoreEvent } from "./api";
+import type { ComputerRoutes } from "./computer-routes";
 
 // Not 2712: other TV apps serve their own phone pages there (Nuvio's certificate sign-in does).
 export const PHONE_PORT = READY_PORT;
@@ -28,8 +30,6 @@ const MAX_WRONG_ALL = 20;
 const COOKIE = "os_phone";
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 symbols: no I and O, no 0 and 1
 const MAX_BODY_BYTES = 2048;
-/** An entry file for `tizenshelf preview`: the catalog's largest is under 8 KB. */
-const MAX_ENTRY_BYTES = 64 * 1024;
 const KEEPALIVE_MS = 15000;
 const ENTRY_ID = /^[a-z0-9-]{3,40}$/;
 const FILES: Record<string, string> = {
@@ -58,12 +58,8 @@ export interface PhoneDeps {
   install(entryId: string): Promise<void>;
   /** A kept app icon by its SHA-256, or null. */
   icon?(sha256: string): Buffer | null;
-  /** `tizenshelf dev` from a paired PC: installs a development app. Left out, the route is 404. */
-  devInstall?(body: Record<string, unknown>): Promise<void>;
-  /** `tizenshelf preview` from a paired PC: shows an entry file as a preview. */
-  devPreview?(entry: unknown): void;
-  /** Whether the TV allows a development install now (For developers is open there). */
-  devAllowed?(): boolean;
+  /** What a computer may ask, under /computer (computer-routes.ts). */
+  computer?: ComputerRoutes;
   /** Whether the TV takes the store's own connection, or null when that is not known now (ready.ts). */
   ready(): Promise<boolean | null>;
   log(event: string, detail?: unknown): void;
@@ -111,6 +107,7 @@ export function sixDigits(bytes: (n: number) => Buffer = crypto.randomBytes): st
   return digits.slice(0, 6);
 }
 
+/** Four characters that nobody reads as another. */
 export function randomCode(): string {
   const bytes = crypto.randomBytes(4);
   let code = "";
@@ -118,10 +115,8 @@ export function randomCode(): string {
   return code;
 }
 
-function readBody(
-  request: http.IncomingMessage,
-  max = MAX_BODY_BYTES
-): Promise<Record<string, unknown>> {
+/** The bytes of a request, at most `max`. */
+export function readBytes(request: http.IncomingMessage, max: number): Promise<Buffer> {
   return new Promise(function (resolve, reject) {
     const chunks: Buffer[] = [];
     let size = 0;
@@ -135,18 +130,30 @@ function readBody(
       chunks.push(chunk);
     });
     request.on("end", function () {
-      try {
-        const text = Buffer.concat(chunks).toString("utf8");
-        const value = (text === "" ? {} : JSON.parse(text)) as unknown;
-        if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error();
-        resolve(value as Record<string, unknown>);
-      } catch {
-        reject(codedError("BAD_REQUEST", "The request body is not a JSON object"));
-      }
+      resolve(Buffer.concat(chunks));
     });
-    request.on("error", function () {
+    const broken = function (): void {
       reject(codedError("BAD_REQUEST", "The request could not be read"));
-    });
+    };
+    request.on("error", broken);
+    // (Node 4 tells a connection that dropped in the middle only this way)
+    request.on("aborted", broken);
+  });
+}
+
+export function readBody(
+  request: http.IncomingMessage,
+  max = MAX_BODY_BYTES
+): Promise<Record<string, unknown>> {
+  return readBytes(request, max).then(function (data) {
+    try {
+      const text = data.toString("utf8");
+      const value = (text === "" ? {} : JSON.parse(text)) as unknown;
+      if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error();
+      return value as Record<string, unknown>;
+    } catch {
+      throw codedError("BAD_REQUEST", "The request body is not a JSON object");
+    }
   });
 }
 
@@ -159,7 +166,12 @@ function cookieOf(request: http.IncomingMessage): string {
   return "";
 }
 
-function send(response: http.ServerResponse, status: number, value: unknown, extra?: object): void {
+export function send(
+  response: http.ServerResponse,
+  status: number,
+  value: unknown,
+  extra?: object
+): void {
   response.writeHead(
     status,
     Object.assign(
@@ -213,9 +225,9 @@ function answerQueued(deps: PhoneDeps, response: http.ServerResponse, queued: Pr
   answered.then(undefined, dropRequest(deps, response));
 }
 
-// A connection that is already gone has no address: it counts as "undefined".
-function ipOf(request: http.IncomingMessage): string {
-  return String(request.socket.remoteAddress);
+/** Who asks, as an IPv4 address; a connection that is already gone counts as "undefined". */
+export function ipOf(request: http.IncomingMessage): string {
+  return String(request.socket.remoteAddress).replace(/^::ffff:/, "");
 }
 
 function within(times: number[], now: number): number[] {
@@ -468,63 +480,6 @@ function install(
   answerQueued(deps, response, queued);
 }
 
-function devInstall(
-  deps: PhoneDeps,
-  request: http.IncomingMessage,
-  response: http.ServerResponse
-): void {
-  if (!deps.devInstall) {
-    fail(response, 404, "NOT_FOUND");
-    return;
-  }
-  if (deps.devAllowed && !deps.devAllowed()) {
-    fail(response, 403, "DEV_CLOSED");
-    return;
-  }
-  const installDev = deps.devInstall.bind(deps);
-  // A connection that is already gone matches no devUrl ("undefined" is not an address).
-  const remote = String(request.socket.remoteAddress).replace(/^::ffff:/, "");
-  const queued = readBody(request).then(function (body) {
-    // The dev server must be on the machine that asks: nobody installs a page from elsewhere.
-    if (typeof body.devUrl !== "string" || !body.devUrl.startsWith("http://" + remote + ":")) {
-      throw codedError("BAD_REQUEST", "devUrl must be on the machine that asks");
-    }
-    return installDev(body);
-  });
-  answerQueued(deps, response, queued);
-}
-
-function devPreview(
-  deps: PhoneDeps,
-  request: http.IncomingMessage,
-  response: http.ServerResponse
-): void {
-  const show = deps.devPreview?.bind(deps);
-  if (!show) {
-    fail(response, 404, "NOT_FOUND");
-    return;
-  }
-  if (deps.devAllowed && !deps.devAllowed()) {
-    fail(response, 403, "DEV_CLOSED");
-    return;
-  }
-  readBody(request, MAX_ENTRY_BYTES)
-    .then(function (body) {
-      show(body.entry);
-    })
-    .then(
-      function () {
-        send(response, 200, { ok: true });
-      },
-      function (error: unknown) {
-        // the developer is told which field is wrong
-        const coded = error as { code?: unknown; message?: unknown };
-        send(response, 400, { code: coded.code, message: String(coded.message) });
-      }
-    )
-    .then(undefined, dropRequest(deps, response));
-}
-
 /** What a paired phone may ask, by "<method> <route>". */
 function servePaired(
   run: PhoneRun,
@@ -541,12 +496,6 @@ function servePaired(
       return;
     case "POST install":
       install(run.deps, request, response);
-      return;
-    case "POST dev/install":
-      devInstall(run.deps, request, response);
-      return;
-    case "POST dev/preview":
-      devPreview(run.deps, request, response);
       return;
     default:
       fail(response, 404, "NOT_FOUND");
@@ -664,6 +613,13 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
   let settle!: (ok: boolean) => void;
   const sockets: Socket[] = [];
 
+  const codeIsRight = function (request: http.IncomingMessage, code: string): boolean {
+    const right = !run.pairing.locked(ipOf(request)) && code.toUpperCase() === run.pairing.code();
+    // One computer or phone per code: the next needs the one the TV shows after it.
+    if (right) run.pairing.renew(deps.now());
+    else run.pairing.wrong(ipOf(request), true);
+    return right;
+  };
   const answer = function (request: http.IncomingMessage, response: http.ServerResponse): void {
     const path = String(request.url).split("?")[0];
     // A page from another origin, or for another host: nothing to see.
@@ -674,6 +630,11 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     // Before the lockout: it is no guess at the path, and a locked address may still ask it.
     if (request.url === READY_PATH) {
       serveReady(deps, request, response);
+      return;
+    }
+    // (it has its own limits, computers.ts: a phone's wrong path does not stop a computer)
+    if (deps.computer && /^\/computer(\/|$)/.test(path)) {
+      deps.computer(request, response, codeIsRight).then(undefined, dropRequest(deps, response));
       return;
     }
     // A paired phone goes on; anyone else is locked out as for wrong codes, the right path or not.
