@@ -284,6 +284,19 @@ function jobsOf(apps: TestApp[], view: StoreView): Record<string, LiveJob> {
   return jobs;
 }
 
+/** A computer asks while an app of that place is shown: the question takes its place. */
+function useAsked(
+  pick: Choice,
+  page: string | null,
+  answer: TestingState | null,
+  uncover: () => void
+): void {
+  const asking = pick === "pc" && page !== null && !!answer?.computer.ask;
+  useLayoutEffect(() => {
+    if (asking) uncover();
+  }, [asking]);
+}
+
 /** The state and the ways of the place: what is chosen, whose page is open, what is asked. */
 function usePlace(
   id: string | undefined,
@@ -391,6 +404,11 @@ function usePlace(
     setAllowed(false);
     open(building);
   }, [building, pick]);
+
+  useAsked(pick, page, answer, () => {
+    setDetails(false);
+    setPage(null);
+  });
 
   const respond = (yes: boolean): void => {
     if (!api || !question) return;
