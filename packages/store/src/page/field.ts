@@ -166,16 +166,20 @@ export function lightOf(pixels: ArrayLike<number>, n: number, fallback: number[]
 export function hueOf(pixels: ArrayLike<number>): number[] | null {
   const hues: number[][] = [];
   let best = [(pixels.length / 4) * 1.2, 0, 0, 0];
+  // (no list per pixel: thousands of them made the TV collect its garbage while cards were drawn)
   for (let i = 0; i < pixels.length; i += 4) {
     if (pixels[i + 3] < 200) continue;
-    const rgb = [pixels[i], pixels[i + 1], pixels[i + 2]];
-    const most = Math.max(...rgb);
-    const w = (most - Math.min(...rgb)) * (most > 50 ? 1 : 0.3);
-    const at = Math.floor(toHsl(rgb[0], rgb[1], rgb[2])[0] / 30);
-    const sum = (hues[at] ??= [0, 0, 0, 0]);
-    [1, ...rgb].forEach((v, k) => {
-      sum[k] += v * w;
-    });
+    const r = pixels[i];
+    const g = pixels[i + 1];
+    const b = pixels[i + 2];
+    const most = Math.max(r, g, b);
+    const w = (most - Math.min(r, g, b)) * (most > 50 ? 1 : 0.3);
+    if (w === 0) continue;
+    const sum = (hues[Math.floor(toHsl(r, g, b)[0] / 30)] ??= [0, 0, 0, 0]);
+    sum[0] += w;
+    sum[1] += r * w;
+    sum[2] += g * w;
+    sum[3] += b * w;
     if (sum[0] > best[0]) best = sum;
   }
   return best[1] + best[2] + best[3] > 0 ? best.slice(1).map((v) => v / best[0]) : null;
