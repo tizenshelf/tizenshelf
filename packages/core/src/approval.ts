@@ -28,8 +28,11 @@ export const PRESENTATION_FIELDS = [
   // A link beside the author's name; the name and `confirmed` stay with the review.
   "author.url"
 ];
-/** The catalog's own bookkeeping on an entry (the publish's stamp, a revocation): never an approval. */
-export const BOOKKEEPING_FIELDS = ["rollout", "revoked", "staged"];
+/**
+ * The catalog's own bookkeeping on an entry (the publish's stamp, a revocation, the effects its
+ * tools found in the package): never an approval.
+ */
+export const BOOKKEEPING_FIELDS = ["rollout", "revoked", "staged", "effects"];
 /** The parts of a source that pin its version: all an update the bot opens may change there. */
 export const VERSION_PINS = ["tag", "version", "commit", "asset"];
 /**

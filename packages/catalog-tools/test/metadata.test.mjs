@@ -447,6 +447,9 @@ test("a version the owner approved reaches everyone at once, whoever wrote it; a
   assert.equal(stamp(NOW, { since, commits: [byBot] }).approvedBy, "auto");
   assert.equal(stamp(NOW, { since, commits: [byBot] }).settled.entry.source.tag, "v3.0.0");
   assert.equal(stamp(NOW, { since, commits: [forged] }).approvedBy, "human");
+  // nor do the effects the tools found in the same version
+  const effects = commit("person", "2026-12-01T00:00:00Z", (e) => ({ ...e, effects: ["service"] }));
+  assert.equal(stamp(NOW, { since, commits: [byBot, effects] }).approvedBy, "auto");
   // an approved picture does not approve the version under it
   const picture = commit("person", "2026-12-01T00:00:00Z", (e) => ({ ...e, summary: "Shown." }));
   assert.equal(stamp(NOW, { since, commits: [byBot, picture] }).approvedBy, "auto");
