@@ -104,9 +104,9 @@ test("a start that cannot finish says why and offers one retry on OK", async () 
   const store = createStore(fakeIo().io);
   let retried = 0;
   for (const [status, title] of [
-    ["port", /holds its place/],
+    ["port", /remove the app you installed last, then try again/],
     ["silent", /TizenShelf is not answering/],
-    ["impostor", /answered in TizenShelf's place/]
+    ["impostor", /remove the app you installed last\./]
   ]) {
     const shown = {
       ...store,
