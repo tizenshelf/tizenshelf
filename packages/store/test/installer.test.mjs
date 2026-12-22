@@ -870,9 +870,11 @@ test("a copy the catalog has withdrawn is not repaired back", async () => {
   const s = setup();
   await s.queue.enqueue(job("install"));
   s.catalog.revokedVersions.add("demo-app@1.0.0");
-  const result = await s.queue.enqueue({ kind: "repair", entryId: "demo-app", reason: "repair" });
-  assert.equal(result.ok, false);
-  assert.equal(result.code, "UNDO_REVOKED");
+  const repair = { kind: "repair", entryId: "demo-app", reason: "repair" };
+  assert.equal((await s.queue.enqueue(repair)).code, "UNDO_REVOKED");
+  s.catalog.byId.delete("demo-app");
+  const gone = await s.queue.enqueue(repair);
+  assert.equal(gone.code, "UNDO_REVOKED", "nor when the catalog lists the app no more");
 });
 
 // A catalog entry for an app its author packed as a .wgt, published as a GitHub release asset.
