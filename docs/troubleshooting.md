@@ -172,6 +172,13 @@ The store installs and updates apps through the TV's own address,
 has restarted, the store cannot install anything. The installer watches the
 TV and moves on by itself when both are done.
 
+1. On the TV, open **Apps**. On newer TVs, open **App settings** in it.
+2. On the remote, press 1 2 3 4 5. In **App settings**, press **123**, type
+   1 2 3 4 5, then choose **Done**.
+3. Leave Developer mode on and enter `127.0.0.1` as the Host PC IP.
+4. Restart the TV: hold the power button on the remote until the TV turns off
+   and on again, about 5 seconds.
+
 **"The TV has … as Host PC IP."** Open Developer Mode on the TV again and
 change the Host PC IP to `127.0.0.1`. Leave Developer mode on.
 

@@ -4,21 +4,20 @@
 // connections only from the Host PC IP the TV read when it last started, and the installer leaves
 // that pointing at the phone. Its words are the installer's last step (packages/installer).
 
-import { h, type VNode } from "preact";
+import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { HealthRow, StoreState } from "./api";
-import { addCss } from "./css";
 import { SAME } from "./fail-codes";
 import { addStrings, t } from "./i18n";
 import type { Failure } from "./state";
-import { ev, type as typeScale } from "./tokens";
 
 addStrings({
   "tv.title": "Point Developer mode back at the TV",
   "tv.body":
     "TizenShelf installs and updates apps through the TV's own address. Until the TV uses it again, TizenShelf cannot install anything.",
-  "tv.step1": "On the TV, open Apps.",
-  "tv.step2": "On the remote, press 1 2 3 4 5.",
+  "tv.step1": "On the TV, open Apps. On newer TVs, open App settings in it.",
+  "tv.step2":
+    "On the remote, press 1 2 3 4 5. In App settings, press 123, type 1 2 3 4 5, then choose Done.",
   "tv.step3": "Leave Developer mode on and enter 127.0.0.1 as the Host PC IP.",
   "tv.step4":
     "Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
@@ -153,35 +152,13 @@ export function useTvRefuses(
   };
 }
 
-addCss(
-  ".os-prob{margin-top:32px;max-width:1100px;text-align:start;padding:28px 36px 30px;border-radius:" +
-    String(ev.radius.panel) +
-    "px;background:" +
-    ev.panel +
-    "}" +
-    ".os-prob h3{display:flex;align-items:center;margin:0 0 10px;font-size:" +
-    String(typeScale.head) +
-    "px;font-weight:700;color:" +
-    ev.attention +
-    "}" +
-    ".os-prob h3 .os-ic{flex:none;margin-right:14px}" +
-    ".os-prob p{margin:0;font-size:" +
-    String(typeScale.body) +
-    "px;line-height:1.4;color:" +
-    ev.text2 +
-    "}" +
-    ".os-prob ol{margin:18px 0 0;padding:0;list-style:none;counter-reset:s}" +
-    ".os-prob li{position:relative;margin-top:12px;padding-left:56px;line-height:40px}" +
-    ".os-prob li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:40px;height:40px;border-radius:20px;text-align:center;font-weight:700;background:" +
-    ev.fill +
-    "}" +
-    ".os-prob p+p{margin-top:8px}" +
-    ".os-prob .first{color:" +
-    ev.text +
-    ";font-weight:700}" +
-    ".os-prob .again{margin-top:28px}" +
-    ".os-prob .os-acts{margin-top:24px}"
-);
+const ADDRESS = "127.0.0.1";
+/** The one thing to type stands out in its step. */
+function withAddress(text: string): ComponentChildren {
+  const at = text.indexOf(ADDRESS);
+  if (at < 0) return text;
+  return [text.slice(0, at), <b key="ip">{ADDRESS}</b>, text.slice(at + ADDRESS.length)];
+}
 
 /**
  * The four acts that point Developer Mode back at the TV. With `restart` its address is right, so the
@@ -191,7 +168,7 @@ export function TvSteps(props: { restart?: boolean }): VNode {
   const steps = (
     <ol>
       {(props.restart ? [1, 2, 3] : [1, 2, 3, 4]).map((n) => (
-        <li key={n}>{t("tv.step" + String(n))}</li>
+        <li key={n}>{withAddress(t("tv.step" + String(n)))}</li>
       ))}
     </ol>
   );

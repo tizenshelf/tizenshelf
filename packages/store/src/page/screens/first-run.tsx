@@ -1,69 +1,98 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// First run: one question per screen, read from the left edge. The first asks when apps may
-// update; the TV's Developer Mode follows only while the TV refuses the store's own connection.
-// Continue on the last one opens Home. It is a scene of its own, as a TV's setup is: only the mark
-// in the top bar.
+// First run: one question with three answers, and OK on one answers it and goes on. The TV's
+// Developer Mode follows only while the TV refuses the store's own connection: that step asks the
+// TV by itself, and ends by itself. A scene of its own, with the store's mark large where Home has
+// its first app's picture, and no top bar.
 
 import { h, type ComponentChildren, type VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { addCss } from "../css";
-import { two } from "../entry-info";
 import { extras } from "../components/settings-extras";
-import { Segmented, Stepper } from "../components/settings-parts";
+import { PaneHead } from "../components/settings-parts";
+import { Focusable } from "../focusable";
+import { failHelp } from "../help-link";
 import { addStrings, t } from "../i18n";
+import { Icon } from "../icons";
 import { At, Button } from "../kit";
+import { RunLine } from "../loading";
+import { Mark } from "../mark";
 import { registerScreen, router } from "../router";
+import { Qr } from "../search-qr";
 import { useStore } from "../state";
-import { FRAME, TOP, colX, ev, spanW, type as typeScale } from "../tokens";
+import { FRAME, TOP, ev, move, type as typeScale } from "../tokens";
 import type { Policy } from "../api";
 import { ScrollArea } from "../scroll";
 import { TvSteps, useTvRefuses } from "../install-problem";
 
-/** A step's room: from under the mark to the safe area's bottom; a longer step scrolls. */
-const STEP_ROOM = FRAME.h - FRAME.safeY - TOP;
-
 addStrings({
-  "firstrun.continue": "Continue",
   "firstrun.updatesTitle": "When may apps update?",
-  "firstrun.updatesLead":
-    "Automatic updates run only inside quiet hours, so nothing changes while you watch. You can change this in Settings.",
-  "firstrun.from": "From",
-  "firstrun.until": "Until",
-  "firstrun.policy": "For new apps"
+  "firstrun.askLead": "An update waits in My apps until you say yes.",
+  "firstrun.auto": "At night",
+  "firstrun.autoLead": "By themselves, between {from} and {until}.",
+  "firstrun.manual": "Never by themselves",
+  "firstrun.manualLead": "You update each app on its page.",
+  "firstrun.later": "You can change this in Settings.",
+  "firstrun.phone": "These steps on your phone",
+  "firstrun.waits": "TizenShelf checks by itself and goes on.",
+  "firstrun.ready": "The TV allows installs"
 });
 
-/** "HH:MM" moved by `delta` minutes, around midnight. */
-function shiftTime(time: string, delta: number): string {
-  const parts = time.split(":");
-  const total = (Number(parts[0]) * 60 + Number(parts[1]) + delta + 1440) % 1440;
-  const hh = Math.floor(total / 60);
-  const mm = total % 60;
-  return two(hh) + ":" + two(mm);
-}
+/** The tick on the answer is seen for this long, then the words go, then the next screen comes. */
+const SEEN_MS = 320;
+const OUT_MS = 120;
+/** How long the step that has ended says so. */
+const READY_MS = 1200;
+/** The large square at the end side: an app's picture on the screens that follow. */
+const TILE = 400;
 
-function Step(props: { title: string; lead: string; children: ComponentChildren }): VNode {
+/**
+ * The words of a step; `gone`: they fade out. Words too long for the room under `y` (a long language
+ * at a large text size) are set tighter, so that the step is seen whole with its button.
+ */
+function Words(props: { y: number; gone?: boolean; children: ComponentChildren }): VNode {
+  const room = FRAME.h - FRAME.safeY - props.y;
+  const words = useRef<HTMLDivElement>(null);
+  const [tight, setTight] = useState(false);
+  useLayoutEffect(() => {
+    if (words.current && words.current.offsetHeight > room) setTight(true);
+  }, []);
   return (
-    <At x={colX(0)} y={TOP} w={spanW(8)}>
-      <ScrollArea max={STEP_ROOM} bleed={40}>
-        <h1 class="os-fr-h">{props.title}</h1>
-        <p class="os-fr-lead">{props.lead}</p>
-        {props.children}
+    <At x={ev.safe.x} y={props.y} w={1240} class={"fr-w" + (props.gone ? " go" : "")}>
+      <ScrollArea max={room} bleed={40}>
+        <div ref={words} class={tight ? "fr-tight" : undefined}>
+          {props.children}
+        </div>
       </ScrollArea>
     </At>
   );
 }
 
-/** Setup is done: the service stops showing first run, and Home opens. */
+function Tile(props: { class: string; children: ComponentChildren }): VNode {
+  return (
+    <At x={1920 - ev.safe.x - TILE} y={TOP} w={TILE} h={TILE} class={"fr-t " + props.class}>
+      {props.children}
+    </At>
+  );
+}
+const MarkTile = (): VNode => (
+  <Tile class="fr-m">
+    <Mark size={TILE} />
+  </Tile>
+);
+
+/** Setup is done: the service stops showing first run. */
 function finish(): void {
   if (extras.finishFirstRun) void extras.finishFirstRun();
-  router.go("home");
 }
+const goHome = (): void => {
+  router.go("home");
+};
 
 export function FirstRun(): VNode | null {
   const store = useStore();
   const [tvStep, setTvStep] = useState(false);
-  // what the person picked here; before that, the saved choice
   const [picked, setPicked] = useState<Policy | null>(null);
+  const [gone, setGone] = useState(false);
   const tv = useTvRefuses(
     store.state,
     () => (store.api ? store.api.health() : Promise.reject(new Error("not ready"))),
@@ -72,114 +101,190 @@ export function FirstRun(): VNode | null {
   // the TV takes the store's connection again: nothing is left to ask
   const done = tvStep && !tv.refuses;
   useEffect(() => {
-    if (done) finish();
+    if (!done) return undefined;
+    finish();
+    const timer = setTimeout(goHome, READY_MS);
+    return () => {
+      clearTimeout(timer);
+    };
   }, [done]);
+  // (the answer as the TV was when it was given: a check that ends meanwhile changes nothing)
+  const next = useRef(goHome);
+  useEffect(() => {
+    if (picked === null) return undefined;
+    const out = setTimeout(() => {
+      setGone(true);
+    }, SEEN_MS);
+    const on = setTimeout(() => {
+      next.current();
+    }, SEEN_MS + OUT_MS);
+    return () => {
+      clearTimeout(out);
+      clearTimeout(on);
+    };
+  }, [picked]);
   const state = store.state;
-  if (!state || done) return null;
+  if (!state) return null;
+  if (done)
+    return (
+      <div>
+        <Words key="done" y={196}>
+          <h1 class="fr-ok">
+            <Icon name="check" size={64} />
+            <span>{t("firstrun.ready")}</span>
+          </h1>
+        </Words>
+        <MarkTile />
+      </div>
+    );
   if (tvStep)
     return (
-      <Step title={t("tv.title")} lead={t(tv.restart ? "health.needs-restart" : "tv.body")}>
-        <div class="os-prob">
-          <TvSteps restart={tv.restart} />
-        </div>
-        <div class="os-sacts">
-          <Button
-            id="fr-tv-check"
-            initial
-            icon="refresh"
-            label={t("settings.health.again")}
-            onSelect={tv.check}
+      <div>
+        <Words key="tv" y={196}>
+          <PaneHead
+            title={t("tv.title")}
+            lead={tv.restart ? t("health.needs-restart") : undefined}
           />
-          <Button id="fr-next" kind="secondary" label={t("firstrun.continue")} onSelect={finish} />
-        </div>
-      </Step>
+          <div class="fr-steps">
+            <TvSteps restart={tv.restart} />
+          </div>
+          <RunLine width={440} />
+          <p class="fr-s">{t("firstrun.waits")}</p>
+          <div class="os-sacts">
+            <Button
+              id="fr-later"
+              initial
+              label={t("replace.no")}
+              onSelect={() => {
+                finish();
+                goHome();
+              }}
+            />
+          </div>
+        </Words>
+        <Tile class="fr-qr">
+          <Qr text={failHelp("SDB_UNREACHABLE")} size={224} />
+          <b>{t("firstrun.phone")}</b>
+        </Tile>
+      </div>
     );
   const s = state.settings;
-  const set = (patch: Record<string, unknown>): void => {
-    if (store.api) void store.api.setSettings(patch);
-  };
+  const answers: [Policy, string, string][] = [
+    ["ask", t("myApps.policy.ask"), t("firstrun.askLead")],
+    ["auto", t("firstrun.auto"), t("firstrun.autoLead", { from: s.quietStart, until: s.quietEnd })],
+    ["manual", t("firstrun.manual"), t("firstrun.manualLead")]
+  ];
   return (
-    <Step title={t("firstrun.updatesTitle")} lead={t("firstrun.updatesLead")}>
-      <div class="os-fr-qh">
-        <Stepper
-          id="fr-qs"
-          label={t("firstrun.from")}
-          less={t("quiet.earlierStart")}
-          more={t("quiet.laterStart")}
-          value={s.quietStart}
-          onMinus={() => {
-            set({ quietStart: shiftTime(s.quietStart, -30) });
-          }}
-          onPlus={() => {
-            set({ quietStart: shiftTime(s.quietStart, 30) });
-          }}
-        />
-        <Stepper
-          id="fr-qe"
-          label={t("firstrun.until")}
-          less={t("quiet.earlierEnd")}
-          more={t("quiet.laterEnd")}
-          value={s.quietEnd}
-          onMinus={() => {
-            set({ quietEnd: shiftTime(s.quietEnd, -30) });
-          }}
-          onPlus={() => {
-            set({ quietEnd: shiftTime(s.quietEnd, 30) });
-          }}
-        />
-      </div>
-      <div class="os-fr-pol">
-        <span class="os-label">{t("firstrun.policy")}</span>
-        <Segmented
-          idPrefix="fr-pol-"
-          value={picked ?? s.defaultPolicy}
-          options={(["auto", "ask", "manual"] as Policy[]).map((p) => ({
-            value: p,
-            label: t("myApps.policy." + p)
-          }))}
-          onPick={(p) => {
-            setPicked(p as Policy);
-            if (extras.setDefaultPolicy) void extras.setDefaultPolicy(p as Policy);
-          }}
-        />
-      </div>
-      <div class="os-sacts">
-        <Button
-          id="fr-next"
-          initial
-          label={t("firstrun.continue")}
-          onSelect={() => {
-            if (tv.refuses) setTvStep(true);
-            else finish();
-          }}
-        />
-      </div>
-    </Step>
+    <div>
+      <Words key="ask" y={236} gone={gone}>
+        <PaneHead title={t("firstrun.updatesTitle")} />
+        <div class="fr-as">
+          {answers.map(([policy, title, lead]) => (
+            <Focusable
+              key={policy}
+              id={"fr-" + policy}
+              group="fr"
+              initial={policy === ((s.defaultPolicy as Policy | undefined) ?? "ask")}
+              class={"os-row os-li fr-a" + (picked === policy ? " done" : "")}
+              onSelect={() => {
+                if (picked !== null) return;
+                if (tv.refuses)
+                  next.current = () => {
+                    setTvStep(true);
+                  };
+                else finish();
+                if (extras.setDefaultPolicy) void extras.setDefaultPolicy(policy);
+                setPicked(policy);
+              }}
+            >
+              <div>
+                <b>{title}</b>
+                <span>{lead}</span>
+              </div>
+              <Icon name="check" size={40} />
+            </Focusable>
+          ))}
+        </div>
+        <p class="fr-s">{t("firstrun.later")}</p>
+      </Words>
+      <MarkTile />
+    </div>
   );
 }
 
 registerScreen({
   name: "first-run",
   parent: "home",
-  scene: true,
+  bare: true,
+  still: true,
   render: function () {
     return <FirstRun />;
   }
 });
 
+const small = "font-size:" + String(typeScale.secondary) + "px";
 addCss(
   [
-    ".os-fr-h{margin:0;font-size:" +
-      String(typeScale.title) +
-      "px;letter-spacing:-.03em;line-height:1.1}",
-    ".os-fr-lead{margin:20px 0 0;max-width:" +
-      String(spanW(7)) +
-      "px;line-height:1.45;color:" +
-      ev.text2 +
+    // the words come up into their place as the screen opens; the tile is in its place already
+    "@keyframes fr-up{from{transform:translateY(24px)}to{transform:none}}",
+    "@keyframes fr-in{from{opacity:0}to{opacity:1}}",
+    ".fr-w{will-change:transform,opacity;transition:" +
+      move("opacity", OUT_MS, ev.fadeEase) +
+      ";animation:fr-up 300ms " +
+      ev.ease +
+      " 100ms both,fr-in 200ms " +
+      ev.fadeEase +
+      " 100ms backwards}",
+    ".fr-w.go{opacity:0}",
+    "@media (prefers-reduced-motion:reduce){.ev .fr-w{animation:fr-in 160ms " +
+      ev.fadeEase +
+      " backwards;transition-duration:" +
+      String(OUT_MS) +
+      "ms!important}}",
+    ".fr-t{border-radius:35px;box-shadow:0 30px 50px rgba(0,0,0,.5)}",
+    // (the mark's own colours, so its rounder corners do not show)
+    ".fr-m{overflow:hidden;background:linear-gradient(135deg,#ffc58a,#ff8a4c 55%,#e5532e)}",
+    ".fr-qr{display:flex;flex-direction:column;align-items:center;padding:44px 24px 0;text-align:center;background:#1a1817;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}",
+    ".fr-qr b{margin-top:32px;" + small + ";font-weight:600;line-height:1.35}",
+    ".fr-as{width:900px;margin-top:41px}",
+    ".os-li.fr-a{display:flex;align-items:center;min-height:112px;margin:0 -28px 12px;padding:14px 28px;color:" +
+      ev.text +
       "}",
-    ".os-fr-qh{display:flex;margin-top:48px}",
-    ".os-fr-qh>*+*{margin-left:72px}",
-    ".os-fr-pol{margin-top:40px}",
-    ".os-fr-pol .os-label{display:block;margin-bottom:14px}"
+    ".os-li.fr-a:after{will-change:opacity}",
+    ".fr-a>div{flex:1;min-width:0}",
+    ".fr-a b{display:block;font-weight:600}",
+    ".fr-a span{display:block;margin-top:4px;" +
+      small +
+      ";font-weight:400;line-height:1.3;color:" +
+      ev.mutedLit +
+      "}",
+    ".fr-a>svg{margin-left:24px;opacity:0;will-change:opacity;transition:" +
+      move("opacity", 120, ev.fadeEase) +
+      "}",
+    ".fr-a.done>svg{opacity:1}",
+    ".fr-s{margin:18px 0 0;" + small + ";line-height:1.35;color:" + ev.muted + "}",
+    ".fr-as+.fr-s{margin-top:34px}",
+    ".os-run+.fr-s{color:" + ev.mutedLit + "}",
+    ".fr-s+.os-sacts{margin-top:30px}",
+    ".fr-ok{display:flex;margin:0;font-size:" +
+      String(typeScale.title) +
+      "px;font-weight:700;letter-spacing:-.03em;line-height:1.1}",
+    ".fr-ok svg{flex:none;margin-right:9px}",
+    // the TV's acts, numbered without a plate
+    ".fr-steps{max-width:1180px;margin:28px 0 37px;line-height:1.35}",
+    ".fr-steps ol{margin:0;padding:0;list-style:none;counter-reset:s}",
+    ".fr-steps li{position:relative;padding:13px 0;padding-left:56px}",
+    ".fr-steps li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:13px;font-weight:700;color:" +
+      ev.muted +
+      "}",
+    ".fr-tight .fr-steps{margin:16px 0 28px;" + small + "}",
+    ".fr-tight .os-ph{font-size:" + String(typeScale.head) + "px}",
+    // (the code beside them has the steps that only repeat the address)
+    ".fr-tight .again,.fr-tight .again+ol{display:none}",
+    ".fr-tight .fr-steps li{padding-top:7px;padding-bottom:7px}",
+    ".fr-tight .fr-steps li:before{top:7px}",
+    ".fr-steps p{margin:0}.fr-steps .first{font-weight:700}.fr-steps .again{margin-top:28px;color:" +
+      ev.text2 +
+      "}"
   ].join("\n") + "\n"
 );
