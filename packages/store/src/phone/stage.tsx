@@ -265,9 +265,14 @@ function useScreen(
     const view = window.visualViewport;
     let up = 0;
     const fit = (): void => {
-      const covered = view ? Math.round(innerHeight - view.height - view.offsetTop) : 0;
-      if (Math.max(0, covered) === up) return;
-      up = Math.max(0, covered);
+      // (enlarged with two fingers, it is no keyboard that hides a part)
+      const seen = view && view.scale < 1.01 ? view : null;
+      // the browser moves the page up to show the field: the screen stays with what is seen
+      const root = list.current?.parentElement;
+      if (root) root.style.transform = seen ? `translateY(${String(seen.offsetTop)}px)` : "";
+      const lift = seen ? Math.max(0, Math.round(innerHeight - seen.height)) : 0;
+      if (lift === up) return;
+      up = lift;
       list.current?.style.setProperty("--k", String(up) + "px");
       go(search.current, { y: -up }, 300);
     };
