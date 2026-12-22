@@ -108,6 +108,9 @@ addCss(
     ".ap-mk .it:before{content:'';position:absolute;left:0;top:50%;width:1px;height:20px;margin-top:-10px;background:" +
     ev.sep +
     "}" +
+    // (under a name of two lines it keeps to one, and the maker's name gives way: the words stay
+    // under the top bar at the largest text size)
+    ".hm-tx h2.l~.ap-mk>div{flex-wrap:nowrap}.hm-tx h2.l~.ap-mk .it{flex:none}.hm-tx h2.l~.ap-mk .it:first-child{flex:0 1 auto;min-width:0}" +
     ".ap-mk bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
     ".ap-acts{display:flex}" +
     ".ap-wd+.ap-acts{margin-top:" +
@@ -688,7 +691,13 @@ export function AppParts(props: {
   useLayoutEffect(() => {
     setRoom(
       ["main", "confirm", "replace", "remove"].includes(views.view)
-        ? { picture: e, back: 260, ...room }
+        ? // (a question may scroll: it stands on the plain ground, beside the picture)
+          {
+            picture: e,
+            back: 260,
+            ...room,
+            ...(views.view === "main" ? {} : { light: 0, ms: 120 })
+          }
         : { picture: null }
     );
   }, [e.id, iconState(e.id), views.view, room.light, room.cover]);

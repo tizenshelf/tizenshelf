@@ -9,7 +9,7 @@ import { isPreview } from "./entry-info";
 import { ScrollArea } from "./scroll";
 import { addCss } from "./css";
 import { addStrings, t } from "./i18n";
-import { AppIcon, At, Button } from "./kit";
+import { At, Button } from "./kit";
 import { phoneText, Qr } from "./search-qr";
 import type { PhoneLink } from "./api";
 import { FRAME, colX, ev, spanW, type } from "./tokens";
@@ -64,7 +64,6 @@ addCss(
       "px;line-height:1.4;color:" +
       ev.muted +
       "}",
-    ".ax-cw{margin-top:40px}",
     ".ax-a{margin-top:40px}",
     // what the app can reach, under the choice: the app page's own panel, in the same column
     ".ax-acc{margin-top:16px}",
@@ -100,8 +99,7 @@ export function CommunityConfirm(props: {
     <div>
       <At x={colX(0)} y={TOP} w={spanW(8)} grid>
         <ScrollArea max={COLUMN} bleed={40}>
-          <AppIcon id={props.entry.id} name={props.entry.name} size={144} />
-          <div class="ax-t ax-cw">{t(title)}</div>
+          <div class="ax-t">{t(title)}</div>
           <div class="ax-p">{t(lead)}</div>
           <div class="os-acts ax-a">
             <Button
@@ -241,10 +239,9 @@ export function ReplaceConfirm(props: {
 }): VNode {
   return (
     <div>
-      <At x={colX(0)} y={TOP} w={spanW(10)} grid>
+      <At x={colX(0)} y={TOP} w={spanW(9)} grid>
         <ScrollArea max={COLUMN} bleed={40}>
-          <AppIcon id={props.entry.id} name={props.entry.name} size={144} />
-          <div class="ax-t ax-cw">
+          <div class="ax-t">
             <bdi>{t("replace.ask", { name: props.entry.name })}</bdi>
           </div>
           <div class="ax-p">{t("replace.why")}</div>
@@ -280,8 +277,7 @@ export function RemoveConfirm(props: {
   return (
     <div>
       <At x={colX(0)} y={TOP} w={spanW(8)} grid>
-        <AppIcon id={props.entry.id} name={props.entry.name} size={144} />
-        <div class="ax-t ax-cw">
+        <div class="ax-t">
           <bdi>{t("myApps.removeAsk", { name: props.entry.name })}</bdi>
         </div>
         <div class="os-acts ax-a">

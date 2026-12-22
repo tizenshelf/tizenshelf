@@ -237,7 +237,7 @@ export function JobLine(props: {
     <div class="ap-line">
       <div class="w">
         <Label text={props.asks ? t("app.stopAsk") : words} />
-        {share !== null && props.job?.step === "download" ? (
+        {share !== null && props.job?.step === "download" && !props.asks ? (
           <b>{String(Math.round(share * 100)) + " %"}</b>
         ) : null}
       </div>
