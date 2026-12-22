@@ -460,6 +460,9 @@ jobs:
           echo "$HOME/mac-tools/bin" >> "$GITHUB_PATH"
           echo "SDKROOT=$HOME/mac-tools/sdk" >> "$GITHUB_ENV"
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      # Thin LTO for a pull request, as in desktop: this job ends last where it runs.
+      - if: github.event_name == 'pull_request'
+        run: echo "CARGO_PROFILE_RELEASE_LTO=thin" >> "$GITHUB_ENV"
       - run: bash scripts/retry.sh npm ci --ignore-scripts
       - run: npm run build
       - run: bash ../../../scripts/retry.sh cargo fetch --locked

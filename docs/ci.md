@@ -39,8 +39,8 @@ The `main` ruleset requires four checks: `required` (from `ci`), `analyze` (from
   The desktop jobs keep the compiled Rust dependencies of `main` in the
   Actions cache. Only a push to `main` saves them; a tag builds from nothing.
 - A pull request and a push to `main` link the Windows app with thin LTO,
-  because the full LTO of `Cargo.toml` takes two minutes. The nightly run and
-  a release use the full LTO.
+  because the full LTO of `Cargo.toml` takes two minutes. A pull request does
+  the same in `mac-dmg`. The nightly run and a release use the full LTO.
 - The site's pictures (`site/assets/screens/`, `og.jpg`) are drawn again in
   `smooth update,back,cold`. A picture that differs from the screens is a
   notice, not a fault: the artifact `stale-pictures` has it as committed and
