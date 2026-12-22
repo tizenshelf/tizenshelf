@@ -250,7 +250,8 @@ async function finish(ctx: Context, restartSeen: boolean, tv: Tv | null): Promis
     void openOnTv(ctx);
     return;
   }
-  ctx.set({ busy: null, problem: null, step: "done" });
+  const atOnce = restartSeen && ctx.secret.boot?.restarted !== true;
+  ctx.set({ busy: null, problem: null, step: "done", atOnce });
 }
 
 /**

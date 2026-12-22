@@ -107,7 +107,17 @@ test("silent, then back with 127.0.0.1, and TizenShelf there is let in: done", a
     const state = await say(own);
     assert.equal(state.step, "done", address);
     assert.equal(state.restartSeen, true);
+    assert.equal(state.atOnce, false);
   }
+});
+
+test("a TV that lets TizenShelf in at OK is done, and the end says that it needs no restart", async () => {
+  const { say, tv } = atClock({ ...TV, developerIp: HERE });
+  await say({ ...TV, developerIp: HERE });
+  tv.ready = YES;
+  const state = await say({ ...TV, developerIp: HERE });
+  assert.equal(state.step, "done");
+  assert.equal(state.atOnce, true);
 });
 
 test("a restart this device did not see is known from the REST answer that changed", async () => {

@@ -270,7 +270,7 @@
   "done_title": "TizenShelf jest na twoim telewizorze",
   "done_body": "Otwórz go w <b>Apps</b> na telewizorze.",
   "done_on_tv": "TizenShelf jest na telewizorze",
-  "done_restarted": "Telewizor uruchomił się ponownie i może instalować aplikacje",
+  "done_at_once": "Tego telewizora nie trzeba uruchamiać ponownie.",
   "unproven_title": "Sprawdź jedną rzecz na telewizorze",
   "unproven_body": "TizenShelf na telewizorze nie potwierdził, że może instalować aplikacje. Bez ponownego uruchomienia nie może.",
   "unproven_row": "Telewizor nie potwierdził",

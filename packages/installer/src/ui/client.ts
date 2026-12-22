@@ -182,7 +182,8 @@ export const CLIENT_SCRIPT = `(function () {
     // The wait for the TV starts once the address is typed (its line shows then): Check again and
     // the likeliest question come 30 seconds after it, what usually went wrong after three minutes.
     // The lock step needs none: the engine says when its answer is late (lockLate).
-    var waits = step === "developer-mode" && !!app.querySelector(".acts.stack.wait");
+    // A TV that is off is restarting, which takes longer than 30 seconds: it is asked after three minutes.
+    var waits = step === "developer-mode" && !!app.querySelector(".acts.stack.wait") && (app.querySelector("[data-off]") ? "off" : "on");
     if (waits !== waiting) {
       waiting = waits;
       clearTimeout(still);
@@ -190,7 +191,7 @@ export const CLIENT_SCRIPT = `(function () {
       app.removeAttribute("data-late");
       app.removeAttribute("data-still");
       if (waits) {
-        late = setTimeout(function () { app.setAttribute("data-late", ""); }, 30000);
+        late = setTimeout(function () { app.setAttribute("data-late", ""); }, waits === "off" ? 180000 : 30000);
         still = setTimeout(function () { app.setAttribute("data-still", ""); }, 180000);
       }
     }

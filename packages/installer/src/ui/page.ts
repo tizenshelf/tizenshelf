@@ -184,7 +184,9 @@ function find(state: InstallerState): Page {
 function waitLine(state: InstallerState, checking: boolean, silent: boolean): string {
   if (checking) return waitingLine(sayWords(state, state.busy));
   return (
-    '<span class="if-early">' +
+    '<span class="if-early"' +
+    (silent ? " data-off" : "") +
+    ">" +
     waitingLine(say(state, silent ? "dev_waiting_restart" : "dev_waiting")) +
     "</span>" +
     mini(say(state, "dev_late"), " if-late") +
@@ -847,7 +849,8 @@ function done(state: InstallerState, extras: ViewExtras): Page {
   const words = updated
     ? headline(say(state, "updated_title"))
     : headline(say(state, renewed ? "renewed_title" : "done_title")) +
-      body(sayHtml(state, renewed ? "renewed_body" : "done_body"));
+      body(sayHtml(state, renewed ? "renewed_body" : "done_body")) +
+      (state.atOnce ? body(sayHtml(state, "done_at_once")) : "");
   return {
     art: "done",
     description: say(state, "art_done"),

@@ -67,8 +67,10 @@ data class EngineState(
     /** The last step's answer has held for a while (types.ts, lockLate): unseen, restart, unsaid. */
     val lockLate: String? = null,
     val update: Release? = null,
-    /** On the last screen: TizenShelf on the TV said, after the restart, that it can install apps. */
+    /** On the last screen: TizenShelf on the TV said that it can install apps. */
     val restartSeen: Boolean = false,
+    /** With [restartSeen]: it said so before any restart (types.ts, atOnce). */
+    val atOnce: Boolean = false,
     /** What the keys sent to the TV do (types.ts, remote): connecting, allow, sending, sent, denied, failed. */
     val remote: String? = null,
     /** The button [remote] answers: "set-up" (Apps, the dialog, the address) or "type" (the address only). */
@@ -138,6 +140,7 @@ data class EngineState(
                 keeps = json.optBoolean("keeps"),
                 lockLate = json.text("lockLate"),
                 restartSeen = json.optBoolean("restartSeen"),
+                atOnce = json.optBoolean("atOnce"),
                 update = update?.let { Release(it.optString("version"), it.optString("url")) },
                 remote = json.text("remote"),
                 remoteFor = json.text("remoteFor"),

@@ -270,7 +270,7 @@
   "done_title": "A TizenShelf a tévéden van",
   "done_body": "Nyisd meg a tévén az <b>Apps</b> menüből.",
   "done_on_tv": "A TizenShelf a tévén van",
-  "done_restarted": "A tévé újraindult, és tud alkalmazásokat telepíteni",
+  "done_at_once": "Ezt a tévét nem kell újraindítani.",
   "unproven_title": "Ellenőrizz egy dolgot a tévén",
   "unproven_body": "A tévén lévő TizenShelf nem erősítette meg, hogy tud alkalmazásokat telepíteni. Újraindítás nélkül nem tud.",
   "unproven_row": "A tévé nem erősítette meg",

@@ -270,7 +270,7 @@
   "done_title": "TizenShelf és al teu televisor",
   "done_body": "Obre'l des d'<b>Apps</b> al televisor.",
   "done_on_tv": "TizenShelf és al televisor",
-  "done_restarted": "El televisor s'ha reiniciat i pot instal·lar apps",
+  "done_at_once": "Aquest televisor no s'ha de reiniciar.",
   "unproven_title": "Comprova una cosa al televisor",
   "unproven_body": "TizenShelf al televisor no ha confirmat que pugui instal·lar apps. Sense un reinici, no pot.",
   "unproven_row": "El televisor no ho ha confirmat",

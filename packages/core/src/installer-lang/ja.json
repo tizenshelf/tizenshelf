@@ -270,7 +270,7 @@
   "done_title": "TizenShelfがテレビに入りました",
   "done_body": "テレビの<b>Apps</b>から開いてください。",
   "done_on_tv": "TizenShelfはテレビに入っています",
-  "done_restarted": "テレビは再起動し、アプリをインストールできます",
+  "done_at_once": "このテレビは再起動の必要がありません。",
   "unproven_title": "テレビで1つ確認してください",
   "unproven_body": "テレビのTizenShelfから、アプリをインストールできるという確認がありませんでした。再起動しないと、インストールできません。",
   "unproven_row": "テレビで未確認",

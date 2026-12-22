@@ -270,7 +270,7 @@
   "done_title": "TizenShelf đã có trên TV của bạn",
   "done_body": "Mở TizenShelf từ <b>Ứng dụng</b> trên TV.",
   "done_on_tv": "TizenShelf đã có trên TV",
-  "done_restarted": "TV đã khởi động lại và có thể cài ứng dụng",
+  "done_at_once": "TV này không cần khởi động lại.",
   "unproven_title": "Kiểm tra một điều trên TV",
   "unproven_body": "TizenShelf trên TV chưa xác nhận là có thể cài ứng dụng. Nếu không khởi động lại thì không thể.",
   "unproven_row": "TV chưa xác nhận",

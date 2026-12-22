@@ -270,7 +270,7 @@
   "done_title": "TizenShelf je ve vašem televizoru",
   "done_body": "Otevřete ho v <b>Apps</b> na televizoru.",
   "done_on_tv": "TizenShelf je v televizoru",
-  "done_restarted": "Televizor se restartoval a může instalovat aplikace",
+  "done_at_once": "Tento televizor není třeba restartovat.",
   "unproven_title": "Zkontrolujte jednu věc na televizoru",
   "unproven_body": "TizenShelf v televizoru nepotvrdil, že může instalovat aplikace. Bez restartu nemůže.",
   "unproven_row": "Televizor to nepotvrdil",
