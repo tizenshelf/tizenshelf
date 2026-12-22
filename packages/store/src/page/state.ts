@@ -247,7 +247,7 @@ export function createStore(io: Io): Store {
         .map((e) => e.id);
       setIconSources(iconAddresses(BASE + "/icon/", st.icons), waiting);
       setMade(st.made);
-      phoneState(st.queue, st.phone?.here ?? []);
+      phoneState(st.queue, st.phone ?? null);
     }
     listeners.slice().forEach((listener) => {
       listener();

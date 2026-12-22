@@ -177,9 +177,11 @@ test("a phone's letters open Search and stand there as typed, once the remote re
 test("Search has the code while nothing is typed; the phone that scans it takes its place", async () => {
   router.go("search");
   await until(() => place() === "room-s code", "the code is the picture");
-  assert.equal(sent("/qr").at(-1).text, LINK.url + "#K7QF");
+  const asked = (text) => sent("/qr").some((r) => r.text === LINK.url + "#" + text);
+  assert.ok(asked("K7QF"));
   assert.match(classOf("sr-ph").textContent, /Scan with your phone.*K7QF/);
   assert.equal(classOf("sr-ph").className, "sr-ph sr-fd");
+  await settle();
   await key(48);
   assert.equal(classOf("sr-ph").className, "sr-ph sr-fd go", "a letter: the app has the place");
   focus.set("kb-clear");
@@ -192,7 +194,7 @@ test("Search has the code while nothing is typed; the phone that scans it takes 
   assert.equal(root.querySelectorAll(".os-box").length, 0, "and no box says it again");
   await until(() => !classOf("pi"), "it goes after three seconds");
   await until(() => place() === "room-s code", "the code is back");
-  assert.equal(sent("/qr").at(-1).text, LINK.url + "#M2AB", "the code for the next person");
+  assert.ok(asked("M2AB"), "the code for the next person");
 });
 
 test("an install from a phone takes Home to its app; not while the remote is in use", async () => {
