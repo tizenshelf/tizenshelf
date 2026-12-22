@@ -42,6 +42,7 @@ const { installKeys } = require("../build/page/keys.js");
 const { linkPhones } = require("../build/page/phone-link.js");
 const { Shell } = require("../build/page/shell.js");
 globalThis.requestAnimationFrame = (f) => setTimeout(f, 1);
+globalThis.cancelAnimationFrame = clearTimeout;
 
 const entry = (id, name) => ({
   id,

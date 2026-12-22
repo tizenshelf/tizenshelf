@@ -26,8 +26,10 @@ addStrings({
  * first app takes the mark's place. "leave": another screen comes, the start's words go. "": over.
  */
 export type Phase = "wait" | "rows" | "hero" | "leave" | "";
-/** How long each lasts. */
-const MS = { rows: 320, hero: 700, leave: 120 };
+/** When each ends, from the arrival's first frame on: one that ended late takes nothing from the next. */
+const END = { rows: 320, hero: 1020, leave: 120 };
+/** What the first app's words need to come in, however late they began. */
+const WORDS_MS = 420;
 
 export interface Arrival {
   phase: Phase;
@@ -59,21 +61,37 @@ export function useArrival(ready: boolean, name: string, stuck: boolean): Arriva
           : was.phase;
   const frame = phase !== "" && (!was.ready || (was.frame && was.name === name));
   last.current = { phase, frame, ready, name };
-  useEffect(() => {
+  const began = useRef(0);
+  useLayoutEffect(() => {
     if (phase === "" || phase === "wait") return;
     const next = (to: Phase): void => {
       last.current.phase = to;
       redraw((n) => n + 1);
     };
-    const timer = setTimeout(() => {
-      next(phase === "rows" ? "hero" : "");
-    }, MS[phase]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const run = (): void => {
+      const left = END[phase] - (performance.now() - began.current);
+      timer = setTimeout(
+        () => {
+          next(phase === "rows" ? "hero" : "");
+        },
+        phase === "hero" ? Math.max(WORDS_MS, left) : left
+      );
+    };
+    let frame = 0;
+    if (phase === "hero") run();
+    else
+      frame = requestAnimationFrame(() => {
+        began.current = performance.now();
+        run();
+      });
     const onKey = (): void => {
       next("");
     };
     window.addEventListener("keydown", onKey, true);
     return () => {
-      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      if (timer !== undefined) clearTimeout(timer);
       window.removeEventListener("keydown", onKey, true);
     };
   }, [phase]);
@@ -179,7 +197,7 @@ addCss(
   [
     ".st-w h1{position:absolute;left:0;bottom:0;margin:0;font-size:96px;letter-spacing:-.035em;line-height:1.04}",
     ".st-w p{margin:22px 0 0;font-weight:500;line-height:1.35;color:" + ev.text2 + "}",
-    ".st-w h1,.st-w p,.st-w .os-run{transition:" + move("opacity", MS.leave, ev.fadeEase) + "}",
+    ".st-w h1,.st-w p,.st-w .os-run{transition:" + move("opacity", END.leave, ev.fadeEase) + "}",
     ".st-p>div{position:absolute;left:0;display:flex}",
     ".st-p i{width:" +
       String(ev.card.w) +
@@ -222,7 +240,7 @@ addCss(
     // (the places stand until the cards over them are there)
     ".arr .st-p div{opacity:0;transition:opacity 1ms linear 520ms}",
     ".arr.w .st-w h1,.arr.w .st-w p,.arr.w .st-w .os-run,.arr-l .st-w h1,.arr-l .st-w p,.arr-l .st-w .os-run,.arr-l .st-p div{opacity:0}",
-    ".arr-l .st-p div{transition:" + move("opacity", MS.leave, ev.fadeEase) + "}",
+    ".arr-l .st-p div{transition:" + move("opacity", END.leave, ev.fadeEase) + "}",
     ".arr.w .hm-tx h2,.arr.w .hm-tx p" + comes(120),
     ".arr.w .hm-hero .os-btn" + comes(160),
     ".arr.w .hm-hero .hm-st{animation:" + rise(200, 200, "os-ld-in") + "}",

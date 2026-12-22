@@ -13,6 +13,8 @@ test("the page waits for the TV language's strings, then draws in it, scaled to 
   root.setAttribute("id", "root");
   const listeners = {};
   globalThis.TIZENSHELF_PAGE = true;
+  globalThis.requestAnimationFrame = (f) => setTimeout(f, 1);
+  globalThis.cancelAnimationFrame = clearTimeout;
   globalThis.document = doc;
   globalThis.window = {
     innerWidth: 1280,
