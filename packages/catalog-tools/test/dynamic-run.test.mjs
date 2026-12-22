@@ -404,6 +404,7 @@ test("a dynamic result from outside is data: exact shape, this entry, every cloc
     { ...good, artifactSha256: "f".repeat(64) },
     { ...good, perClock: good.perClock.slice(1) },
     { ...good, perClock: good.perClock.map((clock) => ({ ...clock, hosts: [1] })) },
+    { ...good, perClock: good.perClock.map((clock) => ({ ...clock, hosts: ["a.test` b"] })) },
     { ...good, findings: [{ ...finding, kind: "fine" }] },
     { ...good, findings: [{ ...finding, offsetDays: 7 }] },
     { ...good, findings: [{ ...finding, extra: 1 }] }

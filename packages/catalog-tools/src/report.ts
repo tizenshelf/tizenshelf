@@ -65,7 +65,8 @@ function checkLines(input: ReportInput): string[] {
       );
     }
     // Copied by a person into the entry: what the store shows as the hosts it was seen reaching.
-    lines.push(`  - observedHosts: \`${JSON.stringify(observedHostsOf(dynamic, input.entry))}\``);
+    const observed = observedHostsOf(dynamic, input.entry).map((host) => q(JSON.stringify(host)));
+    lines.push(`  - observedHosts: [${observed.join(", ")}]`);
     for (const finding of dynamic.findings.slice(0, MAX_FINDINGS)) {
       lines.push(
         `  - ${q(finding.kind)} at +${String(finding.offsetDays)} days: ${q(finding.detail)}`
