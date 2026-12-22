@@ -106,8 +106,9 @@ async function key(code) {
   doc.dispatch("keydown", e);
   await settle();
 }
-/** What the screen says; an address may break after its dots (a space of no width). */
-const words = () => root.textContent.replace(/\u200b/g, "");
+/** What the screen says, without the marks of no width (after an address's dots, round a name). */
+const plain = (el) => el.textContent.replace(/[\u200b\u2068\u2069]/g, "");
+const words = () => plain(root);
 const classOf = (cls) => root.querySelector("." + cls);
 /** The place of the large picture that shows: the later one lies over the other. */
 const place = () =>
@@ -132,6 +133,14 @@ test("the page tells what it shows; app and letters only while a phone is there"
   router.push("app", { id: "nuvio" });
   await until(() => last("/showing").page === "app", "the app's page is told");
   assert.deepEqual(last("/showing"), { page: "app", app: "nuvio", letters: "" });
+  // out of sight right after a key: told at once, without the wait for a quiet moment
+  await key(39);
+  doc.hidden = true;
+  doc.dispatch("visibilitychange");
+  await settle(20);
+  assert.equal(last("/showing").page, "other");
+  doc.hidden = false;
+  doc.dispatch("visibilitychange");
   router.go("settings");
   await until(() => last("/showing").page === "settings", "settings is told");
   assert.deepEqual(last("/showing"), { page: "settings", app: "", letters: "" });
@@ -189,7 +198,7 @@ test("Search has the code while nothing is typed; the phone that scans it takes 
   await until(() => place() === "room-s code", "nothing typed again");
   await now({ phone: { ...LINK, code: "M2AB", paired: 1, device: "iphone" } });
   await until(() => classOf("pi"), "the phone is shown");
-  assert.equal(classOf("pi").textContent, "iPhoneiPhone", "its name, and for Voice Guide");
+  assert.equal(plain(classOf("pi")), "iPhoneiPhone", "its name, and for Voice Guide");
   assert.equal(place(), undefined, "the code has gone");
   assert.equal(root.querySelectorAll(".os-box").length, 0, "and no box says it again");
   await until(() => !classOf("pi"), "it goes after three seconds");
@@ -252,9 +261,9 @@ test("Settings names the phones and forgets them after a question", async () => 
   await now({ phone: { ...LINK, known: ["android", "iphone", "android"] } });
   router.go("settings", { pane: "phones" });
   await until(() => focus.set("phones-first"), "the page of the phones");
-  assert.match(root.textContent, /Android phone, iPhone/);
+  assert.match(words(), /Android phone, iPhone/);
   await key(13);
-  assert.match(root.textContent, /Forget all phones\?/);
+  assert.match(words(), /Forget all phones\?/);
   assert.deepEqual(sent("/phones/forget"), [], "asked first");
   assert.equal(focus.current(), "phones-first", "and Cancel has the focus");
   focus.set("phones-yes");
