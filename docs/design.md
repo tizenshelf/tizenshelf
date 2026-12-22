@@ -65,7 +65,7 @@ The focus is the pointer. A person must find it at once, from the sofa.
 - The large picture and its light belong to the shell
   ([`room.tsx`](../packages/store/src/page/room.tsx)), not to a screen. Home, an
   app's page, Search and the start say what stands there, so it does not move
-  between them.
+  between them. The code for a phone stands in the same place.
 - A layer exists before the key that moves it. A new key takes over from where
   the movement stands.
 - Progress is true or it is not shown. The bar and the filling icon show bytes

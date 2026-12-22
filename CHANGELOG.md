@@ -20,7 +20,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   removes the app and its data, then installs the new version
 - Search needs about a third fewer presses. The keyboard is over the apps it finds, the first match
   shows in large while you type, and Play on the remote opens it. The apps you searched for last come
-  first. The code for your phone is on the page of each app
+  first
 - Settings answers first: each page starts with its answer in large words, and the list shows the
   answers of all pages. Settings opens on the page that needs you
 - The certificate page has a code that opens the installer on your phone, to renew the certificate
@@ -39,8 +39,9 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   developers**. It says in plain words what the check found, one press tries an app, and the next one
   is one press away. A page there shows your own app from a computer, with its log
 - The page for your phone is new. It shows your TV and what happens on it. A phone stays connected for
-  30 days after its last use, follows an install to its end, and can stop it. What you type on it
-  stands in the TV's Search, and an install from it shows on Home
+  30 days after its last use, follows an install to its end, and can stop it
+- The code for your phone is in Search and on the page of each app. The TV shows which phones are there. What you type on a phone stands in the
+  TV's Search, and an install from a phone shows on Home
 - `tizenshelf dev` finds the TV by itself, asks one time, runs a `.wgt` file too, and prints what the
   app logs. When the TV cannot install the app, the command says why
 

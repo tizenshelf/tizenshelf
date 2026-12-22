@@ -9,7 +9,7 @@
 // sets opacity and transform on them, so a key makes and drops no layer. The light is one
 // see-through picture: the old colour leaves, then the new one comes, never two at a time.
 
-import { h, type VNode } from "preact";
+import { h, render, type VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { requestArt, copyOf, dither } from "./art";
@@ -20,6 +20,7 @@ import { isRtl } from "./i18n";
 import { At, iconState } from "./kit";
 import { Mark } from "./mark";
 import { whenDecoded } from "./picture";
+import { keepQr, Qr } from "./search-qr";
 import { ev, TOP } from "./tokens";
 
 /** An app's tile, the store's mark filling it ("mark") or small on it ("store"), or a dark place. */
@@ -36,6 +37,10 @@ export interface RoomState {
   ms?: number;
   /** The picture itself is dimmed: nothing could be loaded. */
   dim?: boolean;
+  /** The text of a code for a phone, which stands in the picture's place; the light stays. */
+  code?: string;
+  /** Something else stands in the place for a while (phone-in.tsx): it fades out, then in again. */
+  out?: boolean;
   /** Out of sight at once (the page has moved up); the same picture comes back after `back` ms. */
   away?: boolean;
   back?: number;
@@ -84,6 +89,9 @@ addCss(
     ".room-s.store{display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 2px " +
     ev.hair +
     ",0 30px 50px rgba(0,0,0,.5)}" +
+    ".room-s.code{background:" +
+    ev.text +
+    "}" +
     // (the mark's own colours to the tile's corners, which are less round than its own)
     ".room-s.mark{background:linear-gradient(135deg,#ffc58a,#ff8a4c 55%,#e5532e)}" +
     // the cover: a box that slides up while the dark in it slides down as much. The chip cuts a plain
@@ -206,6 +214,18 @@ export function warmTile(p: CatalogEntry): void {
   });
 }
 
+/** A phone's code as an element that can show now, given to `then`. */
+function codeOf(text: string, then: (el: HTMLElement) => void): void {
+  keepQr(text, () => {
+    const el = document.createElement("div");
+    render(<Qr text={text} size={ev.tile} />, el);
+    then(el);
+  });
+}
+/** What stands in the picture's place. */
+const placeOf = (s: RoomState): string =>
+  s.picture === null ? "" : s.code === undefined ? keyOf(s.picture) : "code:" + s.code;
+
 interface Layers {
   light: HTMLCanvasElement;
   slots: HTMLElement[];
@@ -273,8 +293,10 @@ function painter({ light, slots, cover }: Layers, marks: HTMLElement[]): (s: Roo
   const put = (n: number, p: Picture, el: HTMLElement | null): void => {
     const slot = slots[n];
     while (slot.firstChild) slot.removeChild(slot.firstChild);
-    slot.className = "room-s" + (typeof p === "string" ? " " + p : "");
-    if (p === "mark" || p === "store") slot.appendChild(marks[p === "mark" ? 0 : 1]);
+    slot.className =
+      "room-s" + (now.code !== undefined ? " code" : typeof p === "string" ? " " + p : "");
+    if (now.code === undefined && (p === "mark" || p === "store"))
+      slot.appendChild(marks[p === "mark" ? 0 : 1]);
     else if (el) slot.appendChild(el);
   };
 
@@ -323,7 +345,7 @@ function painter({ light, slots, cover }: Layers, marks: HTMLElement[]): (s: Roo
   };
 
   /** How much the place that shows does so. */
-  const full = (): number => (now.dim ? 0.4 : 1);
+  const full = (): number => (now.out ? 0 : now.dim ? 0.4 : 1);
   /** The picture comes back into sight, `coming` ms from now (null: it is in sight already). */
   let coming: number | null = null;
   const appear = (): void => {
@@ -338,7 +360,8 @@ function painter({ light, slots, cover }: Layers, marks: HTMLElement[]): (s: Roo
   const tile = (): void => {
     const p = now.picture;
     if (p === null) return;
-    const key = keyOf(p);
+    const { code } = now;
+    const key = placeOf(now);
     if (loading === key) return;
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
@@ -366,7 +389,7 @@ function painter({ light, slots, cover }: Layers, marks: HTMLElement[]): (s: Roo
         return;
       }
       if (on === 0) fade(slots[0], full(), 0);
-      fade(slots[1], on, MS.tile);
+      fade(slots[1], on * full(), MS.tile);
       until = performance.now() + (lessMotion() ? 160 : MS.tile);
     };
     if (keys[free] === key) {
@@ -374,7 +397,7 @@ function painter({ light, slots, cover }: Layers, marks: HTMLElement[]): (s: Roo
       return;
     }
     keys[free] = "";
-    if (typeof p === "string") {
+    if (typeof p === "string" && code === undefined) {
       put(free, p, null);
       keys[free] = key;
       flip();
@@ -386,16 +409,24 @@ function painter({ light, slots, cover }: Layers, marks: HTMLElement[]): (s: Roo
       put(free, p, null);
       flip();
     }, MS.late);
-    tileOf(p, (el) => {
-      if (mine !== turn) return;
+    const there = (el: HTMLElement): void => {
       loading = "";
-      colours[key] = colours[key] ?? colourOf(p, el);
       el.className = shown ? "room-late" : "";
       put(free, p, el);
       keys[free] = key;
       if (!shown) flip();
-      shine(MS.light);
-    });
+    };
+    if (code !== undefined)
+      codeOf(code, (el) => {
+        if (mine === turn) there(el);
+      });
+    else if (typeof p !== "string")
+      tileOf(p, (el) => {
+        if (mine !== turn) return;
+        colours[key] = colours[key] ?? colourOf(p, el);
+        there(el);
+        shine(MS.light);
+      });
   };
 
   const fill = (share: number, ms: number): void => {
@@ -423,8 +454,7 @@ function painter({ light, slots, cover }: Layers, marks: HTMLElement[]): (s: Roo
       return;
     }
     const comes = hidden(was);
-    const same =
-      was.picture !== null && next.picture !== null && keyOf(was.picture) === keyOf(next.picture);
+    const same = was.picture !== null && placeOf(was) === placeOf(next);
     const wait = comes && same ? (next.back ?? 0) : 0;
     if (comes) {
       coming = wait;
@@ -432,7 +462,10 @@ function painter({ light, slots, cover }: Layers, marks: HTMLElement[]): (s: Roo
       if (loading === "") appear();
     } else {
       tile();
-      if (was.dim !== next.dim) fade(slots[on], full(), MS.tile);
+      // (the lower place would show through the upper one as that fades out)
+      if (next.out) fade(slots[1 - on], 0, 0);
+      if (was.dim !== next.dim || was.out !== next.out)
+        fade(slots[on], full(), next.out ? MS.out : MS.tile);
     }
     if (share === null) {
       if (covered) fade(cover, 0, MS.uncover);

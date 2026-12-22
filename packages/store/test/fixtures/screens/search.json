@@ -5,6 +5,36 @@
       "name": "default"
     },
     {
+      "name": "code",
+      "state": {
+        "phone": {
+          "url": "http://192.0.2.10:2792/531904/",
+          "code": "K7QF",
+          "paired": 0,
+          "device": "",
+          "here": [],
+          "known": []
+        }
+      }
+    },
+    {
+      "name": "phone-letters",
+      "params": {
+        "q": "jel",
+        "by": "phone"
+      },
+      "state": {
+        "phone": {
+          "url": "http://192.0.2.10:2792/531904/",
+          "code": "K7QF",
+          "paired": 0,
+          "device": "",
+          "here": ["android", "iphone"],
+          "known": ["android", "iphone"]
+        }
+      }
+    },
+    {
       "name": "letter",
       "params": {
         "q": "s"
