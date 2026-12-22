@@ -24,16 +24,25 @@ object LocalNetwork {
     /** Android no longer shows its dialog: only the app's settings can allow it. */
     var settingsOnly by mutableStateOf(false)
 
+    /** The link that opened the app before the person allowed it: it goes to its TV after the yes. */
+    private var link: String? = null
+
+    fun open(context: Context, uri: String) {
+        if (missing(context)) link = uri else Engine.act("link", "link" to uri)
+    }
+
     fun missing(context: Context): Boolean = Build.VERSION.SDK_INT >= 37 && !granted(context)
 
     private fun granted(context: Context): Boolean =
         context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
 
-    /** Android's answer to its dialog; a yes starts the search. */
+    /** Android's answer to its dialog; a yes starts the search, or goes to the TV of the link. */
     fun answered(activity: Activity?, granted: Boolean) {
         refused = !granted
         settingsOnly = !granted && activity?.shouldShowRequestPermissionRationale(PERMISSION) == false
-        if (granted) Engine.act("scan")
+        if (!granted) return
+        link?.let { Engine.act("link", "link" to it) } ?: Engine.act("scan")
+        link = null
     }
 
     /** Back from the app's settings: a permission given there starts the search. */

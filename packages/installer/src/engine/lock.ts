@@ -282,10 +282,13 @@ export function stillAsks(ctx: Context): void {
  */
 export function pointBack(ctx: Context): void {
   const { step } = ctx.state();
-  if (step !== "there" && step !== "repair") return;
+  if (step === "there" || step === "repair") toLock(ctx);
+}
+
+export function toLock(ctx: Context): void {
   ctx.secret.boot = { step: "lock", restarted: true };
   ctx.secret.asked = undefined;
-  ctx.set({ step: "lock", opening: null, problem: null });
+  ctx.set({ step: "lock", busy: null, opening: null, problem: null });
 }
 
 /** From a last screen that did not see the restart, back to it: the checks start again. */
