@@ -91,7 +91,7 @@ export function createStateView(d: StateDeps): () => StoreState {
   return function (): StoreState {
     const view = d.catalog.current();
     return {
-      // The page keeps its splash instead of showing "no apps" before the first catalog arrives.
+      // The page keeps its start instead of showing "no apps" before the first catalog arrives.
       catalogLoading: !view && d.loading(),
       phone: phoneView(d.phone()),
       apps: d.apps.list().map(function (record) {

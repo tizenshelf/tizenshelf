@@ -11,7 +11,8 @@ bring the colour, and the thing with the focus lifts.
 
 - The ground is a warm near-black. Text is white. Secondary text is the same
   white, less opaque, never a grey of its own.
-- Colour comes from the apps' pictures and icons. The store adds none.
+- Colour comes from the apps' pictures and icons. The store adds none. The light
+  behind the large picture has the main colour of the app's icon.
 - Terracotta belongs to the mark only.
 - Amber means attention: a warning or a failure. Success is white text with a
   tick.
@@ -40,9 +41,9 @@ The focus is the pointer. A person must find it at once, from the sofa.
 
 - Exactly one item has the focus, and it shows in one way: one ring, or one
   plate. Never both, and never a ring that sticks out of its box.
-- A button or a key turns white. A row takes a translucent plate and its icon
-  lifts. A card lifts and takes the white ring. So the one white thing on the
-  screen is small.
+- A button or a key turns white. A row takes a translucent plate, and in My apps
+  one plate moves behind the rows. A card lifts and takes the white ring. So the
+  one white thing on the screen is small.
 - The words of a focused button do not move and do not scale.
 - The focus never goes to nothing. When an item leaves, the nearest one takes
   it ([`focus.ts`](../packages/store/src/page/focus.ts)).
@@ -57,6 +58,14 @@ The focus is the pointer. A person must find it at once, from the sofa.
 - A shadow is drawn once, on a layer of its own. Its opacity changes, the
   shadow does not.
 - The TV's setting for less motion is obeyed.
+- The large picture and its light belong to the shell
+  ([`room.tsx`](../packages/store/src/page/room.tsx)), not to a screen. Home, an
+  app's page, Search and the start say what stands there, so it does not move
+  between them.
+- A layer exists before the key that moves it. A new key takes over from where
+  the movement stands.
+- Progress is true or it is not shown. The bar and the filling icon show bytes
+  that arrived. A step with no known share runs a line and says its name.
 
 ## The phone page
 
