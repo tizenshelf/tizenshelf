@@ -367,9 +367,10 @@ test("an app without an icon: its letter tile's drawings are kept by the page's 
   assert.equal(cache.keepMade(card, pngBytes), false, "before the app is listed");
   await cache.sync([app]);
   assert.equal(cache.keepMade(card, pngBytes), true);
+  assert.equal(cache.keepMade(name + ".tile1.png", pngBytes), true, "Search's large icon");
   const again = createIconCache({ dir, fetch: async () => null, wait: nowait });
   await again.sync([app]);
-  assert.deepEqual(again.made(), [card]);
+  assert.deepEqual(again.made().sort(), [card, name + ".tile1.png"]);
   await again.sync([{ ...app, name: "Summer" }]);
   assert.deepEqual(again.made(), []);
 });

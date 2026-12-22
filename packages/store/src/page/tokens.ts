@@ -74,6 +74,8 @@ export const ev = {
   safe: { x: 96, top: 48, bottom: 1026 },
   /** A square card: six across the safe area (6 x 248 + 5 x 48 = 1728). */
   card: { w: 248, h: 248, gap: 48 },
+  /** An app's icon as the one large picture of a screen, square; its corners as a card's, in scale. */
+  tile: 400,
   family: '"Overpass", "SamsungOne", "Tizen Sans", "Noto Sans", sans-serif'
 };
 
