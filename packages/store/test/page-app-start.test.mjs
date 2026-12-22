@@ -340,16 +340,25 @@ test("a store opened for a start loads its page and asks for its service only on
   };
   const body = new FakeElement("body");
   globalThis.document.body = body;
+  const fonts = [];
+  globalThis.document.fonts.load = (font) => {
+    fonts.push(font);
+    return Promise.resolve([]);
+  };
   request = handover();
   require("../build/page/boot.js");
   tick(40000);
   assert.equal(startShown(screenOf()).title, "Demo could not start");
-  assert.deepEqual([body.find("script"), probes.length], [null, 0]);
+  assert.deepEqual([body.find("script"), probes.length, fonts], [null, 0, []]);
   // the person leaves with Home: the store stays behind with its own page
   globalThis.document.hidden = true;
   listeners.visibilitychange();
   globalThis.document.hidden = false;
-  assert.deepEqual([body.find("script").src, probes.length], ["page.js", 1]);
+  // (the page's font with it: the first picture is drawn once, in its own letters)
+  assert.deepEqual(
+    [body.find("script").src, probes.length, fonts],
+    ["page.js", 1, ["30px Overpass"]]
+  );
   delete globalThis.XMLHttpRequest;
   delete globalThis.document.body;
 });
