@@ -221,7 +221,8 @@ addCss(
     ".st-w h1{position:absolute;left:0;bottom:0;margin:0;font-size:96px;letter-spacing:-.035em;line-height:1.04}",
     ".st-w p{margin:22px 0 0;font-weight:500;line-height:1.35;color:" + ev.text2 + "}",
     ".st-w h1,.st-w p,.st-w .os-run{transition:" + move("opacity", END.leave, ev.fadeEase) + "}",
-    ".st-p>div{position:absolute;left:0;display:flex}",
+    // (layers from the first frame: made as they go, the row was drawn again while the icons land)
+    ".st-p>div{position:absolute;left:0;display:flex;will-change:opacity}",
     ".st-p i{width:" +
       String(ev.card.w) +
       "px;height:" +
