@@ -35,8 +35,6 @@ function byName(): { code: string; name: string }[] {
 export function LanguagePane(props: { state: StoreState; api: Api | null }): VNode {
   const saved = props.state.settings.language;
   const current = !saved || saved === "auto" ? "auto" : pickLanguage(saved);
-  // the tick is on the language the page speaks, also when the TV chose it
-  const now = language();
   const row = (l: { code: string; name: string }): VNode => (
     <Focusable
       key={l.code}
@@ -50,12 +48,12 @@ export function LanguagePane(props: { state: StoreState; api: Api | null }): VNo
       }}
     >
       <Label text={l.name} />
-      {l.code === now ? <Icon name="check" size={26} /> : null}
+      {l.code === current ? <Icon name="check" size={26} /> : null}
     </Focusable>
   );
   return (
     <div>
-      <PaneHead title={languageName(now)} lead={t("settings.language.lead")} />
+      <PaneHead title={languageName(language())} lead={t("settings.language.lead")} />
       <div class="os-langs">
         {row({ code: "auto", name: t("settings.language.auto") })}
         {byName().map(row)}
