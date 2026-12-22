@@ -25,7 +25,7 @@ import { RunLine, useShown } from "../loading";
 import { setBarHidden } from "../rail";
 import { registerScreen, router } from "../router";
 import { setRoom, warmTile } from "../room";
-import { Stuck } from "../start-frame";
+import { isArriving, onArrived, Stuck } from "../start-frame";
 import { sharedStore, useStore, type LiveJob, type StoreView } from "../state";
 import { ev, FRAME, move } from "../tokens";
 import { warmOnRest } from "../warm-text";
@@ -175,6 +175,57 @@ function useHeroRoom(
   }, [hero?.id, hero && iconState(hero.id), out, down, onTop, room.light, room.cover]);
 }
 
+/**
+ * How many rows All apps has: while Home arrives only the one in sight, the others follow one to a
+ * frame, or all at once (`allRows`) when the focus comes to them.
+ */
+function useRows(apps: number): { rows: number; whole: boolean; allRows: () => void } {
+  const [rows, setRows] = useState(isArriving() ? 1 : Infinity);
+  const whole = rows * GRID.cols >= apps;
+  useEffect(() => {
+    if (whole) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const next = (): void => {
+      timer = setTimeout(() => {
+        setRows((n) => n + 1);
+      }, 0);
+    };
+    let cancel: (() => void) | undefined;
+    if (isArriving()) cancel = onArrived(next);
+    else next();
+    return () => {
+      if (cancel) cancel();
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [rows, whole]);
+  return {
+    rows: rows,
+    whole: whole,
+    allRows: () => {
+      setRows(Infinity);
+    }
+  };
+}
+
+/** What Home gets ready for the app's page while it rests, once all of it is there. */
+function useWarmth(whole: boolean): void {
+  // The first date formatter loads the TV's locale data (tens of ms on a TV): do it while Home
+  // rests, not while an app page opens.
+  useEffect(() => {
+    if (!whole) return;
+    const warm = setTimeout(() => {
+      dayText(new Date().toISOString());
+    }, 1500);
+    return () => {
+      clearTimeout(warm);
+    };
+  }, [whole]);
+  // (so are the fonts the app page's language names need)
+  useEffect(() => {
+    if (whole) return warmOnRest();
+  }, [whole]);
+}
+
 function Home(): VNode | null {
   // a new store (the screen checker's next render; never on the TV) starts Home afresh
   if (memo.of !== sharedStore()) {
@@ -213,9 +264,10 @@ function Home(): VNode | null {
   const allKey = all.map((e) => e.id).join(",");
   // the rows as drawn (they peek below the shelf), before the page first moves to them
   const [pitch, setPitch] = useState(GRID.pitch);
+  const { rows, whole, allRows } = useRows(all.length);
   useLayoutEffect(() => {
     setPitch(drawnPitch(allKey.split(",")));
-  }, [allKey]);
+  }, [allKey, rows > 1]);
   // (listening before the focus lands on a card, as Back puts it)
   useLayoutEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -234,6 +286,7 @@ function Home(): VNode | null {
       const whole = box !== null && box.h > 0 && box.y + box.h <= FRAME.h - FRAME.safeY;
       setDown((id.startsWith("home-all-") || id === "home-community") && !whole);
       if (id.startsWith("home-all-")) {
+        allRows();
         const at = allKey.split(",").indexOf(id.slice(9));
         memo.allCol = at;
         setAllCol(at);
@@ -295,18 +348,11 @@ function Home(): VNode | null {
   useLayoutEffect(() => {
     setBarHidden(onTop && down);
   }, [down, onTop]);
-  // The first date formatter loads the TV's locale data (tens of ms on a TV): do it while Home
-  // rests, not while an app page opens.
+  useWarmth(whole);
+  // the first app's large picture is ready when it takes the mark's place
   useEffect(() => {
-    const warm = setTimeout(() => {
-      dayText(new Date().toISOString());
-    }, 1500);
-    return () => {
-      clearTimeout(warm);
-    };
+    if (hero && isArriving()) warmTile(hero);
   }, []);
-  // (so are the fonts the app page's language names need)
-  useEffect(warmOnRest, []);
   useEffect(
     () => () => {
       setBarHidden(false);
@@ -373,7 +419,7 @@ function Home(): VNode | null {
         <Same
           k={[
             allKey,
-            community,
+            whole ? community : -rows,
             allRow,
             failedKey,
             iconsKey,
@@ -385,8 +431,8 @@ function Home(): VNode | null {
         >
           <At x={0} y={allTop} w={1920} class={"hm-all" + (shelf.length > 0 ? "" : " hm-lit")}>
             <AllApps
-              entries={all}
-              community={community}
+              entries={whole ? all : all.slice(0, rows * GRID.cols)}
+              community={whole ? community : 0}
               row={allRow}
               peeks={peeks}
               pitch={pitch}

@@ -7,7 +7,7 @@ import { fakeDocument, until } from "./page-fake.mjs";
 
 const require = createRequire(import.meta.url);
 const { h, render } = require("preact");
-const { useArrival } = require("../build/page/start-frame.js");
+const { isArriving, onArrived, useArrival } = require("../build/page/start-frame.js");
 
 test("the start becomes Home in two steps, first run keeps its place, a key ends it", async () => {
   const doc = (globalThis.document = fakeDocument());
@@ -26,10 +26,16 @@ test("the start becomes Home in two steps, first run keeps its place, a key ends
   };
   assert.deepEqual(show(false, "home"), ["wait", true]);
   assert.deepEqual(show(true, "home"), ["rows", true]);
+  // what nobody sees yet waits until all of it is there
+  let rest = 0;
+  onArrived(() => (rest += 1));
+  assert.equal(isArriving(), true);
   await until(() => now.phase === "hero", "the first app comes");
+  assert.equal(rest, 0);
   assert.equal(now.frame, true, "the start's words leave under it");
   await until(() => now.phase === "", "it is over");
   assert.equal(now.frame, false);
+  assert.deepEqual([rest, isArriving()], [1, false]);
 
   // the start into first run: its words go; first run into Home: no start under it
   show(false, "first-run");
