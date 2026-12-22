@@ -1,6 +1,6 @@
 name: pages
 
-# Builds and deploys the site to GitHub Pages: on a push to main that changes it and once a day
+# Builds and deploys the site to GitHub Pages: on a push to main that changes it and every six hours
 # (the apps of the signed catalog, the download count), then checks that the live pages agree with
 # the catalog. When the build fails, the site that is online stays.
 on:
@@ -15,9 +15,10 @@ on:
       - "scripts/downloads.html"
       - "package-lock.json"
       - ".github/workflows/pages.yml"
-  # Once a day, so the count of installer downloads on the site stays current.
+  # The pages of the apps are written at build time: a change of the catalog is on the site within
+  # six hours. The catalog's own daily publish is at 04:47.
   schedule:
-    - cron: "23 5 * * *"
+    - cron: "23 5,11,17,23 * * *"
   workflow_dispatch:
 
 permissions:
@@ -43,6 +44,8 @@ jobs:
           package-manager-cache: false
       # Only the site's packages (site-docs/); install scripts stay off.
       - run: bash scripts/retry.sh npm ci --prefix site-docs --ignore-scripts
+      # Stand-ins for the store's and the installer's pictures are never published.
+      - run: node docs/screens/product.mjs --check
       # Writes site-docs/dist; fails on a broken link or anchor, and when the catalog does not verify.
       - run: npm run docs
         env:
