@@ -114,6 +114,9 @@ export interface Store {
 
 const READS: (keyof Api)[] = ["state", "events", "health", "keepArt", "look"];
 const JOBS: (keyof Api)[] = ["install", "update", "undo", "remove"];
+// The screen that calls these waits for the answer: a refusal reaches it as a rejection, and it
+// says why. The other calls return nothing, and their refusal is the notice.
+const ANSWERED: (keyof Api)[] = ["qr", "devPreview"];
 
 // Failures the person dismissed, by entry id to code. A failure stays in the service's state until
 // the app's next job, so without this one dismissed would come back every time the page connects.
@@ -402,6 +405,10 @@ export function createStore(io: Io): Store {
                     (error: unknown) => {
                       if (job) answered(args[0] as string, true);
                       if (patch) changed(patch);
+                      if (ANSWERED.includes(key)) {
+                        refresh(api);
+                        throw error;
+                      }
                       const notify = (): void => {
                         set({ notice: (error as { code?: string }).code ?? "FAILED" });
                         if (noticeTimer !== null) clearTimeout(noticeTimer);
