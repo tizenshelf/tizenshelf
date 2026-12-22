@@ -314,13 +314,27 @@ export function SearchView(props: {
   const s = props.start ?? {};
   const [query, setQuery] = useState(s.query ?? "");
   // the letter is on the screen in the key's own frame; the cards it finds change in the next one
-  // (opened from its tab, the focus stays there and the cards come a frame after the rest too)
+  // (opened from its tab, the focus stays there: the words come first, the keys a frame after them,
+  // then the cards)
   const [rowQuery, setRowQuery] = useState(query);
-  const [rows, setRows] = useState(!(focusAt() ?? "").startsWith("rail-"));
+  const [tab] = useState((focusAt() ?? "").startsWith("rail-"));
+  const [keys, setKeys] = useState(!tab);
+  const [rows, setRows] = useState(!tab);
   useEffect(() => {
-    setRows(true);
+    setKeys(true);
+    setRows(keys);
     setRowQuery(query);
-  }, [query]);
+  }, [query, keys]);
+  // (a key of the remote pressed before that finds them: they are drawn before it is handled)
+  useLayoutEffect(() => {
+    const now = (): void => {
+      setKeys(true);
+    };
+    window.addEventListener("keydown", now, true);
+    return () => {
+      window.removeEventListener("keydown", now, true);
+    };
+  }, []);
   const [last] = useState(lastSearched);
 
   // (worked out once for a query: a key along the row or a letter draws this screen again)
@@ -413,15 +427,18 @@ export function SearchView(props: {
       </At>
       <Spoken text={app || !typed ? "" : line} />
       <At x={ev.safe.x} y={Y.keys} w={KB.w}>
-        <Same k={language()}>
-          <Keyboard
-            value={() => params.q}
-            onKey={type}
-            onText={(text) => {
-              setQuery(text);
-            }}
-          />
-        </Same>
+        {keys ? (
+          <Same k={language()}>
+            <Keyboard
+              initial={!tab}
+              value={() => params.q}
+              onKey={type}
+              onText={(text) => {
+                setQuery(text);
+              }}
+            />
+          </Same>
+        ) : null}
       </At>
       <At x={ev.safe.x} y={Y.meta} w={KB.w} class="sr-meta">
         {app ? <Meta app={app} play={!overApp && hasPlay()} /> : null}
