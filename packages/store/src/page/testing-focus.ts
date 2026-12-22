@@ -87,6 +87,8 @@ export function useFollow(now: {
   useLayoutEffect(() => {
     if (!lands.current) return;
     lands.current = false;
+    // (the tiles of the choice before gave the focus on as they went, to a choice at last)
+    stop();
     registerDrawn();
     toFirst();
   }, [now.pick]);
