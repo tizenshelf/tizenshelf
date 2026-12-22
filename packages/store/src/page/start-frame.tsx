@@ -35,7 +35,7 @@ export interface Arrival {
   frame: boolean;
 }
 
-/** The way from the start, and from first run, to the screen `name`; `stuck`: it cannot finish. */
+/** The way from the start, and from first run and the invitation after it, to the screen `name`; `stuck`: it cannot finish. */
 export function useArrival(ready: boolean, name: string, stuck: boolean): Arrival {
   const last = useRef<Arrival & { ready: boolean; name: string }>({
     phase: "",
@@ -52,7 +52,7 @@ export function useArrival(ready: boolean, name: string, stuck: boolean): Arriva
       ? name === "home"
         ? "rows"
         : "leave"
-      : was.name === "first-run" && name === "home"
+      : ["first-run", "invite"].includes(was.name) && name === "home"
         ? "rows"
         : was.name !== name
           ? ""
