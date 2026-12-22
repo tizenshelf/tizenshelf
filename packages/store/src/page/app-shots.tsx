@@ -43,9 +43,11 @@ addCss(
     // dark page a dark picture's growth alone does not show.)
     ".ap-shot>i{position:absolute;left:0;top:0;right:0;bottom:0;border-radius:" +
     String(ev.radius.card) +
-    "px;overflow:hidden;background:#0d0c0b;transition:" +
+    "px;overflow:hidden;transition:" +
     move("transform", ev.ms.focus) +
     "}" +
+    // (its plate is its own, so that it fades with it)
+    ".ap-pic img,.ap-pic canvas{background:#0d0c0b}" +
     // (both copies at the box's own corner: neither takes room in it)
     ".ap-pic>:not(b){position:absolute;width:100%;height:100%;object-fit:contain}" +
     ".ap-pic>.lf{opacity:0}.ap-shot.f .lf{opacity:1}" +

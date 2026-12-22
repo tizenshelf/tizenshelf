@@ -179,7 +179,7 @@ addCss(
   [
     ".st-w h1{position:absolute;left:0;bottom:0;margin:0;font-size:96px;letter-spacing:-.035em;line-height:1.04}",
     ".st-w p{margin:22px 0 0;font-weight:500;line-height:1.35;color:" + ev.text2 + "}",
-    ".st-w{transition:" + move("opacity", MS.leave, ev.fadeEase) + "}",
+    ".st-w h1,.st-w p,.st-w .os-run{transition:" + move("opacity", MS.leave, ev.fadeEase) + "}",
     ".st-p>div{position:absolute;left:0;display:flex}",
     ".st-p i{width:" +
       String(ev.card.w) +
@@ -195,7 +195,8 @@ addCss(
     // all of the lead: it says what to do
     ".st-stuck .hm-tx h2~p{display:block}",
     "@keyframes st-up{from{transform:translateY(14px)}to{transform:none}}",
-    // the arrival (classes on the frame): "arr" from the first icon on, "w" once the first app comes
+    // the arrival (classes on the frame): "arr" from the first icon on, "w" once the first app
+    // comes. What fades is one layer at a time (home.tsx says why)
     ".arr:not(.w) .hm-hero,.arr:not(.w) .os-bar{opacity:0}",
     [0, 1, 2, 3, 4, 5]
       .map(
@@ -203,22 +204,29 @@ addCss(
           ".arr .hm-sh .hm-card:nth-child(" +
           String(i + 1) +
           "){animation:" +
-          rise(200, i * 45, "os-ld-in") +
-          "," +
           rise(300, i * 45) +
+          "}.arr .hm-sh .hm-card:nth-child(" +
+          String(i + 1) +
+          ") .os-art-w,.arr .hm-sh .hm-card:nth-child(" +
+          String(i + 1) +
+          ") .lab{animation:" +
+          rise(200, i * 45, "os-ld-in") +
           "}"
       )
       .join(""),
     ".arr .hm-sh h4{animation:" + rise(200, 0, "os-ld-in") + "}",
-    ".arr .hm-all{animation:" + rise(200, 270, "os-ld-in") + "}",
+    // (the next row's cards in sight; its names lie under strips)
+    ".arr .hm-all .hm-card:nth-child(-n+6) .os-art-w,.arr .hm-all .hm-cm{animation:" +
+      rise(200, 270, "os-ld-in") +
+      "}",
     // (the places stand until the cards over them are there)
-    ".arr .st-p{opacity:0;transition:opacity 1ms linear 520ms}",
-    ".arr.w .st-w,.arr-l .st-w,.arr-l .st-p{opacity:0}",
-    ".arr-l .st-p{transition:" + move("opacity", MS.leave, ev.fadeEase) + "}",
-    ".arr.w .hm-tx" + comes(120),
-    ".arr.w .hm-hero .os-acts" + comes(160),
+    ".arr .st-p div{opacity:0;transition:opacity 1ms linear 520ms}",
+    ".arr.w .st-w h1,.arr.w .st-w p,.arr.w .st-w .os-run,.arr-l .st-w h1,.arr-l .st-w p,.arr-l .st-w .os-run,.arr-l .st-p div{opacity:0}",
+    ".arr-l .st-p div{transition:" + move("opacity", MS.leave, ev.fadeEase) + "}",
+    ".arr.w .hm-tx h2,.arr.w .hm-tx p" + comes(120),
+    ".arr.w .hm-hero .os-btn" + comes(160),
     ".arr.w .hm-hero .hm-st{animation:" + rise(200, 200, "os-ld-in") + "}",
     ".arr.w .os-bar{animation:" + rise(200, 0, "os-ld-in") + "}",
-    "@media (prefers-reduced-motion:reduce){.arr .hm-sh .hm-card:nth-child(n),.arr.w .hm-tx,.arr.w .hm-hero .os-acts{animation:os-ld-in 160ms ease-out}.arr .st-p{transition-delay:160ms}}"
+    "@media (prefers-reduced-motion:reduce){.arr .hm-sh .hm-card:nth-child(n){animation:none}.arr .hm-sh .hm-card:nth-child(n) .os-art-w,.arr .hm-sh .hm-card:nth-child(n) .lab,.arr.w .hm-tx h2,.arr.w .hm-tx p,.arr.w .hm-hero .os-btn{animation:os-ld-in 160ms ease-out}.arr .st-p div{transition-delay:160ms}}"
   ].join("\n")
 );
