@@ -14,7 +14,7 @@ privately, as [SECURITY.md](SECURITY.md) says.
 - **Propose an app.** See
   [For developers](docs/developers.md#tizenshelf-submit). To see your entry on
   a TV before the review, see
-  [See an entry before the catalog has it](docs/developers.md#see-an-entry-before-the-catalog-has-it).
+  [Try an app before the catalog has it](docs/developers.md#try-an-app-before-the-catalog-has-it).
 - **Report a bug.** Use the
   [bug form](https://github.com/tizenshelf/tizenshelf/issues/new/choose).
 - **Test on your TV model.** Install the store, try an install and an update,

@@ -118,7 +118,7 @@ const READS: (keyof Api)[] = ["state", "events", "health", "keepArt", "look", "t
 const JOBS: (keyof Api)[] = ["install", "update", "undo", "remove"];
 // The screen that calls these waits for the answer: a refusal reaches it as a rejection, and it
 // says why. The other calls return nothing, and their refusal is the notice.
-const ANSWERED: (keyof Api)[] = ["qr", "devPreview", "devtools", "testingOpen", "testingAnswer"];
+const ANSWERED: (keyof Api)[] = ["qr", "devtools", "testingOpen", "testingAnswer"];
 
 // Failures the person dismissed, by entry id to code. A failure stays in the service's state until
 // the app's next job, so without this one dismissed would come back every time the page connects.

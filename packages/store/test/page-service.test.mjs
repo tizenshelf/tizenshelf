@@ -82,7 +82,7 @@ test("a refusal reaches the screen that waits for an answer", async () => {
   await until(() => store.view().status === "ready", "the store is ready");
   const { api } = store.view();
   fake.io.request = async () => ({ status: 409, body: { code: "PULL_NOT_SCANNED", message: "" } });
-  await assert.rejects(api.devPreview(7), { code: "PULL_NOT_SCANNED" });
+  await assert.rejects(api.testingOpen(7), { code: "PULL_NOT_SCANNED" });
   assert.equal(store.view().notice ?? "", "", "the screen says it, not the notice too");
   store.stop();
 });

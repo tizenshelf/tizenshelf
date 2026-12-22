@@ -8,6 +8,8 @@ import {
   FIELD_FLOOR,
   fieldOf,
   fromHsl,
+  hueOf,
+  isEmpty,
   lightOf,
   luminance,
   toHsl
@@ -125,4 +127,21 @@ test("the light has its icon's hue at one brightness; a grey icon's stays grey",
   assert.ok(Math.abs(dark[0] - toHsl(30, 40, 90)[0]) < 2);
   assert.ok(Math.abs(dark[2] - 0.57) < 0.01);
   assert.ok(toHsl(...lightOf(flat([128, 128, 128]), N, CATEGORY))[1] < 0.02);
+});
+
+test("a plate has the strongest of a picture's hues, not their mix; an empty picture is known", () => {
+  const few = (count) =>
+    Array.from({ length: N * N }, (_, i) => (i < count ? [230, 40, 30, 255] : [20, 60, 120, 255]));
+  const [r, , b] = hueOf(few((N * N) / 2).flat());
+  assert.ok(r > 200 && b < 60, "red, not purple");
+  assert.equal(
+    hueOf(
+      few(0)
+        .map(() => [90, 90, 90, 255])
+        .flat()
+    ),
+    null
+  );
+  assert.equal(isEmpty(few((N * N) / 2).flat()), false);
+  assert.equal(isEmpty(few(20).flat()), true);
 });

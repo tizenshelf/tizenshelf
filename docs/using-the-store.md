@@ -4,12 +4,14 @@ The names in **bold** are the names on the TV screen.
 
 ## The screens
 
-The bar at the top of the screen has four places:
+The bar at the top of the screen has these places:
 
 - **Home**: one app in large, with **Install** and **Details**, then a row
   that starts with the reviewed apps, and **All apps** below it.
 - **My apps**: the apps that the store installed, with their versions and
   their updates.
+- **Testing**: apps that nobody approved yet, and your own from a computer.
+  Only when you turn it on. See [Testing](#testing).
 - **Search**: a keyboard for the remote, and the apps it finds in a row
   below it.
 - **Settings**: updates, the certificate, the health check and the rest. See
@@ -112,6 +114,42 @@ applies only to versions that the catalog merged without a reviewer (see
 - With the switch off, your TV gets it 72 hours after it merged.
 
 A version that a reviewer approved reaches every TV at once.
+
+## Testing
+
+Testing shows the apps that wait for a review in the catalog. Nobody approved
+them. Try only an app whose maker you trust. To see Testing, turn on
+**Settings** > **For developers** > **Show Testing**.
+
+Choose which apps to see:
+
+- **New**: apps that came since your last visit.
+- **All**: every app that waits.
+- **Nothing to look at**: apps in which the check found nothing.
+- **On this TV**: the apps that you try.
+- **From a computer**: your own apps. See
+  [For developers](developers.md#tizenshelf-dev).
+
+For each app, the store shows what the check found. An amber line means that
+it found something important, for example code from the internet. **All details**
+shows all of it, what the app may do and where it connects.
+
+1. Select an app, then **Try**. The app opens when it is installed, if you are
+   still on its page.
+2. Press **Back** to return to its page.
+3. Choose **Next** for the next app, or **Remove, then next**.
+
+To approve or refuse an app, scan the code on its page with your phone. It
+opens the pull request.
+
+An app that you do not remove stays on the TV, under **On this TV**. The page of
+the app says when:
+
+- it has a new build: **Try the new build** installs it
+- the catalog approved it: it becomes the store's app and keeps its data
+- the catalog did not accept it: remove it, or keep it as it is
+
+If the TV has no internet, the apps under **On this TV** still open.
 
 ## Undo an update
 
@@ -256,8 +294,12 @@ as their update setting says.
 
 ### For developers
 
-Tools to run your own module on this TV. See
-[For developers](developers.md#tizenshelf-dev).
+**Show Testing** puts [Testing](#testing) in the bar at the top. It is off at
+first. When you used Testing, this page also has:
+
+- **Remove all**: removes every app that you try, with its data.
+- **Forget**: takes the permission from every computer that may put apps on
+  this TV.
 
 ### About TizenShelf
 

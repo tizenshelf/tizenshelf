@@ -47,7 +47,19 @@ export const FAIL_HELP: Record<string, string | undefined> = {
   VERSION_EXHAUSTED: "updated-too-often",
   WRONG_SIGNER: "signature",
   UNDO_REVOKED: "withdrawn",
-  UPDATE_ROLLED_BACK: "previous-version-back"
+  UPDATE_ROLLED_BACK: "previous-version-back",
+  TRIAL_BLOCKED: "an-app-that-you-try",
+  TRIAL_VIRUS: "an-app-that-you-try",
+  TRIAL_NEEDS_TIZEN: "tv-software",
+  TRIAL_WITHDRAWN: "withdrawn",
+  TRIAL_GONE: "an-app-that-you-try",
+  PREVIEW_INVALID: "an-app-that-you-try",
+  TESTING_OFF: "an-app-that-you-try",
+  TRIAL_NAME_TAKEN: "same-name",
+  TRIAL_HOLDS_NAME: "same-name",
+  TRIAL_OTHER_APP: "same-name",
+  PACKAGE_NAME_TAKEN: "same-name",
+  DEVTOOLS_FAILED: "devtools"
 };
 
 /** The section for each health check row that is not fine. */

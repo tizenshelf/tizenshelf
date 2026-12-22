@@ -18,7 +18,7 @@ export interface Route {
   name: string;
   params: Params;
 }
-export type RailItem = "home" | "search" | "my-apps" | "settings";
+export type RailItem = "home" | "search" | "my-apps" | "testing" | "settings";
 export interface Screen {
   name: string;
   /** Where Back goes when the history is empty. Omit on Home. */

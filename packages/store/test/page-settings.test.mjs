@@ -179,7 +179,6 @@ test("panes on screen: a health check with no service, actions and their failure
   const { focus } = require("../build/page/focus.js");
   const { extras } = require("../build/page/components/settings-extras.js");
   const { t } = require("../build/page/i18n.js");
-  const { DeveloperPane } = require("../build/page/screens/settings/developer.js");
   const { HealthPane } = require("../build/page/screens/settings/health.js");
   const { LanguagePane, languageName } = require("../build/page/screens/settings/language.js");
   const { UpdatesPane } = require("../build/page/screens/settings/updates.js");
@@ -206,25 +205,6 @@ test("panes on screen: a health check with no service, actions and their failure
   const sees = (words) => until(() => seen(words), words + " is on screen");
   const lost = (words) => until(() => !seen(words), words + " is gone");
   try {
-    const dev = (apps) => ({
-      ...state,
-      apps,
-      catalog: { entries: [{ id: "listed", name: "Listed App" }] }
-    });
-    const app = (entryId, extra) => ({ entryId, status: "installed", ...extra });
-    // For developers with no development app has nothing to press: it takes focus as a whole
-    box = await show(
-      preact.h(DeveloperPane, {
-        state: dev([app("listed"), app("bare", { dev: true })]),
-        api: null
-      })
-    );
-    await sees(/bare/);
-    preact.render(null, box);
-    box = await show(preact.h(DeveloperPane, { state: dev([app("listed")]), api: null }));
-    await press("set-dev");
-    preact.render(null, box);
-
     // no service: the checks never load and Check again does nothing
     box = await show(preact.h(HealthPane, { api: null }));
     await press("set-health-again");
