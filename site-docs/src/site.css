@@ -135,6 +135,15 @@ a {
   outline-offset: 3px;
   border-radius: 8px;
 }
+.shelf a {
+  display: block;
+}
+.shelf a:focus-visible,
+.entry:focus-visible,
+summary:focus-visible {
+  outline-offset: 8px;
+  border-radius: 14px;
+}
 .wrap {
   width: min(1312px, 100% - 128px);
   margin-inline: auto;
