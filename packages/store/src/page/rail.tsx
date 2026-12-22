@@ -56,22 +56,17 @@ addCss(
     ".os-tab{position:relative;display:flex;align-items:center;height:48px;padding:0 30px;border-radius:24px;font-weight:600;white-space:nowrap;color:" +
     ev.muted +
     ";z-index:0}" +
-    // the pill behind the words: it fades from the tab focus leaves to the one it lands on, and
-    // never grows past the track
+    // the pill behind the words: in one frame from the tab the focus leaves to the one it lands on
+    // (fading, it stood white behind words already white again). It never grows past the track
     ".os-tab:after{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:24px;opacity:0;background:" +
     ev.text +
-    ";transition:" +
-    move("opacity", ev.ms.focus) +
     "}" +
     // the open screen's tab while focus is below the bar: full white words and a short line under
     // them, no plate, so it never reads as focus (centred alike both ways: no right-to-left twin)
     ".os-tab:before{content:'';position:absolute;left:0;right:0;bottom:3px;width:24px;height:3px;margin:auto;border-radius:2px;background:" +
     ev.text +
-    ";opacity:0;transition:" +
-    move("opacity", ev.ms.focus) +
-    "}" +
-    // (the bar hides it while focus is in it: the pill is then the one mark; Search's chips are
-    // tabs too, and keep it)
+    ";opacity:0}" +
+    // (the bar hides it while focus is in it: the pill is then the one mark)
     ".os-tab.on:before{opacity:1}" +
     // (Arabic's dots below the line reach to the tab's edge: its words are not set down, and the
     // line goes under the tab, into the track's room)
@@ -88,13 +83,6 @@ addCss(
     ev.ink +
     "}" +
     ".os-tab.f:after{opacity:1}" +
-    // how many apps a category of the search screen has
-    ".os-tab em{margin-left:10px;font-style:normal;color:" +
-    ev.muted +
-    "}" +
-    ".os-tab.f em{color:" +
-    ev.ink +
-    "}" +
     // an app has an update: a dot in the tab's own room, so the bar keeps its width
     ".os-tab i{position:absolute;right:14px;top:21px;width:8px;height:8px;border-radius:4px;background:" +
     ev.text +
