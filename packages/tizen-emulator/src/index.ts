@@ -7,7 +7,7 @@
 // belongs to a particular owner: the profile holds the figures of a Tizen 9 TV
 // and the stubs hold the shapes of the Tizen web API.
 
-import { fork, type ChildProcess } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
@@ -21,6 +21,11 @@ const chromium = (): typeof import("playwright-core").chromium =>
 import { clockSource } from "./stubs/clock.js";
 import { pageStubSource } from "./stubs/page.js";
 import { SERVICE_RUNNER } from "./stubs/service.js";
+import {
+  serviceCpuMs as cpuOf,
+  startServiceProcess,
+  stopServiceProcess
+} from "./service-process.js";
 
 export interface Profile {
   id: string;
@@ -114,8 +119,6 @@ const TYPES: Record<string, string> = {
 };
 
 const LOOPBACK = /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?)$/;
-// How long a service has to stop after SIGTERM before it is killed.
-const SERVICE_STOP_MS = 5000;
 
 interface WidgetInfo {
   appId: string;
@@ -159,20 +162,6 @@ export function readWidget(widgetDir: string): WidgetInfo {
 
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
-}
-
-const TICKS_PER_SECOND = 100;
-
-/** User plus system CPU time of a process, from the kernel; 0 when it cannot be read. */
-function processCpuMs(pid: number | undefined): number {
-  if (pid === undefined) return 0;
-  try {
-    const stat = readFileSync("/proc/" + String(pid) + "/stat", "utf8");
-    const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-    return ((Number(fields[11]) + Number(fields[12])) * 1000) / TICKS_PER_SECOND;
-  } catch {
-    return 0;
-  }
 }
 
 function insideOf(root: string, file: string): boolean {
@@ -311,9 +300,7 @@ export async function launchTv(options: LaunchOptions): Promise<TvSession> {
     if (!insideOf(resolve(options.widgetDir), serviceFile) || !existsSync(serviceFile)) {
       return false;
     }
-    // Only PATH is in the environment; the rest is sent as a message the runner reads first.
-    const child = fork(runner, [], { silent: true, env: { PATH: process.env.PATH ?? "" } });
-    child.send({
+    const child = startServiceProcess(runner, {
       clock: clockSource(offsetMs),
       offline: options.offline === true,
       appId: widget.appId,
@@ -362,6 +349,7 @@ export async function launchTv(options: LaunchOptions): Promise<TvSession> {
         });
       }
     );
+    child.on("error", (error) => logLines.push("crash: service " + id + ": " + error.message));
     child.on("exit", (code, signal) => {
       if (code !== 0 && signal === null)
         logLines.push("crash: service " + id + " exited " + String(code));
@@ -565,7 +553,7 @@ export async function launchTv(options: LaunchOptions): Promise<TvSession> {
       if (!options.record.cpu) return;
       // The services' CPU is read from outside (the kernel's count for the process), never from their own word.
       let total = 0;
-      for (const child of children.values()) total += processCpuMs(child.pid);
+      for (const child of children.values()) total += cpuOf(child);
       serviceCpuMs = Math.max(serviceCpuMs, total);
       try {
         const { metrics } = await session.send("Performance.getMetrics");
@@ -606,24 +594,7 @@ export async function launchTv(options: LaunchOptions): Promise<TvSession> {
       async close() {
         clearInterval(timer);
         await sample();
-        for (const child of children.values()) child.kill("SIGTERM");
-        // onStop() gets a few seconds; a service whose code never yields never sees SIGTERM.
-        await Promise.all(
-          [...children.values()].map(
-            (child) =>
-              new Promise<void>((done) => {
-                if (child.exitCode !== null || child.signalCode !== null) {
-                  done();
-                  return;
-                }
-                const kill = setTimeout(() => child.kill("SIGKILL"), SERVICE_STOP_MS);
-                child.once("exit", () => {
-                  clearTimeout(kill);
-                  done();
-                });
-              })
-          )
-        );
+        await Promise.all([...children.values()].map(stopServiceProcess));
         await browser.close().catch(() => undefined);
         host.server.close();
         host.server.closeAllConnections();
