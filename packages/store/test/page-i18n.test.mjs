@@ -592,7 +592,7 @@ test("the TV's language: a browser without tizen, a locale without a language, n
     delete globalThis.navigator;
     let done = 0;
     i18n.detectTvLocale(() => done++);
-    assert.equal(done, 1);
+    assert.equal(done, 0, "the same language: nothing to draw again");
     i18n.applyLanguage("auto");
     assert.equal(i18n.language(), "de", "nothing to read: the last known language stays");
   } finally {
