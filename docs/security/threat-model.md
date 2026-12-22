@@ -122,13 +122,12 @@ data that we can lose.
   for everyone for one minute, and change the code. A paired phone gets a
   session cookie (`HttpOnly`, `SameSite=Strict`). The server checks the
   `Host` and `Origin` headers. It sends a strict content security policy. A
-  phone can:
-  - browse and queue installs;
-  - install development apps that load from its own address, but only while
-    **For developers** is open on the TV (or was in the last 10 minutes), so
-    a guest who paired once to browse cannot.
+  phone can browse and queue installs. It cannot undo, remove, change settings
+  or send an app.
 
-  A phone cannot undo, remove or change settings.
+  A computer sends apps on the same port, under `/computer`, only while
+  Testing is on. A person allows each computer on the TV
+  ([the rules](../security-model.md#apps-that-you-try-are-outside-the-catalog)).
 
   On the same port, `GET /ready` answers anyone on the network, without a path
   or a code: one boolean, whether the store can install apps now. The
