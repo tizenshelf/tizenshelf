@@ -1,27 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Search: the remote's keyboard and the phone's code beside every app the query leaves.
+// Search: a keyboard for the remote over the apps it finds.
 import { h, type VNode } from "preact";
 import { registerScreen, type Params } from "../router";
-import { phoneOf, SearchView } from "../search-view";
+import { SearchView } from "../search-view";
 import { useStore } from "../state";
 
 function Search(props: { params: Params }): VNode | null {
   const store = useStore();
   if (!store.state) return null;
-  const { q, filter, at } = props.params;
-  return (
-    <SearchView
-      state={store.state}
-      phone={phoneOf(store.state)}
-      start={{ query: q, filter: filter, at: at }}
-    />
-  );
+  const { q, at } = props.params;
+  return <SearchView state={store.state} start={{ query: q, at: at }} />;
 }
 
 registerScreen({
   name: "search",
   parent: "home",
   rail: "search",
+  still: true,
   render: function (params) {
     return <Search params={params} />;
   }

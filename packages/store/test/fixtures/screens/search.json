@@ -5,46 +5,21 @@
       "name": "default"
     },
     {
-      "name": "phone",
-      "state": {
-        "phone": {
-          "url": "http://192.0.2.10:2791/",
-          "code": "482913",
-          "paired": 0
-        }
-      }
-    },
-    {
-      "name": "phone-long",
-      "state": {
-        "phone": {
-          "url": "http://255.255.255.255:2792/381504/",
-          "code": "482913",
-          "paired": 0
-        }
-      }
-    },
-    {
-      "name": "phone-connected",
-      "state": {
-        "phone": {
-          "url": "http://192.0.2.10:2791/",
-          "code": "482913",
-          "paired": 1
-        }
-      }
-    },
-    {
-      "name": "letter-scrolled",
+      "name": "letter",
       "params": {
-        "q": "s",
-        "at": "sample-tools"
+        "q": "s"
       }
     },
     {
       "name": "one-match",
       "params": {
         "q": "jelly"
+      }
+    },
+    {
+      "name": "word",
+      "params": {
+        "q": "games"
       }
     },
     {
@@ -59,29 +34,30 @@
       ]
     },
     {
-      "name": "filter-games",
+      "name": "long-focus",
       "params": {
-        "filter": "games"
-      }
+        "at": "long-app"
+      },
+      "entries": [
+        {
+          "id": "long-app"
+        }
+      ],
+      "focus": "hit-long-app"
     },
     {
-      "name": "chip-focus",
-      "keys": ["ArrowUp", "ArrowEnd", "ArrowEnd", "ArrowEnd", "ArrowEnd", "ArrowEnd", "ArrowEnd"],
-      "params": {
-        "at": "jellyfin"
-      }
-    },
-    {
-      "name": "chip-start",
-      "keys": ["ArrowUp"],
+      "name": "row-focus",
       "params": {
         "at": "jellyfin"
-      }
+      },
+      "focus": "hit-jellyfin"
     },
     {
-      "name": "chip-end",
+      "name": "row-end",
+      "params": {
+        "at": "sample-tools"
+      },
       "keys": [
-        "ArrowUp",
         "ArrowEnd",
         "ArrowEnd",
         "ArrowEnd",
@@ -95,27 +71,20 @@
         "ArrowEnd",
         "ArrowEnd"
       ],
-      "params": {
-        "at": "jellyfin"
-      }
+      "focus": "hit-sample-game"
     },
     {
-      "name": "row-focus",
+      "name": "numbers",
       "params": {
-        "at": "jellyfin"
-      }
+        "q": "s"
+      },
+      "keys": ["ArrowDown", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight"],
+      "focus": "kb-123"
     },
     {
       "name": "none",
       "params": {
         "q": "zzzz"
-      }
-    },
-    {
-      "name": "none-in-filter",
-      "params": {
-        "q": "jelly",
-        "filter": "games"
       }
     },
     {
@@ -133,6 +102,21 @@
       "hidden": ["sample-game", "sample-dev"]
     },
     {
+      "name": "hidden-focus",
+      "params": {
+        "q": "game"
+      },
+      "hidden": ["sample-game", "sample-dev"],
+      "keys": ["ArrowDown", "ArrowDown"],
+      "focus": "hit-hidden"
+    },
+    {
+      "name": "no-list",
+      "state": {
+        "catalog": null
+      }
+    },
+    {
       "name": "up-to-tab",
       "route": "home",
       "keys": [
@@ -140,15 +124,10 @@
         "ArrowEnd",
         "ArrowEnd",
         "Enter",
-        "ArrowEnd",
-        "ArrowEnd",
-        "ArrowEnd",
-        "ArrowEnd",
-        "ArrowEnd",
-        "ArrowEnd",
-        "ArrowEnd",
-        "ArrowEnd",
-        "ArrowEnd",
+        "ArrowDown",
+        "ArrowDown",
+        "ArrowUp",
+        "ArrowUp",
         "ArrowUp",
         "ArrowUp"
       ],
@@ -157,7 +136,9 @@
     {
       "name": "hit-back",
       "langs": ["en"],
-      "params": { "at": "jellyfin" },
+      "params": {
+        "at": "jellyfin"
+      },
       "keys": ["Enter", "Escape"],
       "focus": "hit-jellyfin",
       "lands": true

@@ -6,7 +6,7 @@
 // and the top bar away; each row further down moves it up a row more. Coming back (Back from an
 // app page) finds the same app, card and row.
 
-import { Component, h, type ComponentChildren, type VNode } from "preact";
+import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "../api";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -18,13 +18,12 @@ import { layoutRect } from "../focusable";
 import { Hero, heldFeatured } from "../home-hero";
 import { AllApps, GRID, Shelf, shelfOf } from "../home-tiles";
 import { addStrings, t } from "../i18n";
-import { Button, Empty, At, iconState } from "../kit";
+import { Button, Empty, At, iconState, Same } from "../kit";
 import { RunLine, useShown } from "../loading";
 import { setBarHidden } from "../rail";
 import { registerScreen, router } from "../router";
 import { sharedStore, useStore } from "../state";
 import { ev, FRAME, move } from "../tokens";
-import { useKeptQr } from "../search-qr";
 import { warmOnRest } from "../warm-text";
 
 addStrings({
@@ -78,16 +77,6 @@ const memo: { app: string; col: number; allCol: number; of?: object } = {
   col: 0,
   allCol: 0
 };
-
-/** Its children as they were while `k` stays the same (a row Home need not draw again). */
-class Same extends Component<{ k: string; children: ComponentChildren }> {
-  shouldComponentUpdate(next: { k: string }): boolean {
-    return next.k !== this.props.k;
-  }
-  render(): ComponentChildren {
-    return this.props.children;
-  }
-}
 
 /** The shelf: the previews first (what a developer came to see), then the featured app's row. */
 function shelfWithPreviews(
@@ -245,8 +234,6 @@ function Home(): VNode | null {
   }, []);
   // (so are the fonts the app page's language names need)
   useEffect(warmOnRest, []);
-  // and the phone's code Search shows
-  useKeptQr(state?.phone);
   useEffect(
     () => () => {
       setBarHidden(false);

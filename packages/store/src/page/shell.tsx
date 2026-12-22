@@ -217,7 +217,7 @@ export function Shell(props: { store?: Store }): VNode {
             </div>
           ) : null}
           {onHome && home.kept ? null : (
-            <div key={String(opened)} class="os-scr ev">
+            <div key={String(opened)} class={"os-scr ev" + (screen?.still ? " still" : "")}>
               {screen ? screen.render(route.params) : null}
             </div>
           )}

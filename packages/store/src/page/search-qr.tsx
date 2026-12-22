@@ -4,18 +4,16 @@
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { PhoneLink } from "./api";
-import { keysRest } from "./art";
 import { sharedStore } from "./state";
 import { ev } from "./tokens";
-import { WARM_AFTER_MS } from "./warm-text";
 
-/** The codes worked out so far, by their text: Search shows the phone's at once. */
+/** The codes worked out so far, by their text: shown again, one is there at once. */
 const codes: Record<string, { d: string; n: number } | undefined> = {};
 
 /** What the phone's code holds: the phone page's address with its pairing code. */
 export const phoneText = (p: PhoneLink): string => p.url + "#" + p.code;
 
-/** Asks the service for the code of `text` (Home calls it while it rests); `done` once it is there. */
+/** Asks the service for the code of `text`; `done` once it is there. */
 export function keepQr(text: string, done?: () => void): void {
   const api = sharedStore().view().api;
   if (codes[text] || !api) return;
@@ -26,26 +24,6 @@ export function keepQr(text: string, done?: () => void): void {
     },
     () => undefined
   );
-}
-
-/**
- * Home: works out the code of the phone page once the remote has rested (tens of milliseconds on
- * a TV), so Search opens with it.
- */
-export function useKeptQr(phone: PhoneLink | null | undefined): void {
-  const text = phone ? phoneText(phone) : "";
-  useEffect(() => {
-    if (!text) return undefined;
-    const step = (): void => {
-      const wait = keysRest();
-      if (wait > 0) timer = setTimeout(step, wait);
-      else keepQr(text);
-    };
-    let timer = setTimeout(step, WARM_AFTER_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [text]);
 }
 
 /**

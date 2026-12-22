@@ -44,13 +44,13 @@ const store = (s) => ({ status: "ready", state: s, jobs: {}, api: null });
 
 test("search lists community apps only when sent, each not reviewed with its scan", async () => {
   const { SearchView } = await import("../build/page/search-view.js");
-  const off = render(h(SearchView, { state: state([]), phone: null }));
+  const off = render(h(SearchView, { state: state([]) }));
   assert.doesNotMatch(off, /Not reviewed/);
   const on = state([row("clean-app", 0), row("noisy-app", 3)]);
-  const list = render(h(SearchView, { state: on, phone: null }));
+  const list = render(h(SearchView, { state: on }));
   assert.match(list, /Not reviewed · Scan: nothing found/);
   assert.match(list, /Not reviewed · Scan findings: 3/);
-  const typed = render(h(SearchView, { state: on, phone: null, start: { query: "noisy" } }));
+  const typed = render(h(SearchView, { state: on, start: { query: "noisy" } }));
   assert.match(typed, /hit-noisy-app/);
   assert.doesNotMatch(typed, /hit-clean-app/);
 });

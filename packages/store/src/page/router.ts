@@ -27,6 +27,8 @@ export interface Screen {
   rail?: RailItem;
   /** It sets the backdrop itself (setBackdrop); any other screen has the plain evening ground. */
   art?: boolean;
+  /** Its parts are in their places from its first frame: it does not rise as it comes in. */
+  still?: boolean;
   /** A scene of its own (first run): the top bar shows the brand only, nothing to navigate to. */
   scene?: boolean;
   render(params: Params): VNode;

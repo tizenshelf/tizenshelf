@@ -10,7 +10,7 @@
 //   AppIcon     the app's own icon once the store keeps it; a gradient + glyph or letter until then.
 //   Empty       a full-screen message: what happened, what to do, and buttons to do it.
 
-import { h, type ComponentChildren, type VNode } from "preact";
+import { Component, h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { letterTileBackground } from "@tizenshelf/core/dist/letter-tile";
@@ -335,4 +335,14 @@ export function Spoken(props: { text: string; end?: boolean }): VNode {
       {props.text}
     </div>
   );
+}
+
+/** Its children as they were while `k` stays the same (a part its screen need not draw again). */
+export class Same extends Component<{ k: string; children: ComponentChildren }> {
+  shouldComponentUpdate(next: { k: string }): boolean {
+    return next.k !== this.props.k;
+  }
+  render(): ComponentChildren {
+    return this.props.children;
+  }
 }

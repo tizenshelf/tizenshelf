@@ -273,9 +273,10 @@ export function measure(cfg) {
     // ---- safe area ----
     var tb = own.length ? seen(textBox(own) || b, true) : seen(b);
     if ((own.length || media) && tb) {
-      var inRail = el.closest(".os-rail") !== null;
-      var left = inRail ? 0 : cfg.safe.left;
-      var right = inRail ? 1920 : cfg.safe.right;
+      // (a strip shows a part of the next card at the frame's edge: the D-pad brings it in)
+      var edge = el.closest('.os-rail,[data-scroll="x"]') !== null;
+      var left = edge ? 0 : cfg.safe.left;
+      var right = edge ? 1920 : cfg.safe.right;
       if (
         tb.t < cfg.safe.top - 1 ||
         tb.b > cfg.safe.bottom + 1 ||
@@ -534,10 +535,6 @@ export function focusWalk() {
   var row = function (id) {
     return id.indexOf("set-li-") === 0;
   };
-  // what draws the screen anew as it gets the focus: a Settings row its pane, a chip its apps
-  var draws = function (id) {
-    return row(id) || id.indexOf("chip-") === 0;
-  };
   // (a screenshot on the whole screen takes the arrows; an open sheet keeps the arrows to itself)
   if (document.querySelector(".ap-full")) return Promise.resolve({ bad: [], moves: {} });
   var sheet = document.querySelector(".ma-sheet");
@@ -550,9 +547,9 @@ export function focusWalk() {
     });
   var order = ids
     .filter(function (id) {
-      return !draws(id);
+      return !row(id);
     })
-    .concat(ids.filter(draws));
+    .concat(ids.filter(row));
   var settled = function () {
     return new Promise(function (ok) {
       var tries = 0;

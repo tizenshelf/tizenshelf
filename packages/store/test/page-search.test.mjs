@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { applyKey } from "../build/page/search-keyboard.js";
-import { filtersOf, matchIn, searchEntries } from "../build/page/search-model.js";
+import {
+  completed,
+  keepSearched,
+  lastSearched,
+  searchEntries
+} from "../build/page/search-model.js";
 import { qrPath } from "../build/service/qr.js";
 import { replaceShared } from "../build/page/state.js";
 import { fakeDocument, until } from "./page-fake.mjs";
@@ -61,103 +66,136 @@ const state = {
   settings: { quietStart: "23:30", quietEnd: "07:00" }
 };
 
-test("search ranks the name's start, a word, a tag, then the rest", () => {
+const ids = (list) => list.map((e) => e.id);
+
+test("search finds words by their start, the best match first", () => {
   const list = [
     entry("s", "Summary Pod", "audio", "x"),
     entry("w", "Big Podcasts", "audio", "x"),
     entry("t", "Tagged", "audio", "x", { tags: ["podcast"] }),
     entry("m", "Middle", "audio", "plays a pod now"),
     entry("p", "Pod Player", "audio", "x"),
-    entry("n", "None", "audio", "x")
+    entry("tizenshelf", "Pod Store", "tools", "x"),
+    entry("n", "Tripod", "video", "x")
   ];
-  assert.deepEqual(
-    searchEntries(list, "pod").map((e) => e.id),
-    ["p", "w", "s", "t", "m"]
-  );
-  // accents folded both ways, words anywhere
-  assert.deepEqual(
-    searchEntries([entry("c", "Café", "tools", "x")], "cafe").map((e) => e.id),
-    ["c"]
-  );
-  assert.deepEqual(
-    searchEntries(list, "pod now").map((e) => e.id),
-    ["m"]
-  );
-  // no query: every entry, reviewed ones first, then by name
-  const all = searchEntries(
-    [
-      entry("z", "Zed", "video", "x"),
-      entry("c", "Alpha", "video", "x", { badge: "community" }),
-      entry("b", "Beta", "games", "x")
-    ],
-    "  "
-  );
-  assert.deepEqual(
-    all.map((e) => e.id),
-    ["b", "z", "c"]
-  );
-  assert.deepEqual(filtersOf(all), [
-    { id: "games", n: 1 },
-    { id: "video", n: 2 }
-  ]);
-  assert.deepEqual(matchIn("Pod Player", "PLA"), [4, 7]);
-  assert.equal(matchIn("Pod", ""), null);
-  // names whose letters come apart or lose their accents when folded: the part that matches
-  for (const [name, query, part] of [
-    ["한국 TV", "tv", "TV"],
-    ["ガイド Player", "player", "Player"],
-    ["한국 TV", "국", "국"],
-    ["Cafe\u0301 Pod", "cafe", "Cafe\u0301"],
-    ["Cafe\u0301 Pod", "pod", "Pod"],
-    ["Café Pod", "pod", "Pod"],
-    ["İzle TV", "tv", "TV"]
+  // the name's start, a word of it, a tag; inside a word or in the summary only is no match; the
+  // store's own entry is last
+  assert.deepEqual(ids(searchEntries(list, "pod")), ["p", "w", "s", "t", "tizenshelf"]);
+  assert.deepEqual(ids(searchEntries(list, "p")), ["p", "w", "s", "t", "tizenshelf"]);
+  // a category, by its id or its name in the page's language
+  assert.deepEqual(ids(searchEntries(list, "vid")), ["n"]);
+  assert.deepEqual(ids(searchEntries(list, "film", (c) => (c === "video" ? "Filme" : c))), ["n"]);
+  // what only the author or the summary has is found when nothing else is
+  assert.deepEqual(ids(searchEntries(list, "pod now")), ["m"]);
+  assert.equal(searchEntries(list, "someone").length, list.length);
+  assert.deepEqual(searchEntries(list, "zz"), []);
+  // accents folded both ways, a tag's second word, a name with a sign in it, another script
+  const more = [
+    entry("c", "Caf\u00e9", "tools", "x", { tags: ["live-tv"] }),
+    entry("f", "FAKE-08", "games", "x"),
+    entry("k", "\ud55c\uad6d TV", "video", "x")
+  ];
+  for (const [query, found] of [
+    ["cafe", ["c"]],
+    ["caf\u00e9", ["c"]],
+    ["tv", ["k", "c"]],
+    ["fake 0", ["f"]],
+    ["fake-08", ["f"]],
+    ["\ud55c", ["k"]]
   ])
-    assert.equal(name.slice(...matchIn(name, query)), part, name + " / " + query);
+    assert.deepEqual(ids(searchEntries(more, query)), found, query);
+  // no query: every entry, reviewed ones first, then by name
+  const all = [
+    entry("z", "Zed", "video", "x"),
+    entry("c", "Alpha", "video", "x", { badge: "community" }),
+    entry("b", "Beta", "games", "x")
+  ];
+  assert.deepEqual(ids(searchEntries(all, "  ")), ["b", "z", "c"]);
+});
+
+test("the first match completes what was typed", () => {
+  for (const [name, query, parts] of [
+    ["TizenTube", "ti", ["Ti", "zenTube"]],
+    ["Free My TV", "free ", ["Free ", "My TV"]],
+    ["Cafe\u0301 Pod", "cafe", ["Cafe\u0301", " Pod"]],
+    ["\u0130zle TV", "izle t", ["\u0130zle T", "V"]],
+    ["Big Podcasts", "pod", null],
+    ["Pod", "", null]
+  ])
+    assert.deepEqual(completed(name, query), parts, name + " / " + query);
   assert.equal(applyKey("po", "d"), "pod");
   assert.equal(applyKey("pod", "delete"), "po");
   assert.equal(applyKey("a", "space"), "a ");
   assert.equal(applyKey("a ", "space"), "a ");
   assert.equal(applyKey("abc", "clear"), "");
+  assert.equal(applyKey("x".repeat(40), "y").length, 40);
 });
 
-test("search shows every app, the phone's address and code, and no title", async () => {
-  await import("../build/page/screens/index.js");
-  const { SearchView, addressOf, codeText } = await import("../build/page/search-view.js");
-  const { t } = await import("../build/page/i18n.js");
-  const phone = { url: "http://192.0.2.14:2792/", code: "482913", paired: 0 };
-  const search = render(h(SearchView, { state, phone }));
-  // a path of "/" is left out; a long address breaks after its dots and slashes
-  assert.equal(addressOf("http://192.0.2.14:2792/"), "192.0.2.14:2792");
-  assert.equal(addressOf("http://192.0.2.14:2792/p/x/"), "192.0.2.14:2792/p/x");
-  assert.equal(codeText("482913"), "482 913");
-  assert.match(search, /482 913/);
-  assert.doesNotMatch(search, /http:\/\/192/);
-  for (const name of ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"])
-    assert.match(search, new RegExp(name));
-  assert.match(search, /chip-all/);
-  assert.doesNotMatch(search, /No apps yet|keep typing/);
-  const paired = render(h(SearchView, { state, phone: { ...phone, paired: 1 } }));
-  assert.ok(paired.includes(t("search.phoneOn")));
-  assert.doesNotMatch(paired, /482 913/);
-  const typed = render(h(SearchView, { state, phone: null, start: { query: "pod" } }));
-  assert.match(typed, /Beta/);
-  assert.doesNotMatch(typed, /Delta/);
-  const none = render(h(SearchView, { state, phone: null, start: { query: "zzz" } }));
-  assert.ok(none.includes(t("search.none", { q: "zzz" })));
-  const inGames = render(
-    h(SearchView, { state, phone: null, start: { query: "pod", filter: "games" } })
-  );
-  assert.ok(inGames.includes(t("search.elsewhere", { n: 2 })));
+test("the last two apps opened from Search are kept, newest first", () => {
+  const kept = {};
+  globalThis.localStorage = {
+    getItem: (k) => kept[k] ?? null,
+    setItem: (k, v) => {
+      kept[k] = v;
+    }
+  };
+  try {
+    keepSearched("a", false);
+    assert.deepEqual(lastSearched(), [], "opened from the list of every app: not searched");
+    for (const id of ["a", "b", "c"]) keepSearched(id, true);
+    keepSearched("b", false);
+    assert.deepEqual(lastSearched(), ["b", "c"]);
+    kept["os-searched"] = "{broken";
+    assert.deepEqual(lastSearched(), []);
+  } finally {
+    delete globalThis.localStorage;
+  }
 });
 
-test("a result row ends in its state, not in a button's verb", async () => {
+const view = async (start, of = state) => {
   await import("../build/page/screens/index.js");
   const { SearchView } = await import("../build/page/search-view.js");
+  return h(SearchView, { state: of, start });
+};
+const text = (html) => html.replace(/<[^>]*>/g, "");
+
+test("search shows every app, or the ones found with the first of them in large", async () => {
   const { t } = await import("../build/page/i18n.js");
-  const search = render(h(SearchView, { state, phone: null }));
-  const row = (id) => search.split('id="f-hit-' + id + '"')[1].split('id="f-hit-')[0];
-  assert.match(row("d"), new RegExp('class="st due">' + t("common.updateAvailable") + "<"));
-  assert.match(row("e"), new RegExp('class="st">' + t("common.installed") + "<"));
+  const empty = render(await view());
+  for (const name of ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"])
+    assert.ok(empty.includes(name), name);
+  assert.ok(empty.includes(t("search.try")));
+  const typed = render(await view({ query: "al" }));
+  assert.match(text(typed), /Alpha/);
+  assert.match(typed, /class="t"[^>]*>Al<\/span>/);
+  assert.ok(typed.includes("Plays things") && typed.includes(t("search.count", { n: 1 })));
+  assert.doesNotMatch(typed, /Delta/);
+  // the query is text, never markup
+  assert.ok(render(await view({ query: "<b>x" })).includes("&lt;b>x"));
+});
+
+test("nothing found, hidden apps and no list each say so", async () => {
+  const { t } = await import("../build/page/i18n.js");
+  const none = render(await view({ query: "zzz" }));
+  assert.ok(none.includes(t("search.none")) && none.includes("Alpha"));
+  const catalog = { ...state.catalog, hidden: [entry("h", "Zebra", "audio", "x")] };
+  const hidden = render(await view({ query: "zeb" }, { ...state, catalog }));
+  assert.ok(hidden.includes(t("search.hidden", { n: 1 })) && hidden.includes("f-hit-hidden"));
+  assert.doesNotMatch(hidden, /Zebra/);
+  const waits = render(
+    await view({ query: "al" }, { ...state, catalog: null, catalogLoading: true })
+  );
+  assert.ok(waits.includes(t("search.reading")) && waits.includes("os-run"));
+  const failed = render(await view({}, { ...state, catalog: null }));
+  assert.ok(failed.includes(t("home.emptyTitle")) && !failed.includes("os-run"));
+});
+
+test("a card says its app's state, not a button's verb", async () => {
+  const { t } = await import("../build/page/i18n.js");
+  const search = render(await view());
+  const card = (id) => text(search.split('id="f-hit-' + id + '"')[1].split('id="f-hit-')[0]);
+  assert.ok(card("d").includes(t("common.updateAvailable")));
+  assert.ok(card("e").includes(t("common.installed")));
 });
 
 // Drives the handlers: renders once while recording every vnode, then calls each item's onSelect.
@@ -180,40 +218,27 @@ async function press(vnodeRoot, ids) {
 }
 
 test("search handlers: keys type, a result opens and keeps the query", async () => {
-  await import("../build/page/screens/index.js");
-  const { SearchView } = await import("../build/page/search-view.js");
   const { router } = await import("../build/page/router.js");
   router.go("search");
-  const ids = await press(h(SearchView, { state, phone: null }), [
-    "kb-q",
-    "kb-space",
-    "kb-delete",
-    "kb-clear"
-  ]);
-  assert.ok(ids.includes("kb-p") && ids.includes("kb-0"));
-  await press(h(SearchView, { state, phone: null, start: { query: "pod" } }), ["hit-b"]);
+  globalThis.document = { querySelector: () => null, getElementById: () => null };
+  const items = await press(await view(), ["kb-q", "kb-space", "kb-delete", "kb-clear", "kb-123"]);
+  assert.ok(items.includes("kb-p") && items.includes("kb-tv"));
+  await press(await view({ query: "bet" }), ["hit-b"]);
   assert.deepEqual(router.current(), { name: "app", params: { id: "b" } });
   router.back();
-  assert.equal(router.current().params.q, "pod");
-  assert.equal(router.current().params.at, "b");
-  // "show all" after no match, with and without matches under another filter
-  await press(h(SearchView, { state, phone: null, start: { query: "zzz" } }), ["search-show"]);
-  await press(h(SearchView, { state, phone: null, start: { query: "pod", filter: "games" } }), [
-    "search-show"
-  ]);
-  // the row of unreviewed apps the query would find leads to where they are turned on
+  assert.equal(router.current().params.q, "bet");
+  // the card of unreviewed apps the query would find leads to where they are turned on
   const hidden = {
     ...state,
     catalog: { ...state.catalog, hidden: [entry("h", "Podium", "audio", "x")] }
   };
-  await press(h(SearchView, { state: hidden, phone: null, start: { query: "pod" } }), [
-    "hit-hidden"
-  ]);
+  await press(await view({ query: "podi" }, hidden), ["hit-hidden"]);
   assert.deepEqual(router.current(), { name: "settings", params: { pane: "unreviewed" } });
   router.go("home");
+  delete globalThis.document;
 });
 
-test("the phone's code comes from the service after Search's first frame, and is kept", async () => {
+test("a code comes from the service after the first frame, and is kept", async () => {
   const { Qr } = await import("../build/page/search-qr.js");
   const preact = require("preact");
   const asked = [];
@@ -233,13 +258,14 @@ test("the phone's code comes from the service after Search's first frame, and is
     delete globalThis.document;
   }
   assert.match(render(qr), /<path[^>]*d="M0 0h1v1h-1z/, "opened again: drawn at once");
-  // asked for while Home rested: Search's first frame has it
-  const { keepQr } = await import("../build/page/search-qr.js");
-  await new Promise((done) => keepQr("http://192.0.2.14:2792/#111111", done));
-  const rested = h(Qr, { text: "http://192.0.2.14:2792/#111111", size: 200 });
-  assert.match(render(rested), /<path[^>]*d="M0 0h1v1h-1z/);
-  assert.equal(asked.length, 2, "each code is asked for once");
+  assert.equal(asked.length, 1, "a code is asked for once");
   replaceShared(null);
+});
+
+test("an address is shown without its scheme, in groups", async () => {
+  const { addressOf } = await import("../build/page/search-view.js");
+  assert.equal(addressOf("http://192.0.2.14:2792/"), "192.0.2.14:2792");
+  assert.equal(addressOf("http://192.0.2.14:2792/p/x/"), "192.0.2.14:2792/p/x");
 });
 
 test("a query longer than its line shows its end after an ellipsis", async () => {
