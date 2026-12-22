@@ -106,8 +106,6 @@ export interface Api {
   /** Starts an installed app; rejects NOT_INSTALLED when the store has no such app. */
   open(entryId: string): Promise<void>;
   removeSharedCopy(): Promise<void>;
-  /** Removes every development app. */
-  devRemoveAll(): Promise<void>;
   /** Starts a development app with DevTools and resolves with their port, or ends the app. */
   devtools(entryId: string, on: boolean): Promise<{ port?: number }>;
   /** The place "Testing"; read it again when StoreView.testingTold changes. */
@@ -129,13 +127,8 @@ export interface Api {
   testingAnswer(id: string, allow: boolean): Promise<void>;
   /** Forgets every computer. */
   testingForget(): Promise<void>;
-  /** The four below are the same calls under the names that Settings > For developers uses. */
-  devWindow(): Promise<void>;
-  devPulls(): Promise<void>;
   /** A QR code of `text`: the SVG path of its dark modules and the modules per side. */
   qr(text: string): Promise<{ d: string; n: number }>;
-  devPreview(pull: number): Promise<string>;
-  devPreviewClear(): Promise<void>;
   /** Subscribes to the event stream (reconnects with backoff); returns the unsubscriber. */
   events(listener: (event: StoreEvent) => void, onBreak?: () => void): () => void;
 }
@@ -191,7 +184,6 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     health: () => call("GET", "/health") as Promise<HealthRow[]>,
     open: (entryId) => post("/open", { entryId: entryId }),
     removeSharedCopy: () => post("/certificate/remove-shared"),
-    devRemoveAll: () => post("/dev/remove-all"),
     devtools: (entryId, on) =>
       call("POST", "/dev/devtools", { entryId: entryId, on: on }) as Promise<{ port?: number }>,
     testing: () => call("GET", "/testing") as Promise<TestingState>,
@@ -202,10 +194,6 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     testingComputer: (on) => post("/testing/computer", { open: on }),
     testingAnswer: (id, allow) => post("/testing/answer", { id: id, allow: allow }),
     testingForget: () => post("/testing/forget"),
-    devWindow: () => post("/testing/computer", { open: true }),
-    devPulls: () => post("/testing/refresh"),
-    devPreview: open,
-    devPreviewClear: () => post("/testing/close"),
     qr: (text) => call("POST", "/qr", { text: text }) as Promise<{ d: string; n: number }>,
     events: function (listener, onBreak) {
       let closed = false;

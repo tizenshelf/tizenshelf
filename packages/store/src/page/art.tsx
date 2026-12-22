@@ -23,7 +23,8 @@ import { addCss } from "./css";
 import { iconSource, iconState, letterHash, setIconSmall } from "./kit";
 import { pictureUrl, whenDecoded } from "./picture";
 import { artColor } from "./entry-info";
-import { type Field, contrast, fieldOf, luminance } from "./field";
+import { type Field, contrast, fieldOf, hueOf, isEmpty, luminance } from "./field";
+import type { TestEntry } from "./testing-model";
 import { ev, FRAME, move } from "./tokens";
 
 export type ArtKind = "card" | "tile" | "shot" | "lift" | "icon";
@@ -286,17 +287,21 @@ function icon(
     c.fillStyle = ev.plate;
     c.fillRect(x, y, size, size);
   } else {
-    const g = letterGradient(entry.id);
+    // (an app that only waits: its two letters, on the colours it has once it is in the store)
+    const tile = (entry as Partial<TestEntry>).tile;
+    const g = letterGradient(tile?.seed ?? entry.id);
     const fill = c.createLinearGradient(x, y, x + size * 0.6, y + size);
     fill.addColorStop(0, g[0]);
     fill.addColorStop(1, g[1]);
     c.fillStyle = fill;
     c.fillRect(x, y, size, size);
     c.fillStyle = "#fff";
-    c.font = "800 " + String(Math.round(size * 0.5)) + "px " + ev.family;
+    c.font = tile
+      ? "700 " + String(Math.round(size * (200 / 440))) + "px " + ev.family
+      : "800 " + String(Math.round(size * 0.5)) + "px " + ev.family;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillText(entry.name.charAt(0).toUpperCase(), x + size / 2, y + size * 0.54);
+    c.fillText(tile?.letters ?? entry.name.charAt(0).toUpperCase(), x + size / 2, y + size * 0.54);
   }
   c.restore();
 }
@@ -486,6 +491,55 @@ function pixelsOf(c: CanvasRenderingContext2D, w: number, hh: number): ImageData
   }
 }
 
+/**
+ * An app that waits, whose picture does not fill a square: on a plate of the picture's own colour.
+ * A wide one with nothing see-through is its first screenshot (the list has no icon of it), with the
+ * corners of a screen. False, and nothing drawn, for a screenshot with nothing in it.
+ */
+function onPlate(c: CanvasRenderingContext2D, img: Pic, s: number, src: Source): boolean {
+  const small = ctx(canvas(SAMPLE, SAMPLE));
+  small.drawImage(img, 0, 0, SAMPLE, SAMPLE);
+  const px = pixelsOf(small, SAMPLE, SAMPLE);
+  const ratio = img.height / img.width;
+  const wide = ratio < 1 / 1.2;
+  const screen = wide && !!px && px.data[3] > 200 && px.data[px.data.length - 1] > 200;
+  if (screen && isEmpty(px.data)) return false;
+  const hue = px ? hueOf(px.data) : artColor(src.entry).split(",").map(Number);
+  const rgb = hue ?? [90, 110, 130];
+  const most = Math.max(rgb[0], rgb[1], rgb[2], 1);
+  const shade = (k: number): string =>
+    "rgb(" + rgb.map((v) => Math.round((v * k * 255) / most)).join(",") + ")";
+  const seed = (src.entry as TestEntry).tile.seed;
+  const ends =
+    screen && !hue
+      ? letterGradient(seed)
+      : [shade(screen ? 0.62 : 0.36), shade(screen ? 0.3 : 0.2)];
+  const fill = c.createLinearGradient(0, 0, s * 0.45, s);
+  fill.addColorStop(0, ends[0]);
+  fill.addColorStop(1, ends[1]);
+  c.fillStyle = fill;
+  c.fillRect(0, 0, s, s);
+  const w = Math.round((s * (screen ? 368 : wide ? 380 : 320)) / 440);
+  const hh = Math.round(w * ratio);
+  const x = Math.round((s - w) / 2);
+  const y = Math.round((s - hh) / 2);
+  c.save();
+  if (screen) {
+    rounded(c, x, y, w, hh, (s * 14) / 440);
+    c.save();
+    c.shadowColor = "rgba(0,0,0,.35)";
+    c.shadowBlur = (s * 30) / 440;
+    c.shadowOffsetY = (s * 16) / 440;
+    c.fillStyle = "#000";
+    c.fill();
+    c.restore();
+    c.clip();
+  }
+  c.drawImage(fitted(img, w, hh), x, y, w, hh);
+  c.restore();
+  return true;
+}
+
 /** A card, `s` pixels square: the icon as the card (see Fit), with its rim. */
 function card(src: Source, s: number, faint = false): { el: HTMLCanvasElement; fit: Fit["kind"] } {
   const out = canvas(s, s);
@@ -493,7 +547,9 @@ function card(src: Source, s: number, faint = false): { el: HTMLCanvasElement; f
   const fld = fieldFor(src);
   const fit = fitFor(src, fld);
   const img = src.icon?.img ?? null;
-  if (fit.kind === "logo") {
+  if (img && "tile" in src.entry && (fit.kind !== "square" || img.width > img.height * 1.2)) {
+    if (!onPlate(c, img, s, src)) icon(c, null, src.entry, 0, 0, s, 0);
+  } else if (fit.kind === "logo") {
     c.fillStyle = "rgb(" + fld.rgb.map(Math.round).join(",") + ")";
     c.fillRect(0, 0, s, s);
     // its opaque part 70 % of the card at its longer side, centred, so logos look one size
@@ -607,6 +663,8 @@ function iconHash(entry: CatalogEntry): string | null {
 }
 /** The start of a drawing's name, or null for one that is never kept. */
 function madeName(kind: ArtKind, entry: CatalogEntry, shot?: string): string | null {
+  // (the tile of an app that only waits is not kept: tomorrow it can be another one)
+  if ("tile" in entry) return null;
   const base = strip(kind) ? shot : iconHash(entry);
   if (!base) return null;
   return base + "." + kind + versionOf(kind) + (kind === "card" ? "-" : ".");
@@ -873,7 +931,8 @@ export function requestArt(
   later?: boolean
 ): void {
   // (an app shown as a card shows its icon beside its name on other screens)
-  if (kind === "card") sizeIcon(entry);
+  // (one that waits does not: its picture can be a screenshot)
+  if (kind === "card" && !("tile" in entry)) sizeIcon(entry);
   const now = artNow(entry, kind, shot);
   if (now) {
     done(now);

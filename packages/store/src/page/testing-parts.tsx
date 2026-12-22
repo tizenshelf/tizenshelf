@@ -1,0 +1,433 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The parts of Testing's first screen: the words of the app that has the focus, the line of what
+// the check found, the row of choices and the tiles. Only transform and opacity move, each on a
+// part of its own that is a layer for good: a box that holds layers is never faded. Where many
+// layers go at once (the tiles), a plain field of the ground comes over them instead.
+
+import { h, type ComponentChildren, type VNode } from "preact";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { Cover, jobShare, stepLabel, usePace } from "./app-progress";
+import { ArtCanvas } from "./art";
+import { addCss } from "./css";
+import { Focusable } from "./focusable";
+import { GRID } from "./home-tiles";
+import { LINES, type StatusPart } from "./home-hero";
+import { isRtl, t } from "./i18n";
+import { Icon } from "./icons";
+import { At, iconState, Label, Same } from "./kit";
+import type { LiveJob } from "./state";
+import type { Choice, TestApp } from "./testing-model";
+import { underName } from "./testing-words";
+import { ev, move } from "./tokens";
+
+/** Where the parts stand. `page`: how far the check's line goes down to be a page's heading. */
+export const AT = { check: 474, choices: 586, tiles: 664, lower: 636, page: 162, top: 61 };
+
+const px = (n: number): string => String(n) + "px";
+const fades = "will-change:opacity;transition:" + move("opacity", ev.ms.text, ev.fadeEase);
+
+addCss(
+  [
+    ".tg{position:absolute;left:0;top:0;width:1920px;height:1080px;transition:" +
+      move("transform", ev.ms.scroll) +
+      "}",
+    // the words and the choices are off the frame while the tiles have the screen (as Home's)
+    ".tg-top{position:absolute;left:0;top:0;width:1920px;height:640px;will-change:transform}",
+    ".tg.down .tg-top{transform:translateX(-1920px)}",
+    // the words grow upwards from their last line; the name goes up to let the maker in
+    ".tg-w{position:absolute;left:0;right:0;bottom:0}",
+    ".tg-w h2{margin:0 0 12px;font-size:96px;font-weight:700;letter-spacing:-.035em;line-height:1.04;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;will-change:transform,opacity;transition:" +
+      move("transform", 300) +
+      "," +
+      move("opacity", ev.ms.text, ev.fadeEase) +
+      "}",
+    // (each in its own direction, so that a long one loses its end; all on the page's side)
+    ".tg-w h2,.tg-w p,.tg-m{text-align:left}",
+    ".tg-w h2.s{font-size:68px;letter-spacing:-.03em;line-height:1.1}",
+    ".tg-w>div{position:relative;max-width:1010px;line-height:1.35;color:" + ev.text2 + "}",
+    ".tg-w p{margin:0;-webkit-line-clamp:2;" + fades + "}",
+    ".tg-m{position:absolute;left:0;bottom:100%;margin-bottom:9px;max-width:1010px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500;color:" +
+      ev.muted +
+      ";opacity:0;transform:translateY(12px);will-change:transform,opacity;transition:" +
+      move("opacity", 90, ev.fadeEase) +
+      "," +
+      move("transform", 260) +
+      "}",
+    ".tg-w.up h2{transform:translateY(-52px)}",
+    ".tg-w.up .tg-m{opacity:1;transform:none;transition:" +
+      move("opacity", ev.ms.text, ev.fadeEase) +
+      " 80ms," +
+      move("transform", 260) +
+      " 80ms}",
+    // the check: its line, and under it what it found; the first becomes the page's heading
+    ".tg-ck{display:flex;align-items:center;font-weight:600;line-height:1.35;white-space:nowrap;will-change:transform,opacity;transition:" +
+      move("transform", 340) +
+      "," +
+      move("opacity", ev.ms.text, ev.fadeEase) +
+      "}",
+    ".tg-ck svg{flex:none;margin-right:10px}",
+    ".tg-ck.w{color:" + ev.attention + "}",
+    ".tg-ck.up{transform:translateY(" + px(AT.page) + ")}",
+    ".tg-fl{display:flex;align-items:center;font-size:24px;line-height:1.35;white-space:nowrap;color:" +
+      ev.muted +
+      ";" +
+      fades +
+      "}",
+    ".tg-fl>span{display:flex;align-items:center;flex:none}.tg-fl svg{margin-right:9px}",
+    ".tg-fl>span:last-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}",
+    ".tg-fl .os-sep{margin:0 22px;flex:none}",
+    ".tg-fl .w{color:" + ev.attention + "}",
+    ".tg .out,.tg-w.out h2,.tg-w.out p,.tg-w.out .tg-m{opacity:0;transition-duration:300ms,90ms}",
+    ".tg .out,.tg-w.out p{transition-duration:90ms}",
+    ".tg-ck.out{transition-duration:340ms,90ms}",
+    // the choices: words on the ground; the chosen one white over a short line, the focus a plate
+    ".tg-cs{display:flex;" + fades + "}",
+    ".tg-cs.gone{opacity:0;transition-duration:120ms}",
+    ".tg-cs.dim{opacity:.35}",
+    ".tg-c{position:relative;z-index:0;height:52px;padding:0 24px;border-radius:26px;font-weight:600;line-height:57px;white-space:nowrap;color:" +
+      ev.muted +
+      "}",
+    ".tg-c b{display:inline-block;margin-left:14px;font-weight:500;line-height:44px;color:" +
+      ev.muted +
+      "}",
+    ".tg-c.on{color:" + ev.text + "}",
+    ".tg-c.on:after{content:'';position:absolute;left:50%;bottom:-3px;width:24px;height:3px;margin:0 -12px;border-radius:2px;background:" +
+      ev.text +
+      "}",
+    "html[dir=rtl] .tg-c.on:after{bottom:-6px}",
+    ".tg-c.f,.tg-c.f b{color:" + ev.ink + "}",
+    ".tg-c.f{background:" + ev.text + "}.tg-c.f:after{display:none}",
+    // the tiles are Home's, each in its own place: only the rows near the focus are drawn
+    ".tg-ts{position:absolute;left:0;top:" + px(AT.tiles) + ";width:1920px;height:0}",
+    ".tg-ts .hm-card{position:absolute;margin:0;transition:" + move("transform", 340) + "}",
+    ".tg-dot{flex:none;width:8px;height:8px;margin-right:10px;border-radius:4px;background:" +
+      ev.text +
+      "}",
+    ".tg-all{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:" +
+      px(ev.radius.card) +
+      ";box-shadow:inset 0 0 0 2px rgba(255,255,255,.2);color:rgba(245,245,247,.8)}",
+    ".tg-end{position:absolute;left:" + px(ev.safe.x) + ";font-size:24px;color:" + ev.muted + "}",
+    // the field over the tiles
+    ".tg-v{position:absolute;left:0;top:640px;width:1920px;height:440px;background:" +
+      ev.ground +
+      ";opacity:0;will-change:opacity;transition:" +
+      move("opacity", 180, ev.fadeEase) +
+      "}",
+    ".tg-v.on{opacity:1;transition-duration:80ms}.tg-v.dim{opacity:.65}",
+    // the page is open: what is under it stays drawn, off the frame once the field has covered it
+    ".tg-low.off{transform:translateX(-1920px);transition:transform 0s linear 130ms}",
+    ".tg-low{position:absolute;left:0;top:0;width:1920px;height:1080px;will-change:transform}",
+    // places for the tiles while the list is read
+    ".tg-pl{position:absolute;top:0;width:248px;height:248px;border-radius:" +
+      px(ev.radius.card) +
+      ";background:" +
+      ev.panel +
+      "}",
+    // the large tile of a computer: its sign, or the code to compare
+    ".tg-pc{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:35px;background:#1c1b1a;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);text-align:center;" +
+      fades +
+      "}",
+    ".tg-pc b{font-size:96px;letter-spacing:.08em;margin-right:-.08em;line-height:1.2}",
+    ".tg-pc span{margin-top:28px;padding:0 24px;font-size:24px;color:" + ev.mutedLit + "}",
+    "@media (prefers-reduced-motion:reduce){.ev .tg-w h2,.ev .tg-w p,.ev .tg-m,.ev .tg-ck,.ev .tg-fl,.ev .tg-cs,.ev .tg-v,.ev .tg-pc{transition:opacity 160ms!important}}"
+  ].join("\n")
+);
+
+/** The name and the summary; `up`: on its page, with the maker between them. */
+export function TestWords(props: {
+  name: string;
+  summary: string;
+  maker?: string;
+  up?: boolean;
+  out?: boolean;
+  small?: boolean;
+  children?: ComponentChildren;
+}): VNode {
+  const { up, out } = props;
+  return (
+    <At x={ev.safe.x} y={0} w={1290} h={LINES.words}>
+      <div class={"tg-w" + (up ? " up" : "") + (out ? " out" : "")}>
+        <h2 class={props.small ? "s" : undefined} data-trunc="1" dir="auto">
+          {props.name}
+        </h2>
+        <div>
+          <div class="tg-m" data-trunc="1" dir="auto">
+            <span>{props.maker ?? ""}</span>
+          </div>
+          <p class="os-clamp" data-trunc="1" dir="auto">
+            {props.children ?? props.summary}
+          </p>
+        </div>
+      </div>
+    </At>
+  );
+}
+
+/** What is to be said of the app, between its words and the choices. */
+export function TestCheck(props: {
+  head: StatusPart | null;
+  parts: StatusPart[];
+  /** Its page is open: the line is that page's heading ("up"), or not there ("gone"). */
+  page?: "up" | "gone";
+  out?: boolean;
+}): VNode {
+  const { head, page, out } = props;
+  const gone = out || page === "gone" || !head;
+  return (
+    <div>
+      <At x={ev.safe.x} y={AT.check} w={1290}>
+        <div
+          class={
+            "tg-ck" +
+            (head?.tone === "w" ? " w" : "") +
+            (page === "up" ? " up" : "") +
+            (gone ? " out" : "")
+          }
+        >
+          {head?.icon ? <Icon name={head.icon} size={34} /> : null}
+          <span>{head?.text ?? ""}</span>
+        </div>
+      </At>
+      {/* (under the line above it, as high as the TV's text size makes that) */}
+      <At x={ev.safe.x} y={AT.check} w={1290} style={{ paddingTop: "1.44em" }}>
+        <div class={"tg-fl" + (out || page ? " out" : "")}>
+          {props.parts.map((p, i) => [
+            i > 0 ? <i key={"s" + String(i)} class="os-sep" /> : null,
+            <span key={String(i)} class={p.tone} data-trunc="1">
+              {p.icon ? <Icon name={p.icon} size={24} /> : null}
+              <bdi>{p.text}</bdi>
+            </span>
+          ])}
+        </div>
+      </At>
+    </div>
+  );
+}
+
+/** One line of choices, each with how many apps it has. */
+export function Choices(props: {
+  list: { id: Choice; n: number | null }[];
+  chosen: Choice;
+  /** The chosen one takes the focus as they come. */
+  enters: boolean;
+  /** "gone" under a page, "dim" under a question. */
+  look?: "gone" | "dim";
+  onSelect: () => void;
+}): VNode {
+  return (
+    <At x={ev.safe.x - 24} y={AT.choices} w={1800}>
+      <div class={"tg-cs" + (props.look ? " " + props.look : "")}>
+        {props.list.map((c) => (
+          <Focusable
+            key={c.id}
+            id={"tg-c-" + c.id}
+            group="tg-choices"
+            class={"tg-c" + (c.id === props.chosen ? " on" : "")}
+            open={c.id === props.chosen}
+            remembered={c.id === props.chosen}
+            initial={props.enters && c.id === props.chosen}
+            onSelect={props.onSelect}
+          >
+            {t("testing." + c.id)}
+            {c.n === null ? null : <b>{String(c.n)}</b>}
+          </Focusable>
+        ))}
+      </div>
+    </At>
+  );
+}
+
+const place = (i: number, pitch: number): Record<string, string | number> => ({
+  [isRtl() ? "right" : "left"]: ev.safe.x + (i % GRID.cols) * (GRID.w + GRID.gap),
+  top: Math.floor(i / GRID.cols) * pitch
+});
+
+function Tile(props: {
+  app: TestApp;
+  i: number;
+  pitch: number;
+  first: boolean;
+  /** Off the frame but for its last lines, which are not drawn. */
+  far: boolean;
+  job?: LiveJob;
+  under: { text: string; sign?: "dot" | "tick" };
+  onSelect: () => void;
+}): VNode {
+  const { app, job, under } = props;
+  const share = jobShare(job);
+  const ms = usePace(share);
+  const words = job ? stepLabel(job) : under.text;
+  return (
+    <Focusable
+      id={"tg-t-" + app.id}
+      group="tg-tiles"
+      up={props.i < GRID.cols ? "tg-choices" : undefined}
+      remembered={props.first}
+      label={app.name + ", " + words}
+      column
+      class={"hm-card" + (props.far ? " far" : "")}
+      style={place(props.i, props.pitch)}
+      onSelect={props.onSelect}
+    >
+      <div class="hm-lean">
+        <div class="art">
+          <ArtCanvas entry={app.entry} kind="card" />
+          {share !== null && job?.kind !== "remove" ? (
+            <Cover share={share} size={GRID.w} radius={ev.radius.card} ms={ms} />
+          ) : null}
+        </div>
+      </div>
+      <div class="lab">
+        <Label text={app.name} isolate />
+        <div class={"cat" + (job ? " now" : "")}>
+          {job || !under.sign ? null : under.sign === "dot" ? (
+            <i class="tg-dot" />
+          ) : (
+            <Icon name="check" size={24} />
+          )}
+          <Label text={words} />
+        </div>
+      </div>
+    </Focusable>
+  );
+}
+
+/** How far the page moves up for a tile of `row`: the row before it stands under the frame's top. */
+export const shiftFor = (row: number, pitch: number): number =>
+  row < 1 ? 0 : AT.tiles - AT.top + (row - 1) * pitch;
+
+/** The tiles, six a row. `near`: the row that the drawn ones are around. */
+export function Tiles(props: {
+  apps: TestApp[];
+  near: number;
+  /** Rows to draw at most, from the first one (the first frame of a screen draws one). */
+  most: number;
+  first: string;
+  jobs: Record<string, LiveJob>;
+  under?: (app: TestApp) => string;
+  /** "Remove all 4", at the end. */
+  all?: { label: string; onSelect: () => void };
+  /** A line under the last row. */
+  after?: string;
+  onOpen: (app: TestApp) => void;
+}): VNode {
+  const { apps, near } = props;
+  const box = useRef<HTMLDivElement>(null);
+  // a row's height grows with the TV's text size: read once from a tile as drawn
+  const [pitch, setPitch] = useState(GRID.pitch);
+  useLayoutEffect(() => {
+    const tile = box.current?.querySelector<HTMLElement>(".hm-card");
+    if (tile && tile.offsetHeight > GRID.h) setPitch(tile.offsetHeight + GRID.rowGap);
+  }, [apps.length > 0]);
+  const drawn = (i: number): boolean => {
+    const row = Math.floor(i / GRID.cols);
+    return row < props.most && row >= near - 2 && row <= near + 2;
+  };
+  return (
+    <div ref={box} class="tg-ts hm-row" data-pitch={String(pitch)}>
+      {apps.map((app, i) => {
+        if (!drawn(i)) return null;
+        const own = props.under?.(app);
+        const under = own === undefined ? underName(app) : { text: own };
+        const job = props.jobs[app.id] as LiveJob | undefined;
+        const first = app.id === props.first;
+        const far = Math.floor(i / GRID.cols) < near - 1;
+        return (
+          <Same
+            key={app.id}
+            k={JSON.stringify([app.name, i, pitch, first, far, job, under, iconState(app.id)])}
+          >
+            <Tile
+              app={app}
+              i={i}
+              pitch={pitch}
+              first={first}
+              far={far}
+              job={job}
+              under={under}
+              onSelect={() => {
+                props.onOpen(app);
+              }}
+            />
+          </Same>
+        );
+      })}
+      {props.all && drawn(apps.length) ? (
+        <Focusable
+          key="all"
+          id="tg-all"
+          group="tg-tiles"
+          up={apps.length < GRID.cols ? "tg-choices" : undefined}
+          column
+          class="hm-card"
+          style={place(apps.length, pitch)}
+          onSelect={props.all.onSelect}
+        >
+          <div class="hm-lean">
+            <div class="art">
+              <div class="tg-all">
+                <Icon name="trash" size={72} />
+              </div>
+            </div>
+          </div>
+          <div class="lab">
+            <Label text={props.all.label} />
+          </div>
+        </Focusable>
+      ) : null}
+      {props.after && drawn(apps.length - 1) ? (
+        <div class="tg-end" style={{ top: Math.ceil(apps.length / GRID.cols) * pitch }}>
+          {props.after}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * An app that was removed left its place, `at`: the tiles after it in the row come up to close it,
+ * one after another, and the words of the app that is there now come in by themselves.
+ */
+export function closeRow(apps: TestApp[], at: number): void {
+  const play = (el: HTMLElement | null, from: Keyframe, to: Keyframe, delay: number): void => {
+    if (typeof el?.animate !== "function") return;
+    const ease = "transform" in from ? ev.ease : ev.fadeEase;
+    el.animate([from, to], { duration: 340, delay: delay, easing: ease, fill: "backwards" });
+  };
+  const words = document.querySelector<HTMLElement>(".tg-w");
+  ["h2", "p", ".tg-m"].forEach((part) => {
+    const shown = part === ".tg-m" ? 0 : 1;
+    play(words?.querySelector<HTMLElement>(part) ?? null, { opacity: 0 }, { opacity: shown }, 90);
+  });
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const row = apps.map((a) => "tg-t-" + a.id).concat("tg-all");
+  const end = (Math.floor(at / GRID.cols) + 1) * GRID.cols;
+  const step = (isRtl() ? -1 : 1) * (GRID.w + GRID.gap);
+  row.slice(at, end).forEach((id, i) => {
+    play(
+      document.getElementById("f-" + id),
+      { transform: "translateX(" + String(step) + "px)" },
+      { transform: "none" },
+      140 + i * 30
+    );
+  });
+}
+
+/** Six quiet places while the list is read. */
+export const Places = (): VNode => (
+  <div class="tg-ts">
+    {[0, 1, 2, 3, 4, 5].map((i) => (
+      <i key={i} class="tg-pl" style={place(i, 0)} />
+    ))}
+  </div>
+);
+
+/** The large tile while it is about a computer: its sign, or the code that both must show. */
+export function PcTile(props: { code?: string; out?: boolean }): VNode {
+  return (
+    <At x={1424} y={156} w={400} h={400} class={"tg-pc" + (props.out ? " out" : "")}>
+      {props.code ? <b dir="ltr">{props.code}</b> : <Icon name="computer" size={176} />}
+      {props.code ? <span>{t("pc.same")}</span> : null}
+    </At>
+  );
+}

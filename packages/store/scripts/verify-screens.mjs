@@ -31,7 +31,7 @@
 //   "state": {overrides}, "saved": "auto" (saved language; default the render's),
 //   "entries": [{id, ...overrides}] (first in the catalog; an id of a sample, e.g. "long-app", moves it),
 //   "only": [ids] (the catalog holds just these apps),
-//   "health": [GET /health rows], "events": [{type,data}] (sent once the page listens; each one
+//   "testing": {overrides} (GET /testing), "health": [GET /health rows], "events": [{type,data}] (sent once the page listens; each one
 //   makes it read /state again), "later": {overrides} (/state from the second read on: what changed
 //   while the page showed), "shows": ".rb" (checked once this shows: what the change brings),
 //   "keys": ["ArrowDown"] ("ArrowEnd" and "ArrowStart" go along the reading direction), "perf": true,
@@ -333,6 +333,16 @@ if (flag("--key")) {
 const registered = walk(path.join(root, "src", "page", "screens"), ".tsx").flatMap((f) =>
   [...readFileSync(f, "utf8").matchAll(/registerScreen\(\{\s*name:\s*"([^"]+)"/g)].map((m) => m[1])
 );
+/** What GET /testing answers while nothing waits and no computer is known. */
+const NO_TESTING = {
+  on: true,
+  list: { state: "ok", made: "2026-12-01T17:00:00Z", checked: "2026-12-01T17:30:00Z", left: 0 },
+  rows: [],
+  pictures: [],
+  apps: [],
+  computer: { open: false, ended: false, ask: null, known: [] },
+  log: []
+};
 const states = [];
 for (const file of walk(fixtureDir, ".json").sort()) {
   const fx = JSON.parse(readFileSync(file, "utf8"));
@@ -343,6 +353,7 @@ for (const file of walk(fixtureDir, ".json").sort()) {
       route: s.route ?? fx.route ?? fx.screen,
       id: fx.screen + "-" + s.name,
       state: { ...(fx.state ?? {}), ...(s.state ?? {}) },
+      testing: { ...NO_TESTING, ...(fx.testing ?? {}), ...(s.testing ?? {}) },
       perf: s.perf ?? i === 0
     })
   );
@@ -771,6 +782,8 @@ const service = createServer((req, res) => {
   }
   if (url.pathname === "/state") return json(snapshot(render, url.searchParams.get("doc")));
   if (url.pathname === "/health") return json(render.fx.health ?? HEALTH);
+  // (what "testing" of a state says goes over what the fixture says of every state)
+  if (url.pathname === "/testing") return json(render.fx.testing);
   if (url.pathname === "/events") {
     res.writeHead(200, { ...cors, "Content-Type": "text/event-stream" });
     res.write(": open\n\n");
@@ -1167,7 +1180,8 @@ async function edgesNow(page) {
   const boxes = await page.evaluate(`(function () {
     var k = document.querySelector(".os-frame").getBoundingClientRect().width / 1920;
     return Array.prototype.filter.call(document.querySelectorAll(".hm-card .os-art.on"), function (el) {
-      if (el.closest(".f")) return false;
+      // (nor behind a question or a page: held, there is nothing to press)
+      if (el.closest('.f,[data-held="1"]')) return false;
       // (shown whole: no box around it hidden or fading)
       for (var a = el; a; a = a.parentElement) {
         var st = getComputedStyle(a);

@@ -21,6 +21,7 @@ import { router, screenFor, type Params, type Screen } from "./router";
 import type { StoreState } from "./api";
 import { StartFrame, Stuck, useArrival } from "./start-frame";
 import { sharedStore, useStore, type Store } from "./state";
+import { newWaits, useTestingAhead } from "./testing-data";
 
 addCss(
   ".os-notice{display:flex;align-items:center;padding:0 28px;border-radius:" +
@@ -133,6 +134,7 @@ const topBar = (screen: Screen | null, state: StoreState): VNode | null =>
     <TopBar
       selected={screen?.rail}
       updates={state.apps.some((app) => app.updateVersion !== null)}
+      testing={state.settings.testing ? (newWaits(state) ? "new" : "on") : undefined}
       brandOnly={screen?.scene}
       staleSince={staleSince(state.catalog)}
     />
@@ -143,6 +145,7 @@ export function Shell(props: { store?: Store }): VNode {
   const store = useStore(source);
   // The saved language ("auto" = the TV's) applies before anything below renders.
   applyLanguage(store.state ? store.state.settings.language : "auto");
+  useTestingAhead(store.state?.settings.testing === true);
   const [route, setRoute] = useState(router.current());
   // every opening draws the screen anew, the same route too (Home's tab on Home), except Home
   // under any other screen: it stays drawn, held off the frame (css.ts), and shows again as it was

@@ -159,6 +159,40 @@ export function lightOf(pixels: ArrayLike<number>, n: number, fallback: number[]
   return fromHsl(c[0], Math.min(0.8, c[1] * 1.6), 0.57);
 }
 
+/**
+ * The colour of a picture's own plate: the strongest of its hues, not their mix, which is no colour
+ * that the picture has. Null when there is (nearly) nothing but grey.
+ */
+export function hueOf(pixels: ArrayLike<number>): number[] | null {
+  const hues: number[][] = [];
+  let best = [(pixels.length / 4) * 1.2, 0, 0, 0];
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] < 200) continue;
+    const rgb = [pixels[i], pixels[i + 1], pixels[i + 2]];
+    const most = Math.max(...rgb);
+    const w = (most - Math.min(...rgb)) * (most > 50 ? 1 : 0.3);
+    const at = Math.floor(toHsl(rgb[0], rgb[1], rgb[2])[0] / 30);
+    const sum = (hues[at] ??= [0, 0, 0, 0]);
+    [1, ...rgb].forEach((v, k) => {
+      sum[k] += v * w;
+    });
+    if (sum[0] > best[0]) best = sum;
+  }
+  return best[1] + best[2] + best[3] > 0 ? best.slice(1).map((v) => v / best[0]) : null;
+}
+
+/** An almost empty picture (one colour, near enough): it says less than two letters do. */
+export function isEmpty(pixels: ArrayLike<number>): boolean {
+  const times: Record<number, number> = {};
+  let most = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const colour = (pixels[i] >> 4) * 256 + (pixels[i + 1] >> 4) * 16 + (pixels[i + 2] >> 4);
+    times[colour] = (times[colour] || 0) + 1;
+    most = Math.max(most, times[colour]);
+  }
+  return most > (pixels.length / 4) * 0.955;
+}
+
 /** The least move of the lightness from `start`, in steps of a point, darker first, that is ok. */
 function leastMove(start: number, ok: (l: number) => boolean): number | null {
   for (let step = 0; step <= 100; step += 1)

@@ -1,0 +1,754 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// An app's page in Testing, round the large tile: what can be done with it, how it stands, and under
+// that what the check found, a picture and the code for the pull request on the phone; or, for an
+// app from a computer, its log. The words over it and the heading are the screen's own
+// (testing-parts.tsx): they stay in sight while the page opens.
+//
+// It is drawn in two steps, the buttons with the key and the lower half a frame later, and comes in
+// by fields of the ground that leave it or by parts that fade alone.
+
+import { h, type ComponentChildren, type VNode } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import {
+  JobLine,
+  Stages,
+  jobOf,
+  jobShare,
+  stepWords,
+  useJobControl,
+  useLanded,
+  usePace
+} from "./app-progress";
+import { worksOn } from "./app-parts";
+import { addCss } from "./css";
+import { hostGroups, sizeText } from "./entry-info";
+import { Focusable } from "./focusable";
+import { LINES, Status, type StatusPart } from "./home-hero";
+import { t } from "./i18n";
+import { Icon } from "./icons";
+import { failText, notInstalled, refusedBy } from "./install-problem";
+import { At, Button, Spoken } from "./kit";
+import { pictureUrl, whenDecoded } from "./picture";
+import { accessFor } from "./privileges";
+import { Qr } from "./search-qr";
+import type { StoreView } from "./state";
+import type { AppView, LogLine, Refusal, TestingState } from "./state-types";
+import { findingsOf, unnamedHosts, type TestApp } from "./testing-model";
+import { AT } from "./testing-parts";
+import {
+  buildText,
+  findingText,
+  nextText,
+  refusalText,
+  triedText,
+  verdictOf,
+  whenText
+} from "./testing-words";
+import { ev } from "./tokens";
+
+export const PULLS = "https://github.com/tizenshelf/tizenshelf-catalog/pull/";
+/** The lower half's height, down to the edge of the safe area. */
+const ROOM = ev.safe.bottom - AT.lower;
+
+/** How many lines fit: one less after each look, while the box ends under `room` (large text, a
+ *  long language). The box stands in an <At>, from whose top the room is counted. */
+function useFitting(
+  box: { current: HTMLElement | null },
+  room: number,
+  most: number,
+  least: number
+): number {
+  const [lines, setLines] = useState(most);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && lines > least && el.offsetTop + el.offsetHeight > room) setLines(lines - 1);
+  });
+  return lines;
+}
+
+const comes = (name: string, ms: number, wait: number, ease: string): string =>
+  name + " " + String(ms) + "ms " + ease + " " + String(wait) + "ms both";
+
+addCss(
+  [
+    "@keyframes tg-in{from{opacity:0}to{opacity:1}}",
+    "@keyframes tg-out{from{opacity:1}to{opacity:0}}",
+    "@keyframes tg-up{from{transform:translateY(32px)}to{transform:none}}",
+    ".tg-pri{min-width:440px}",
+    // the buttons have layers of their own: a field of the ground leaves them
+    ".tg-f{position:absolute;left:72px;top:450px;width:1330px;height:112px;background:" +
+      ev.ground +
+      ";opacity:0;will-change:opacity;animation:" +
+      comes("tg-out", 120, 90, ev.fadeEase) +
+      "}",
+    ".tg-pg .hm-st,.tg-pg .ap-stages{animation:" + comes("tg-in", 200, 100, ev.fadeEase) + "}",
+    ".tg-pg .hm-st{margin-top:0}",
+    ".tg-r{will-change:opacity,transform;animation:" +
+      comes("tg-in", 220, 60, ev.fadeEase) +
+      "," +
+      comes("tg-up", 340, 60, ev.ease) +
+      "}",
+    ".tg-l>span{display:block;margin-top:10px;font-size:24px;line-height:1.35;color:rgba(245,245,247,.92);word-wrap:break-word}",
+    ".tg-l>span.m,.tg-l>small{color:" + ev.muted + "}",
+    ".tg-l>small{margin-top:14px;font-size:24px;line-height:1.35;-webkit-line-clamp:3}",
+    ".tg-l>b{display:block;font-weight:600;line-height:1.35}",
+    ".tg-l>b.w{color:" + ev.attention + "}",
+    // the way to the details: a row's plate round its words
+    ".os-row.tg-d{display:inline-flex;align-items:center;margin-top:16px;margin-left:-20px;padding:4px 20px;border-radius:" +
+      String(ev.radius.button) +
+      "px;font-size:24px;line-height:40px;color:" +
+      ev.muted +
+      "}.os-row.tg-d.f{color:" +
+      ev.text +
+      "}.tg-d svg{margin-right:9px}",
+    ".tg-sh{position:absolute;left:0;top:0;width:640px;height:360px;border-radius:20px;object-fit:cover;opacity:0;transition:opacity 200ms " +
+      ev.fadeEase +
+      "}.tg-sh.on{opacity:1}",
+    ".tg-sb{position:relative;width:640px;height:360px;border-radius:20px;background:#1a1817}",
+    ".tg-qr{font-size:24px;line-height:1.3;color:" + ev.muted + "}",
+    ".tg-qr>b{display:block;margin-top:14px;font-weight:600;color:" + ev.mutedLit + "}",
+    ".tg-qr>svg+span{display:block;margin-top:18px}",
+    ".tg-y h3{margin:0;font-size:44px;font-weight:700;letter-spacing:-.02em;line-height:1.2}",
+    ".tg-y p{margin:14px 0 0;max-width:1100px;line-height:1.35;color:" + ev.text2 + "}",
+    // the log: a computer's words, left to right in every language
+    ".tg-g{direction:ltr;text-align:start;margin-top:12px;font-size:24px;line-height:1.5;color:rgba(245,245,247,.8)}",
+    ".tg-g>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".tg-g em{display:inline-block;width:5.5em;font-style:normal;color:" + ev.muted + "}",
+    ".tg-g .w,.tg-g .w em{color:" +
+      ev.attention +
+      "}.tg-g .w{font-weight:600}.tg-g .w em{font-weight:400}",
+    ".tg-dt{font-size:24px;line-height:1.3;color:" + ev.mutedLit + "}",
+    ".tg-dt b{display:block;margin:0 0 6px;font-size:32px;font-weight:600;color:" + ev.text + "}",
+    ".tg-dt b+span+b{margin:8px 0}.tg-dt small{display:block;font-size:24px;color:" +
+      ev.muted +
+      "}",
+    // the details: a page of words, with nothing to press but Back
+    ".tg-dv h2{margin:0;font-size:68px;font-weight:700;letter-spacing:-.03em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    "@media (prefers-reduced-motion:reduce){.tg-r{animation:" +
+      comes("tg-in", 160, 0, ev.fadeEase) +
+      "}}"
+  ].join("\n")
+);
+
+/** What stands behind a waiting app's page: the pinned entry, once the service has opened it. */
+export const pinned = (view: StoreView, id: string): CatalogEntry | null =>
+  view.state?.previews?.find((e) => e.id === id) ?? null;
+
+/** The code that opens the pull request on the phone. */
+function PullCode(props: { pull: number; says: boolean }): VNode {
+  return (
+    <At x={1424} y={AT.lower + 4} w={400} class="tg-r tg-qr">
+      <Qr text={PULLS + String(props.pull)} size={248} />
+      {props.says ? <b>{t("testing.phone")}</b> : null}
+      <span>{t("testing.pull", { n: props.pull })}</span>
+    </At>
+  );
+}
+
+/** The app at work, fading in once it is decoded. */
+function Shot(props: { sha: string }): VNode {
+  const ref = useRef<HTMLImageElement>(null);
+  useLayoutEffect(() => {
+    const img = ref.current;
+    if (img)
+      whenDecoded(img, () => {
+        img.className = "tg-sh on";
+      });
+  }, [props.sha]);
+  return (
+    <At x={712} y={AT.lower + 4} w={640} h={360} class="tg-r">
+      <div class="tg-sb">
+        <img ref={ref} class="tg-sh" alt="" src={pictureUrl(props.sha)} />
+      </div>
+    </At>
+  );
+}
+
+const Why = (props: { words: [string, string] }): VNode => (
+  <At x={ev.safe.x} y={AT.lower + 20} w={1240} class="tg-r tg-y">
+    <h3>{props.words[0]}</h3>
+    <p>{props.words[1]}</p>
+  </At>
+);
+
+function scanners(app: TestApp): string {
+  // (only those that said something)
+  return ["ClamAV", "OSV", "YARA"].concat(app.row?.card?.virustotal ? "VirusTotal" : []).join(", ");
+}
+
+/** What the check found, under its heading. `since`: what is new comes before it. */
+function Found(props: {
+  app: TestApp;
+  row: NonNullable<TestApp["row"]>;
+  since: string[] | null;
+  onDetails: () => void;
+}): VNode {
+  const { app, row, since } = props;
+  const box = useRef<HTMLDivElement>(null);
+  const most = useFitting(box, ROOM, 6, 3);
+  const all = row.card ? findingsOf(row.card) : [];
+  // (the line that counts the rest takes the last one's place)
+  const cut = all.length > most ? most - 1 : most;
+  const lines = since
+    ? since.concat(verdictOf(row).text)
+    : all.length
+      ? all.slice(0, cut).map(findingText)
+      : [scanners(app)];
+  return (
+    <At
+      x={ev.safe.x}
+      y={AT.lower}
+      w={584}
+      class="tg-r"
+      style={since ? undefined : { paddingTop: "1.44em" }}
+    >
+      <div ref={box} class="tg-l">
+        {since ? <b>{t("testing.since")}</b> : null}
+        {lines.map((line, i) => (
+          <span key={i} class={since && i === lines.length - 1 ? "m" : undefined}>
+            {line}
+          </span>
+        ))}
+        {!since && all.length > cut ? (
+          <span class="m">{t("testing.more", { n: all.length - cut })}</span>
+        ) : null}
+        <Focusable id="tg-details" class="os-row tg-d" onSelect={props.onDetails}>
+          <Icon name="more" size={24} />
+          {t("testing.details")}
+        </Focusable>
+      </div>
+    </At>
+  );
+}
+
+const clean = (host: string): string => "\u202a" + host + "\u202c";
+
+/** The addresses its entry names, then those that only the test saw. */
+function connectsTo(entry: CatalogEntry, unnamed: string[]): string[] {
+  const seen = unnamed.concat(entry.observedHosts ?? []);
+  const named = entry.hosts.includes("*")
+    ? [t("testing.anyHost")]
+    : hostGroups(entry).length > 0
+      ? entry.hosts.map(clean)
+      : [t("testing.noHosts")];
+  return seen.length === 0
+    ? named
+    : named.concat(
+        t("testing.inTest"),
+        seen.filter((host, i) => seen.indexOf(host) === i).map(clean)
+      );
+}
+
+/** The build in one line: version, size, licence, where it comes from, what scanned it. */
+function factsOf(app: TestApp, entry: CatalogEntry | null, nothing: boolean): string[] {
+  const build = app.row?.app;
+  const source = entry?.source;
+  return [
+    build ? t("testing.version", { v: clean(build.version) }) : "",
+    build ? sizeText(build.size) : "",
+    entry?.license ?? "",
+    source ? (source.type === "npm" ? source.package : "github.com/" + source.repo) : "",
+    nothing && app.row?.card?.clamav === "clean" ? t("testing.clean", { names: scanners(app) }) : ""
+  ].filter((fact) => fact !== "");
+}
+
+/** Everything the check and the entry say, in three columns. A stranger's words stay plain text. */
+export function Details(props: { app: TestApp; entry: CatalogEntry | null }): VNode {
+  const { app, entry } = props;
+  const box = useRef<HTMLDivElement>(null);
+  const most = useFitting(box, 580, 6, 3);
+  const card = app.row?.card ?? null;
+  const verdict = app.row ? verdictOf(app.row) : null;
+  const found = card ? findingsOf(card).map(findingText) : [];
+  const access = (entry?.privileges ?? []).map((p) => accessFor(p).title);
+  const connects = entry ? connectsTo(entry, card ? unnamedHosts(card) : []) : [];
+  const cut = (list: string[], most: number): string[] =>
+    list.length > most
+      ? list.slice(0, most - 1).concat(t("testing.more", { n: list.length - most + 1 }))
+      : list;
+  const column = (at: number, title: VNode, lines: string[], more?: ComponentChildren): VNode => (
+    <At x={ev.safe.x + at * 584} y={274} w={560}>
+      <div ref={at === 0 ? box : undefined} class="tg-l">
+        {title}
+        {lines.map((line, i) => (
+          <span key={i}>{line}</span>
+        ))}
+        {more}
+      </div>
+    </At>
+  );
+  return (
+    <div class="tg-dv">
+      <Focusable id="tg-dv" initial class="tg-dvf">
+        <At x={ev.safe.x} y={156} w={1728}>
+          <h2 data-trunc="1">
+            <bdi>{app.name}</bdi>
+          </h2>
+        </At>
+        {column(
+          0,
+          <b class={verdict?.tone}>{verdict?.text ?? ""}</b>,
+          cut(found, most),
+          // (as the check wrote them, in English)
+          card?.reasons.slice(0, found.length > 5 ? 1 : 2).map((reason, i) => (
+            <small key={"r" + String(i)} class="os-clamp" dir="ltr" data-trunc="1">
+              {reason}
+            </small>
+          ))
+        )}
+        {column(
+          1,
+          <b>{t("testing.may")}</b>,
+          entry ? cut(access.length ? access : [t("testing.noAccess")], 11) : []
+        )}
+        {column(2, <b>{t("testing.connects")}</b>, cut(connects, 11))}
+        <At x={ev.safe.x} y={880} w={1728}>
+          <Status parts={factsOf(app, entry, found.length === 0).map((text) => ({ text: text }))} />
+        </At>
+      </Focusable>
+    </div>
+  );
+}
+
+// ---- the page ----
+
+interface Act {
+  label: string;
+  press: () => void;
+}
+
+export interface PageProps {
+  app: TestApp;
+  view: StoreView;
+  testing: TestingState | null;
+  next: TestApp | null;
+  /** The service could not open it: why. */
+  refused: Refusal | null;
+  onNext: () => void;
+  onRemove: (then: "next" | "stay") => void;
+  onDetails: () => void;
+  onBack: () => void;
+  onAgain: () => void;
+}
+
+const warnPart = (text: string): StatusPart => ({ icon: "warn", tone: "w", text: text });
+const onTv = (): StatusPart => ({ icon: "check", tone: "ok", text: t("app.onTv") });
+
+/** Whether the page has the check's line as its heading (the screen draws it). */
+export function headed(props: Pick<PageProps, "app" | "view" | "refused">): boolean {
+  const { app, view } = props;
+  const failed = !app.app && notInstalled(view.failed?.[app.id]);
+  return (
+    app.row?.card !== undefined &&
+    app.row.card !== null &&
+    !props.refused &&
+    !(app.row.refused && !app.app) &&
+    !failed &&
+    !(app.app && app.update) &&
+    !app.app?.trial?.answer &&
+    app.adopted === undefined
+  );
+}
+
+interface Now {
+  acts: Act[];
+  status: StatusPart[];
+  why: [string, string] | null;
+}
+
+const nextAct = (p: PageProps): Act[] =>
+  p.next ? [{ label: nextText(p.next), press: p.onNext }] : [];
+const openAct = (p: PageProps, label: string): Act => ({
+  label: label,
+  press: () => {
+    void p.view.api?.open(p.app.id);
+  }
+});
+const removeAct = (p: PageProps): Act => ({
+  label: t("common.remove"),
+  press: () => {
+    p.onRemove("stay");
+  }
+});
+const installAct = (p: PageProps, label: string): Act => ({
+  label: label,
+  press: () => {
+    void p.view.api?.install(p.app.id);
+  }
+});
+
+/** The catalog took it: it stays with its data, and is the store's app now, or soon. */
+function approvedNow(p: PageProps): Now {
+  const at = p.app.adopted;
+  return {
+    acts: [openAct(p, t("common.open"))].concat(nextAct(p), removeAct(p)),
+    status: [onTv()].concat(at ? { text: t("testing.sinceDay", { day: whenText(at) }) } : []),
+    why: [
+      t(at === undefined ? "testing.approvedSoon" : "testing.approved"),
+      t("testing.approvedText")
+    ]
+  };
+}
+
+/** Its pull request was closed: it may stay, but nothing new comes. */
+function closedNow(p: PageProps, tried: StatusPart, at: string): Now {
+  const keep: Act = {
+    label: t("testing.keep"),
+    press: () => {
+      void p.view.api?.testingKeep(p.app.id);
+      p.onBack();
+    }
+  };
+  return {
+    acts: [removeAct(p), keep],
+    status: [onTv(), tried],
+    why: [t("testing.closed"), t("testing.closedText", { day: whenText(at) })]
+  };
+}
+
+/** An app that is tried on this TV. */
+function triedNow(p: PageProps, mine: AppView): Now {
+  const { app, view } = p;
+  const answer = mine.trial?.answer;
+  if (app.adopted !== undefined || answer?.what === "approved") return approvedNow(p);
+  const tried: StatusPart = { text: triedText(mine.installedAt) };
+  if (answer && !mine.trial?.kept) return closedNow(p, tried, answer.at);
+  const status = [onTv(), tried, { text: t("testing.notYet") }];
+  if (app.update) {
+    const failure = view.failed?.[app.id];
+    const failed = failure && notInstalled(failure);
+    const update: Act = {
+      label: t("testing.tryNew"),
+      press: () => {
+        void view.api?.update(app.id);
+      }
+    };
+    return {
+      acts: [update, openAct(p, t("common.open")), removeAct(p)],
+      status: failed ? [warnPart(t("fail.title")), tried] : status,
+      why: failed ? [t("fail.title"), failText(failure.code)] : null
+    };
+  }
+  // just tried: the next one is one press away
+  const fresh = p.next !== null && Date.now() - Date.parse(mine.installedAt) < 15 * 60000;
+  const then: Act = {
+    label: t("testing.removeNext"),
+    press: () => {
+      p.onRemove("next");
+    }
+  };
+  return {
+    acts: fresh
+      ? nextAct(p).concat(then, openAct(p, t("testing.openAgain")))
+      : [openAct(p, t("common.open")), removeAct(p)],
+    status: status,
+    why: null
+  };
+}
+
+/** The buttons and the state: what this app needs of the person now. */
+function nowOf(p: PageProps): Now {
+  const { app, view } = p;
+  if (app.app) return triedNow(p, app.app);
+  const row = app.row;
+  const next = nextAct(p);
+  const back: Act = { label: t("common.back"), press: p.onBack };
+  const since: StatusPart[] = row?.opened
+    ? [{ text: t("testing.waiting", { day: whenText(row.opened) }) }]
+    : [];
+  const refused = p.refused ?? row?.refused ?? null;
+  if (refused) {
+    const again: Act = { label: t("testing.checkAgain"), press: p.onAgain };
+    // (waiting changes nothing for a TV that is too old)
+    const acts = refused.code === "TRIAL_NEEDS_TIZEN" ? next : next.concat(again);
+    return {
+      acts: acts.length ? acts : [back],
+      status: [warnPart(t("testing.cannot"))].concat(since),
+      why: refusalText(refused, row?.blocked)
+    };
+  }
+  const failure = view.failed?.[app.id];
+  if (failure && notInstalled(failure))
+    return {
+      acts: [installAct(p, t("start.retry"))].concat(next),
+      status: [warnPart(t("fail.title"))].concat(since),
+      why: refusedBy(failure.code)
+        ? [t("tv.title"), t("tv.body")]
+        : [t("fail.title"), failText(failure.code)]
+    };
+  const facts = row?.app ?? pinnedFacts(pinned(view, app.id));
+  return {
+    acts: row ? [installAct(p, t("testing.try"))].concat(next) : next.concat(back),
+    status: [{ text: t("testing.notYet") } as StatusPart].concat(
+      since,
+      facts ? [{ text: sizeText(facts.size) }, { text: worksOn(facts.minTizen) }] : []
+    ),
+    why: null
+  };
+}
+const pinnedFacts = (e: CatalogEntry | null): { size: number; minTizen: string } | null =>
+  e && { size: e.artifact.size, minTizen: e.minTizen };
+
+/** True from the frame after the first one: the lower half is drawn then. */
+export function useSecond(key: string): boolean {
+  const [drawn, setDrawn] = useState("");
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      setDrawn(key);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [key]);
+  return drawn === key;
+}
+
+/** Buttons in one row, the first one wide; their ids stay as their words change. */
+export function Acts(props: { acts: Act[]; wide?: boolean; lead?: VNode; from?: number }): VNode {
+  return (
+    <At x={ev.safe.x} y={LINES.buttons} w={1300} class="os-acts">
+      {props.lead}
+      {props.acts.map((a, i) => (
+        <Button
+          key={"b" + String(i)}
+          id={"tg-b-" + String(i + 1)}
+          group="tg-acts"
+          kind={i === 0 ? "primary" : "secondary"}
+          initial={i === (props.from ?? 0)}
+          class={i === 0 && props.wide !== false && !props.lead ? " tg-pri" : ""}
+          label={a.label}
+          onSelect={a.press}
+        />
+      ))}
+    </At>
+  );
+}
+
+/** The job's line in place of the first button; what to press beside it. `build`: a computer's. */
+function useBusy(
+  p: PageProps,
+  build?: number
+): { line: VNode; acts: Act[]; stages: VNode; words: string } | null {
+  const { app, view } = p;
+  const job = jobOf(view, app.id);
+  const landed = useLanded(app.id, job !== undefined, app.app !== null);
+  const control = useJobControl(app.id, job, view.api?.cancel);
+  const ms = usePace(jobShare(job));
+  // the app opens by itself when nobody left its page: the TV shows it as the job ends
+  const began = useRef("");
+  if (job && job.kind !== "remove") began.current = app.id;
+  useEffect(() => {
+    if (job || landed || began.current === "") return;
+    const mine =
+      began.current === app.id && app.app !== null && !notInstalled(view.failed?.[app.id]);
+    began.current = "";
+    // (a computer's build is opened by the service)
+    if (mine && view.api && app.row) void view.api.open(app.id);
+  }, [job === undefined, landed, app.id]);
+  if (!job && !landed) return null;
+  const stops = job && ["queued", "ready", "download"].includes(job.step) && job.kind !== "remove";
+  const acts: Act[] = control.stop
+    ? [
+        { label: control.label, press: control.press },
+        { label: t("app.stop"), press: control.stop }
+      ]
+    : stops
+      ? [{ label: t("community.cancel"), press: control.press }]
+      : p.next
+        ? [{ label: nextText(p.next), press: p.onNext }]
+        : [{ label: t("common.back"), press: p.onBack }];
+  return {
+    line: <JobLine key="line" job={job} asks={control.stop !== null} ms={ms} landed={landed} />,
+    acts: acts,
+    stages:
+      build && job?.kind !== "remove" ? (
+        <Status parts={[{ text: t("pc.build", { n: String(build) }) }]} />
+      ) : (
+        <Stages job={landed ? { kind: "install", step: "install" } : job} />
+      ),
+    words: job ? stepWords(job) : ""
+  };
+}
+
+/** What the new build has that the tried one had not. */
+function sinceOf(app: TestApp): string[] | null {
+  if (!app.app || !app.update) return null;
+  const now = app.row?.app?.version ?? "";
+  const old = app.app.version;
+  return [
+    t(old === now ? "testing.sameVersion" : "testing.versions", { v: clean(now), old: clean(old) })
+  ];
+}
+
+/** Under the buttons: why it cannot be tried or how it was answered, else what the check found. */
+function Lower(props: { page: PageProps; why: [string, string] | null }): VNode {
+  const { why } = props;
+  const { app, view, onDetails } = props.page;
+  const pull = app.row?.pull ?? app.app?.trial?.pull;
+  const shot = (view.state?.screenshots?.[app.id] ?? [])[0] as string | undefined;
+  const answer = app.app?.trial?.answer;
+  const code = pull !== undefined && app.adopted === undefined && answer?.what !== "approved";
+  return (
+    <div>
+      {why ? (
+        <Why words={why} />
+      ) : app.row?.card ? (
+        <Found app={app} row={app.row} since={sinceOf(app)} onDetails={onDetails} />
+      ) : null}
+      {!why && shot ? <Shot sha={shot} /> : null}
+      {code ? <PullCode pull={pull} says={answer === undefined} /> : null}
+    </div>
+  );
+}
+
+/** The buttons, and under them the state or, while a job runs, its steps. */
+function Upper(props: {
+  id: string;
+  acts: Act[];
+  status: StatusPart[];
+  busy: ReturnType<typeof useBusy>;
+}): VNode {
+  const { id, busy } = props;
+  return (
+    <div>
+      <Acts acts={busy ? busy.acts : props.acts} lead={busy?.line} />
+      <i key={"f-" + id} class="tg-f" />
+      <At key={busy ? "stages" : "st-" + id} x={ev.safe.x} y={LINES.status} w={1300}>
+        {busy ? busy.stages : <Status parts={props.status} />}
+      </At>
+      <Spoken text={busy?.words ?? ""} />
+    </div>
+  );
+}
+
+/** The page of an app that waits, or that is tried. */
+export function TrialPage(props: PageProps): VNode {
+  const { app } = props;
+  const busy = useBusy(props);
+  const { acts, status, why } = nowOf(props);
+  const lower = useSecond(app.id);
+  return (
+    <div class="tg-pg">
+      <Upper id={app.id} acts={acts} status={status} busy={busy} />
+      {lower ? <Lower key={app.id + (why ? "w" : "")} page={props} why={why} /> : null}
+    </div>
+  );
+}
+
+// ---- a computer's app ----
+
+/** A line that a person should see: an error, or what the app itself called one. */
+const bad = (line: LogLine): boolean => line.level === "error" || line.level === "warn";
+
+function Log(props: { lines: LogLine[] }): VNode {
+  const box = useRef<HTMLDivElement>(null);
+  const most = useFitting(box, ROOM, 7, 4);
+  return (
+    <At x={ev.safe.x} y={AT.lower} w={1256} class="tg-r">
+      <b style={{ fontWeight: 600 }}>{t("pc.log")}</b>
+      <div ref={box} class="tg-g">
+        {props.lines.slice(-most).map((line, i) => (
+          <span key={i} class={bad(line) ? "w" : undefined} data-trunc="1">
+            <em>{new Date(line.at).toTimeString().slice(0, 8)}</em>
+            {line.text}
+          </span>
+        ))}
+      </div>
+      {props.lines.length ? null : <span class="tg-qr">{t("pc.noLog")}</span>}
+    </At>
+  );
+}
+
+function DevTools(props: { address: string; until: string }): VNode {
+  const left = Math.max(1, Math.round((Date.parse(props.until) - Date.now()) / 60000));
+  return (
+    <At x={1424} y={AT.lower} w={400} class="tg-r tg-dt">
+      <b>{t("pc.left", { n: String(left) })}</b>
+      <span>{t("pc.inspect")}</span>
+      <b>
+        <bdi dir="ltr">{props.address}</bdi>
+      </b>
+      <small>{t("pc.risk")}</small>
+    </At>
+  );
+}
+
+/** What is wrong with the last build, in the words that help here. */
+const wrongText = (code: string, n: number): string =>
+  (code === "INSTALL_REFUSED_PLATFORM" ? t("pc.platform") : failText(code)) +
+  (n > 0 ? " " + t("pc.stays", { n: String(n) }) : "");
+
+/** Opens and closes the app's DevTools; `failed`: the code of why it did not open. */
+function useDevTools(p: PageProps): {
+  act: Act;
+  failed: string;
+  dev?: { port: number; until: string };
+} {
+  const { app, view } = p;
+  const [failed, setFailed] = useState("");
+  const dev = view.state?.devtools?.[app.id];
+  // (the minutes left are read again twice a minute)
+  const [, again] = useState(0);
+  useEffect(() => {
+    if (!dev) return;
+    const timer = setInterval(() => {
+      again((n) => n + 1);
+    }, 30000);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [dev?.port]);
+  return {
+    act: {
+      label: t(dev ? "pc.devtoolsClose" : "pc.devtools"),
+      press: () => {
+        setFailed("");
+        view.api?.devtools(app.id, !dev).then(undefined, (e: unknown) => {
+          setFailed((e as { code?: string }).code ?? "DEVTOOLS_FAILED");
+        });
+      }
+    },
+    failed: failed,
+    dev: dev
+  };
+}
+
+function buildStatus(app: TestApp, connected: string, failed: boolean): StatusPart[] {
+  const n = app.app?.counter ?? 0;
+  if (failed)
+    return [warnPart(t("pc.notIn", { n: String(n + 1) }))].concat(
+      connected ? { text: t("pc.connected", { name: "\u2068" + connected + "\u2069" }) } : []
+    );
+  if (!app.app) return [{ text: t("pc.build", { n: "1" }) }];
+  return [onTv(), { text: buildText(n, app.app.installedAt) }, { text: t("pc.save") }];
+}
+
+/** The page of an app that comes from a computer: a build arrives, opens, and says what it does. */
+export function BuildPage(props: PageProps & { host: string; connected: string }): VNode {
+  const { app, view, testing } = props;
+  const n = app.app?.counter ?? 0;
+  const busy = useBusy({ ...props, next: null }, n + 1);
+  const lower = useSecond(app.id);
+  const tools = useDevTools(props);
+  const failure = view.failed?.[app.id];
+  const failed = failure && notInstalled(failure) ? failure.code : "";
+  const acts: Act[] = !app.app
+    ? [{ label: t("common.back"), press: props.onBack }]
+    : failed
+      ? [openAct(props, t("pc.openBuild", { n: String(n) })), removeAct(props)]
+      : [openAct(props, t("common.open")), tools.act, removeAct(props)];
+  const status = tools.failed
+    ? [warnPart(failText(tools.failed))]
+    : buildStatus(app, props.connected, failed !== "");
+  return (
+    <div class="tg-pg">
+      <Upper id="build" acts={acts} status={status} busy={busy} />
+      {lower && failed ? <Why words={[t("pc.wrong"), wrongText(failed, n)]} /> : null}
+      {lower && !failed && app.app ? <Log lines={testing?.log ?? []} /> : null}
+      {lower && !failed && tools.dev ? (
+        <DevTools address={props.host + ":" + String(tools.dev.port)} until={tools.dev.until} />
+      ) : null}
+    </div>
+  );
+}

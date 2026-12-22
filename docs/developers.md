@@ -101,9 +101,10 @@ Limits:
 - The TV and the computer must be in the same home network.
 
 **DevTools.** The store can start a development app or a tried app with
-Chrome's DevTools. It then shows the port. Open
-`http://<the TV's address>:<port>` in Chrome. Everyone in your network can use
-that port, so the store ends the app after one hour. A TV with Tizen 3.0 does
+Chrome's DevTools. Open the app's page in **Testing** and choose **DevTools**.
+The page shows an address. In Chrome, open `chrome://inspect`, choose
+**Configure** and add the address. Everyone in your network can use it, so the
+store ends the app after one hour. A TV with Tizen 3.0 does
 not end an app: there, close it with the remote or remove it.
 
 ### Try an app before the catalog has it

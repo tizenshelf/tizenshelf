@@ -16,6 +16,8 @@ bring the colour, and the thing with the focus lifts.
 - Terracotta belongs to the mark only.
 - Amber means attention: a warning or a failure. Success is white text with a
   tick.
+- In Testing, amber is for what the check found and is rare and important. Other
+  findings are white.
 - Never use colour alone to say something. Put a word or a sign with it.
 
 ## Type
@@ -57,6 +59,8 @@ The focus is the pointer. A person must find it at once, from the sofa.
   for decoration.
 - A shadow is drawn once, on a layer of its own. Its opacity changes, the
   shadow does not.
+- Never fade a box that holds other layers: the TV first draws the box as one
+  picture, in each frame. Fade its parts, or a field of the ground over them.
 - The TV's setting for less motion is obeyed.
 - The large picture and its light belong to the shell
   ([`room.tsx`](../packages/store/src/page/room.tsx)), not to a screen. Home, an

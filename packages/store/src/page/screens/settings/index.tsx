@@ -29,7 +29,7 @@ import { SELF } from "../../updater-host";
 
 addStrings({
   "settings.dev": "For developers",
-  "settings.dev.pulls": "{n, plural, one {# pull request} other {# pull requests}}",
+  "settings.dev.shown": "Testing is shown",
   "settings.about": "About TizenShelf"
 });
 
@@ -79,8 +79,7 @@ function answerOf(id: PaneId, s: StoreState, health: HealthPhase): [string, bool
     case "unreviewed":
       return [t(s.settings.unreviewed ? "settings.shown" : "settings.hidden"), false];
     case "dev":
-      // (known once the page has asked for them)
-      return [s.pulls?.length ? t("settings.dev.pulls", { n: s.pulls.length }) : "", false];
+      return [s.settings.testing ? t("settings.dev.shown") : "", false];
     case "about":
       return [ownVersion(s), false];
     case "remove":
@@ -338,13 +337,6 @@ addCss(
     // (as high as the row: a tighter line cuts the caron of "Čeština")
     ".os-lang>.os-mq{flex:1;min-width:0;line-height:58px}",
     ".os-lang>svg{flex:none;margin-left:12px}",
-    ".os-row.os-lang.auto{width:" + String(spanW(8) + 48) + "px}",
-    // for developers: a command to type on a computer, its own line, never wrapped
-    ".os-cmd{display:block;margin-top:12px;font-weight:600}",
-    ".os-gap-s{margin-top:16px}",
-    ".os-gap-s>.os-label{display:block}",
-    ".os-dev{margin-top:16px;font-weight:600}",
-    ".os-dev+.os-acts{margin-top:24px}",
-    ".os-h3{margin:48px 0 0;font-size:" + String(typeScale.body) + "px}"
+    ".os-row.os-lang.auto{width:" + String(spanW(8) + 48) + "px}"
   ].join("\n") + "\n"
 );

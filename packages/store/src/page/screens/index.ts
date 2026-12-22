@@ -3,6 +3,7 @@
 import "./home";
 import "./app";
 import "./my-apps";
+import "./testing";
 import "./search";
 import "./settings/index";
 import "./first-run";

@@ -334,6 +334,38 @@ instead.
 the apps. Update each one in **My apps**. If no update is offered yet,
 remove the app until one is.
 
+### An app that you try
+
+These messages are about the apps in **Testing**. Nobody approved them yet.
+
+**"Its check is not finished."** The catalog's check has not read the newest
+build. Wait some minutes, then choose **Check again**.
+
+**"Its entry has a mistake" or "The check could not read it."** The TV cannot
+correct this. The app's maker must change the pull request.
+
+**"No clean virus scan."** A scanner warned about the file, or no scanner read
+it. The store does not install it.
+
+**"It does not wait any more."** The pull request was approved or closed. If
+it was approved, the app comes to **Home**.
+
+**"Testing is off."** Turn it on in **Settings** > **For developers**.
+
+### Same name
+
+**"Another app on this TV has its name."** The TV knows an app by its package
+name, and another app has the same one. Remove that app first. If you try it in
+**Testing**, remove it there: open **Testing** > **On this TV**.
+
+**"The app on this TV is from another maker."** The app that has the name is
+not the one that you try. Remove it first. Its data goes too.
+
+### DevTools
+
+**"The TV opened no DevTools."** The app runs already, or the TV did not
+answer. Close the app, then try again.
+
 ### Previous version back
 
 **"The new version did not start. The previous version is back."** The store
