@@ -8,6 +8,7 @@
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { holdAhead } from "./art";
 import { addCss } from "./css";
 import { LINES, Status } from "./home-hero";
 import { addStrings, t } from "./i18n";
@@ -37,6 +38,18 @@ export interface Arrival {
   frame: boolean;
 }
 
+/** Home's icons and its first app are on their way in: what nobody sees yet waits (`onArrived`). */
+let arriving = false;
+export const isArriving = (): boolean => arriving;
+let waiting: (() => void)[] = [];
+/** Runs `then` once the arrival is over; returns its cancel. */
+export function onArrived(then: () => void): () => void {
+  waiting.push(then);
+  return () => {
+    waiting = waiting.filter((f) => f !== then);
+  };
+}
+
 /** The way from the start, and from first run and the invitation after it, to the screen `name`; `stuck`: it cannot finish. */
 export function useArrival(ready: boolean, name: string, stuck: boolean): Arrival {
   const last = useRef<Arrival & { ready: boolean; name: string }>({
@@ -61,6 +74,16 @@ export function useArrival(ready: boolean, name: string, stuck: boolean): Arriva
           : was.phase;
   const frame = phase !== "" && (!was.ready || (was.frame && was.name === name));
   last.current = { phase, frame, ready, name };
+  arriving = phase === "rows" || phase === "hero";
+  useLayoutEffect(() => {
+    holdAhead(arriving);
+    if (arriving) return;
+    const all = waiting;
+    waiting = [];
+    all.forEach((then) => {
+      then();
+    });
+  }, [arriving]);
   const began = useRef(0);
   useLayoutEffect(() => {
     if (phase === "" || phase === "wait") return;
