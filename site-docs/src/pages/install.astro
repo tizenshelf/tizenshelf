@@ -4,8 +4,9 @@
 // script, or on a system that has no installer here, the page leads to the list of all files.
 import Icon from "../components/Icon.astro";
 import Page from "../components/Page.astro";
+import { installerLink } from "../lib/installer-link.mjs";
 import { INSTALLERS, downloadUrl, filesHtml, sizeOf } from "../lib/installers.mjs";
-import { BASE } from "../lib/site.mjs";
+import { BASE, SITE } from "../lib/site.mjs";
 
 const product = BASE + "assets/product/";
 const filesOf = (name) => INSTALLERS.find(({ system }) => system === name).files;
@@ -52,7 +53,9 @@ const SYSTEMS = [
     files: filesOf("Android"),
     warning: "Android will ask you",
     steps: ["Open the file. Android asks about unknown apps.", "Allow your browser for this install."],
-    why: "It asks this for apps that are not from Google Play."
+    why: "It asks this for apps that are not from Google Play.",
+    // For a person who has it; without it, the phone comes back here.
+    open: installerLink("", SITE + "install.html#no-installer")
   }
 ];
 const sizes = await Promise.all(SYSTEMS.map(({ files }) => sizeOf(files[0][1])));
@@ -101,7 +104,7 @@ const SEE = [
           <li><Icon name="person" />A free Samsung account</li>
         </ul>
         {
-          SYSTEMS.map(({ id, label, first, files, warning, steps, why }, i) => (
+          SYSTEMS.map(({ id, label, first, files, warning, steps, why, open }, i) => (
             <div class={`system ${id}`}>
               <div class="get">
                 <a class="btn main" href={downloadUrl(files[0][1])}>
@@ -118,6 +121,16 @@ const SEE = [
                   ))}
                 </span>
               </div>
+              {open && (
+                <div class="open">
+                  <a class="btn" href={open}>
+                    Open the installer
+                  </a>
+                  <p class="note" id="no-installer">
+                    This phone does not have the newest installer. Download it first.
+                  </p>
+                </div>
+              )}
               <div class="warn">
                 <i class="edge off" />
                 <h2>
