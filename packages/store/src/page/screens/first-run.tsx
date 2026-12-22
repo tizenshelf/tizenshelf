@@ -12,7 +12,7 @@ import { addCss } from "../css";
 import { extras } from "../components/settings-extras";
 import { PaneHead } from "../components/settings-parts";
 import { Focusable } from "../focusable";
-import { failHelp } from "../help-link";
+import { tvHelp } from "../help-link";
 import { addStrings, t } from "../i18n";
 import { Icon } from "../icons";
 import { At, Button } from "../kit";
@@ -139,7 +139,7 @@ function TvStep(props: { onEnd: () => void }): VNode {
         </div>
       </Words>
       <Tile class="fr-qr">
-        <Qr text={failHelp("SDB_UNREACHABLE")} size={224} />
+        <Qr text={tvHelp(last.current)} size={224} />
         <b>{t("firstrun.phone")}</b>
       </Tile>
     </div>

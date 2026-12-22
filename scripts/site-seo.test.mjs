@@ -6,12 +6,13 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 import { lastCommitDay, sitemap } from "./sitemap.mjs";
 import { stripTags } from "./strip-tags.mjs";
 
 const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (name) => readFileSync(path.join(repo, "site", name), "utf8");
-const PAGES = ["index.html", "apps.html", "safety.html", "404.html"];
+const PAGES = ["index.html", "apps.html", "safety.html", "404.html", "tv/index.html"];
 const meta = (html, key) =>
   new RegExp(`<meta\\s+(?:name|property)="${key}"\\s+content="([^"]*)"`).exec(html)?.[1];
 const text = (html) => stripTags(html).replace(/\s+/g, " ").trim();
@@ -66,6 +67,29 @@ test("the home page describes the store and its questions as they are on the pag
   for (const name of ["apps.html", "safety.html", "404.html"]) {
     assert.deepEqual(ldOf(read(name)), [], `${name}: no structured data`);
   }
+});
+
+test("the TV's code opens the installer at that TV on Android, only for a home network's address", () => {
+  const open = (hash, userAgent) => {
+    const parts = { open: { href: "../#download", textContent: "Get" }, note: { textContent: "" } };
+    vm.runInNewContext(read("tv/tv.js"), {
+      location: { hash },
+      navigator: { userAgent },
+      document: { getElementById: (id) => parts[id] }
+    });
+    return parts;
+  };
+  for (const ip of [[192, 168, 1, 20].join("."), "10.0.0.5", "172.16.0.9"]) {
+    const { href } = open("#" + ip, "Linux; Android 16").open;
+    assert.ok(href.startsWith(`intent://tv/${ip}#Intent;scheme=tizenshelf;package=io.github.`));
+    const fallback = /;S\.browser_fallback_url=([^;]*);end$/.exec(href)[1];
+    assert.equal(decodeURIComponent(fallback), "https://tizenshelf.github.io/tizenshelf/#download");
+  }
+  for (const bad of ["", "8.8.8.8", "172.32.0.1", "10.0.1", "10.0.0.256", "10.0.0.1;end", "x"])
+    assert.equal(open("#" + bad, "Android").open.href, "../#download", bad);
+  const computer = open("#10.0.0.5", "Windows NT 10.0");
+  assert.equal(computer.open.href, "../#download");
+  assert.match(computer.note.textContent, /10\.0\.0\.5/);
 });
 
 test("the sitemap lists each address with its day, escaped", () => {

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- The code on the TV opens this page while the TV refuses TizenShelf's installs. The TV's
+         address comes after the "#", which a browser sends to nobody; tv.js reads it. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Let your TV install apps · TizenShelf</title>
+    <meta
+      name="description"
+      content="Your TV does not allow TizenShelf to install apps. Open the installer to allow it, or do it with the remote."
+    />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0d0c0b" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#faf8f6" media="(prefers-color-scheme: light)" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://tizenshelf.github.io/tizenshelf/tv/" />
+    <meta property="og:title" content="Let your TV install apps" />
+    <meta property="og:description" content="Open the installer, or do it with the remote." />
+    <meta property="og:image" content="https://tizenshelf.github.io/tizenshelf/assets/og.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../assets/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../style.css" />
+    <script src="tv.js" defer></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="wrap top">
+      <a class="brand" href="../" aria-label="TizenShelf home"
+        ><img src="../assets/mark.svg" width="32" height="32" alt="" />TizenShelf</a
+      >
+    </header>
+
+    <main id="main" class="wrap">
+      <div class="page-head">
+        <h1>Let your TV install apps</h1>
+        <p class="lede">
+          The TV must use its own address again. The installer sets it for you, from a phone or
+          computer on the TV's network.
+        </p>
+        <div class="actions">
+          <a id="open" class="btn primary" href="../#download">Get the installer</a>
+        </div>
+        <p id="note" class="note"></p>
+      </div>
+
+      <section class="split" aria-labelledby="remote-h">
+        <div class="head">
+          <h2 id="remote-h">Or use the remote</h2>
+          <p>
+            TizenShelf on the TV sees the change by itself. If it does not,
+            <a href="../docs/troubleshooting.html#point-developer-mode-back-at-the-tv">read more</a
+            >.
+          </p>
+        </div>
+        <ol class="steps">
+          <li><p>On the TV, open Apps. On newer TVs, open App settings in it.</p></li>
+          <li>
+            <p>
+              Press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd>. In App
+              settings, press <b>123</b>, type 1 2 3 4 5, then choose <b>Done</b>.
+            </p>
+          </li>
+          <li>
+            <p>Leave Developer mode on and enter <code>127.0.0.1</code> as the Host PC IP.</p>
+          </li>
+          <li>
+            <p>
+              Restart the TV: hold the power button on the remote until the TV turns off and on
+              again, about 5 seconds.
+            </p>
+          </li>
+        </ol>
+      </section>
+    </main>
+  </body>
+</html>

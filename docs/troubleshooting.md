@@ -205,6 +205,10 @@ this step.
 A help code on the TV opens the part of this section for that problem. Scan
 it with your phone's camera.
 
+While the TV does not allow installs, the code opens a page with a button. On
+an Android phone, the button opens the installer at your TV, for
+[the step that ends it](#point-developer-mode-back-at-the-tv).
+
 **"Another program is using TizenShelf's port."** Another app on the TV uses
 the store's port. The store did not trust its answer, so it sent nothing.
 Restart the TV, or remove the other app.
