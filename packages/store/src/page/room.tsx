@@ -107,6 +107,22 @@ const contextOf = (el: HTMLCanvasElement): Context =>
     el as unknown as { getContext(id: "2d", how?: CanvasRenderingContext2DSettings): Context }
   ).getContext("2d", { willReadFrequently: true });
 
+/** The corner's light at a point of the frame. */
+const wash = (x: number, y: number): number => {
+  const dx = (x - 2040) / 1520;
+  const dy = (y + 120) / 1120;
+  return smooth(1 - Math.sqrt(dx * dx + dy * dy)) * 0.58;
+};
+/** The panel's at a pixel of its own: even, its corners round. */
+const flat = (i: number, j: number): number => {
+  const r = 30 / LIGHT.k;
+  const past = (at: number, size: number): number =>
+    Math.max(0, r - at - 0.5, at + 0.5 - (size - r));
+  const dx = past(i, LIGHT.w);
+  const dy = past(j, LIGHT.h);
+  return 0.36 * Math.max(0, Math.min(1, r + 0.5 - Math.sqrt(dx * dx + dy * dy)));
+};
+
 /** The light without a colour: how strong it is at each pixel, dithered so that it shows no steps. */
 function shape(el: HTMLCanvasElement): void {
   const { x, y, w, h: hh, k } = LIGHT;
@@ -117,10 +133,7 @@ function shape(el: HTMLCanvasElement): void {
   const flip = isRtl();
   for (let j = 0; j < hh; j += 1)
     for (let i = 0; i < w; i += 1) {
-      const dx = (x + (i + 0.5) * k - 2040) / 1520;
-      const dy = (y + (j + 0.5) * k + 120) / 1120;
-      const a =
-        FORM === "corner" ? smooth(1 - Math.sqrt(dx * dx + dy * dy)) * 0.58 * 255 : 0.36 * 255;
+      const a = 255 * (FORM === "corner" ? wash(x + (i + 0.5) * k, y + (j + 0.5) * k) : flat(i, j));
       const at = (j * w + (flip ? w - 1 - i : i)) * 4 + 3;
       data.data[at] = a > 0 ? Math.max(0, a + dither(i, j)) : 0;
     }
