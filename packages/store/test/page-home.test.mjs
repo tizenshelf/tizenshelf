@@ -130,11 +130,10 @@ test("the shelf and All apps: one card per app with its category, the shelf mirr
   const shelf = render(h(Shelf, { entries: more, col: 7 }));
   assert.equal(shelf.match(/id="f-home-card-/g).length, 8);
   assert.match(shelf, /<h4>Reviewed<\/h4>/);
-  assert.match(shelf, /os-mq cat"><span>Video</);
+  assert.match(shelf, /class="cat"><span class="os-mq[^>]*><span>Video</);
   assert.match(shelf, /translateX\(-592px\)/);
   const mixed = render(h(Shelf, { entries: [list[0], entry("z", "community")], col: 0 }));
   assert.match(mixed, /Reviewed, then the newest/);
-  assert.match(mixed, /os-mq cat"><span>Community</);
   const grid = (community) =>
     render(h(AllApps, { entries: list, community, row: 0, onCommunity: () => undefined }));
   assert.equal(grid(0).match(/id="f-home-all-/g).length, 6);
@@ -152,16 +151,17 @@ test("the shelf and All apps: one card per app with its category, the shelf mirr
 test("All apps moves the page a row at a time, its title where the hero's top was", async () => {
   const { pageShift } = await import("../build/page/screens/home.js");
   assert.equal(pageShift(-1, 1000), 0);
-  assert.equal(pageShift(0, 1000), 868);
-  assert.equal(pageShift(11, 1000), 868);
-  assert.equal(pageShift(12, 1000), 1265);
-  assert.equal(pageShift(0, 590), 458);
+  assert.equal(pageShift(0, 1004), 873);
+  assert.equal(pageShift(11, 1004), 873);
+  assert.equal(pageShift(12, 1004), 1270);
+  assert.equal(pageShift(0, 604), 473);
   // rows drawn taller (a larger text size) move the page further per row
-  assert.equal(pageShift(12, 1000, 400), 1268);
+  assert.equal(pageShift(12, 1004, 400), 1273);
 });
 
 test("home: the hero shows the app's name, summary and how it was checked; Install waits for the service", async () => {
-  const { Hero, MetaWords } = await import("../build/page/home-hero.js");
+  const { Hero, checkedPart } = await import("../build/page/home-hero.js");
+  await import("../build/page/community.js"); // (its words for an app nobody reviewed)
   const { options } = require("preact");
   const e = entry("tube", "verified");
   const s = state([e]);
@@ -176,16 +176,10 @@ test("home: the hero shows the app's name, summary and how it was checked; Insta
   assert.match(hero, /TUBE/);
   assert.match(hero, /Summary of tube/);
   assert.match(hero, /hm-tx out/);
-  assert.match(hero, /class="ok"[^>]*>.*Verified/);
-  assert.match(hero, /Ann/);
+  assert.match(hero, /class="ok".*Verified.*Video/);
   seen[0].onSelect(); // no service yet (api null): nothing happens, nothing throws
-  const reviewed = render(h(MetaWords, { entry: entry("r", "reviewed"), author: false }));
-  assert.match(reviewed, /Reviewed/);
-  assert.doesNotMatch(reviewed, /Ann/);
-  const unconfirmed = entry("c", "community", { author: { name: "o/c", confirmed: false } });
-  const words = render(h(MetaWords, { entry: unconfirmed }));
-  assert.match(words, /Community/);
-  assert.doesNotMatch(words, /o\/c/);
+  assert.equal(checkedPart(entry("r", "reviewed")).text, "Reviewed");
+  assert.equal(checkedPart(entry("c", "community")).text, "Not reviewed");
   // a long name is set smaller
   const long = entry("a-very-long-app-name", "verified");
   assert.match(
@@ -221,7 +215,10 @@ test("an app whose install failed: the hero tries again and says so, its card sa
   const hero = render(h(Hero, { entry: a, state: s, store: failed }));
   assert.match(hero, new RegExp(t("start.retry")));
   assert.match(hero, new RegExp(t("fail.title")));
-  assert.doesNotMatch(render(h(Hero, { entry: a, state: s, store: view(s) })), /hm-fail/);
+  assert.doesNotMatch(
+    render(h(Hero, { entry: a, state: s, store: view(s) })),
+    new RegExp(t("fail.title"))
+  );
   const card = (f) =>
     render(h(AllApps, { entries: [a], community: 0, row: -1, onCommunity() {}, failed: f }));
   assert.match(card({ a: { kind: "install", code: "NO_IDENTITY" } }), new RegExp(t("fail.title")));
@@ -233,7 +230,7 @@ test("an app whose install failed: the hero tries again and says so, its card sa
     const f = { a: { kind, code: "SDB_TIMEOUT" } };
     const still = render(h(Hero, { entry: a, state: mine, store: { ...view(mine), failed: f } }));
     assert.match(still, new RegExp(t("common.open")));
-    assert.doesNotMatch(still, /hm-fail/);
+    assert.doesNotMatch(still, new RegExp(t("fail.title")));
     assert.doesNotMatch(card(f), new RegExp(t("fail.title")));
   }
 });

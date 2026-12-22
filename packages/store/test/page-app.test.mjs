@@ -32,34 +32,22 @@ const state = (entries, extra = {}) => ({
 });
 const view = (s) => ({ status: "ready", state: s, jobs: {}, api: null });
 
-test("trust sentences: who checked it, the strongest access first, the TV signs it", async () => {
-  const { trustSentences } = await import("../build/page/app-trust.js");
-  const words = (e) => trustSentences(e).map((s) => (s.warn ? "! " : "") + s.text);
-  const signed = "Your TV signs it when it installs.";
-  const person = "A person checked this version on Nov 28.";
-  const nobody = "Not checked by a person.";
-  assert.deepEqual(words(entry("a", "reviewed")), [person, signed]);
-  // a person approved the listing of a community app, not its package: the install
-  // confirmation says "Nobody has reviewed this app", and this sentence must agree
-  assert.deepEqual(words(entry("c", "community")), [nobody, signed]);
-  const auto = { rollout: { approvedBy: "auto", mergedAt: "2026-11-28T10:00:00Z" } };
-  assert.deepEqual(words(entry("u", "reviewed", auto)), [nobody, signed]);
-  // one sentence of access: the debugger warns, else the strongest privilege, else any site
+test("the warning beside how an app was checked: the debugger first, then money and your files", async () => {
+  const { warningOf } = await import("../build/page/app-trust.js");
+  await import("../build/page/app-parts.js"); // (its words for what an app does)
   const priv = (name) => ({ privileges: ["http://tizen.org/privilege/" + name], hosts: [] });
-  const first = (extra) => words(entry("s", "reviewed", extra))[0];
   const billing = ["http://developer.samsung.com/privilege/billing"];
+  const of = (extra) => warningOf(entry("s", "reviewed", extra));
   assert.equal(
-    first({ debugStart: true, privileges: billing, hosts: [] }),
-    "! Its debugger is open to your home network while it runs."
+    of({ debugStart: true, privileges: billing }),
+    "Its debugger is open to your home network while it runs."
   );
-  // money and your own files warn as the debugger does, and lead
+  assert.match(of({ effects: ["listens"], privileges: billing }), /on your Wi-Fi can connect/);
   assert.equal(
-    first({ privileges: billing.concat(priv("application.launch").privileges), hosts: [] }),
-    "! It can ask you to pay through Samsung and see what you bought."
+    of({ privileges: priv("application.launch").privileges.concat(billing) }),
+    "It can ask you to pay through Samsung and see what you bought."
   );
-  assert.equal(first(priv("application.launch")), "It can open other apps.");
-  assert.equal(first(priv("filesystem.write")), "It can save files on the TV.");
-  assert.equal(first({ privileges: [], hosts: ["*"] }), "It can reach any site.");
+  assert.equal(of(priv("application.launch")), null);
 });
 
 test("app page: route line follows the badge, access list is plain words, debug-start warns", async () => {
@@ -125,7 +113,7 @@ test("only a site mod says what it is; no kind names TizenBrew", async () => {
 test("the ribbon says when it was released and which TVs it works on", async () => {
   const { Ribbon, worksOn } = await import("../build/page/app-parts.js");
   const html = render(h(Ribbon, { entry: entry("r", "verified", { released: "2026-12-04" }) }));
-  assert.match(html, /Updated<\/span><b data-trunc="1"><span>Dec 4<\/span>/);
+  assert.match(html, /<bdi>Updated Dec 4<\/bdi>/);
   assert.match(html, /2017 TVs and newer/);
   assert.equal(worksOn("5.5"), "2020 TVs and newer");
   assert.equal(worksOn("12.0"), "Tizen 12.0+");

@@ -13,13 +13,13 @@
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { pictureBehind } from "./art";
 import { addCss } from "./css";
 import type { Dir, Focus } from "./focus";
 import { t } from "./i18n";
 import { Icon } from "./icons";
 import { colors, ev, move } from "./tokens";
 import { setBarHidden } from "./rail";
+import { scrollRoom } from "./room";
 
 /** Room the hint row takes under the viewport. */
 const HINT = 44;
@@ -29,6 +29,7 @@ const STEP = 0.7;
 const MARGIN = 24;
 /** The fold: an area with more below fades out over its last this many px. */
 const FOLD = 64;
+const PAGE_FOLD = 16;
 /** Room kept around an item scrolled into view: clear of the fades at the fold and the top. */
 const BELOW = FOLD + 8;
 /** A page area: the whole screen scrolls, and the top bar steps away once it has. */
@@ -56,9 +57,12 @@ addCss(
     colors.ground +
     ",transparent)}" +
     ".os-sa-v:before{top:0;transform:scaleY(-1)}" +
-    // (over a picture the ground would show: a mask there, set in place())
     // (at the end nothing more is below: no fade over the last button)
-    "[data-mask]:before,[data-mask]:after,[data-end='1']:after{display:none}" +
+    "[data-end='1']:after{display:none}" +
+    // a whole page's fold is shorter: its first screenful ends in pictures with a ring
+    ".os-sa.fold>.os-sa-v.pg:after{height:" +
+    String(PAGE_FOLD) +
+    "px}" +
     ".os-sa-v.pg>.os-sa-c{transition:" +
     move("transform", ev.ms.scroll) +
     "}"
@@ -99,22 +103,11 @@ function place(v: HTMLElement, off: number): void {
   const hint = v.nextSibling as HTMLElement | null;
   if (hint) hint.style.visibility = at < room ? "visible" : "hidden";
   v.setAttribute("data-end", at < room ? "0" : "1");
-  // the page behind is a picture, not the ground: the edges fade by a mask
-  if (pictureBehind()) {
-    const fold = at < room && /long|fold/.test(v.parentElement?.className ?? "");
-    const px = String(FOLD) + "px";
-    v.setAttribute("data-mask", "1");
-    v.style.webkitMaskImage =
-      "linear-gradient(" +
-      (at > 0 ? "transparent,#000 " + px : "#000,#000") +
-      (fold ? ",#000 calc(100% - " + px + "),transparent)" : ")");
-  } else if (v.getAttribute("data-mask")) {
-    // (it was the picture of the screen before)
-    v.removeAttribute("data-mask");
-    v.style.webkitMaskImage = "";
+  // a whole page scrolls its top bar and its large picture away with it
+  if (v.matches(PAGE)) {
+    setBarHidden(at > 0);
+    scrollRoom(at > 0);
   }
-  // a whole page scrolls its top bar away with it
-  if (v.matches(PAGE)) setBarHidden(at > 0);
 }
 
 /** Measures the content: the area turns "long" (hint row under a shorter viewport) or not. */
@@ -239,7 +232,7 @@ function reveal(el: HTMLElement): void {
   const bottom = top + el.offsetHeight + Number(v.getAttribute("data-bleed"));
   const off = offsetOf(v);
   // (a page that fades at the fold: clear of it, or the fade takes the ring's lower edge)
-  const room = v.getAttribute("data-hint") ? BELOW : MARGIN;
+  const room = v.matches(PAGE) ? PAGE_FOLD + 4 : MARGIN;
   if (v.matches(PAGE) && bottom + room <= v.clientHeight) place(v, 0);
   else if (top - BELOW < off) place(v, top - BELOW);
   // (an item nearly as tall as the area is in view whole before its fold room; one taller than

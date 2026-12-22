@@ -14,7 +14,7 @@ import { communityNote } from "./community";
 import { actionFor } from "./entry-info";
 import { focus } from "./focus";
 import { Focusable } from "./focusable";
-import { stripOffset } from "./home-tiles";
+import { lean, stripOffset } from "./home-tiles";
 import { addStrings, isRtl, language, t } from "./i18n";
 import { Icon } from "./icons";
 import { At, iconState, Label, Same } from "./kit";
@@ -33,8 +33,6 @@ const AHEAD = 10;
 
 /** The old cards fade out in this long, then the new ones come in. */
 const OUT_MS = 80;
-/** From how far a card settles as the focus comes to it, from the side it came from. */
-const LEAN = 6;
 
 /** What stands in a place: an app, or the way to the hidden ones ("hidden"). */
 export interface Row {
@@ -54,7 +52,7 @@ function Sub(props: { state: StoreState; entry: CatalogEntry }): VNode {
   const action = actionFor(props.state, props.entry.id);
   if (action === "update") return <Label class="cat warn" text={t("common.updateAvailable")} />;
   return (
-    <div class="cat sr-sub">
+    <div class="cat">
       {action === "open" ? <Icon name="check" size={24} /> : null}
       <Label
         text={
@@ -88,7 +86,7 @@ function Place(props: {
   return (
     <div class="sr-p" data-held={props.empty ? "1" : undefined}>
       <Focusable id={props.id} group="hits" row class="hm-card" onSelect={props.onSelect}>
-        <div class="sr-lean">
+        <div class="hm-lean">
           <div class="art">
             <div class={fade}>{props.art}</div>
           </div>
@@ -129,16 +127,6 @@ function useLate(row: Row, key: string): { row: Row; going: boolean } {
   return late.key === key ? { row: row, going: false } : { row: late.row, going: true };
 }
 
-/** The focus came to a card from its side: it settles over a few pixels, on the compositor. */
-function lean(id: string, from: number): void {
-  const box = document.getElementById("f-" + id)?.firstElementChild;
-  if (!box || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  box.animate(
-    [{ transform: "translateX(" + String(from) + "px)" }, { transform: "translateX(0)" }],
-    { duration: ev.ms.focus, easing: ev.ease }
-  );
-}
-
 export function ResultRow(props: {
   state: StoreState;
   row: Row;
@@ -162,14 +150,12 @@ export function ResultRow(props: {
   useLayoutEffect(() => {
     if (ids.length > 0) focus.remember("hits", "hit-" + ids[0]);
   }, [row]);
-  const now = useRef(ids);
-  now.current = ids;
   useLayoutEffect(() => {
-    let was = -1;
+    let was: string | null = null;
     return focus.onChange((id) => {
-      const at = id?.startsWith("hit-") ? now.current.indexOf(id.slice(4)) : -1;
-      if (id && at >= 0 && was >= 0 && at !== was) lean(id, at > was === isRtl() ? LEAN : -LEAN);
-      was = at;
+      const hit = id?.startsWith("hit-") ? id : null;
+      if (hit && was && hit !== was) lean(was, hit);
+      was = hit;
     });
   }, []);
   const opened = useRef(false);
@@ -266,22 +252,12 @@ addCss(
     // (over the rule that ends every move with the TV's setting for less motion: a short fade stays)
     "@media (prefers-reduced-motion:reduce){.ev .sr-fd{transition-duration:160ms!important}}",
     ".sr-p{flex:none;width:" + String(CARD.w) + "px;margin-right:" + String(CARD.gap) + "px}",
-    ".sr-lean{will-change:transform}",
-    // the ring is on the card in the key's own frame, and grows with it
-    ".sr-row .art{transition-duration:" +
-      String(ev.ms.focus) +
-      "ms}.sr-row .art:after{transition:none}",
     ".sr-row .art>.sr-fd{height:100%}",
-    ".sr-row h4{box-sizing:content-box;height:1.125em;margin:0 0 24px;padding-top:calc(52px - 1.125em);font-size:32px;line-height:1.125}",
+    ".sr-row h4{margin-top:0;padding-left:0;padding-right:0}",
     // (the foot of a heading stays 24 px over the cards: larger text grows into the 16 px above)
     ".sr-row .sr-heads{position:relative;display:block;height:76px;margin-top:-16px;padding:0}",
-    // two lines of one size, clear of the ring, whole in the frame at the largest text size too
-    ".sr-row .hm-card>.lab{margin:32px 0 0;font-size:24px;line-height:1.3;opacity:1;color:rgba(245,245,247,.82);transition-duration:180ms}",
-    ".sr-row .hm-card>.lab.go{opacity:0;transition-duration:80ms}.sr-row .hm-card.f>.lab{color:#fff}",
-    ".sr-row .cat{margin-top:1px;font-weight:400;opacity:1}.sr-row .cat:not(.warn){color:" +
-      ev.muted +
-      "}",
-    ".sr-sub{display:flex;align-items:center}.sr-sub svg{margin-right:8px}",
+    ".sr-row .hm-card>.lab{transition-duration:180ms}",
+    ".sr-row .hm-card>.lab.go{opacity:0;transition-duration:80ms}",
     // the way to the hidden apps: a place with nothing in it but the sign
     ".sr-way{display:flex;align-items:center;justify-content:center;height:100%;border-radius:" +
       String(ev.radius.card) +

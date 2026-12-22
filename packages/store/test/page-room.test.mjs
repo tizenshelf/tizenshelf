@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The room behind the screens, in a fake document: the same layers for every picture, a second
+// change while the first still fades, the picture coming back from under a scrolled page, and the
+// dark a download pushes up.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import test from "node:test";
+import { fakeDocument, until } from "./page-fake.mjs";
+
+const require = createRequire(import.meta.url);
+const preact = require("preact");
+const doc = fakeDocument((el) => {
+  Object.defineProperty(el, "className", {
+    get: () => el.attributes.class ?? "",
+    set: (value) => {
+      el.attributes.class = String(value);
+    }
+  });
+  if (el.localName !== "img") return;
+  let src = "";
+  Object.defineProperty(el, "src", {
+    get: () => src,
+    set: (value) => {
+      src = value;
+      setTimeout(() => {
+        el.complete = true;
+        el.naturalWidth = 1;
+        el.onload?.();
+      }, 1);
+    }
+  });
+});
+globalThis.document = doc;
+globalThis.window ??= {};
+const { Room, setRoom, scrollRoom } = require("../build/page/room.js");
+const { setIconSources } = require("../build/page/kit.js");
+setIconSources({ a: "http://x/a.png", b: "http://x/b.png", c: "http://x/c.png" });
+const entry = (id) => ({
+  id,
+  name: id,
+  category: "video",
+  source: { type: "npm", package: id, version: "1.0.0" },
+  badge: "reviewed"
+});
+
+const root = doc.createElement("div");
+doc.body.appendChild(root);
+preact.render(preact.h(Room, null), root);
+const all = (name) => root.querySelectorAll("." + name);
+const slots = () => all("room-s");
+/** The places that show, topmost last. */
+const shown = () => slots().filter((el) => el.style.opacity === "1");
+const pictures = () => shown().map((el) => el.firstChild?.src);
+const layers = () => [...all("room-l"), ...slots(), ...all("room-c")];
+
+test("one picture after another uses the same layers, and only their opacity and transform", async () => {
+  const first = layers();
+  assert.equal(first.length, 4);
+  setRoom({ picture: "mark", light: 1 });
+  assert.match(shown()[0].className, /mark/);
+  setRoom({ picture: entry("a"), light: 1 });
+  await until(() => slots()[1].style.opacity === "1", "a over the mark");
+  // (two more while it still fades: only the last one is shown after it)
+  setRoom({ picture: entry("b"), light: 0, ms: 120 });
+  setRoom({ picture: entry("c"), light: 1 });
+  assert.equal(all("room-l")[0].style.opacity, "0", "the old colour leaves before the new one");
+  assert.match(slots()[1].style.transition, /^opacity/);
+  await until(() => slots()[1].style.opacity === "0", "c under a, which goes");
+  assert.equal(shown().length, 1);
+  await until(() => all("room-l")[0].style.opacity === "1", "the light in c's colour");
+  assert.deepEqual(layers(), first);
+});
+
+test("under a scrolled page it goes at once, and comes back late", async () => {
+  const before = pictures();
+  scrollRoom(true);
+  assert.deepEqual(shown(), []);
+  assert.ok(slots().every((el) => el.style.transition === "none"));
+  setRoom({ picture: entry("c"), light: 1, back: 260 });
+  assert.deepEqual(shown(), [], "still away");
+  scrollRoom(false);
+  assert.deepEqual(pictures(), before);
+  assert.match(shown()[0].style.transition, / 260ms$/);
+  setRoom({ picture: null });
+  assert.deepEqual(shown(), []);
+});
+
+test("a download pushes the dark up by its share; a share that falls does not run back", () => {
+  setRoom({ picture: entry("c"), light: 0.2, cover: 0 });
+  const [cover] = all("room-c");
+  const clip = cover.firstChild;
+  assert.equal(cover.style.opacity, "1");
+  setRoom({ picture: entry("c"), light: 0.4, cover: 0.5, ms: 200 });
+  assert.equal(clip.style.transform, "translateY(-200px)");
+  assert.equal(clip.firstChild.style.transform, "translateY(200px)");
+  assert.match(clip.style.transition, /200ms linear/);
+  setRoom({ picture: entry("c"), light: 0.2, cover: 0, ms: 200 });
+  assert.equal(clip.style.transition, "none");
+  setRoom({ picture: entry("c"), light: 1, cover: null });
+  assert.equal(cover.style.opacity, "0");
+});

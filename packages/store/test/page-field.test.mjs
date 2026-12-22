@@ -8,9 +8,7 @@ import {
   FIELD_FLOOR,
   fieldOf,
   fromHsl,
-  HERO_LUM,
-  heroColor,
-  heroGround,
+  lightOf,
   luminance,
   toHsl
 } from "../build/page/field.js";
@@ -41,27 +39,6 @@ test("every catalog icon gets a field its outline stands out from by 3:1 or more
     assert.ok(f.ratio >= FIELD_CONTRAST, id + " " + f.ratio.toFixed(2));
     assert.equal(f.rgb.length, 3);
     for (const v of f.rgb) assert.ok(v >= 0 && v <= 255, id);
-  }
-});
-
-test("Home's wash for every catalog icon stays dark: white words and the meta line read on it", () => {
-  for (const [id, b64] of Object.entries(samples)) {
-    const ground = heroGround(fieldOf(pixelsOf(b64), N, CATEGORY).rgb);
-    const hsl = toHsl(...ground);
-    assert.ok(hsl[2] <= 0.17 && hsl[1] <= 0.41, id + " " + ground);
-    const bg = luminance(ground);
-    assert.ok(contrast(1, bg) >= 4.5, id + " white");
-    // the meta line: rgba(245,245,247,.78) over the wash
-    const meta = [245, 245, 247].map((v, i) => v * 0.78 + ground[i] * 0.22);
-    assert.ok(contrast(luminance(meta), bg) >= 4.5, id + " meta");
-  }
-});
-
-test("the colour under every hero's icon is as dark as words need, and never black", () => {
-  const fields = Object.values(samples).map((b64) => fieldOf(pixelsOf(b64), N, CATEGORY).rgb);
-  for (const rgb of fields.concat([[0, 0, 0]], [[255, 255, 255]])) {
-    const lum = luminance(heroColor(rgb));
-    assert.ok(lum >= HERO_LUM[0] && lum <= HERO_LUM[1] + 0.005, rgb + " " + lum.toFixed(3));
   }
 });
 
@@ -139,4 +116,13 @@ test("a mid-dark tile (a green letter tile) gets a light field, never one near b
   const f = fieldOf(icon({ edge: [40, 130, 80], inner: [30, 110, 70] }), N, CATEGORY);
   assert.ok(f.ratio >= FIELD_CONTRAST, String(f.ratio));
   assert.ok(toHsl(f.rgb[0], f.rgb[1], f.rgb[2])[2] >= FIELD_FLOOR, f.rgb.join(","));
+});
+
+test("the light has its icon's hue at one brightness; a grey icon's stays grey", () => {
+  const flat = (rgb) =>
+    Array.from({ length: N * N * 4 }, (_, i) => (i % 4 === 3 ? 255 : rgb[i % 4]));
+  const dark = toHsl(...lightOf(flat([30, 40, 90]), N, CATEGORY));
+  assert.ok(Math.abs(dark[0] - toHsl(30, 40, 90)[0]) < 2);
+  assert.ok(Math.abs(dark[2] - 0.57) < 0.01);
+  assert.ok(toHsl(...lightOf(flat([128, 128, 128]), N, CATEGORY))[1] < 0.02);
 });

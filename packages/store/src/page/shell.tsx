@@ -2,12 +2,12 @@
 // <Shell>: the routed screen with its chrome, or the animated "Starting TizenShelf..." splash while
 // the service is not answering or has no data to show yet (splash.tsx; never a blank or empty
 // screen, never a reload).
-// Screens are looked up in the registry (router.ts). Each sits on the backdrop under the top bar,
+// Screens are looked up in the registry (router.ts). Each sits over the room under the top bar,
 // on the grid between the 96 px margins. Each screen comes in with the same short rise (.os-scr).
 
 import { Component, h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { flipBack } from "./flip";
+import { flipArrive, flipLeave } from "./flip";
 import { focus } from "./focus";
 import { focusComing, registerDrawn, registerShown } from "./focusable";
 import { addCss } from "./css";
@@ -17,9 +17,9 @@ import { colors, radius, type } from "./tokens";
 import { At, Button, Empty } from "./kit";
 import { Mark } from "./mark";
 import { landing, takeBarKeep, TopBar } from "./rail";
-import { Backdrop, setBackdrop } from "./art";
 import { ResultBox } from "./result-box";
-import { router, screenFor, type Screen } from "./router";
+import { Room, scrollRoom, setRoom } from "./room";
+import { router, screenFor, type Params, type Screen } from "./router";
 import type { StoreState } from "./api";
 import { Splash } from "./splash";
 import { sharedStore, useStore, type Store } from "./state";
@@ -95,6 +95,9 @@ function staleSince(catalog: { stale: boolean; fetchedAt: string } | null): stri
     : undefined;
 }
 
+/** How long the page of an app that is left fades (app-view.tsx, .gone). */
+const GONE_MS = 140;
+
 /** Home while it is hidden: not drawn again until it shows (it renders once as it hides). */
 class Kept extends Component<{ hidden: boolean; children: ComponentChildren }> {
   shouldComponentUpdate(next: { hidden: boolean }): boolean {
@@ -103,6 +106,42 @@ class Kept extends Component<{ hidden: boolean; children: ComponentChildren }> {
   render(): ComponentChildren {
     return this.props.children;
   }
+}
+
+interface Drawn {
+  home: { key: number; kept: boolean };
+  route: { name: string; params: Params };
+  opened: number;
+  gone: { key: number; params: Params } | null;
+}
+/** Home, kept under the others, and the screen that is open; or the app's page Home comes back from. */
+function Screens({ home, route, opened, gone }: Drawn): VNode {
+  const onHome = route.name === "home";
+  const kept = onHome ? (gone ? " back" : "") : route.name === "app" ? " under" : "";
+  const over = onHome && home.kept ? gone : { key: opened, params: route.params };
+  const screen = screenFor(over === gone ? "app" : route.name);
+  return (
+    <div>
+      {home.kept ? (
+        <div
+          key={"home-" + String(home.key)}
+          class={"os-scr ev still" + kept}
+          data-held={onHome ? undefined : "1"}
+        >
+          <Kept hidden={!onHome}>{screenFor("home")?.render({})}</Kept>
+        </div>
+      ) : null}
+      {over ? (
+        <div
+          key={String(over.key)}
+          class={"os-scr ev" + (screen?.still ? " still" : "") + (over === gone ? " gone" : "")}
+          data-held={over === gone ? "1" : undefined}
+        >
+          {screen ? screen.render(over.params) : null}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /** The bar over a screen; a bare one shows the mark itself. */
@@ -128,6 +167,8 @@ export function Shell(props: { store?: Store }): VNode {
   // garbage as long again)
   const [opened, setOpened] = useState(0);
   const [home, setHome] = useState({ key: 0, kept: route.name === "home" });
+  // an app's page closed over Home goes the way it came: it stays drawn for as long as it fades
+  const [gone, setGone] = useState<{ key: number; params: Params } | null>(null);
   const land = useRef<(() => void) | null>(null);
   useEffect(() => {
     // Back lands on the item that was focused when the screen was left, not on its initial one.
@@ -137,6 +178,8 @@ export function Shell(props: { store?: Store }): VNode {
     let last = router.current();
     let kept = last.name === "home";
     let homeKey = 0;
+    let drawn = 0;
+    let fading: ReturnType<typeof setTimeout> | undefined;
     // (a key pressed on the new screen ends its return to an item: the person has moved on)
     let keys = 0;
     const onKey = (): void => {
@@ -146,6 +189,7 @@ export function Shell(props: { store?: Store }): VNode {
     const off = router.subscribe(() => {
       const here = focus.current();
       if (here) saved[keyOf(last)] = here;
+      flipLeave();
       // A new screen starts with a clean focus map; its initial item takes focus.
       focus.clear();
       const left = last;
@@ -155,7 +199,15 @@ export function Shell(props: { store?: Store }): VNode {
       kept = kept || last.name === "home";
       setHome({ key: homeKey, kept: kept });
       setRoute(last);
-      setOpened((n) => n + 1);
+      if (fading !== undefined) clearTimeout(fading);
+      const closes = left.name === "app" && last.name === "home" && kept;
+      setGone(closes ? { key: drawn, params: left.params } : null);
+      if (closes)
+        fading = setTimeout(() => {
+          setGone(null);
+        }, GONE_MS);
+      drawn += 1;
+      setOpened(drawn);
       // a screen opened from the top bar keeps the focus on its tab
       const back = takeBarKeep() ?? landing(saved[keyOf(last)], last.name);
       focusComing(back ?? null);
@@ -168,8 +220,7 @@ export function Shell(props: { store?: Store }): VNode {
       let tries = 0;
       const restore = (): void => {
         if (!back || router.current() !== opening || keys !== pressed) return;
-        if (focus.set(back)) flipBack();
-        else if ((tries += 1) < 20) setTimeout(restore, 25);
+        if (!focus.set(back) && (tries += 1) < 20) setTimeout(restore, 25);
       };
       land.current = restore;
     });
@@ -181,6 +232,8 @@ export function Shell(props: { store?: Store }): VNode {
   // The new screen is drawn: its items register and the focus lands at once, in the same turn as
   // the screen change. No key can come in between and find the focus on nothing.
   useLayoutEffect(() => {
+    scrollRoom(false);
+    if (opened > 0) flipArrive(router.current().name === "app");
     const restore = land.current;
     land.current = null;
     if (!restore) return;
@@ -195,14 +248,14 @@ export function Shell(props: { store?: Store }): VNode {
     if (opened > 0) focus.repeat();
   }, [opened]);
   const screen = screenFor(route.name);
-  const onHome = route.name === "home";
-  // a screen without key art of its own has the plain ground behind it
-  const art = screen?.art === true;
-  useEffect(() => {
-    if (!art) setBackdrop(null);
-  }, [art]);
+  // a screen without the large picture has the plain ground behind it
+  const plain = screen?.room !== true;
+  useLayoutEffect(() => {
+    if (plain) setRoom({ picture: null });
+  }, [plain, opened]);
   return (
     <div class="os-frame">
+      <Room />
       {store.status === "impostor" || store.status === "port" || store.status === "silent" ? (
         <StartScreen
           problem={store.status}
@@ -218,21 +271,7 @@ export function Shell(props: { store?: Store }): VNode {
         <Splash />
       ) : (
         <div>
-          <Backdrop />
-          {home.kept ? (
-            <div
-              key={"home-" + String(home.key)}
-              class="os-scr ev"
-              data-held={onHome ? undefined : "1"}
-            >
-              <Kept hidden={!onHome}>{screenFor("home")?.render({})}</Kept>
-            </div>
-          ) : null}
-          {onHome && home.kept ? null : (
-            <div key={String(opened)} class={"os-scr ev" + (screen?.still ? " still" : "")}>
-              {screen ? screen.render(route.params) : null}
-            </div>
-          )}
+          <Screens home={home} route={route} opened={opened} gone={gone} />
           {store.away ? (
             <At x={96} y={984} w={1200} h={72} class="os-notice os-away" layer>
               {t("notice.away")}

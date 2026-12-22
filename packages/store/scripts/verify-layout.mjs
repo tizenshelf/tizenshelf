@@ -67,13 +67,15 @@ export function measure(cfg) {
     var s = getComputedStyle(el);
     var r = el.getBoundingClientRect();
     // (.os-sr: words for the TV's Voice Guide alone, kept off the screen; data-held: Home, waiting
-    // beside the frame under another screen)
+    // beside the frame under another screen; the names under Home's strips, home-tiles.tsx)
     return (
       s.visibility !== "hidden" &&
       s.display !== "none" &&
       r.width > 0 &&
       r.height > 0 &&
-      el.closest(".os-sr,[data-held]") === null
+      el.closest(".os-sr,[data-held]") === null &&
+      (document.querySelector(".hm:not(.down) .hm-sh-c") === null ||
+        el.closest(".hm-all h4,.hm-all .lab") === null)
     );
   }
   function inside(a, b, slack) {
@@ -328,7 +330,8 @@ export function measure(cfg) {
         : b;
     };
     Array.prototype.forEach.call([el].concat(Array.from(el.querySelectorAll("*"))), function (d) {
-      if (!shown(d)) return;
+      // (Home's strips are the ground: they lie under the shelf)
+      if (!shown(d) || d.classList.contains("hm-sh-c")) return;
       var tag = d.tagName.toLowerCase();
       if (tag === "img" || tag === "svg" || tag === "canvas" || surface(d))
         add(box(d.getBoundingClientRect()));
@@ -356,8 +359,8 @@ export function measure(cfg) {
   // apart; icons with no gap read as one block, and a focus plate cuts through their corners ----
   var pics = Array.prototype.filter
     .call(frame.querySelectorAll(".os-appicon,img"), function (el) {
-      // (the backdrop's pictures lie under everything)
-      return shown(el) && !el.closest(".os-bd");
+      // (the room's pictures lie under everything)
+      return shown(el) && !el.closest(".room");
     })
     .map(function (el) {
       return { el: el, b: box(el.getBoundingClientRect()) };
@@ -773,7 +776,7 @@ export function plateRoom(id, min, keyRoom) {
   var out = [];
   var fr = frame.getBoundingClientRect();
   Array.prototype.forEach.call(frame.querySelectorAll('[id^="f-"]'), function (o) {
-    if (o === el || o.contains(el) || el.contains(o)) return;
+    if (o === el || o.contains(el) || el.contains(o) || o.closest(".os-bar.hide")) return;
     var s = getComputedStyle(o);
     if (s.visibility === "hidden" || +s.opacity === 0 || o.offsetWidth === 0 || !top(o)) return;
     var b = extent(o);

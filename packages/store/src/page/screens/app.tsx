@@ -9,8 +9,8 @@ import { addStrings, t } from "../i18n";
 import { Button, Empty } from "../kit";
 import { sharedStore, useStore } from "../state";
 import { entryById } from "../entry-info";
-import { setBackdrop } from "../art";
-import { useEffect } from "preact/hooks";
+import { setRoom } from "../room";
+import { useLayoutEffect } from "preact/hooks";
 
 addStrings({
   "app.goneTitle": "This app is no longer listed",
@@ -21,8 +21,8 @@ addStrings({
 function AppPage(props: { params: Params }): VNode | null {
   const store = useStore(sharedStore());
   const entry = entryById(store.state, props.params.id);
-  useEffect(() => {
-    if (!entry) setBackdrop(null);
+  useLayoutEffect(() => {
+    if (!entry) setRoom({ picture: null });
   }, [entry === null]);
   if (!store.state) return null;
   if (!entry) {
@@ -62,7 +62,8 @@ registerScreen({
   name: "app",
   parent: "home",
   rail: "home",
-  art: true,
+  room: true,
+  still: true,
   render: function (params) {
     return <AppPage params={params} />;
   }

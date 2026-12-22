@@ -24,6 +24,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - Settings answers first: each page starts with its answer in large words, and the list shows the
   answers of all pages. Settings opens on the page that needs you
 - The certificate page has a code that opens the installer on your phone, to renew the certificate
+- Home and the page of an app are one place: the large icon stands still while you open an app and
+  go back, and the light of its colours fills the corner. A key pressed on the way takes over at once
 - First run is one question with one press. If the TV refuses installs, the next page shows the
   steps for older and newer TVs, and goes on by itself when they are done
 - Testing lists every app that waits for a review, also without a sign-in and when GitHub does not
