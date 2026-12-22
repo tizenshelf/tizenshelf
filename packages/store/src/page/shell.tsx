@@ -137,6 +137,7 @@ const topBar = (screen: Screen | null, state: StoreState): VNode | null =>
       testing={state.settings.testing ? (newWaits(state) ? "new" : "on") : undefined}
       brandOnly={screen?.scene}
       staleSince={staleSince(state.catalog)}
+      phones={state.phone?.here}
     />
   );
 

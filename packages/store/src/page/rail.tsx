@@ -12,6 +12,7 @@ import { Icon, type IconName } from "./icons";
 import { router, screenFor, type RailItem } from "./router";
 import { At } from "./kit";
 import { Mark } from "./mark";
+import { PhonesHere } from "./phone-in";
 import { addCss } from "./css";
 import { focus, type Dir, type Focus } from "./focus";
 import { colors, ev, move, type } from "./tokens";
@@ -109,6 +110,8 @@ export function TopBar(props: {
   brandOnly?: boolean;
   /** The catalog's download time, when the store could not update it for a day. */
   staleSince?: string;
+  /** The kinds of the phones that are there. */
+  phones?: string[];
 }): VNode {
   // focus in the bar: the focused tab is the open one, the only mark
   const [inBar, setInBar] = useState(isBar(focus.current()));
@@ -133,6 +136,8 @@ export function TopBar(props: {
           <Icon name="warn" size={28} />
           <span>{t("bar.stale", { day: dayText(props.staleSince) })}</span>
         </At>
+      ) : props.phones?.length ? (
+        <PhonesHere kinds={props.phones} />
       ) : null}
       {/* centred on the frame, clear of the mark */}
       {props.brandOnly ? null : (
