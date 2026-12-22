@@ -59,8 +59,9 @@ test("the settings panes render their content from /state", async () => {
   const { AboutPane } = await import("../build/page/screens/settings/about.js");
   const { UnreviewedPane } = await import("../build/page/screens/settings/unreviewed.js");
   const updates = render(h(UpdatesPane, { state, api: null }));
-  assert.match(updates, /23:30/);
-  assert.match(updates, /07:00/);
+  const said = updates.replace(/<[^>]*>/g, "");
+  assert.match(said, /23:30/);
+  assert.match(said, /07:00/);
   assert.match(updates, /Ask me/);
   const cert = render(h(CertificatePane, { state }));
   assert.match(cert, /Valid until/);
