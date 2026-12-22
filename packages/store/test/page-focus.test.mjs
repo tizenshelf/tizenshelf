@@ -395,3 +395,12 @@ test("a list beside a pane: across goes into the pane, down never falls out of i
   assert.equal(f.peek("down"), "again");
   assert.equal(f.peek("up"), "rail-set");
 });
+
+test("Left and Right never leave a row of its own, also with one item", () => {
+  const f = createFocus();
+  f.register("key", rect(600, 100));
+  f.register("card", rect(0, 400), { group: "row", row: true });
+  f.set("card");
+  assert.equal(f.move("right"), null);
+  assert.equal(f.move("up"), "key");
+});

@@ -27,10 +27,12 @@ export interface FocusOptions {
   remembered?: boolean;
   /** Called by `select()` (the Enter key) while this item is focused. */
   onSelect?: () => void;
-  /** The scroll area it is in (its element): Up and Down leave no row of it out. */
+  /** The scroll area or the rows of keys it is in (its element): Up and Down leave no row of it out. */
   area?: object | null;
   /** The group Up enters from here, whatever lies above (its remembered item, else its first). */
   up?: string;
+  /** Its group is one row: Left and Right stay in it, also when it holds a single item. */
+  row?: boolean;
   /** Up and Down between two items that have it keep the column: the item lined up, not the row's remembered one. */
   column?: boolean;
 }
@@ -49,6 +51,8 @@ export interface Focus {
   set(id: string): boolean;
   /** Focuses the remembered item of `group`, else its first; returns the id or null. `pane`: as a move into a pane does. */
   restore(group: string, pane?: boolean): string | null;
+  /** The next move into `group` lands on `id`, whatever of the group had the focus last. */
+  remember(group: string, id: string): void;
   /** Runs the focused item's onSelect; false when there is none. */
   select(): boolean;
   /** Forget everything (screen change). */
@@ -163,6 +167,20 @@ export function createFocus(): Focus {
     return best;
   };
 
+  /**
+   * The end of a row: Left or Right past a row's last item stays, rather than jumping on a
+   * diagonal to another row (Left from a shelf's first card is not the hero's button above it).
+   */
+  const endsRow = (from: Item): boolean =>
+    from.options.row === true ||
+    list().some(
+      (item) =>
+        item.id !== from.id &&
+        item.options.group !== undefined &&
+        item.options.group === from.options.group &&
+        beside(from.rect, item.rect)
+    );
+
   /** The item `move(dir)` lands on from `here` (a group's remembered item when entering it). */
   const targetOf = (here: string, dir: Dir): string | null => {
     const from = items[here];
@@ -214,20 +232,7 @@ export function createFocus(): Focus {
     });
     const target = best as Item | null;
     if (!target) return null;
-    // The end of a row: Left or Right past a row's last item stays, rather than jumping on a
-    // diagonal to another row (Left from a shelf's first card is not the hero's button above it).
-    if (
-      !vertical &&
-      bestScore >= 1e6 &&
-      list().some(
-        (item) =>
-          item.id !== here &&
-          item.options.group !== undefined &&
-          item.options.group === from.options.group &&
-          beside(from.rect, item.rect)
-      )
-    )
-      return null;
+    if (!vertical && bestScore >= 1e6 && endsRow(from)) return null;
     // Sideways into another area (a pane beside its list): its remembered item, else its first one,
     // so that Down then goes through all of it.
     const other = target.options.area;
@@ -321,6 +326,9 @@ export function createFocus(): Focus {
       if (!pick) return null;
       setCurrent(pick.id);
       return pick.id;
+    },
+    remember: function (group, id) {
+      memory[group] = id;
     },
     select: function () {
       if (current === null) return false;
