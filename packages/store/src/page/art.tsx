@@ -263,7 +263,8 @@ const ctx = (el: HTMLCanvasElement): CanvasRenderingContext2D =>
 /** A copy of a drawn picture to show: the drawn one is the cache's. */
 export function copyOf(art: HTMLCanvasElement): HTMLCanvasElement {
   const copy = canvas(art.width, art.height);
-  (copy as unknown as Canvas2D).getContext("2d").drawImage(art, 0, 0);
+  // (in memory too: the first canvas on the graphics chip holds the page's thread for 60 ms on a TV)
+  ctx(copy).drawImage(art, 0, 0);
   return copy;
 }
 
