@@ -73,7 +73,7 @@ function start(root: HTMLElement): void {
   window.addEventListener("focus", shown);
   // The update screen (boot.ts loads it) follows this store.
   hostWindow().__osHost?.attach(sharedStore(), router);
-  // The TV's language arrives asynchronously: draw again once it is known.
+  // The TV's language arrives asynchronously: draw again if it is another.
   detectTvLocale(() => {
     render(<Shell />, root);
   });
