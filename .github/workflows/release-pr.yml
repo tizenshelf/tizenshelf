@@ -13,7 +13,8 @@ name: release-pr
 # `release` environment. A release commit whose ci run failed fails this workflow too, and stays
 # untagged until a re-run of that run passes or main is tagged by hand.
 # "Run workflow" here tags main at once (the version given, or the next one), without the pull
-# request, for when the pull request cannot be used; it too refuses a main whose ci is not green.
+# request, for when the pull request cannot be used; it too refuses a main whose ci is not green,
+# and one that no nightly run or run by hand of ci passed on (only those sweep every screen).
 # The tag, the branch and the pull request are written with the TizenShelf GitHub App's token: the
 # default token may not open pull requests, and a tag it pushed would not start release.yml.
 # When it is red: the job prints the reason (the check tv-pass is never red: it stays in progress

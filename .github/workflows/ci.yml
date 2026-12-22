@@ -444,9 +444,9 @@ jobs:
 
   # The one check the main ruleset requires from this workflow: it fails when any job above failed
   # or was cancelled (a job inside installers or screens too), and passes when a path filter
-  # skipped one. Outside the nightly run, a job that got no runner on the re-run too
+  # skipped one. On a pull request, a job that got no runner on the re-run too
   # (rerun.yml) is listed as not run, with the reason, and does not fail it: no runner is no defect
-  # of the change.
+  # of the change. On main it does: a release is tagged on that run.
   # It also keeps the screens' verdicts for the next run, and holds the smooth parts to the
   # smooth.* budgets. When it is red, its summary names the failed job.
   required:
@@ -513,7 +513,7 @@ jobs:
             notes=$(gh api "repos/$REPO/check-runs/$id/annotations" --jq '.[].message')
             if [[ "$notes" != *"not acquired by Runner"* ]]; then
               inner+="- $name: cancelled"$'\n'
-            elif [ "$EVENT" != schedule ] && [ "$ATTEMPT" -gt 1 ]; then
+            elif [ "$EVENT" = pull_request ] && [ "$ATTEMPT" -gt 1 ]; then
               notrun+="- $name: no runner came, on the re-run either"$'\n'
             else
               inner+="- $name: cancelled"$'\n'
