@@ -8,10 +8,12 @@ import type { Api, StoreState } from "../../api";
 import { Note, PaneHead, Toggle, useAction } from "../../components/settings-parts";
 import { addCss } from "../../css";
 import { dayText } from "../../entry-info";
+import { focus } from "../../focus";
 import { addStrings, t } from "../../i18n";
 import { Button } from "../../kit";
 import { sharedStore, useStore } from "../../state";
 import { useTesting } from "../../testing-data";
+import { removeAllWords } from "../../testing-lines";
 import { ev, type as typeScale } from "../../tokens";
 
 addStrings({
@@ -36,7 +38,7 @@ addCss(
     String(typeScale.secondary) +
     "px;font-weight:400;color:" +
     ev.muted +
-    "}.os-tog+.os-hr{margin-top:44px}"
+    "}.os-hr>.os-btn+.os-btn{margin-left:24px}.os-tog+.os-hr{margin-top:44px}"
 );
 
 export function DeveloperPane(props: { state: StoreState; api?: Api | null }): VNode {
@@ -46,7 +48,10 @@ export function DeveloperPane(props: { state: StoreState; api?: Api | null }): V
   // (said once, as it is turned on)
   const [said, setSaid] = useState(false);
   const on = state.settings.testing;
-  const trials = lists.here;
+  // (one that was approved is the store's own app now)
+  const trials = lists.here.filter((a) => a.adopted === undefined);
+  const [asks, setAsks] = useState(false);
+  const words = removeAllWords(trials);
   const oldest = trials.map((a) => a.app?.installedAt ?? "").sort()[0];
   const computers = answer?.computer.known ?? [];
   return (
@@ -65,19 +70,35 @@ export function DeveloperPane(props: { state: StoreState; api?: Api | null }): V
       {trials.length > 0 ? (
         <div class="os-hr">
           <span>
-            {t("settings.dev.trials", { n: trials.length })}
-            <small>{t("settings.dev.oldest", { day: dayText(oldest) })}</small>
+            {asks ? words.name : t("settings.dev.trials", { n: trials.length })}
+            <small>
+              {asks ? words.summary : t("settings.dev.oldest", { day: dayText(oldest) })}
+            </small>
           </span>
           <Button
             id="set-dev-removeall"
             group="set-pane"
             kind="secondary"
-            label={t("testing.removeThem")}
+            label={t(asks ? "testing.keepThem" : "testing.removeThem")}
             onSelect={() => {
-              if (api)
-                void run(() => Promise.all(trials.map((a) => api.remove(a.id))).then(() => ""));
+              setAsks(!asks);
             }}
           />
+          {asks ? (
+            <Button
+              id="set-dev-removeyes"
+              group="set-pane"
+              kind="secondary"
+              label={t("testing.removeThem")}
+              onSelect={() => {
+                // (its button goes with the question)
+                focus.set("set-dev-testing");
+                setAsks(false);
+                if (api)
+                  void run(() => Promise.all(trials.map((a) => api.remove(a.id))).then(() => ""));
+              }}
+            />
+          ) : null}
         </div>
       ) : null}
       {computers.length > 0 ? (

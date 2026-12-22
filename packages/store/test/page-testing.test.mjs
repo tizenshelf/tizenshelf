@@ -284,6 +284,9 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   // the same from Settings, and every computer forgotten
   router.go("settings", { pane: "dev" });
   await press("set-dev-removeall");
+  await sees("Remove all 1?");
+  assert.equal(fake.log.requests.filter((r) => r[1] === "/remove").length, 1);
+  await press("set-dev-removeyes");
   await until(
     () => fake.log.requests.filter((r) => r[1] === "/remove").length === 2,
     "it was removed"
@@ -297,6 +300,11 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   // the store took it over since: it is still here, as the store's own app
   set([onTv("app-7", { dev: undefined, trial: undefined })], answer([rows[0]]));
   await sees(t("testing.inStore"));
+  // ...so Settings does not offer to remove it with the trials
+  router.go("settings", { pane: "dev" });
+  await sees(t("settings.dev.on"));
+  assert.equal(doc.getElementById("f-set-dev-removeall"), null);
+  await press("rail-testing");
 
   // a computer: how to begin, then the question; the way in closes with the place
   set([], answer(rows));
