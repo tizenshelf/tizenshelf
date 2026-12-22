@@ -7,6 +7,7 @@
 import { h, type ComponentChildren, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "./api";
+import { SELF_ID } from "./board-model";
 import { actionFor, asksFirst, installedApp, isPreview, listed, textsOf } from "./entry-info";
 import { addCss } from "./css";
 import { t } from "./i18n";
@@ -72,13 +73,20 @@ addCss(
     "}"
 );
 
+/** The apps Home has a large place for: not the store itself, which is open already, unless it is alone. */
+export function offered(state: StoreState | null): CatalogEntry[] {
+  const all = listed(state);
+  const others = all.filter((e) => e.id !== SELF_ID);
+  return others.length > 0 ? others : all;
+}
+
 /**
  * The featured app: a reviewed app with art prepared for the store,
  * one not installed yet first; without any, the first reviewed app not installed, else the first
  * reviewed app, else the first entry. An icon alone is never shown first while such art exists.
  */
 export function featured(state: StoreState): CatalogEntry | null {
-  const all = listed(state);
+  const all = offered(state);
   const trusted = all.filter((e) => e.badge !== "community");
   const fresh = trusted.filter((e) => !installedApp(state, e.id));
   const art = (e: CatalogEntry): boolean => !!e.art?.hero;

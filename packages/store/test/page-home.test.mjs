@@ -40,6 +40,10 @@ test("featured picks a reviewed app with key art, one not installed first", asyn
   assert.equal(featured(s).id, "c");
   assert.equal(featured(state([entry("a", "community")])).id, "a");
   assert.equal(featured(state([])), null);
+  // the store itself, open already, only when there is no other app
+  const own = entry("tizenshelf", "verified");
+  assert.equal(featured(state([own, entry("a", "community")])).id, "a");
+  assert.equal(featured(state([own])).id, "tizenshelf");
   // screenshots do not bring an app to the front: art prepared for the store does
   const shots = state([entry("c", "verified"), entry("d", "reviewed")], {
     apps: [{ entryId: "d" }],
