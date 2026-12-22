@@ -115,8 +115,11 @@ const contextOf = (el: HTMLCanvasElement): Context =>
     el as unknown as { getContext(id: "2d", how?: CanvasRenderingContext2DSettings): Context }
   ).getContext("2d", { willReadFrequently: true });
 
-/** The corner's light by the square of the way out from its middle (0 to 1), in 2048 steps. */
-const FALL = 2048;
+/**
+ * The corner's light by the square of the way out from its middle (0 to 1). In 1024 steps
+ * it is within a quarter of a level, less than the dither adds.
+ */
+const FALL = 1024;
 const fall: number[] = [];
 /** How far a point of the frame is from that middle, along each side, squared. */
 const farX = (x: number): number => ((x - 2040) / 1520) * ((x - 2040) / 1520);
