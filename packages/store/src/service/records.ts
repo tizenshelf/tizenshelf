@@ -71,7 +71,7 @@ export function reconcileOne(d: RecordsDeps, snapshot: AppRecord): Promise<void>
     const record = d.apps.get(snapshot.entryId);
     const next = record?.next;
     if (record?.status !== "installing" || next?.counter !== snapshot.next?.counter) return;
-    const landed = next !== undefined && info?.version === widgetVersionFor(next.counter);
+    const landed = next !== undefined && info?.version === widgetVersionFor(next.counter, next.low);
     // What the TV has after a first install that did not land is not what the store sent.
     if (!info || (record.counter === 0 && !landed)) {
       d.apps.remove(record.entryId);
@@ -82,6 +82,8 @@ export function reconcileOne(d: RecordsDeps, snapshot: AppRecord): Promise<void>
     if (next !== undefined && landed) {
       settled.version = next.version;
       settled.counter = next.counter;
+      if (next.low) settled.low = true;
+      else delete settled.low;
       // The install finished without the store seeing it: the files it keeps no longer match.
       delete settled.sha256;
       delete settled.previous;
@@ -110,7 +112,7 @@ export function reconcile(d: RecordsDeps): Promise<void> {
 function checkInstalled(d: RecordsDeps, record: AppRecord, found: Tampered[]): Promise<void> {
   return d.appInfo(appIdOf(record)).then(
     function (info) {
-      const expected = widgetVersionFor(record.counter);
+      const expected = widgetVersionFor(record.counter, record.low);
       if (info === null) {
         // Uninstalled outside the store: forget it, so no update brings it back.
         forget(d, record);
