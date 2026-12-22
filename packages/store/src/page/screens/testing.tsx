@@ -15,7 +15,7 @@ import { Focusable, focusAt } from "../focusable";
 import { GRID } from "../home-tiles";
 import { t } from "../i18n";
 import { notInstalled } from "../install-problem";
-import { At, iconState } from "../kit";
+import { At, iconState, nextPart } from "../kit";
 import { RunLine, useShown } from "../loading";
 import { setBarHidden } from "../rail";
 import { setRoom, warmTile } from "../room";
@@ -457,12 +457,9 @@ function useRows(reading: boolean, pick: Choice): number {
   const rows = drawn.pick === pick ? drawn.rows : 1;
   useEffect(() => {
     if (reading || rows > 3) return;
-    const frame = requestAnimationFrame(() => {
+    return nextPart(() => {
       setDrawn({ pick: pick, rows: rows + 1 });
     });
-    return () => {
-      cancelAnimationFrame(frame);
-    };
   }, [reading, pick, rows]);
   return rows > 3 ? Infinity : rows;
 }
