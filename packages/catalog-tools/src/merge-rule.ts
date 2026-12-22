@@ -144,7 +144,9 @@ export function q(value: string | number): string {
   return (
     "`" +
     String(value)
-      .replace(/[`\r\n]+/g, " ")
+      // Direction marks and the like: what is read must be what is there.
+      .replace(/\p{Cf}+/gu, "")
+      .replace(/[`\p{Cc}]+/gu, " ")
       .slice(0, 120) +
     "`"
   );

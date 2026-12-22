@@ -5,6 +5,7 @@ import { entry } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const {
+  q,
   decideMerge,
   renderCard,
   renderReport,
@@ -289,6 +290,10 @@ test("a rebuild recipe and the verified badge need the rebuild to match", () => 
   assert.equal(decideMerge(input({ ...verified, rebuild: null })).reasons.length, 2);
   // Changing the recipe is a change to the entry, so a person looks at it.
   one(input({ entry: built, rebuild: equal }), /entry fields changed.*`build`/);
+});
+
+test("quoted text keeps no direction mark and no control character", () => {
+  assert.equal(q("a\u202Eb\u2066c`\u0007d"), "`abc d`");
 });
 
 test("the report lists the dynamic findings and the rebuild differences as code spans", () => {
