@@ -33,10 +33,11 @@ export function flipArrive(fresh: boolean): void {
   if (!words || typeof words.animate !== "function") return;
   if (from?.app !== words.getAttribute("data-app")) {
     if (fresh)
-      words.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: ev.ms.text,
-        easing: ev.fadeEase
-      });
+      for (let i = 0; i < words.children.length; i += 1)
+        words.children[i].animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: ev.ms.text,
+          easing: ev.fadeEase
+        });
     return;
   }
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
