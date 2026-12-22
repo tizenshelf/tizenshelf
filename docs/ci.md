@@ -91,6 +91,9 @@ The `main` ruleset requires four checks: `required` (from `ci`), `analyze` (from
 The sizes (page script, stylesheets, services) have no budget. The job prints
 each size with its change against the last `bench` of `main`. A size is judged
 by what it does to the timings and to smoothness, which keep their budgets.
+The start has two numbers: `page.warmMs` ends when the first icons land and a
+key works, `page.warmHomeMs` when all of Home stands (`cold` is the same with no
+service running). Compare two builds by both.
 
 The nightly run of `ci` changes nothing. It builds every installer and
 audits the development dependencies too, so a broken registry, runner or
