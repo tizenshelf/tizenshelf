@@ -1355,7 +1355,7 @@ async function spokenWalk(page) {
       bad.push(id + ": named " + JSON.stringify(names[0]));
   }
   const live = await page.evaluate(
-    "document.querySelector('.os-scr:not([data-held]) .ap-bar') ? Array.prototype.map.call(document.querySelectorAll('[aria-live=polite]'), function (e) { return e.textContent; }).join('').trim() : null"
+    "document.querySelector('.os-scr:not([data-held]) .ap-line') ? Array.prototype.map.call(document.querySelectorAll('[aria-live=polite]'), function (e) { return e.textContent; }).join('').trim() : null"
   );
   await cdp.detach();
   return { walked, bad, live };

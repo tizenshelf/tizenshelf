@@ -18,7 +18,7 @@ import {
   linksOf
 } from "./app-extra";
 import { warningOf } from "./app-trust";
-import { About, ChecksList, Effects, Needs, NewIn, ReachList, Ribbon, Row } from "./app-parts";
+import { About, ChecksList, Effects, Needs, NewIn, ReachList, Ribbon } from "./app-parts";
 import { sizeIcon, useFailedPictures } from "./art";
 import { FullShot, Screenshots } from "./app-shots";
 import "./community";
@@ -44,7 +44,18 @@ import { router } from "./router";
 import { SELF_ID } from "./board-model";
 import { ScrollArea, scrolled } from "./scroll";
 import type { Failure, LiveJob, StoreView } from "./state";
-import { JobBar, Stages, jobOf, stepLabel, stepWords } from "./app-progress";
+import {
+  JobLine,
+  Stages,
+  jobOf,
+  useJobRoom,
+  jobShare,
+  stepWords,
+  useJobControl,
+  useLanded,
+  usePace,
+  type JobControl
+} from "./app-progress";
 import {
   TvSteps,
   failText,
@@ -128,21 +139,26 @@ addCss(
     move("opacity", 100, ev.fadeEase) +
     "}.gone .hm-tx h2,.gone .ap-acts,.gone .hm-st{opacity:0;transition:none}" +
     "@media (prefers-reduced-motion:reduce){.ev .ap-mk,.ev .ap-low,.ev .ap-sh{transition-duration:160ms,0s!important;transition-delay:0s!important}}" +
-    // a problem or a withdrawn version: a row of its own, an amber glyph, never a box
-    ".ap-warn{max-width:1300px;margin-top:24px}" +
-    ".ap-warn .ap-r{border-top:0;padding-bottom:0}" +
-    ".ap-warn ol{margin:12px 0 0;padding:0;list-style:none;counter-reset:s}" +
-    ".ap-warn li{position:relative;margin-top:8px;padding-left:48px;font-size:" +
+    // what went wrong, in the room of the facts and the screenshots
+    ".ap-why{position:relative;min-height:364px;margin-top:36px;padding-right:500px;animation:os-ld-in 240ms ease-out 120ms backwards,ap-up 300ms " +
+    ev.ease +
+    " 120ms backwards}" +
+    "@keyframes ap-up{from{transform:translateY(24px)}to{transform:none}}" +
+    ".ap-why h3{margin:0;font-size:44px;line-height:1.2;font-weight:700;letter-spacing:-.02em}" +
+    ".ap-why p{margin:12px 0 0;max-width:900px;line-height:1.4;color:" +
+    ev.text2 +
+    "}" +
+    // (its steps are seen whole)
+    ".ap-why.tv p{max-width:none}" +
+    ".ap-why .ap-help{position:absolute;right:0;top:0;width:400px!important}" +
+    ".ap-why ol{margin:20px 0 0;padding:0;list-style:none;counter-reset:s}" +
+    ".ap-why li{position:relative;margin-top:8px;padding-left:48px;font-size:" +
     String(typeScale.secondary) +
     "px;line-height:36px;color:" +
     ev.text2 +
     "}" +
-    ".ap-warn li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:36px;text-align:center;font-weight:700}" +
-    ".ap-end{margin-top:72px}" +
-    // the help code at the end of a failure: the row's words keep their measure beside it
-    ".ap-fail{display:flex;align-items:flex-start;max-width:1728px}" +
-    ".ap-fail>.ap-r{flex:1 1 auto;max-width:1100px}" +
-    ".ap-fail>.ap-help{margin-top:18px}"
+    ".ap-why li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:36px;text-align:center;font-weight:700}" +
+    ".ap-end{margin-top:72px}"
 );
 
 /** A part comes in by `at` ms after the page: its fade and its way up. */
@@ -243,6 +259,7 @@ interface Primary {
   failed: Failure | undefined;
   open: (next: View) => void;
   setExplain: (on: boolean) => void;
+  control: JobControl;
 }
 
 /** The app is there and up to date: a failed repair, or an update that is not offered any more. */
@@ -299,10 +316,8 @@ function pressPrimary(p: Primary): void {
   }
   // The service opens it (a debugger-start mod through its own service, in one launch).
   if (api && p.action === "open") void api.open(p.entry.id);
-  else if (p.action === "busy") {
-    // (a second press of the same Install opens nothing)
-    if (!jobOf(p.props.store, p.entry.id)?.asked) router.push("my-apps");
-  } else runJob(p);
+  else if (p.action === "busy") p.control.press();
+  else runJob(p);
 }
 
 /** A view that takes the page until it closes; null for the page itself. */
@@ -379,14 +394,11 @@ function otherView(
 }
 
 function primaryLabel(
-  busy: boolean,
-  job: LiveJob | undefined,
   problem: string | undefined,
   action: Action,
   gone: boolean,
   failed: Failure | undefined
 ): string {
-  if (busy) return stepLabel(job);
   if (gone) return t("common.install");
   if (cannotRetry(action, failed)) return t("common.open");
   if (problem) return t(refusedBy(problem) ? "settings.health.again" : "start.retry");
@@ -394,7 +406,8 @@ function primaryLabel(
 }
 
 /** What is true of the app now, in one line: on the TV, or how it was checked and what to know. */
-function statusOf(e: CatalogEntry, installed: AppView | null): StatusPart[] {
+function statusOf(e: CatalogEntry, installed: AppView | null, failed: string | null): StatusPart[] {
+  if (failed !== null) return [{ icon: "warn", tone: "w", text: failed }];
   if (installed?.withdrawn) return [{ icon: "warn", tone: "w", text: t("withdrawn.title") }];
   if (installed?.status === "installed")
     return [{ icon: "check", tone: "ok", text: t("app.onTv") }];
@@ -411,44 +424,49 @@ function statusOf(e: CatalogEntry, installed: AppView | null): StatusPart[] {
 const isGone = (failed: Failure | undefined, installed: AppView | null): boolean =>
   failed?.kind === "update" && !installed;
 
-/** A problem with the last job, or a version the catalog withdrew: a row under the buttons. */
-function appWarning(
-  name: string,
-  problem: string | undefined,
-  failed: Failure | undefined,
-  installed: AppView | null,
-  action: Action
-): VNode | null {
-  if (problem) {
-    return (
-      <div class="ap-warn ap-fail" role={liveRegions ? "alert" : undefined}>
-        {refusedBy(problem) ? (
-          <Row icon="warn" tone="w" title={t("tv.title")} detail={t("tv.body")}>
-            <TvSteps />
-          </Row>
-        ) : (
-          <Row
-            icon="warn"
-            tone="w"
-            title={isGone(failed, installed) ? t("fail.gone", { name: name }) : failTitle(failed)}
-            detail={failText(problem)}
-          />
-        )}
-        <HelpCode url={failHelp(problem)} />
-      </div>
-    );
-  }
-  if (!installed?.withdrawn) return null;
+/** A cause in one sentence, and what to do about it. */
+function twoParts(text: string): [string, string] {
+  const at = /[.\u3002]\s*(?=\S)/.exec(text);
+  return at ? [text.slice(0, at.index), text.slice(at.index + at[0].length)] : [text, ""];
+}
+
+/**
+ * Why the last job failed or what to do about a version the catalog withdrew, where the facts and
+ * the screenshots were: the cause in large words, then what to do, and help on the phone.
+ */
+function Reason(props: {
+  name: string;
+  problem: string | undefined;
+  gone: boolean;
+  installed: AppView | null;
+  update: boolean;
+}): VNode {
+  const { problem, installed } = props;
+  const [cause, act] = problem
+    ? refusedBy(problem)
+      ? [t("tv.title"), t("tv.body")]
+      : props.gone
+        ? [t("fail.gone", { name: props.name }), failText(problem)]
+        : twoParts(failText(problem))
+    : // (the status over it says that it was withdrawn)
+      [sentence(installed?.withdrawn ?? ""), withdrawnAdvice(props.update)];
   return (
-    <div class="ap-warn" role={liveRegions ? "alert" : undefined}>
-      <Row
-        icon="warn"
-        tone="w"
-        title={t("withdrawn.title")}
-        detail={
-          <bdi>{sentence(installed.withdrawn) + " " + withdrawnAdvice(action === "update")}</bdi>
-        }
-      />
+    <div
+      class={"ap-why" + (problem && refusedBy(problem) ? " tv" : "")}
+      role={liveRegions ? "alert" : undefined}
+    >
+      <div>
+        <h3>
+          <bdi>{cause}</bdi>
+        </h3>
+        {act ? (
+          <p>
+            <bdi>{act}</bdi>
+          </p>
+        ) : null}
+        {problem && refusedBy(problem) ? <TvSteps /> : null}
+      </div>
+      {problem ? <HelpCode url={failHelp(problem)} size={200} /> : null}
     </div>
   );
 }
@@ -518,41 +536,46 @@ function useProblem(
   return { failed: failed, problem: problem, setExplain: setExplain };
 }
 
-/** The buttons under the header: the primary with its job's bar, Cancel or Remove, Report. */
-function appActions(
-  installed: AppView | null,
-  busy: boolean,
-  job: LiveJob | undefined,
-  label: string,
-  onPrimary: () => void,
-  open: (next: View) => void,
-  failed: Failure | undefined,
-  preview: boolean,
-  // only while it downloads: signing and the TV's install are not stopped halfway
-  onCancel: (() => void) | null
-): VNode {
+/** The buttons: the main one with its job's line before it, then Stop, or Remove and Report. */
+function appActions(p: {
+  installed: AppView | null;
+  busy: boolean;
+  landed: boolean;
+  job: LiveJob | undefined;
+  ms: number;
+  control: JobControl;
+  label: string;
+  onPrimary: () => void;
+  open: (next: View) => void;
+  failed: Failure | undefined;
+  preview: boolean;
+}): VNode {
+  const { installed, control, open } = p;
   return (
     <div class="ap-acts">
+      {p.busy ? (
+        <JobLine key="line" job={p.job} asks={control.stop !== null} ms={p.ms} landed={p.landed} />
+      ) : null}
       <Focusable
+        key="go"
         id="app-primary"
         group="app-actions"
         initial
-        class="os-btn pri ap-pri"
-        onSelect={onPrimary}
+        class={"os-btn pri" + (p.busy ? "" : " ap-pri")}
+        onSelect={p.onPrimary}
       >
-        <Label text={label} />
-        {busy ? <JobBar job={job} /> : null}
+        <Label text={p.busy ? control.label : p.label} />
       </Focusable>
-      {onCancel ? (
+      {control.stop ? (
         <Button
-          id="app-cancel"
+          id="app-stop"
           group="app-actions"
           kind="secondary"
-          label={t("community.cancel")}
-          onSelect={onCancel}
+          label={t("app.stop")}
+          onSelect={control.stop}
         />
       ) : null}
-      {installed && !busy ? (
+      {installed && !p.busy ? (
         <Button
           id="app-remove"
           group="app-actions"
@@ -566,14 +589,14 @@ function appActions(
           }}
         />
       ) : null}
-      {preview ? null : (
+      {p.preview || p.busy ? null : (
         <Button
           id="app-report-btn"
           group="app-actions"
           kind="secondary"
-          label={t(failed ? "report.title" : "settings.about.report")}
+          label={t(p.failed ? "report.title" : "settings.about.report")}
           onSelect={() => {
-            open(failed ? "failure" : "report");
+            open(p.failed ? "failure" : "report");
           }}
         />
       )}
@@ -648,13 +671,6 @@ export function AppParts(props: {
   const shots = props.state.screenshots?.[e.id] ?? [];
   // (a screenshot that will not load: the page draws again without it)
   useFailedPictures();
-  useLayoutEffect(() => {
-    setRoom(
-      ["main", "confirm", "replace", "remove"].includes(views.view)
-        ? { picture: e, light: 1, back: 260 }
-        : { picture: null }
-    );
-  }, [e.id, iconState(e.id), views.view]);
   // (an app reached from a list of rows: its icon's sized copy is made on the first visit)
   useEffect(() => {
     sizeIcon(e);
@@ -664,13 +680,36 @@ export function AppParts(props: {
   const job = jobOf(props.store, e.id);
   const busy = action === "busy";
   const { failed, problem, setExplain } = useProblem(props.store, e.id, busy);
+  const ms = usePace(jobShare(job));
+  const landed = useLanded(e.id, busy, installed !== null);
+  const control = useJobControl(e.id, job, props.store.api?.cancel);
+  const dark = problem !== undefined && !installed;
+  const room = useJobRoom(e.id, busy ? job : undefined, dark, ms);
+  useLayoutEffect(() => {
+    setRoom(
+      ["main", "confirm", "replace", "remove"].includes(views.view)
+        ? { picture: e, back: 260, ...room }
+        : { picture: null }
+    );
+  }, [e.id, iconState(e.id), views.view, room.light, room.cover]);
   const refused = refusedForKey(props.state, e.id);
   useRefusal(refused, views);
   const words = useJobWords(e.name, busy, job, problem !== undefined || refused, action === "open");
   const other = otherView(views, e, props.store, installed, { list: shots, at: shot }, failed);
   if (other) return other;
   const open = views.open;
-  const primary = { entry: e, props, action, problem, failed, open, setExplain };
+  // (what went wrong stands where the screenshots are)
+  const why = problem !== undefined || (!busy && Boolean(installed?.withdrawn));
+  const primary = {
+    entry: e,
+    props,
+    action: landed ? "busy" : action,
+    problem,
+    failed,
+    open,
+    setExplain,
+    control
+  };
   const about = {
     open: aboutOpen,
     show: () => {
@@ -696,33 +735,50 @@ export function AppParts(props: {
                 <Maker entry={e} />
               </Words>
             </div>
-            {appActions(
-              installed,
-              busy,
-              job,
-              primaryLabel(busy, job, problem, action, isGone(failed, installed), failed),
-              () => {
+            {appActions({
+              installed: installed,
+              busy: busy || landed,
+              landed: landed,
+              job: job,
+              ms: ms,
+              control: control,
+              label: primaryLabel(problem, action, isGone(failed, installed), failed),
+              onPrimary: () => {
                 pressPrimary(primary);
               },
-              open,
+              open: open,
               // the failure shows (not while the job runs again)
-              problem ? failed : undefined,
-              isPreview(e),
-              busy && job?.step === "download" && !job.asked
-                ? () => {
-                    void props.store.api?.cancel(e.id);
-                  }
-                : null
-            )}
+              failed: problem ? failed : undefined,
+              preview: isPreview(e)
+            })}
             <div class="ap-st">
-              {busy ? <Stages job={job} /> : <Status parts={statusOf(e, installed)} />}
-              {appWarning(e.name, problem, failed, installed, action)}
+              {busy ? (
+                <Stages job={job} />
+              ) : (
+                <Status
+                  parts={statusOf(
+                    e,
+                    installed,
+                    // (what the TV refuses is not the app's)
+                    problem ? failTitle(failed) : null
+                  )}
+                />
+              )}
             </div>
+            {why ? (
+              <Reason
+                name={e.name}
+                problem={problem}
+                gone={isGone(failed, installed)}
+                installed={installed}
+                update={action === "update"}
+              />
+            ) : null}
             <div class="ap-low">
-              <Ribbon entry={e} version={installed?.version} />
+              {why ? null : <Ribbon entry={e} version={installed?.version} />}
             </div>
             <div class="ap-sh">
-              {rest ? <Screenshots entry={e} shas={shots} onOpen={openShot} /> : null}
+              {rest && !why ? <Screenshots entry={e} shas={shots} onOpen={openShot} /> : null}
             </div>
             {rest ? appSections(e, phoneFor(props.state, e), installed, about, open) : null}
           </div>
