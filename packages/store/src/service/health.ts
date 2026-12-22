@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The checks behind "everything that can stop an install", the same rows the installer shows.
 
+import { LIST_APPS, listsApps } from "./ready";
 import { contains } from "./util";
 import { parseDuid } from "@tizenshelf/core/dist/device";
 import type { CatalogSync } from "./catalog-sync";
@@ -84,34 +85,31 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
       if ((error as { code?: unknown }).code !== "SDB_TIMEOUT") throw error;
       return deps.sdbShell("0 getduid", { timeoutMs: SLOW_PROBE_TIMEOUT_MS });
     })
-    .then(
-      function (output): HealthRow[] {
-        duid = parseDuid(output);
+    .then(function (output): HealthRow[] | Promise<HealthRow[]> {
+      duid = parseDuid(output);
+      if (!duid) {
         return [
           { id: "developer-mode", ok: true, code: "dev-on" },
-          duid
-            ? {
-                id: "install-service",
-                ok: true,
-                code: "service-ok"
-              }
-            : {
-                id: "install-service",
-                ok: false,
-                code: "no-id"
-              }
+          { id: "install-service", ok: false, code: "no-id" }
         ];
-      },
-      function (error: unknown): HealthRow[] | Promise<HealthRow[]> {
-        const code = (error as { code?: unknown }).code;
-        // Too slow to answer is not a refusal: a restart would be a guess.
-        return code === "SDB_TIMEOUT"
-          ? refused(code)
-          : deps.hasOwnAddress().then(function (own) {
-              return own ? NEEDS_RESTART : refused(code);
-            });
       }
-    );
+      return deps.sdbShell(LIST_APPS, { timeoutMs: SLOW_PROBE_TIMEOUT_MS }).then(function (list) {
+        if (!listsApps(list)) throw Object.assign(new Error("no list"), { code: "SDB_CLOSED" });
+        return [
+          { id: "developer-mode", ok: true, code: "dev-on" },
+          { id: "install-service", ok: true, code: "service-ok" }
+        ];
+      });
+    })
+    .then(undefined, function (error: unknown): HealthRow[] | Promise<HealthRow[]> {
+      const code = (error as { code?: unknown }).code;
+      // Too slow to answer is not a refusal: a restart would be a guess.
+      return code === "SDB_TIMEOUT"
+        ? refused(code)
+        : deps.hasOwnAddress().then(function (own) {
+            return own ? NEEDS_RESTART : refused(code);
+          });
+    });
   const space = deps.freeSpace().then(
     function (bytes): HealthRow {
       return bytes >= MIN_FREE_BYTES
