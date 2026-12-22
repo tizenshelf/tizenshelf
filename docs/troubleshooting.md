@@ -315,6 +315,12 @@ then stopped answering before it said that the install was done. Open
 **Apps** on the TV. If the app is there, it is installed. If it is not there,
 try again.
 
+### Cut off
+
+**"It was cut off before the end."** The TV went off, or TizenShelf stopped,
+while an app was on its way to the TV. The apps that were there have not
+changed. Try again.
+
 ### Updated too often
 
 **"This app was updated too many times on this TV."** The TV counts each

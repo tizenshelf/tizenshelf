@@ -35,6 +35,8 @@ export interface JobFailure {
 export interface QueueDeps {
   /** Runs a job; a download stops and rejects with CANCELLED once `cancel` resolves. */
   run(job: Job, report: (event: StepEvent) => void, cancel: Promise<void>): Promise<JobResult>;
+  /** Failures from before this start. */
+  failed?: Record<string, JobFailure>;
 }
 
 export interface Queue {
@@ -67,7 +69,7 @@ function noop(): void {
 export function createQueue(deps: QueueDeps): Queue {
   const waiting: Waiting[] = [];
   const listeners: ((event: JobEvent) => void)[] = [];
-  let failed: Record<string, JobFailure> = {};
+  let failed = deps.failed ?? {};
   const forget = function (entryId: string): void {
     const rest: Record<string, JobFailure> = {};
     Object.keys(failed).forEach(function (id) {

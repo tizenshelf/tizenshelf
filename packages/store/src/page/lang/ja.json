@@ -136,6 +136,7 @@
   "fail.BUSY_APP_RUNNING": "アプリがテレビで開いています。閉じてから、もう一度お試しください。",
   "fail.CATALOG_EXPIRED": "カタログが古くなっています。テレビをインターネットに接続してから、もう一度お試しください。",
   "fail.CATALOG_LATE": "アプリの一覧が最新ではありません。TizenShelf が自動で再試行します。",
+  "fail.CUT_OFF": "完了する前に中断されました。もう一度お試しください。",
   "fail.DEVTOOLS_FAILED": "テレビが DevTools を開きませんでした。アプリを閉じて、もう一度お試しください。",
   "fail.INSTALL_REFUSED_AUTHOR": "テレビには別の証明書で署名されたこのアプリがすでにあります。テレビで削除してから（Apps で、アプリの上で OK を長押し）、ここでインストールしてください。",
   "fail.INSTALL_REFUSED_CERT": "テレビが TizenShelf の証明書を拒否しました。スマートフォンかパソコンでインストーラーをもう一度実行してください。",
