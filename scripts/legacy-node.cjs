@@ -1065,8 +1065,12 @@ var checks = [
       );
       return health
         .checkHealth({
-          sdbShell: function () {
-            return Promise.resolve("0 getduid\nABCDEF123456XYZ\n");
+          sdbShell: function (command) {
+            return Promise.resolve(
+              command === "0 vd_applist"
+                ? "app_tizen_id = TizenShelf.App\n"
+                : "0 getduid\nABCDEF123456XYZ\n"
+            );
           },
           freeSpace: function () {
             return Promise.resolve(500 * 1024 * 1024);
