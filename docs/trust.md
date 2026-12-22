@@ -128,7 +128,7 @@ reviewer.
 ### Reports and revocations
 
 To report an app, use the "Report an app" form in the catalog's issues. On
-the TV, the app page has **Report this app** with a QR code. A report never
+the TV, the app page has **Report a problem** with a QR code. A report never
 removes an app by itself: people look at it first.
 
 A version that proves unsafe is revoked. The list of revoked versions is a
