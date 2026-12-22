@@ -911,6 +911,7 @@ XMLHttpRequest.prototype.open = function (m, u) { var a = [].slice.call(argument
 var ES = window.EventSource;
 window.EventSource = function (u) { return new ES(tag(u)); };
 window.tizen = {
+  tvinputdevice: { registerKeyBatch: function () {}, registerKey: function () {} },
   filesystem: { resolve: function (p, ok, err) {
     if (/port-problem/.test(p)) {
       var held = renders[window.__r] === "port";

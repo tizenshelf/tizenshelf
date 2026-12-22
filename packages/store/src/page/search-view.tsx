@@ -1,35 +1,48 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Search: the query, the remote's keyboard under it and the phone's code below; on the other side
-// every app the query and the chosen category leave. With an empty query the list is the whole
-// catalog, so Search is also where to browse it. No title: the top bar marks the place.
+// Search is Home with a keyboard in it. What is typed stands where Home has an app's name, and the
+// first app it finds completes it: its line under it, its icon large beside it, its row under the
+// keys. The app the screen is about is that one, or the one whose card has the focus; Play opens
+// it from any key. No title: the top bar marks the place.
 
+import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { h, type VNode } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { PhoneLink, StoreState } from "./api";
+import { ArtCanvas, prefetchArt } from "./art";
 import { addCss } from "./css";
-import { communityOf, listed, unlisted } from "./entry-info";
+import { communityNote } from "./community";
+import { communityOf, listed, textsOf, unlisted } from "./entry-info";
+import { flipLeave } from "./flip";
 import { focus } from "./focus";
-import { focusAt } from "./focusable";
-import { addStrings, t } from "./i18n";
-import { At } from "./kit";
+import { focusAt, registerDrawn } from "./focusable";
+import { addStrings, language, t } from "./i18n";
+import { Icon } from "./icons";
+import { hasPlay, PLAY } from "./keys";
+import { At, Same, Spoken } from "./kit";
+import { RunLine } from "./loading";
+import { Mark } from "./mark";
 import { router } from "./router";
-import { Keyboard, KB_W } from "./search-keyboard";
-import { filtersOf, searchEntries } from "./search-model";
-import { phoneText, Qr } from "./search-qr";
-import { Chips, HiddenRow, LIST_TOP, NoMatch, Results } from "./search-results";
-import { ev, type as typeScale } from "./tokens";
+import { applyKey, KB, Keyboard } from "./search-keyboard";
+import { completed, keepSearched, lastSearched, searchEntries } from "./search-model";
+import { placesOf, ResultRow, RowPlaces, type Row } from "./search-row";
+import { ev, move, type as typeScale } from "./tokens";
 
 addStrings({
   "search.placeholder": "Search apps",
-  "search.phoneTitle": "Browse on your phone",
-  "search.phoneHow": "Scan the code, or open",
-  "search.code": "Code",
-  "search.phoneOn": "Phone connected",
-  "search.phoneOnHint": "Apps you install there appear in My apps."
+  "search.try": "Try a name, or a word such as twitch or games.",
+  "search.play": "opens {name}",
+  "search.none": "No app matches. Check the spelling.",
+  "search.hidden":
+    "{n, plural, one {# app matches. It is hidden because nobody has reviewed it.} other {# apps match. They are hidden because nobody has reviewed them.}}",
+  "search.reading": "Reading the app list"
 });
 
-/** Where the right side starts and how wide it is. */
-const RIGHT = { x: 972, w: 852 };
+/** The words end over the keys; the cards stand where the rings of their lift clear the heading. */
+const Y = { textBottom: 308, keys: 332, meta: 554, tile: 156, row: 604, cards: 664 };
+/** The focus rests on a card for this long before the screen is about its app. */
+const REST_MS = 160;
+/** Names and queries longer than this many characters are set smaller. */
+const LONG = 20;
 
 /** What the service tells the page about its phone page; null when it offers none. */
 export function phoneOf(state: StoreState): PhoneLink | null {
@@ -61,11 +74,6 @@ export function Address(props: { address: string; class?: string }): VNode {
   );
 }
 
-/** "482 913": six digits in two groups of three, as people read a code aloud. */
-export function codeText(code: string): string {
-  return code.length === 6 ? code.slice(0, 3) + " " + code.slice(3) : code;
-}
-
 /**
  * The query as typed; when it is longer than its line, its end, the part being typed, after an
  * ellipsis. Measured, since the line holds more "i" than "m".
@@ -84,99 +92,313 @@ export function Query(props: { text: string }): VNode {
     });
   });
   return (
-    <span ref={ref} dir="ltr">
+    <span ref={ref} class="t" dir="ltr">
       {n < props.text.length ? "…" + props.text.slice(-n) : props.text}
     </span>
   );
 }
 
-/** The phone block: the QR, then how to open the page and its code, or that a phone is in. */
-function PhoneBlock(props: { phone: PhoneLink }): VNode {
-  const p = props.phone;
-  const address = addressOf(p.url);
+const appsOf = (state: StoreState): CatalogEntry[] => listed(state).concat(communityOf(state));
+const categoryName = (category: string): string => t("common." + category);
+const find = (state: StoreState, query: string): CatalogEntry[] =>
+  searchEntries(appsOf(state), query, categoryName);
+/** How many apps a query would find among those the switch in Settings hides. */
+function hiddenFor(state: StoreState, query: string): number {
+  if (query.trim() === "") return 0;
+  const hidden = unlisted(state).concat(state.catalog?.hidden ?? []);
+  return searchEntries(hidden, query, categoryName).length;
+}
+
+/** The row for a query; `last`: the ids of the apps opened from Search last. */
+function rowOf(state: StoreState, query: string, last: string[]): Row {
+  const typed = query.trim() !== "";
+  const found = find(state, query);
+  const hidden = hiddenFor(state, query);
+  if (typed && found.length > 0)
+    return { apps: found, hidden: hidden, hiddenFirst: false, last: 0, found: found.length };
+  // nothing typed, or nothing found: every app
+  const every = typed ? find(state, "") : found;
+  const first = last
+    .map((id) => every.find((e) => e.id === id))
+    .filter((e): e is CatalogEntry => e !== undefined);
+  return {
+    apps: first.concat(every.filter((e) => !first.includes(e))),
+    hidden: hidden,
+    hiddenFirst: true,
+    last: typed ? 0 : first.length,
+    found: null
+  };
+}
+
+/** All that the row shows, for it to be drawn again only when that changes. */
+const rowKey = (state: StoreState, row: Row, query: string, col: number): string =>
+  JSON.stringify([
+    query,
+    col,
+    row.apps.map((e) => e.id),
+    row.hidden,
+    row.last,
+    state.icons,
+    state.apps.map((a) => [a.entryId, a.status, a.updateVersion]),
+    state.queue.map((j) => j.entryId),
+    language()
+  ]);
+
+/** The line under the query while no app is in large. */
+function lineOf(state: StoreState, query: string): string {
+  if (state.catalog === null)
+    return t(state.catalogLoading === true ? "search.reading" : "home.emptyTitle");
+  if (query.trim() === "") return t("search.try");
+  const hidden = hiddenFor(state, query);
+  return hidden > 0 ? t("search.hidden", { n: hidden }) : t("search.none");
+}
+
+type Picture = CatalogEntry | "store" | "none";
+const emptyPicture = (state: StoreState, query: string): Picture =>
+  query.trim() !== "" || state.catalog === null ? "none" : "store";
+const pictureKey = (p: Picture): string => (typeof p === "string" ? p : p.id);
+
+/**
+ * Two places for one thing that changes, both drawn for good: a new one goes into the place not
+ * seen, and which of the two shows turns. Only opacity moves, and no layer is made or dropped.
+ */
+function useSlots<T>(key: string, now: T): { on: number; is: [T, T] } {
+  const slots = useRef<{ on: number; key: string; is: [T, T] }>({
+    on: 0,
+    key: key,
+    is: [now, now]
+  });
+  const s = slots.current;
+  if (s.key !== key) {
+    s.key = key;
+    s.on = 1 - s.on;
+  }
+  s.is[s.on] = now;
+  return s;
+}
+
+/** The large picture: the upper place comes and goes over the lower one. */
+function Tile(props: { picture: Picture }): VNode {
+  const s = useSlots(pictureKey(props.picture), props.picture);
   return (
-    <div class="sr-ph">
-      <Qr text={phoneText(p)} size={200} />
-      {p.paired > 0 ? (
-        <div class="sr-ph-t">
-          <b>{t("search.phoneOn")}</b>
-          <p>{t("search.phoneOnHint")}</p>
+    <div class="sr-tile">
+      {s.is.map((p, i) => (
+        <div
+          key={i}
+          class={
+            "sr-slot" +
+            (i === 1 ? " sr-top" : "") +
+            (s.on === 1 ? " on" : "") +
+            (p === "none" ? " sr-dark" : "")
+          }
+        >
+          {p === "none" ? (
+            <div class="sr-no" />
+          ) : p === "store" ? (
+            <div class="sr-mk">
+              <Mark size={160} />
+            </div>
+          ) : (
+            <ArtCanvas key={p.id} entry={p} kind="tile" />
+          )}
         </div>
-      ) : (
-        <div class="sr-ph-t">
-          <b>{t("search.phoneTitle")}</b>
-          <p>{t("search.phoneHow")}</p>
-          {/* a long address steps down a size, then breaks after a dot or a slash */}
-          <div class={"sr-addr" + (address.length > 22 ? " long" : "")} dir="ltr">
-            <Address address={address} />
-          </div>
-          <div class="sr-code">
-            {t("search.code")}
-            <b dir="ltr">{codeText(p.code)}</b>
-          </div>
-        </div>
-      )}
+      ))}
     </div>
   );
 }
 
+/** The line under the name: the old one goes, then the new one comes. */
+function Line(props: { id: string; text: string; small: boolean }): VNode {
+  const s = useSlots(props.id, props.text);
+  return (
+    <div class={"sr-line" + (props.small ? " s" : "")}>
+      {s.is.map((text, i) => (
+        <p
+          key={i}
+          class={"sr-fd" + (i === s.on ? "" : " go")}
+          aria-hidden={i === s.on ? undefined : "true"}
+          data-held={i === s.on ? undefined : "1"}
+          data-trunc="1"
+          dir="auto"
+        >
+          <bdi>{text}</bdi>
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** The name or the query, large: what was typed in white with the caret, the rest of the name muted. */
+function Title(props: {
+  query: string;
+  name: string | null;
+  whole: boolean;
+  /** What the rest of the words is of: it fades in when this changes. */
+  id: string;
+}): VNode {
+  const { query, name, whole } = props;
+  // (the class turns, i1, i0, i1...: it starts the same fade again on an element that stays. The
+  // words the screen opens with are there at once)
+  const opened = useRef(props.id);
+  const on = useSlots(props.id, "").on;
+  if (opened.current !== props.id) opened.current = "";
+  const turn = opened.current !== "" ? "" : on === 0 ? "i0" : "i1";
+  const parts = name !== null && !whole ? completed(name, query) : null;
+  const rest = whole ? (name ?? "") : query === "" ? t("search.placeholder") : (parts?.[1] ?? "");
+  const long = Math.max(query.length, name && (whole || parts) ? name.length : 0) > LONG;
+  return (
+    <div class={"sr-q" + (long ? " l" : "") + (query === "" && !whole ? " none" : "")}>
+      {whole || query === "" ? null : <Query text={parts ? parts[0] : query} />}
+      {whole ? null : <i />}
+      <span class={"r " + turn + (whole ? " w" : "")} data-trunc="1">
+        <bdi>{rest}</bdi>
+      </span>
+    </div>
+  );
+}
+
+/** What the app is; before it, what Play does (from the keys, on a TV that has it). */
+function Meta(props: { app: CatalogEntry; play: boolean }): VNode {
+  const { app } = props;
+  return (
+    <div class="sr-m">
+      {props.play ? (
+        <span class="sr-op" data-trunc="1">
+          <em>
+            <Icon name="playpause" size={26} />
+          </em>
+          <bdi>{t("search.play", { name: app.name })}</bdi>
+          <i class="os-sep" />
+        </span>
+      ) : null}
+      <span>
+        {app.badge === "community" ? null : (
+          <Icon name={app.badge === "verified" ? "shieldok" : "shield"} size={26} />
+        )}
+        {t("common." + app.badge)}
+      </span>
+      <i class="os-sep" />
+      <span>{t("common." + app.category)}</span>
+    </div>
+  );
+}
+
+/** The remote's number keys type wherever the focus is, and Play opens what `opens` does. */
+function useRemote(type: (digit: string) => void, opens: () => void): void {
+  const now = useRef({ type: type, opens: opens });
+  now.current = { type: type, opens: opens };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      // (in the TV's own keyboard they are its keys)
+      if ((e.target as Element | null)?.tagName === "INPUT") return;
+      if (e.keyCode >= 48 && e.keyCode <= 57) now.current.type(String(e.keyCode - 48));
+      else if (PLAY.includes(e.keyCode) && !e.repeat) now.current.opens();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
+}
+
+/**
+ * The app whose card has the focus ("" on the keys and the bar), and the place the focus is on or
+ * was last. The app follows the focus along the row once it rests: nothing but the move in a move.
+ */
+function useRowFocus(row: Row, start: string): [string, number, (col: number) => void] {
+  // (back from an app opened with Play, the focus is on its key)
+  const [over, setOver] = useState(focusAt() === "hit-" + start ? start : "");
+  const places = placesOf(row);
+  const [col, setCol] = useState(Math.max(0, places.indexOf(start)));
+  const now = useRef(places);
+  now.current = places;
+  useLayoutEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let inRow = focusAt()?.startsWith("hit-") ?? false;
+    const off = focus.onChange((id) => {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+      const m = /^hit-(.+)$/.exec(id ?? "");
+      if (!m) {
+        inRow = false;
+        setOver("");
+        return;
+      }
+      setCol(Math.max(0, now.current.indexOf(m[1])));
+      if (!inRow) setOver(m[1]);
+      else
+        timer = setTimeout(() => {
+          setOver(m[1]);
+        }, REST_MS);
+      inRow = true;
+    });
+    return () => {
+      off();
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, []);
+  return [over, col, setCol];
+}
+
 export function SearchView(props: {
   state: StoreState;
-  phone: PhoneLink | null;
-  /** The query, the filter and the row to start on: kept on the route for the way back. */
-  start?: { query?: string; filter?: string; at?: string };
+  /** The query and the app to start on: kept on the route for the way back. */
+  start?: { query?: string; at?: string };
 }): VNode {
+  const state = props.state;
   const s = props.start ?? {};
   const [query, setQuery] = useState(s.query ?? "");
-  // opened from its tab, with the focus staying there: the rows come a frame after the rest, so
-  // opening it fits in a frame (back from an app, the row the focus returns to is drawn at once)
+  // the letter is on the screen in the key's own frame; the cards it finds change in the next one
+  // (opened from its tab, the focus stays there and the cards come a frame after the rest too)
+  const [rowQuery, setRowQuery] = useState(query);
   const [rows, setRows] = useState(!(focusAt() ?? "").startsWith("rail-"));
   useEffect(() => {
     setRows(true);
-  }, []);
-  const [filter, setFilter] = useState(s.filter ?? "all");
-  const all = listed(props.state).concat(communityOf(props.state));
-  const found = searchEntries(all, query);
-  const counts = filtersOf(found);
-  const filters = filtersOf(all).map((f) => ({
-    id: f.id,
-    n: counts.reduce((n, c) => (c.id === f.id ? c.n : n), 0)
-  }));
-  const chosen = filters.some((f) => f.id === filter) ? filter : "all";
-  const hits = chosen === "all" ? found : found.filter((e) => e.category === chosen);
-  // unreviewed apps the query would find, were they shown
-  const hidden =
-    query.trim() === ""
-      ? 0
-      : searchEntries(
-          unlisted(props.state).concat(props.state.catalog?.hidden ?? []),
-          query
-        ).filter((e) => chosen === "all" || e.category === chosen).length;
-  const showHidden = (): void => {
-    router.go("settings", { pane: "unreviewed" });
-  };
-  // the query and the filter stay on the route: back from an app page they are as they were
-  // this route's own params, taken once: a render while the router moves on must not write
-  // into the next screen's
+    setRowQuery(query);
+  }, [query]);
+  const [last] = useState(lastSearched);
+
+  // (worked out once for a query: a key along the row or a letter draws this screen again)
+  const row = useMemo(() => rowOf(state, rowQuery, last), [state, rowQuery]);
+  const [over, col, setCol] = useRowFocus(row, s.at ?? "");
+
+  const typed = query.trim() !== "";
+  const found = useMemo(() => (typed ? find(state, query) : []), [state, query]);
+  const first = found[0] as CatalogEntry | undefined;
+  const overApp = over ? appsOf(state).find((e) => e.id === over) : undefined;
+  const app = overApp ?? first;
+  const loading = state.catalog === null && state.catalogLoading === true;
+  const line = app ? (communityNote(app) ?? textsOf(app).summary) : lineOf(state, query);
+  const id = app ? app.id : line;
+
+  // the query stays on the route: back from an app's page it is as it was. This route's own
+  // params, taken once: a render while the router moves on must not write into the next screen's
   const [params] = useState(() => router.current().params);
   params.q = query;
-  params.filter = chosen;
+  const open = (id: string): void => {
+    // (opened with Play, the focus comes back to the key)
+    params.at = focus.current()?.startsWith("hit-") ? id : "";
+    keepSearched(id, typed);
+    flipLeave(id);
+    router.push("app", { id: id });
+  };
+  const type = (key: string): void => {
+    setQuery((q) => applyKey(q, key));
+  };
+
+  useLayoutEffect(() => {
+    // the card it comes back to is lit in the first frame
+    if (!s.at) return;
+    registerDrawn();
+    focus.set("hit-" + s.at);
+  }, []);
   useEffect(() => {
     // (opened from its tab, the focus is on the tab and stays there)
     if (focus.current()?.startsWith("rail-")) return;
     if (!s.at || !focus.set("hit-" + s.at)) focus.restore("kb");
   }, []);
-  // a chip applies as soon as it has focus (listening before the focus lands, as Back puts it)
-  useLayoutEffect(
-    () =>
-      focus.onChange((id) => {
-        const m = /^chip-(.+)$/.exec(id ?? "");
-        if (m) setFilter(m[1]);
-      }),
-    []
-  );
-  // Back on the chips or the list returns to the key last used; on the keyboard it goes up to the
-  // bar, and in the bar it leaves
+  // Back in the row returns to the key last used; on the keys it goes up to the bar, and in the bar
+  // it leaves
   useLayoutEffect(
     () =>
       router.pushBack(() => {
@@ -187,104 +409,147 @@ export function SearchView(props: {
       }),
     []
   );
-  // the remote's number keys type wherever focus is
+  // (the row is drawn only when what it shows changes; what it opens with is always the newest)
+  const opener = useRef(open);
+  opener.current = open;
+  useRemote(type, () => {
+    if (app) open(app.id);
+  });
+  // the large icons, drawn while nothing else happens: the first letter finds one ready
+  const allKey = listed(state)
+    .map((e) => e.id)
+    .join(",");
   useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.keyCode < 48 || e.keyCode > 57) return;
-      setQuery((q) => q + String(e.keyCode - 48));
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-    };
-  }, []);
-  const open = (id: string): void => {
-    params.at = id;
-    router.push("app", { id: id });
-  };
+    prefetchArt(listed(state), ["tile"]);
+  }, [allKey, state.icons]);
+
+  // a new query starts its row at the first place
+  const at = rowQuery === query ? col : 0;
+  useLayoutEffect(() => {
+    if (!focusAt()?.startsWith("hit-")) setCol(0);
+  }, [query]);
+
   return (
     <div>
-      <At x={ev.safe.x} y={132} w={KB_W} h={84} class="sr-q">
-        {query !== "" ? <Query text={query} /> : <em>{t("search.placeholder")}</em>}
-        <i />
+      <At
+        x={ev.safe.x}
+        y={0}
+        w={KB.w}
+        class="sr-words"
+        style={{ top: "auto", bottom: 1080 - Y.textBottom }}
+      >
+        <Title query={query} name={app?.name ?? null} whole={overApp !== undefined} id={id} />
+        <Line id={id} text={line} small={loading} />
+        {loading ? <RunLine width={440} /> : null}
       </At>
-      <At x={ev.safe.x} y={248} w={KB_W}>
-        <Keyboard value={query} onChange={setQuery} />
-      </At>
-      {props.phone ? (
-        <At x={ev.safe.x} y={632} w={KB_W}>
-          <PhoneBlock phone={props.phone} />
-        </At>
-      ) : null}
-      <At x={RIGHT.x} y={132} w={RIGHT.w}>
-        <Chips filters={filters} all={found.length} chosen={chosen} />
-      </At>
-      <At x={RIGHT.x} y={LIST_TOP} w={RIGHT.w}>
-        {!rows ? null : hits.length > 0 ? (
-          <Results
-            state={props.state}
-            hits={hits}
-            query={query}
-            hidden={hidden}
-            onHidden={showHidden}
-            onOpen={open}
+      <Spoken text={app || !typed ? "" : line} />
+      <At x={ev.safe.x} y={Y.keys} w={KB.w}>
+        <Same k={language()}>
+          <Keyboard
+            value={() => params.q}
+            onKey={type}
+            onText={(text) => {
+              setQuery(text);
+            }}
           />
-        ) : (
-          <div>
-            <NoMatch
-              query={query}
-              filter={chosen}
-              elsewhere={found.length}
-              onShow={() => {
-                if (found.length === 0) setQuery("");
-                setFilter("all");
-                focus.restore("kb");
+        </Same>
+      </At>
+      <At x={ev.safe.x} y={Y.meta} w={KB.w} class="sr-meta">
+        {app ? <Meta app={app} play={!overApp && hasPlay()} /> : null}
+      </At>
+      <At x={1920 - ev.safe.x - ev.tile} y={Y.tile} w={ev.tile} h={ev.tile}>
+        <Tile picture={app ?? emptyPicture(state, query)} />
+      </At>
+      {loading ? (
+        <At x={0} y={Y.cards} w={1920}>
+          <RowPlaces />
+        </At>
+      ) : rows && row.apps.length > 0 ? (
+        <Same k={rowKey(state, row, rowQuery, at)}>
+          <At x={0} y={Y.row} w={1920}>
+            <ResultRow
+              state={state}
+              row={row}
+              query={rowQuery}
+              col={at}
+              onOpen={(id) => {
+                opener.current(id);
+              }}
+              onHidden={() => {
+                router.go("settings", { pane: "unreviewed" });
               }}
             />
-            <HiddenRow n={hidden} onSelect={showHidden} />
-          </div>
-        )}
-      </At>
+          </At>
+        </Same>
+      ) : null}
     </div>
   );
 }
 
 addCss(
   [
-    // the query: a display, not a stop; a rule under it and a caret that blinks by opacity
-    ".sr-q{display:flex;align-items:center;font-size:48px;font-weight:600;white-space:nowrap;overflow:hidden;box-shadow:inset 0 -2px 0 rgba(255,255,255,.24)}",
-    ".sr-q span{min-width:0;overflow:hidden}",
-    // the placeholder a size down, so a long one fits the line at the largest text size
-    ".sr-q em{font-size:36px;font-style:normal;color:rgba(255,255,255,.38)}",
-    "html.os-hc .sr-q em{color:#fff}",
-    ".sr-q i{flex:none;width:3px;height:52px;margin:0 4px;background:" +
+    // the words grow upwards from just above the keys
+    ".sr-line{position:relative;margin-top:8px;color:" + ev.text2 + "}",
+    ".sr-line p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition-delay:60ms}",
+    ".sr-line p+p{position:absolute;left:0;top:0;width:100%}",
+    ".sr-line p.go{transition-duration:90ms;transition-delay:0s}",
+    "html[dir=rtl] .sr-line p{text-align:right}",
+    ".sr-line.s{font-size:" + String(typeScale.secondary) + "px;color:" + ev.mutedLit + "}",
+    // the query is a display, not a stop. It reads left to right in every language: app names do
+    ".sr-q{display:flex;align-items:center;direction:ltr;font-size:96px;font-weight:700;letter-spacing:-.035em;line-height:1.1;white-space:nowrap}",
+    ".sr-q.l{font-size:68px}",
+    "html[dir=rtl] .sr-q{justify-content:flex-end}html[dir=rtl] .sr-q.none{direction:rtl;justify-content:flex-start;letter-spacing:0}",
+    ".sr-q span{min-width:0;overflow:hidden;padding:.12em 0;margin:-.12em 0}",
+    // (the rest of the name gives way before what was typed)
+    ".sr-q .t{flex:0 1 auto}.sr-q .r{flex:0 1000 auto;will-change:opacity;animation:160ms " +
+      ev.fadeEase +
+      " 30ms both;text-overflow:ellipsis;color:rgba(245,245,247,.5)}",
+    ".sr-q .r.i0{animation-name:sr-in0}.sr-q .r.i1{animation-name:sr-in1}",
+    "@keyframes sr-in0{0%{opacity:0}100%{opacity:1}}",
+    "@keyframes sr-in1{0%{opacity:0}100%{opacity:1}}",
+    ".sr-q .r.w{color:" + ev.text + "}",
+    "html.os-hc .sr-q .r{color:#fff}",
+    ".sr-q i{flex:none;width:4px;height:80px;margin:-14px 4px 0 6px;background:" +
       ev.text +
       ";animation:sr-blink 1s steps(1) infinite}",
+    ".sr-q.none i{margin-left:0}.sr-q.l i{height:60px;margin-top:-10px}",
     "@keyframes sr-blink{50%{opacity:0}}",
-    ".sr-ph{display:flex;align-items:flex-start}",
-    ".sr-ph>svg{flex:none}",
-    ".sr-ph-t{flex:1;min-width:0;margin-left:32px}",
-    ".sr-ph-t>b{display:block;font-weight:600}",
-    ".sr-ph-t>p{margin:8px 0 0;font-size:" +
+    ".sr-words .os-run{margin-top:10px}",
+    ".sr-m,.sr-m>span{display:flex;align-items:center}",
+    ".sr-m{min-height:36px;font-size:" +
       String(typeScale.secondary) +
-      "px;line-height:1.35;color:" +
-      ev.muted +
+      "px;font-weight:600;white-space:nowrap;color:" +
+      ev.mutedLit +
       "}",
-    ".sr-addr{margin-top:6px;font-weight:600}",
+    // (a long name gives way: what the app is stays whole)
+    ".sr-m>span{flex:none}.sr-m>.sr-op{flex:0 1 auto;min-width:0}.sr-op bdi{overflow:hidden;text-overflow:ellipsis}.sr-op>*{flex:none}.sr-op>bdi{flex:0 1 auto}.sr-m svg{margin-right:10px}",
+    // the key's sign, as it is on the remote: a line around it, never a button's plate
+    ".sr-m em{display:flex;align-items:center;justify-content:center;width:54px;height:36px;margin-right:14px;border-radius:9px;box-shadow:inset 0 0 0 2px " +
+      ev.muted +
+      "}.sr-m em svg{margin:0}",
+    ".sr-tile{width:" + String(ev.tile) + "px;height:" + String(ev.tile) + "px}",
+    ".sr-slot{position:absolute;left:0;top:0;width:" +
+      String(ev.tile) +
+      "px;height:" +
+      String(ev.tile) +
+      "px;overflow:hidden;border-radius:" +
+      String(Math.round((ev.radius.card * ev.tile) / ev.card.w)) +
+      "px;background:#1c1b1a;box-shadow:0 30px 50px rgba(0,0,0,.5);will-change:opacity}",
+    ".sr-slot.sr-dark{box-shadow:none}",
+    ".sr-slot.sr-top{opacity:0;transition:" + move("opacity", ev.ms.focus, ev.fadeEase) + "}",
+    ".sr-slot.sr-top.on{opacity:1}",
+    // nothing typed: the store's own mark, small, so the row's pictures stay the colour of the screen
+    ".sr-mk{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:inherit;box-shadow:inset 0 0 0 2px " +
+      ev.hair +
+      "}",
+    // nothing to show: the place stays, dark
+    ".sr-no{width:100%;height:100%;border-radius:inherit;background:" +
+      ev.ground +
+      ";box-shadow:inset 0 0 0 2px " +
+      ev.hair +
+      "}",
     // the groups of an address, a narrow space apart (the same on both sides: never mirrored)
     // a group never breaks inside: a long address breaks between them
-    ".os-grp>span{display:inline-block;margin:0 .07em}.os-grp{margin:0 -.07em}",
-    ".sr-addr.long{font-size:" + String(typeScale.secondary) + "px}",
-    "html[dir=rtl] .sr-addr{text-align:right}",
-    ".sr-code{display:flex;align-items:baseline;margin-top:16px;font-size:" +
-      String(typeScale.secondary) +
-      "px;color:" +
-      ev.muted +
-      "}",
-    ".sr-code b{margin-left:12px;font-size:" +
-      String(typeScale.head) +
-      "px;letter-spacing:.04em;color:" +
-      ev.text +
-      "}"
+    ".os-grp>span{display:inline-block;margin:0 .07em}.os-grp{margin:0 -.07em}"
   ].join("\n")
 );

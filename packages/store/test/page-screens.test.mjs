@@ -1069,21 +1069,40 @@ test("Home is told where Back put the focus, before its first effects", async ()
   await shows(/Summary of c/);
 });
 
-test("Search: keys first, every app listed, Back returns to the key last used", async () => {
-  const many = Array.from({ length: 9 }, (_, i) => entry("v" + i, "verified"));
+test("Search: Down from the letters is the best match, Play opens it, Back is the key", async () => {
+  const many = ["Alpha", "Bravo", "Charlie", "Vector", "Victor"].map((name) => ({
+    ...entry(name.toLowerCase(), "verified"),
+    category: "tools",
+    name
+  }));
   await refresh({ catalog: { entries: many, fetchedAt: "", expires: "", stale: false } });
   await go("home");
   await press("rail-search");
   await on("search");
-  await focused("kb-q");
-  // nothing is capped: all nine are rows
+  await focused("kb-g");
   for (const e of many) assert.ok(doc.getElementById("f-hit-" + e.id), e.id + " listed");
   await press("kb-v");
   await until(() => router.current().params.q === "v", "the key typed");
-  focus.set("hit-v8");
+  await until(() => !doc.getElementById("f-hit-alpha"), "the row follows the query");
+  await until(() => focus.set("hit-victor"), "the found app has its place");
+  await shows(/Summary of victor/);
   await key(10009);
   await focused("kb-v");
+  await shows(/Summary of vector/);
+  // Play, from the key: the first match, and Back is on the key
+  await key(415);
+  await on("app");
+  assert.equal(router.current().params.id, "vector");
+  await key(10009);
   await on("search");
+  await focused("kb-v");
+  // opened on an app of its row, wherever that stands
+  await go("search", { at: "charlie" });
+  await focused("hit-charlie");
+  await shows(/Summary of charlie/);
+  focus.set("kb-v");
+  await press("kb-v");
+  await until(() => router.current().params.q === "v", "the key typed");
   // the remote's number keys type wherever focus is
   await key(52);
   await until(() => router.current().params.q === "v4", "the number typed");

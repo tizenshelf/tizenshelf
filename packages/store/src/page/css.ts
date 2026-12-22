@@ -33,7 +33,7 @@ const base = [
   ".os-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}",
   ".os-label{font-size:" + String(type.secondary) + "px;font-weight:600;color:" + c.muted + "}",
   // words in the attention colour, one rule for every screen's
-  ".hm-meta .w,.ap-r .g.w,.ma-l.warn,.ma-row.x .ma-l.warn,.sr-row .st.due,.os-stline.warn,.os-li em.warn,.os-sum.err,.os-hr.w b{color:" +
+  ".hm-meta .w,.ap-r .g.w,.ma-l.warn,.ma-row.x .ma-l.warn,.os-stline.warn,.os-li em.warn,.os-sum.err,.os-hr.w b{color:" +
     ev.attention +
     "}",
   // Focus, one recipe per kind. A row (a list line, a setting) takes a translucent plate, its
@@ -46,14 +46,12 @@ const base = [
   // the icon grows from its start edge, which stays on the margin
   ".os-row .os-appicon{transform-origin:0 50%;transition:" + move("transform", ev.ms.focus) + "}",
   "html[dir=rtl] .os-row .os-appicon{transform-origin:100% 50%}",
-  // a row's icon, focused, as a card's: grown, in the ring (a search result's too)
-  ".os-row.f .os-appicon,.sr-row.f .os-appicon{transform:scale(" +
+  // a row's icon, focused, as a card's: grown, in the ring
+  ".os-row.f .os-appicon{transform:scale(" +
     String(ev.lift.icon) +
     ");box-shadow:" +
     ev.ring +
     "!important}",
-  ".sr-row .os-appicon{transform-origin:0 50%;transition:" + move("transform", ev.ms.focus) + "}",
-  "html[dir=rtl] .sr-row .os-appicon{transform-origin:100% 50%}",
   // facts set side by side: a 1 px hairline, 24 px clear on each side, in place of a dot
   ".os-sep{display:inline-block;width:1px;height:20px;margin:0 24px;vertical-align:middle;background:" +
     ev.sep +
@@ -102,7 +100,7 @@ const base = [
   // Overpass's ascender is taller than its descender, so a line centred in a box sits about
   // .1 em high (3 px on a 30 px label). The words of buttons and tabs come down by that much;
   // icons beside them are drawn on the centre already and stay.
-  ".os-btn>.os-mq,.os-tab>span:not(.os-rail-ic),.os-tab>em,.os-tab>b{position:relative;top:.1em}",
+  ".os-btn>.os-mq,.os-tab>span:not(.os-rail-ic),.os-tab>b{position:relative;top:.1em}",
   // a button no wider than its row: its label then ends in an ellipsis (a marquee when focused)
   // the primary action keeps its whole label; the buttons beside it give way
   ".os-btn.pri{flex-shrink:0}",
@@ -118,7 +116,7 @@ const base = [
     ev.ms.enter +
     "ms " +
     ev.ease +
-    " backwards}",
+    " backwards}.os-scr.still{animation:none}",
   // Home under another screen is moved off the frame, not taken out of the page: its
   // boxes and its layers stay, so Back lays nothing out and draws nothing again (a TV's Back key
   // laid out 290 boxes and drew 27 tiles again, 100 ms before Home showed). It rises as it returns

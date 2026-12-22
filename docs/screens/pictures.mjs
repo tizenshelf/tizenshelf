@@ -196,8 +196,8 @@ const pictures = {
   home: { ...oneTv("home"), small: true },
   settings: { ...oneTv("settings"), small: true },
   "first-run": { ...oneTv("first-run"), small: true },
-  // Search with the video filter on.
-  phone: { ...oneTv("search-video"), small: true }
+  // Search with a letter typed (the file keeps its first name: pages link to it).
+  phone: { ...oneTv("search"), small: true }
 };
 
 const browser = await chromium.launch();

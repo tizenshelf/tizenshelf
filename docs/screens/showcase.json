@@ -586,22 +586,10 @@
       "langs": ["en"]
     },
     {
-      "name": "search-phone",
-      "route": "search",
-      "langs": ["en"],
-      "state": {
-        "phone": {
-          "url": "http://192.0.2.10:2791/",
-          "code": "482913",
-          "paired": 0
-        }
-      }
-    },
-    {
-      "name": "search-video",
+      "name": "search",
       "route": "search",
       "params": {
-        "filter": "video"
+        "q": "t"
       },
       "langs": ["en"]
     },

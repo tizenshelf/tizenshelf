@@ -10,8 +10,8 @@ The bar at the top of the screen has four places:
   that starts with the reviewed apps, and **All apps** below it.
 - **My apps**: the apps that the store installed, with their versions and
   their updates.
-- **Search**: a keyboard for the remote, the categories, and a code for your
-  phone.
+- **Search**: a keyboard for the remote, and the apps it finds in a row
+  below it.
 - **Settings**: updates, the certificate, the health check and the rest. See
   [Settings](#settings).
 
@@ -20,10 +20,13 @@ The bar at the top of the screen has four places:
 ## Find an app
 
 - On **Home**, choose an app from a row.
-- In **Search**, type a part of the name with the remote. To see one
-  category, choose **Video**, **Audio**, **Photos**, **Tools**, **Games** or
-  **Developers**.
+- In **Search**, type the first letters of a name, or a word such as
+  `twitch` or `games`. The first match shows in large. Press **Down** to go to
+  the apps, or press Play on the remote to open the first match. **TV
+  keyboard** opens the TV's own keyboard.
 - Or [search from your phone](#search-from-your-phone).
+
+![Search on a TV: the letter T typed, TizenTube in large, and the apps that match in a row below the keyboard.](../site/assets/screens/phone-1600.jpg)
 
 ## Install an app
 
@@ -162,11 +165,8 @@ To install TizenShelf again later, run the installer again.
 
 ## Search from your phone
 
-![Search on the TV: a QR code for the phone and the pairing code.](../site/assets/screens/phone-1600.jpg)
-
-1. Open **Search** on the TV.
-2. Scan the QR code with your phone's camera. If your phone has no camera app
-   that reads QR codes, type the address that the TV shows.
+1. On the TV, open the page of any app and choose **Open on your phone**.
+2. Scan the first code with your phone's camera.
 3. Enter the four-character code that the TV shows.
 4. Type on your phone. To install an app, choose **Install on TV**. It
    appears in **My apps** on the TV.

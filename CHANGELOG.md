@@ -18,6 +18,9 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - My apps has a dot when an update waits, in place of a number
 - An app that an earlier TizenShelf installed can be updated: the store asks first, because the TV
   removes the app and its data, then installs the new version
+- Search needs about a third fewer presses. The keyboard is over the apps it finds, the first match
+  shows in large while you type, and Play on the remote opens it. The apps you searched for last come
+  first. The code for your phone is on the page of each app
 
 ### Fixed
 
