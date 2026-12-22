@@ -1,19 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// tizenshelf dev: serves a module folder to a TV and reloads it when a file changes.
+// tizenshelf dev: runs an app from this computer on a TV, and shows what it logs.
 
-// The TV runs a development app (installed by the store from the request this command sends) whose
-// page loads the module from here. The server adds a small reload client to every page; files
-// that change within 300 ms of each other cause one reload. When the TV never asks for the first
-// file, the command says which port to open instead of waiting silently.
+// A module folder: the TV runs a development app (installed by the store from the request this
+// command sends) whose page loads the module from here. The server adds a small client to every
+// page, which reloads it and sends its log; files that change within 300 ms of each other cause one
+// reload. When the TV never asks for the first file, the command says which port to open instead of
+// waiting silently.
+// A .wgt file: the TV gets the whole app, again each time the file changes.
 
-import { createServer, request as httpRequest, type Server, type ServerResponse } from "node:http";
-import { readFileSync, realpathSync, statSync, watch, type FSWatcher } from "node:fs";
-import { networkInterfaces } from "node:os";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { readFileSync, realpathSync, statSync, unwatchFile, watch, watchFile } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { readModuleManifest } from "@tizenshelf/core";
-import { parseArgs, target, UsageError } from "../flags.js";
+import { parseArgs, target } from "../flags.js";
+import { logClient, readLines, widgetWithLog, withScript, type PageLine } from "../page-log.js";
+import { connectTv, type Tv, type TvDeps } from "../tv.js";
 
 const DEBOUNCE_MS = 300;
+/** The TV closes the port a minute after its store page and the last word from a computer. */
+const AWAKE_MS = 20000;
 const FIRST_FETCH_MS = 30000;
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -30,24 +35,18 @@ const RELOAD_CLIENT =
   "(function(){var s=new EventSource('/__tizenshelf/reload');" +
   "s.onmessage=function(){location.reload();};})();\n";
 
-export interface DevDeps {
-  /** Watches a folder; the callback runs for every change. Default fs.watch, recursive. */
+export interface DevDeps extends TvDeps {
+  /** Watches a folder or a file; the callback runs for every change. */
   watch?: (dir: string, onChange: () => void) => { close(): void };
-  /** Sends the install request to the TV and resolves with the HTTP status and body. */
-  post?: (
-    url: string,
-    body: object,
-    cookie?: string
-  ) => Promise<{ status: number; body: unknown; cookie?: string }>;
-  /** The computer's address as the TV sees it. */
-  hostAddress?: () => string | null;
 }
 
 export interface DevOptions {
+  /** The module's folder, or a .wgt file. */
   dir: string;
-  /** The phone page address as Settings > For developers shows it: "<ip>:2792/<six digits>". */
-  tv: string;
-  code: string;
+  /** The TV's address; found in the network when left out. */
+  tv?: string;
+  /** The code the TV shows, instead of its question. */
+  code?: string;
   id?: string;
   port?: number;
   host?: string;
@@ -65,14 +64,6 @@ export interface DevHandle {
   close(): void;
 }
 
-function lanAddress(): string | null {
-  for (const list of Object.values(networkInterfaces())) {
-    for (const info of list ?? [])
-      if (info.family === "IPv4" && !info.internal) return info.address;
-  }
-  return null;
-}
-
 function slug(text: string): string {
   return text
     .replace(/^@[^/]*\//, "")
@@ -83,94 +74,65 @@ function slug(text: string): string {
     .replace(/-$/, "");
 }
 
-function defaultWatch(dir: string, onChange: () => void): FSWatcher {
-  return watch(dir, { recursive: true }, onChange);
-}
-
-/** The phone page's address from `--tv`, as Settings > For developers shows it. */
-export function phonePageOf(tv: string): string {
-  const base = "http://" + tv.replace(/^http:\/\//, "").replace(/\/?$/, "/");
-  // six digits; a store before 0.8 shows /p/ and sixteen hex digits
-  if (!/^http:\/\/[^/]+\/([0-9]{6}|p\/[0-9a-f]+)\/$/.test(base)) {
-    throw new Error(
-      "--tv needs the address Settings > For developers shows, such as 192.0.2.7:2792/381504"
-    );
-  }
-  return base;
-}
-
-export function defaultPost(
-  url: string,
-  body: object,
-  cookie?: string
-): Promise<{ status: number; body: unknown; cookie?: string }> {
-  return new Promise((resolveReply, reject) => {
-    const data = JSON.stringify(body);
-    const request = httpRequest(
-      url,
-      {
-        method: "POST",
-        timeout: 15000,
-        headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) }
-      },
-      (response) => {
-        const chunks: Buffer[] = [];
-        response.on("data", (chunk: Buffer) => chunks.push(chunk));
-        response.on("end", () => {
-          let parsed: unknown = null;
-          try {
-            parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-          } catch {
-            // An empty body.
-          }
-          const set = response.headers["set-cookie"]?.[0]?.split(";")[0];
-          resolveReply({ status: response.statusCode ?? 0, body: parsed, cookie: set });
-        });
-      }
-    );
-    request.on("timeout", () => request.destroy(new Error("The TV did not answer")));
-    request.on("error", reject);
-    request.end(data);
-  });
-}
-
-/** Starts the dev server, pairs with the store on the TV and asks it to install the dev app. */
-export async function startDev(
-  options: DevOptions,
-  out: (line: string) => void,
-  deps: DevDeps = {}
-): Promise<DevHandle> {
-  const dir = resolve(options.dir);
-  const manifest = readModuleManifest(readFileSync(join(dir, "package.json")));
-  if (manifest.packageType !== "app") {
-    throw new Error("tizenshelf dev runs app modules; this one is a " + manifest.packageType);
-  }
-  const id = options.id ?? slug(manifest.name);
-  const host = options.host ?? (deps.hostAddress ?? lanAddress)();
-  if (!host) throw new Error("No network address found for this computer: give --host IP");
-  const tvBase = phonePageOf(options.tv);
-
-  const streams = new Set<ServerResponse>();
-  let reloads = 0;
-  let fetched = false;
-  let markFetched: () => void = () => undefined;
-  const firstFetch = new Promise<void>((done) => {
-    markFetched = done;
-  });
-  const touch = (): void => {
-    if (!fetched) {
-      fetched = true;
-      markFetched();
+function defaultWatch(path: string, onChange: () => void): { close(): void } {
+  if (statSync(path).isDirectory()) return watch(path, { recursive: true }, onChange);
+  // (a build writes a new file in the place of the old one: fs.watch would follow the old one)
+  watchFile(path, { interval: 500 }, onChange);
+  return {
+    close: () => {
+      unwatchFile(path, onChange);
     }
   };
+}
+
+/** The lines of the app's page: printed here, and shown on the TV. */
+function createLog(tv: Tv, out: (line: string) => void): (lines: PageLine[]) => void {
+  let sending = Promise.resolve();
+  return (lines) => {
+    for (const line of lines) out(`[${line.level}] ${line.text}`);
+    // (the lines are here: a TV that does not take them stops nothing)
+    sending = sending
+      .then(() => tv.ask("POST", "/computer/log", { lines }))
+      .then(
+        () => undefined,
+        () => undefined
+      );
+  };
+}
+
+function readPost(request: IncomingMessage, max: number): Promise<Buffer> {
+  return new Promise((done, fail) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    request.on("data", (chunk: Buffer) => {
+      size += chunk.length;
+      if (size > max) request.destroy(new Error("too large"));
+      else chunks.push(chunk);
+    });
+    request.on("end", () => {
+      done(Buffer.concat(chunks));
+    });
+    request.on("error", fail);
+  });
+}
+
+type Route = (path: string, response: ServerResponse) => void;
+
+/** Starts the server on this computer that the TV loads from and logs to. */
+async function serveTv(
+  tv: Tv,
+  host: string,
+  port: number | undefined,
+  log: (lines: PageLine[]) => void,
+  route: Route
+): Promise<{ server: Server; port: number }> {
   // Only the TV (and this computer) may read the module, under this server's own name: the server
   // listens on every address, and a page of another site can rename itself to it (DNS rebinding).
-  const tvIp = /^http:\/\/([^/:]+)/.exec(tvBase)?.[1] ?? "";
-  const realDir = realpathSync(dir);
-  let port = 0;
-  const server: Server = createServer((request, response) => {
+  const tvIp = tv.address.split(":")[0];
+  let own = 0;
+  const server = createServer((request, response) => {
     const remote = (request.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
-    const names = [host, "127.0.0.1", "localhost"].map((name) => name + ":" + String(port));
+    const names = [host, "127.0.0.1", "localhost"].map((name) => name + ":" + String(own));
     if (
       ![tvIp, "127.0.0.1", "::1"].includes(remote) ||
       !names.includes(request.headers.host ?? "")
@@ -186,65 +148,206 @@ export async function startDev(
       return;
     }
     response.setHeader("Cache-Control", "no-store");
-    if (path === "/__tizenshelf/hello") {
-      touch();
-      response.end("ok");
+    if (path === "/__tizenshelf/log" && request.method === "POST") {
+      // (the pages of a widget have no origin of this server)
+      response.setHeader("Access-Control-Allow-Origin", "*");
+      readPost(request, 256 * 1024)
+        .then((data) => {
+          log(readLines(data));
+          response.end();
+        })
+        .catch(() => response.writeHead(400).end());
       return;
     }
-    if (path === "/__tizenshelf/reload.js") {
-      response.setHeader("Content-Type", TYPES[".js"]);
-      response.end(RELOAD_CLIENT);
-      return;
-    }
-    if (path === "/__tizenshelf/reload") {
-      response.writeHead(200, { "Content-Type": "text/event-stream", Connection: "keep-alive" });
-      response.write(": ready\n\n");
-      streams.add(response);
-      response.on("close", () => streams.delete(response));
-      return;
-    }
-    // A folder address names its index.html, so every file served lies strictly inside the folder.
-    const file = resolve(dir, "." + path + (path.endsWith("/") ? "index.html" : ""));
-    if (!file.startsWith(dir + sep)) {
-      response.writeHead(403).end();
-      return;
-    }
-    try {
-      // Hidden files (.git, .env) and anything a link leads to outside the folder stay on this computer.
-      if (path.split("/").some((part) => part.startsWith("."))) throw new Error("hidden");
-      const target = realpathSync(statSync(file).isDirectory() ? join(file, "index.html") : file);
-      if (!target.startsWith(realDir + sep)) throw new Error("outside");
-      let data = readFileSync(target);
-      touch();
-      const type = TYPES[extname(target)] ?? "application/octet-stream";
-      if (extname(target) === ".html") {
-        const html = data.toString("utf8");
-        const tag = '<script src="/__tizenshelf/reload.js"></script>';
-        const close = html.toLowerCase().lastIndexOf("</body>");
-        data = Buffer.from(close < 0 ? html + tag : html.slice(0, close) + tag + html.slice(close));
-      }
-      response.writeHead(200, { "Content-Type": type });
-      response.end(data);
-    } catch {
-      response.writeHead(404).end();
-    }
+    route(path, response);
   });
   await new Promise<void>((done, fail) => {
     server.once("error", fail);
-    server.listen(options.port ?? 0, "0.0.0.0", done);
+    server.listen(port ?? 0, "0.0.0.0", done);
   });
-  port = (server.address() as { port: number }).port;
+  own = (server.address() as { port: number }).port;
+  return { server, port: own };
+}
+
+/** Calls `change` once for the changes that come within 300 ms of each other. */
+function onSave(
+  path: string,
+  deps: DevDeps,
+  change: () => void
+): {
+  close(): void;
+} {
+  let timer: NodeJS.Timeout | undefined;
+  const watcher = (deps.watch ?? defaultWatch)(path, () => {
+    clearTimeout(timer);
+    timer = setTimeout(change, DEBOUNCE_MS);
+  });
+  return {
+    close: () => {
+      clearTimeout(timer);
+      watcher.close();
+    }
+  };
+}
+
+const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** Keeps the store's port on the TV open while the app covers the store there. */
+function keepAwake(tv: Tv): NodeJS.Timeout {
+  return setInterval(() => {
+    tv.ask("POST", "/computer/log", { lines: [] }).catch(() => undefined);
+  }, AWAKE_MS);
+}
+
+/** Sends a .wgt file to the TV, now and after each change. */
+export async function startWidget(
+  options: DevOptions,
+  out: (line: string) => void,
+  deps: DevDeps = {}
+): Promise<DevHandle> {
+  const file = resolve(options.dir);
+  // (read first: a file that is not there needs no TV)
+  readFileSync(file);
+  const tv = await connectTv(options, out, deps);
+  const host = options.host ?? tv.from;
+  let fetched: () => void = () => undefined;
+  const firstFetch = new Promise<void>((done) => {
+    fetched = done;
+  });
+  const print = createLog(tv, out);
+  const { server, port } = await serveTv(
+    tv,
+    host,
+    options.port,
+    (lines) => {
+      fetched();
+      print(lines);
+    },
+    (_path, response) => {
+      response.writeHead(404).end();
+    }
+  );
+  const url = `http://${host}:${String(port)}`;
+  let reloads = 0;
+  const push = async (): Promise<void> => {
+    const app = await widgetWithLog(readFileSync(file), url + "/__tizenshelf/log");
+    out(`sending ${file} to ${tv.address}`);
+    const { id } = await tv.ask("POST", "/computer/widget", app);
+    await tv.installed(String(id), out);
+    out("installed; it opens on the TV");
+  };
+  try {
+    await push();
+  } catch (error) {
+    server.close();
+    throw error;
+  }
+  const awake = keepAwake(tv);
+  let pushing = Promise.resolve();
+  const watcher = onSave(file, deps, () => {
+    reloads += 1;
+    pushing = pushing.then(push).catch((error: unknown) => {
+      out(said(error));
+    });
+  });
+  return {
+    url,
+    port,
+    firstFetch,
+    reloads: () => reloads,
+    close: () => {
+      clearInterval(awake);
+      watcher.close();
+      server.close();
+    }
+  };
+}
+
+/** Starts the dev server and asks the store on the TV to install the dev app. */
+export async function startDev(
+  options: DevOptions,
+  out: (line: string) => void,
+  deps: DevDeps = {}
+): Promise<DevHandle> {
+  const dir = resolve(options.dir);
+  const manifest = readModuleManifest(readFileSync(join(dir, "package.json")));
+  if (manifest.packageType !== "app") {
+    throw new Error("tizenshelf dev runs app modules; this one is a " + manifest.packageType);
+  }
+  const id = options.id ?? slug(manifest.name);
+  const tv = await connectTv(options, out, deps);
+  const host = options.host ?? tv.from;
+
+  const streams = new Set<ServerResponse>();
+  let reloads = 0;
+  let fetched = false;
+  let markFetched: () => void = () => undefined;
+  const firstFetch = new Promise<void>((done) => {
+    markFetched = done;
+  });
+  const touch = (): void => {
+    if (!fetched) {
+      fetched = true;
+      markFetched();
+    }
+  };
+  const realDir = realpathSync(dir);
+  const { server, port } = await serveTv(
+    tv,
+    host,
+    options.port,
+    createLog(tv, out),
+    (path, response) => {
+      if (path === "/__tizenshelf/hello") {
+        touch();
+        response.end("ok");
+        return;
+      }
+      if (path === "/__tizenshelf/reload.js") {
+        response.setHeader("Content-Type", TYPES[".js"]);
+        response.end(logClient("/__tizenshelf/log") + RELOAD_CLIENT);
+        return;
+      }
+      if (path === "/__tizenshelf/reload") {
+        response.writeHead(200, { "Content-Type": "text/event-stream", Connection: "keep-alive" });
+        response.write(": ready\n\n");
+        streams.add(response);
+        response.on("close", () => streams.delete(response));
+        return;
+      }
+      // A folder address names its index.html, so every file served lies strictly inside the folder.
+      const file = resolve(dir, "." + path + (path.endsWith("/") ? "index.html" : ""));
+      if (!file.startsWith(dir + sep)) {
+        response.writeHead(403).end();
+        return;
+      }
+      try {
+        // Hidden files (.git, .env) and anything a link leads to outside the folder stay on this computer.
+        if (path.split("/").some((part) => part.startsWith("."))) throw new Error("hidden");
+        const target = realpathSync(statSync(file).isDirectory() ? join(file, "index.html") : file);
+        if (!target.startsWith(realDir + sep)) throw new Error("outside");
+        let data = readFileSync(target);
+        touch();
+        const type = TYPES[extname(target)] ?? "application/octet-stream";
+        if (extname(target) === ".html") {
+          const tag = '<script src="/__tizenshelf/reload.js"></script>';
+          data = Buffer.from(withScript(data.toString("utf8"), tag));
+        }
+        response.writeHead(200, { "Content-Type": type });
+        response.end(data);
+      } catch {
+        response.writeHead(404).end();
+      }
+    }
+  );
   const url = `http://${host}:${String(port)}`;
 
-  let timer: NodeJS.Timeout | undefined;
-  const watcher = (deps.watch ?? defaultWatch)(dir, () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      reloads += 1;
-      for (const stream of streams) stream.write("data: reload\n\n");
-      out(`reload (${String(streams.size)} page${streams.size === 1 ? "" : "s"})`);
-    }, DEBOUNCE_MS);
+  const watcher = onSave(dir, deps, () => {
+    reloads += 1;
+    for (const stream of streams) stream.write("data: reload\n\n");
+    out(`reload (${String(streams.size)} page${streams.size === 1 ? "" : "s"})`);
   });
+  const awake = keepAwake(tv);
   const watchdog: { timer?: NodeJS.Timeout } = {};
   const handle: DevHandle = {
     url,
@@ -252,7 +355,7 @@ export async function startDev(
     firstFetch,
     reloads: () => reloads,
     close: () => {
-      clearTimeout(timer);
+      clearInterval(awake);
       clearTimeout(watchdog.timer);
       watcher.close();
       for (const stream of streams) stream.end();
@@ -261,39 +364,21 @@ export async function startDev(
   };
 
   try {
-    const post = deps.post ?? defaultPost;
-    const paired = await post(tvBase + "pair", { code: options.code });
-    if (paired.status !== 200 || !paired.cookie) {
-      throw new Error(
-        paired.status === 403
-          ? "The TV does not know that code: use the one Settings > For developers shows now"
-          : "The TV refused to pair (" + String(paired.status) + ")"
-      );
-    }
-    const installed = await post(
-      tvBase + "dev/install",
-      {
-        id,
-        name: manifest.appName,
-        version: manifest.version,
-        appPath: manifest.appPath,
-        keys: manifest.keys ?? [],
-        devUrl: url
-      },
-      paired.cookie
-    );
-    if (installed.status !== 200) {
-      const why = (installed.body as { code?: string } | null)?.code ?? String(installed.status);
-      if (why === "DEV_CLOSED") {
-        throw new Error("Open Settings > For developers on the TV, then run this again");
-      }
-      throw new Error("The TV did not take the dev app: " + why);
-    }
+    const { id: app } = await tv.ask("POST", "/computer/dev", {
+      id,
+      name: manifest.appName,
+      version: manifest.version,
+      appPath: manifest.appPath,
+      keys: manifest.keys ?? [],
+      devUrl: url
+    });
+    out(`serving ${dir} at ${url}; installing "DEV ${manifest.appName}" on ${tv.address}`);
+    await tv.installed(String(app), out);
+    out("installed; it opens on the TV");
   } catch (error) {
     handle.close();
     throw error;
   }
-  out(`serving ${dir} at ${url}; installing "DEV ${manifest.appName}" on the TV, then open it`);
   watchdog.timer = setTimeout(() => {
     if (!fetched) {
       out(
@@ -308,25 +393,21 @@ export async function startDev(
   return handle;
 }
 
-/** `tizenshelf dev <dir> --tv ADDRESS --code CODE [--id ID] [--port N] [--host IP]`. */
+/** `tizenshelf dev <dir or .wgt> [--tv ADDRESS] [--code CODE] [--id ID] [--port N] [--host IP]`. */
 export async function devCommand(
   args: string[],
   out: (line: string) => void,
   deps: DevDeps & { stop?: Promise<void> } = {}
 ): Promise<number> {
   const parsed = parseArgs(args);
-  const tv = parsed.flags.get("tv");
-  const code = parsed.flags.get("code");
-  if (!tv || !code)
-    throw new UsageError(
-      "dev needs --tv ADDRESS and --code CODE, from Settings > For developers on the TV"
-    );
+  const app = target(parsed, "dev");
   const port = parsed.flags.get("port");
-  const handle = await startDev(
+  const start = extname(app).toLowerCase() === ".wgt" ? startWidget : startDev;
+  const handle = await start(
     {
-      dir: target(parsed, "dev"),
-      tv,
-      code,
+      dir: app,
+      tv: parsed.flags.get("tv"),
+      code: parsed.flags.get("code"),
       id: parsed.flags.get("id"),
       port: port === undefined ? undefined : Number(port),
       host: parsed.flags.get("host")

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { checkCommand, type Deps } from "./commands/check.js";
 import { devCommand, type DevDeps } from "./commands/dev.js";
 import { packCommand } from "./commands/pack.js";
-import { previewCommand, type PreviewDeps } from "./commands/preview.js";
+import { previewCommand } from "./commands/preview.js";
 import { submitCommand, type SubmitDeps } from "./commands/submit.js";
 import { CliError, UsageError } from "./flags.js";
 
@@ -14,7 +14,7 @@ const USAGE = `Usage: tizenshelf <command> [options]
 
   check   Scan an app as the catalog does.
   pack    Make a TV app file from a module or a widget.
-  dev     Serve a module to the TV and reload it on every save.
+  dev     Run an app from this computer on the TV and show what it logs.
   preview Show a catalog entry file on the TV before it is in the catalog.
   submit  Propose an app to the catalog in a pull request.
 
@@ -39,25 +39,30 @@ Makes a TV app file, unsigned unless --sign is given. ${SOURCE}
   --id ID      the app's id, when the package does not give one
   --sign FILE  sign with a TizenBrew Installer configuration
                (tizenbrewInstallerConfig.json)`,
-  dev: `Usage: tizenshelf dev FOLDER --tv ADDRESS --code CODE [options]
+  dev: `Usage: tizenshelf dev APP [options]
 
-Serves the module in FOLDER to the TV and reloads it on every save. The TV
-shows its address and code in Settings > For developers.
+Runs an app from this computer on the TV and prints what it logs. APP is
+the folder of a module, which reloads on every save, or a .wgt file, which
+the TV installs again when it changes.
 
-  --tv ADDRESS  the TV's address
-  --code CODE   the code the TV shows
+On the TV, turn on Testing in Settings > For developers and open
+Testing > From a computer. The TV asks once whether this computer may send
+apps, and remembers it for 30 days. Both must be in the same network.
+
+  --tv ADDRESS  the TV's address, when it is not found or there are more
+  --code CODE   the code the TV shows, instead of its question
   --id ID       the app's id, when the package does not give one
   --port N      the port to serve on
-  --host IP     this computer's address, when it has more than one`,
-  preview: `Usage: tizenshelf preview ENTRY --tv ADDRESS [--code CODE]
+  --host IP     this computer's address, when the TV sees it at another`,
+  preview: `Usage: tizenshelf preview ENTRY [options]
 
 Shows the catalog entry in the file ENTRY on the TV, as the catalog would
-show it, until the TV restarts. Open Settings > For developers on the TV
-first: it shows the address and the code. The TV is remembered, so the
-next run needs no code while the store stays open.
+show it, until the TV restarts. Open Testing > From a computer on the TV
+first. The TV asks once whether this computer may send apps, and remembers
+it for 30 days.
 
-  --tv ADDRESS  the TV's address
-  --code CODE   the code the TV shows (the first run on a TV)`,
+  --tv ADDRESS  the TV's address, when it is not found or there are more
+  --code CODE   the code the TV shows, instead of its question`,
   submit: `Usage: tizenshelf submit APP [options]
 
 Forks the catalog with your GITHUB_TOKEN and opens a pull request for the
@@ -92,7 +97,7 @@ function version(): string {
 
 const wantsHelp = (args: string[]) => args.includes("--help") || args.includes("-h");
 
-export type CliDeps = Deps & SubmitDeps & DevDeps & PreviewDeps & { stop?: Promise<void> };
+export type CliDeps = Deps & SubmitDeps & DevDeps & { stop?: Promise<void> };
 
 export async function main(
   args: string[],

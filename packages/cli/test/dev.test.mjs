@@ -3,37 +3,23 @@ import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import test from "node:test";
-import { startDev } from "../dist/commands/dev.js";
-import { moduleDir } from "./helpers.mjs";
+import { createRequire } from "node:module";
+import vm from "node:vm";
+import { devCommand, startDev } from "../dist/commands/dev.js";
+import { fakeTv } from "./fake-tv.mjs";
+import { moduleDir, tempDir } from "./helpers.mjs";
 
-const TV = "192.0.2.7:2792/381504";
-
-function fakes({ pairStatus = 200, installStatus = 200 } = {}) {
-  const calls = [];
+async function fakes(change) {
+  const tv = await fakeTv(change);
   const watcher = { change: () => {}, closed: false };
-  return {
-    calls,
-    watcher,
-    deps: {
-      hostAddress: () => "127.0.0.1",
-      watch: (_dir, onChange) => {
-        watcher.change = onChange;
-        return { close: () => (watcher.closed = true) };
-      },
-      post: async (url, body, cookie) => {
-        calls.push({ url, body, cookie });
-        return url.endsWith("/pair")
-          ? { status: pairStatus, body: null, cookie: "os_phone=abc" }
-          : {
-              status: installStatus,
-              body:
-                installStatus === 200
-                  ? { ok: true }
-                  : { code: installStatus === 403 ? "DEV_CLOSED" : "BAD_REQUEST" }
-            };
-      }
-    }
+  tv.watcher = watcher;
+  tv.deps.watch = (_path, onChange) => {
+    watcher.change = onChange;
+    return { close: () => (watcher.closed = true) };
   };
+  tv.start = (options, out = () => {}) =>
+    startDev({ dir: moduleDir(), tv: tv.address, code: "K7QF", ...options }, out, tv.deps);
+  return tv;
 }
 
 const get = (url) =>
@@ -50,27 +36,22 @@ const get = (url) =>
   });
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-test("pairs with the TV, asks for the dev app and serves the module with the reload client", async () => {
-  const f = fakes();
+test("asks for the dev app and serves the module with the client", async () => {
+  const f = await fakes();
   const out = [];
-  const dev = await startDev(
-    { dir: moduleDir(), tv: TV, code: "K7F2" },
-    (l) => out.push(l),
-    f.deps
-  );
+  const dev = await f.start({}, (l) => out.push(l));
   try {
-    assert.equal(f.calls[0].url, "http://" + TV + "/pair");
-    assert.deepEqual(f.calls[0].body, { code: "K7F2" });
-    assert.equal(f.calls[1].url, "http://" + TV + "/dev/install");
-    assert.equal(f.calls[1].cookie, "os_phone=abc");
-    assert.deepEqual(f.calls[1].body, {
-      id: "demo-app",
-      name: "Demo",
-      version: "1.0.0",
-      appPath: "index.html",
-      keys: [],
-      devUrl: dev.url
-    });
+    assert.deepEqual(f.bodies("POST /computer/dev"), [
+      {
+        id: "demo-app",
+        name: "Demo",
+        version: "1.0.0",
+        appPath: "index.html",
+        keys: [],
+        devUrl: dev.url
+      }
+    ]);
+    assert.deepEqual(out.slice(-2), ["sign...", "installed; it opens on the TV"]);
     assert.match(dev.url, /^http:\/\/127\.0\.0\.1:\d+$/);
     assert.equal((await get(dev.url + "/__tizenshelf/hello")).status, 200);
     await dev.firstFetch;
@@ -92,6 +73,7 @@ test("pairs with the TV, asks for the dev app and serves the module with the rel
     assert.match((await get(dev.url + "/__tizenshelf/reload.js")).text, /EventSource/);
   } finally {
     dev.close();
+    f.close();
   }
   assert.equal(f.watcher.closed, true);
 });
@@ -103,7 +85,8 @@ test("serves the module to the TV and this computer only, never a hidden file or
   const outside = path.join(path.dirname(dir), "outside.txt");
   writeFileSync(outside, "private");
   symlinkSync(outside, path.join(dir, "link.txt"));
-  const dev = await startDev({ dir, tv: TV, code: "K7F2" }, () => {}, fakes().deps);
+  const f = await fakes();
+  const dev = await f.start({ dir });
   const ask = (options) =>
     new Promise((resolve, reject) => {
       http
@@ -127,12 +110,13 @@ test("serves the module to the TV and this computer only, never a hidden file or
     assert.equal(await ask({ path: "/index.html" }), 200);
   } finally {
     dev.close();
+    f.close();
   }
 });
 
 test("twenty saves at once are one reload", async () => {
-  const f = fakes();
-  const dev = await startDev({ dir: moduleDir(), tv: TV, code: "K7F2" }, () => {}, f.deps);
+  const f = await fakes();
+  const dev = await f.start();
   const events = [];
   const request = http.get(dev.url + "/__tizenshelf/reload", (response) => {
     response.on("data", (chunk) => events.push(chunk.toString()));
@@ -152,17 +136,14 @@ test("twenty saves at once are one reload", async () => {
   } finally {
     request.destroy();
     dev.close();
+    f.close();
   }
 });
 
 test("a TV that never fetches the first file gets the port named, and nothing hangs", async () => {
-  const f = fakes();
+  const f = await fakes();
   const out = [];
-  const dev = await startDev(
-    { dir: moduleDir(), tv: TV, code: "K7F2", firstFetchMs: 40 },
-    (l) => out.push(l),
-    f.deps
-  );
+  const dev = await f.start({ firstFetchMs: 40 }, (l) => out.push(l));
   try {
     await wait(150);
     assert.ok(
@@ -171,34 +152,30 @@ test("a TV that never fetches the first file gets the port named, and nothing ha
     );
   } finally {
     dev.close();
+    f.close();
   }
 });
 
-test("refusals: a wrong code, a TV that says no, a bad address and a site mod", async () => {
-  const wrongCode = fakes({ pairStatus: 403 });
-  await assert.rejects(
-    startDev({ dir: moduleDir(), tv: TV, code: "NOPE" }, () => {}, wrongCode.deps),
-    /does not know that code/
-  );
-  assert.equal(wrongCode.watcher.closed, true);
-  const refused = fakes({ installStatus: 400 });
-  await assert.rejects(
-    startDev({ dir: moduleDir(), tv: TV, code: "K7F2" }, () => {}, refused.deps),
-    /did not take the dev app: BAD_REQUEST/
-  );
-  await assert.rejects(
-    startDev(
-      { dir: moduleDir(), tv: TV, code: "K7F2" },
-      () => {},
-      fakes({ installStatus: 403 }).deps
-    ),
-    /Open Settings > For developers on the TV/
-  );
-  await assert.rejects(
-    startDev({ dir: moduleDir(), tv: "192.0.2.7", code: "K7F2" }, () => {}, fakes().deps),
-    /Settings > For developers shows/
-  );
-  const mods = moduleDir({
+test("a refusal and a failed install end the command in words", async () => {
+  for (const [change, message] of [
+    [{ jobs: [{ state: "failed", code: "INSTALL_STAGING_FAILED" }] }, /free some space/],
+    [{ jobs: [{ state: "failed", code: "ODD" }] }, /refused \(ODD\)/],
+    [{ jobs: [{ state: "gone" }] }, /was removed/],
+    [
+      { refuse: [400, { code: "DEV_URL_OTHER", args: { address: "192.0.2.9" } }] },
+      /sees this computer at 192\.0\.2\.9/
+    ]
+  ]) {
+    const f = await fakes(change);
+    await assert.rejects(f.start(), message);
+    assert.equal(f.watcher.closed, true);
+    f.close();
+  }
+});
+
+test("a site mod is not run", async () => {
+  const f = await fakes();
+  const dir = moduleDir({
     "package.json": JSON.stringify({
       name: "m",
       appName: "M",
@@ -208,67 +185,112 @@ test("refusals: a wrong code, a TV that says no, a bad address and a site mod", 
       main: "main.js"
     })
   });
-  await assert.rejects(
-    startDev({ dir: mods, tv: TV, code: "K7F2" }, () => {}, fakes().deps),
-    /runs app modules/
-  );
+  await assert.rejects(f.start({ dir }), /runs app modules/);
+  f.close();
 });
 
-test("the command pairs over real http, watches with fs.watch and stops on request", async () => {
-  const { devCommand } = await import("../dist/commands/dev.js");
-  const seen = [];
-  const tv = http.createServer((request, response) => {
-    const chunks = [];
-    request.on("data", (c) => chunks.push(c));
-    request.on("end", () => {
-      seen.push(request.url + " " + Buffer.concat(chunks).toString());
-      if (request.url.endsWith("/pair"))
-        response.setHeader("Set-Cookie", "os_phone=abc; Path=/; HttpOnly");
-      response.end('{"ok":true}');
-    });
-  });
-  await new Promise((resolve) => tv.listen(0, "127.0.0.1", resolve));
+const post = (url, body) => fetch(url, { method: "POST", body: JSON.stringify(body) });
+
+test("what the app logs is printed here and sent to the TV", async () => {
+  const f = await fakes();
+  const out = [];
+  const dev = await f.start({}, (l) => out.push(l));
+  try {
+    const lines = [
+      { level: "error", text: "a\u001b[2Jb" },
+      { level: "x", text: "c" }
+    ];
+    assert.equal((await post(dev.url + "/__tizenshelf/log", lines)).status, 200);
+    assert.deepEqual(out.slice(-2), ["[error] a [2Jb", "[log] c"]);
+    await wait(50);
+    assert.equal(f.bodies("POST /computer/log")[0].lines.length, 2);
+    assert.equal((await post(dev.url + "/__tizenshelf/log", 7)).status, 400);
+  } finally {
+    dev.close();
+    f.close();
+  }
+});
+
+test("the page's client sends console lines, errors and keys", async () => {
+  const f = await fakes();
+  const dev = await f.start();
+  const sent = [];
+  const heard = {};
+  class XMLHttpRequest {
+    open() {}
+    setRequestHeader() {}
+    send(body) {
+      sent.push(...JSON.parse(body));
+    }
+  }
+  try {
+    const { text } = await get(dev.url + "/__tizenshelf/reload.js");
+    const page = {
+      XMLHttpRequest,
+      EventSource: class {},
+      console: { log() {}, info() {}, warn() {}, error() {} },
+      location: { pathname: "/index.html" },
+      setTimeout: (run) => setTimeout(run, 0),
+      window: { addEventListener: (type, run) => (heard[type] = run) }
+    };
+    vm.runInNewContext(text, page);
+    page.console.warn("n", { a: 1 });
+    heard.keydown({ keyCode: 10009 });
+    heard.error({ message: "x is not defined", filename: "http://192.0.2.9/a.js", lineno: 3 });
+    await wait(20);
+    assert.deepEqual(
+      sent.map((line) => line.level + " " + line.text),
+      ["start index.html", 'warn n {"a":1}', "key 10009", "error x is not defined (a.js:3)"]
+    );
+  } finally {
+    dev.close();
+    f.close();
+  }
+});
+
+test("a .wgt goes to the TV again when it changes", async () => {
+  const { zip } = createRequire(import.meta.url)("@tizenshelf/core");
+  const config =
+    '<widget xmlns="http://www.w3.org/ns/widgets" id="http://a.example/x" version="1.0.0">' +
+    '<content src="app/main.html"/></widget>';
+  const file = path.join(tempDir(), "Demo.wgt");
+  const write = () =>
+    writeFileSync(
+      file,
+      zip.writeZip([
+        { name: "config.xml", data: Buffer.from(config) },
+        { name: "app/main.html", data: Buffer.from('<head><script src="a.js"></script>') }
+      ])
+    );
+  write();
+  const f = await fakes();
+  delete f.deps.watch;
   const out = [];
   let stop;
   const stopped = new Promise((resolve) => (stop = resolve));
+  const run = devCommand([file, "--tv", f.address, "--code", "K7QF"], (l) => out.push(l), {
+    ...f.deps,
+    stop: stopped
+  });
   try {
-    const run = devCommand(
-      [
-        moduleDir(),
-        "--tv",
-        `127.0.0.1:${tv.address().port}/p/0123abcd`,
-        "--code",
-        "K7F2",
-        "--host",
-        "127.0.0.1"
-      ],
-      (l) => out.push(l),
-      { stop: stopped }
+    await wait(300);
+    const files = new Map(
+      zip
+        .readZip(f.bodies("POST /computer/widget")[0])
+        .map((entry) => [entry.name, zip.inflateEntry(entry).toString()])
     );
-    await wait(200);
+    assert.equal(
+      files.get("app/main.html"),
+      '<head><script src="../tizenshelf-log.js"></script><script src="a.js"></script>'
+    );
+    assert.match(files.get("tizenshelf-log.js"), /http:\/\/127\.0\.0\.1:\d+\/__tizenshelf\/log/);
+    write();
+    await wait(1500);
+    assert.equal(f.bodies("POST /computer/widget").length, 2);
+  } finally {
     stop();
     assert.equal(await run, 0);
-    assert.match(seen[0], /^\/p\/0123abcd\/pair \{"code":"K7F2"\}/);
-    assert.match(seen[1], /^\/p\/0123abcd\/dev\/install .*"id":"demo-app"/);
-    assert.match(out.join("\n"), /serving .* at http:\/\/127\.0\.0\.1:\d+/);
-    await assert.rejects(
-      devCommand([moduleDir()], () => {}, {}),
-      /dev needs --tv ADDRESS/
-    );
-  } finally {
-    tv.close();
+    f.close();
   }
-});
-
-test("without --host the computer's own address is looked up", async () => {
-  const { startDev } = await import("../dist/commands/dev.js");
-  const f = fakes();
-  const deps = { ...f.deps, hostAddress: undefined };
-  try {
-    const dev = await startDev({ dir: moduleDir(), tv: TV, code: "K7F2" }, () => {}, deps);
-    assert.match(dev.url, /^http:\/\/\d+\.\d+\.\d+\.\d+:\d+$/);
-    dev.close();
-  } catch (error) {
-    assert.match(error.message, /No network address/);
-  }
+  assert.ok(out.includes("installed; it opens on the TV"));
 });
