@@ -75,6 +75,18 @@ test("job steps reach the screens once per frame; only the end of a job reads th
   store.stop();
 });
 
+test("a refusal reaches the screen that waits for an answer", async () => {
+  const fake = fakeIo();
+  const store = createStore(fake.io);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  const { api } = store.view();
+  fake.io.request = async () => ({ status: 409, body: { code: "PULL_NOT_SCANNED", message: "" } });
+  await assert.rejects(api.devPreview(7), { code: "PULL_NOT_SCANNED" });
+  assert.equal(store.view().notice ?? "", "", "the screen says it, not the notice too");
+  store.stop();
+});
+
 test("a job shows from the press on, until the service says how it goes or refuses it", async () => {
   const fake = fakeIo();
   const store = createStore(fake.io);
