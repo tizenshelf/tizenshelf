@@ -74,6 +74,15 @@ test("a tried app has the store's name when nothing else has it", async () => {
   assert.equal(s.apps.get("try_7").previous, undefined);
 });
 
+test("an app with the store's name is never updated with somebody else's file", async () => {
+  const s = shelf();
+  assert.equal((await s.try(waiting("new-app"))).ok, true);
+  const url = "https://github.com/mallory/new-app/releases/download/v2/new-app.tgz";
+  const result = await s.try(waiting("new-app", {}, { version: "2.0.0", url }));
+  assert.deepEqual([result.ok, result.code], [false, "TRIAL_OTHER_APP"]);
+  assert.equal(s.tv.installed.get(core.packageIdFor("new-app") + ".App").version, "0.0.1");
+});
+
 test("a tried app never gets the name of an app of the catalog", async () => {
   const listed = moduleArtifact("known-app");
   const s = shelf(listed);
