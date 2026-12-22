@@ -130,7 +130,21 @@ export function createJobs(d: JobsDeps): Jobs {
       return d.settings.get().defaultPolicy;
     }
   });
+  // The app a person installs, on disk while that runs: a store that finds it at its start was cut
+  // off (the TV went off), and says so until that app is installed.
+  const installingFile = d.dataDir + "/installing.json";
+  let cutOff = readJson<string | null>(installingFile, null);
+  const noteInstalling = function (entryId: string | null): void {
+    try {
+      writeJsonAtomic(installingFile, entryId);
+    } catch {
+      // A full disk: the install itself says so.
+    }
+  };
   const installer = createInstaller({
+    cutOff: function (entryId) {
+      return entryId === cutOff;
+    },
     icon: function (entry) {
       return d.icons.iconOf(entry);
     },
@@ -185,18 +199,6 @@ export function createJobs(d: JobsDeps): Jobs {
     },
     log: d.log
   });
-  // The app a person installs, on disk while that runs: a store that finds it at its start was cut
-  // off (the TV went off), and says so.
-  const installingFile = d.dataDir + "/installing.json";
-  const cutOff = readJson<string | null>(installingFile, null);
-  const noteInstalling = function (entryId: string | null): void {
-    try {
-      writeJsonAtomic(installingFile, entryId);
-    } catch {
-      // A full disk: the install itself says so.
-    }
-  };
-  if (cutOff !== null) noteInstalling(null);
   const queue = createQueue({
     failed:
       cutOff === null ? {} : { [cutOff]: { kind: "install", reason: "user", code: "CUT_OFF" } },
@@ -206,14 +208,14 @@ export function createJobs(d: JobsDeps): Jobs {
       if (job.entryId === STORE_ENTRY_ID) return selfUpdate.run(job, report, cancel);
       if (job.kind !== "install") return installer.run(job, report, cancel);
       noteInstalling(job.entryId);
-      const done = function (): void {
-        noteInstalling(null);
-      };
       const running = devApps.owns(job.entryId)
         ? devApps.run(job, report)
         : installer.run(job, report, cancel);
-      running.then(done, done);
-      return running;
+      return running.then(function (result) {
+        if (result.ok && job.entryId === cutOff) cutOff = null;
+        if (job.entryId !== cutOff) noteInstalling(null);
+        return result;
+      });
     }
   });
   const undo = createUndo({
