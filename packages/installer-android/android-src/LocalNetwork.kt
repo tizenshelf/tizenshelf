@@ -36,10 +36,13 @@ object LocalNetwork {
     private fun granted(context: Context): Boolean =
         context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
 
-    /** Android's answer to its dialog; a yes starts the search, or goes to the TV of the link. */
-    fun answered(activity: Activity?, granted: Boolean) {
+    /**
+     * Android's answer to its dialog; a yes starts the search, or goes to the TV of the link.
+     * [closed]: the person left the app with the dialog open, so Android can show it again.
+     */
+    fun answered(activity: Activity?, granted: Boolean, closed: Boolean = false) {
         refused = !granted
-        settingsOnly = !granted && activity?.shouldShowRequestPermissionRationale(PERMISSION) == false
+        settingsOnly = !granted && !closed && activity?.shouldShowRequestPermissionRationale(PERMISSION) == false
         if (!granted) return
         link?.let { Engine.act("link", "link" to it) } ?: Engine.act("scan")
         link = null
