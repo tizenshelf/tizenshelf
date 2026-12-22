@@ -172,6 +172,9 @@ export function StartFrame(props: { reads: boolean }): VNode {
   );
 }
 
+/** Taller than a title of one line (96 px letters at most a third larger), less than two lines. */
+const TWO_LINES = 150;
+
 /** Nothing to show, or a start that cannot finish: why, and the buttons that lead on. */
 export function Stuck(props: {
   title: string;
@@ -181,11 +184,19 @@ export function Stuck(props: {
   busy?: VNode | null;
   children: ComponentChildren;
 }): VNode {
+  // (a title of two lines at a TV's larger text stood in the top bar: it takes the smaller size)
+  const title = useRef<HTMLHeadingElement>(null);
+  const [long, setLong] = useState(false);
+  useLayoutEffect(() => {
+    if (title.current && title.current.offsetHeight > TWO_LINES) setLong(true);
+  }, [props.title]);
   return (
     <div class="st-stuck">
-      <At x={ev.safe.x} y={0} w={1100} h={LINES.words}>
+      <At x={ev.safe.x} y={0} w={1260} h={LINES.words}>
         <div class="hm-tx">
-          <h2 class={props.title.length > 24 ? "l" : undefined}>{props.title}</h2>
+          <h2 ref={title} class={long || props.title.length > 24 ? "l" : undefined}>
+            {props.title}
+          </h2>
           <p>{props.lead}</p>
         </div>
       </At>
@@ -235,7 +246,7 @@ addCss(
     ".st-p i+i{margin-left:" + String(ev.card.gap) + "px}",
     ".st-p.o i{background:none;box-shadow:inset 0 0 0 2px rgba(255,255,255,.08)}",
     // all of the lead: it says what to do
-    ".st-stuck .hm-tx h2~p{display:block}",
+    ".st-stuck .hm-tx{max-width:none}.st-stuck .hm-tx h2~p{display:block}",
     "@keyframes st-up{from{transform:translateY(14px)}to{transform:none}}",
     // the arrival (classes on the frame): "arr" from the first icon on, "w" once the first app
     // comes. What fades is one layer at a time (home.tsx says why)
