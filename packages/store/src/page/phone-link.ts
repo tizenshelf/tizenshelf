@@ -52,7 +52,8 @@ function shown(): Showing {
 const quiet = (): number => (watched ? QUIET.phone : QUIET.none);
 function tell(): void {
   timer = undefined;
-  const left = lastKey + quiet() - Date.now();
+  // (out of sight: at once, such a page may get no more time)
+  const left = document.hidden ? 0 : lastKey + quiet() - Date.now();
   if (left > 0) {
     timer = setTimeout(tell, left);
     return;
@@ -140,7 +141,6 @@ export function linkPhones(): void {
   router.subscribe(showingChanged);
   focus.onChange(showingChanged);
   document.addEventListener("visibilitychange", () => {
-    // (at once: a page out of sight may get no more time)
     if (timer !== undefined) clearTimeout(timer);
     tell();
   });

@@ -27,11 +27,12 @@ const MS = { stands: 3050, goes: 160 };
 /** Until when the last one stands: the bar names it only then. */
 let standsUntil = 0;
 
-/** The names of the phones, each kind once: "Android phone, iPhone". */
+/** The names of the phones, each kind once and whole in a line of either direction. */
 export function phoneNames(kinds: string[]): string {
   return kinds
     .filter((kind, i) => kinds.indexOf(kind) === i)
     .map((kind) => t("link." + (["android", "iphone", "ipad"].includes(kind) ? kind : "phone")))
+    .map((name) => "\u2068" + name + "\u2069")
     .join(", ");
 }
 
