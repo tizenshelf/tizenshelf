@@ -155,6 +155,38 @@ export const SCENARIOS = [
   }
 ];
 
+/** The place Testing, for who turned it on (bench-store.mjs), with 79 apps in its list. */
+export const TESTING = [
+  // opened from the top bar for the first time
+  {
+    name: "testing",
+    setup: [step("up", 800), step("up", 800), step("end", 1500)],
+    keys: [step("end", 2500)]
+  },
+  // from New to All, to the next one and back: the tiles change under the field
+  {
+    name: "testing-choose",
+    setup: [step("down", 1500)],
+    keys: [step("end", 1200), step("end", 1200), step("start", 1500)]
+  },
+  {
+    name: "testing-walk",
+    setup: [step("down", 1500)],
+    keys: times(4, "end", 400).concat([step(null, 1500)])
+  },
+  {
+    name: "testing-rows",
+    keys: times(12, "down", HELD).concat([step(null, 900)], times(12, "up", HELD), [
+      step(null, 1500)
+    ])
+  },
+  {
+    name: "testing-page",
+    setup: [step("down", 1500)],
+    keys: [step("ok", 2500), step("back", 2000)]
+  }
+];
+
 /**
  * Plays `steps` through the DevTools protocol's `send` as a remote sends them: each key `wait` ms
  * after the one before was sent, not after the page answered it. `rtl` turns "end" and "start"

@@ -47,7 +47,7 @@ const APPS = [
  * Starts the service and the page's server. `dist` holds the built page. Returns the service's
  * port, the page's address, the state (frames.mjs changes its apps and queue), `installing(id)`
  * (an install played over the event stream; `installing("tizenshelf", "update")` the store's own
- * update; `control.refuse` refuses it) and `close()`.
+ * update; `control.refuse` refuses it), `turnTestingOn()` and `close()`.
  */
 export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) {
   // the pictures by their hash, as the catalog pins them
@@ -201,6 +201,56 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
         )
     );
   };
+  // Testing turned on: 79 apps wait, four of them new, with the catalog's icons as their pictures
+  const icons = entries.filter((e) => e.icon).map((e) => e.icon.sha256);
+  const waiting = Array.from({ length: 79 }, (_, i) => ({
+    pull: 400 - i,
+    title: "feat(catalog): add app-" + i,
+    author: "maker",
+    opened: new Date(Date.now() - (i < 4 ? 1 : 20 + i) * 86400000).toISOString(),
+    draft: false,
+    commit: "c" + i,
+    change: "new",
+    card: {
+      findings: i % 3,
+      kinds: i % 3 ? { loopback: 1, eval: 1 } : {},
+      clamav: "clean",
+      osv: "clean",
+      yara: "no new match",
+      emulator: "clean",
+      emulatorKinds: {},
+      virustotal: { malicious: 0, suspicious: 0 },
+      reasons: []
+    },
+    app: {
+      id: "waiting-" + i,
+      name: "Waiting app " + (i + 1),
+      summary: "What this app does, in one sentence of a usual length.",
+      author: "maker",
+      category: "video",
+      kind: "wgt",
+      version: "1.0.0",
+      size: 547840,
+      minTizen: "3.0"
+    },
+    picture: icons.length ? icons[i % icons.length] : null,
+    blocked: null,
+    entryId: "try_" + (400 - i)
+  }));
+  const day = new Date().toISOString();
+  const testing = {
+    on: true,
+    list: { state: "ok", made: day, checked: day, left: 0 },
+    rows: waiting,
+    pictures: icons,
+    apps: [],
+    computer: { open: false, ended: false, ask: null, known: [] },
+    log: []
+  };
+  const turnTestingOn = () => {
+    state.settings.testing = true;
+    tell();
+  };
   const cors = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "X-TizenShelf-Token, Content-Type",
@@ -255,6 +305,8 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
       });
     }
     if (url.pathname === "/health") return json([]);
+    if (url.pathname === "/testing") return json(testing);
+    if (url.pathname.startsWith("/testing/")) return json({});
     if (url.pathname === "/qr") {
       // the service's own encoder, as verify-screens.mjs answers it: without it the page shows a
       // failure notice over every screen it measures
@@ -305,6 +357,7 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
     state,
     entries,
     installing,
+    turnTestingOn,
     control,
     /** When each picture finished downloading (Date.now()), by its address. */
     arrived,

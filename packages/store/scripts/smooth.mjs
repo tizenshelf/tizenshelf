@@ -9,6 +9,7 @@
 //               frame, every visible card's icon, the hero picture
 //   start-cold  the same with nothing kept yet: the pictures come over the link
 //   lift ... tab  the scenarios (smooth-probe.mjs), from Home at rest
+//   testing     the place Testing, turned on: its tab, its choices, its tiles, an app's page
 //   update      the store's own update from its card's Update now through its steps; then the
 //               updater app's screen (update-helper) and the new store opening under its screen
 //               (update-open). The TV's own loader between them is not measured. update-back:
@@ -26,9 +27,9 @@
 //
 //   node packages/store/scripts/smooth.mjs [out-dir] [--art dir] [--runs 3] [--cpu 6] [--cores 2] [--mbit 10]
 //       [--rtt 80] [--only name] [--calibrate recording.json] [--budget] [--dump name,name]
-//       [--part warm,update,back,cold] [--merge dir,dir]
+//       [--part warm,testing,update,back,cold] [--merge dir,dir]
 //
-// --part measures only the named groups (warm: the warm start and the scenarios; update; back:
+// --part measures only the named groups (testing; warm: the warm start and scenarios; update; back:
 // update-back; cold: start-cold), so CI can run them on runners side by side. --merge measures
 // nothing: it joins the smooth.json of each part's out-dir and makes the table and the budget
 // check from all of them, so the medians and the budget are those of one whole run.
@@ -60,6 +61,7 @@ import { buildPage } from "./build-page.mjs";
 import {
   PROBE,
   SCENARIOS,
+  TESTING,
   VISIBLE_CARDS,
   cardsShown,
   frameWork,
@@ -101,7 +103,7 @@ const runs = Math.min(3, Number(option("--runs", "3")));
 const cpu = Number(option("--cpu", "6"));
 const link = { mbit: Number(option("--mbit", "10")), rttMs: Number(option("--rtt", "80")) };
 const only = option("--only");
-const parts = new Set(option("--part", "warm,update,back,cold").split(","));
+const parts = new Set(option("--part", "warm,testing,update,back,cold").split(","));
 const merged = option("--merge")
   ?.split(",")
   .map((dir) => JSON.parse(readFileSync(path.join(dir, "smooth.json"), "utf8")));
@@ -307,7 +309,7 @@ const there = (selector) => "document.querySelector(" + JSON.stringify(selector)
  * One run: the store started (cold: nothing kept, the pictures over the link) on a fresh browser
  * context, then, unless `startOnly`, the scenarios. Returns a line per scenario.
  */
-async function run(browser, { cold, cpu: target, startOnly, linkOf = link }) {
+async function run(browser, { cold, cpu: target, startOnly, testing, linkOf = link }) {
   const store = await startStore({ dist, ...artDirs, link: cold ? linkOf : undefined });
   const context = await storeContext(store);
   const page = await context.newPage();
@@ -370,20 +372,27 @@ async function run(browser, { cold, cpu: target, startOnly, linkOf = link }) {
     const url = store.entries.find((e) => id.endsWith("-" + e.id))?.icon?.url;
     return url && store.arrived[url] ? store.arrived[url] - origin : null;
   });
-  windows.push({
-    name: cold ? "start-cold" : "start-warm",
-    from: 0,
-    to: startEnd,
-    home,
-    cards,
-    kept,
-    cardsWithoutFile
-  });
+  if (!testing)
+    windows.push({
+      name: cold ? "start-cold" : "start-warm",
+      from: 0,
+      to: startEnd,
+      home,
+      cards,
+      kept,
+      cardsWithoutFile
+    });
   if (!startOnly) {
     const rtl = await page.evaluate("document.documentElement.dir === 'rtl'");
     // (the TV's key codes, as a recorder on a TV sends them)
     const send = (method, params) => cdp.send(method, params);
-    for (const sc of SCENARIOS) {
+    if (testing) {
+      store.turnTestingOn();
+      await waitFor(cdp, there("#f-rail-testing"));
+      // (the page reads the list and draws the first tiles once its start is over)
+      await page.waitForTimeout(5000);
+    }
+    for (const sc of testing ? TESTING : SCENARIOS) {
       await play(send, sc.setup ?? [], rtl);
       const from = await mark(sc.name + "-start");
       await play(send, sc.keys, rtl);
@@ -716,6 +725,7 @@ const group = async (name, measure) => {
   console.log(name + ": " + Math.round((Date.now() - started) / 1000) + " s");
 };
 await group("warm", () => run(browser, { cold: false, cpu }));
+await group("testing", () => run(browser, { cold: false, cpu, testing: true }));
 await group("update", () => runUpdate(browser, cpu));
 await group("back", () => runUpdate(browser, cpu, true));
 await group("cold", () => run(browser, { cold: true, cpu, startOnly: true }));
