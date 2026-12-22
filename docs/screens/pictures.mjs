@@ -414,7 +414,10 @@ async function refreshCatalog() {
   const fx = JSON.parse(readFileSync(fixture, "utf8"));
   // keep the order the screens were composed with; new apps go last
   const at = (e) => fx.state.catalog.entries.findIndex((o) => o.id === e.id) >>> 0;
-  fx.state.catalog.entries = entries.sort((a, b) => at(a) - at(b));
+  // (not the store's own entry: a TV offers its update another way, and it is no app to show)
+  fx.state.catalog.entries = entries
+    .filter((e) => e.id !== "tizenshelf")
+    .sort((a, b) => at(a) - at(b));
   writeFileSync(fixture, JSON.stringify(fx, null, 2) + "\n");
   execFileSync(process.execPath, [
     require.resolve("prettier/bin/prettier.cjs"),

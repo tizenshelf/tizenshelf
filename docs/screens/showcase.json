@@ -10,7 +10,7 @@
         "status": "installed",
         "policy": "ask",
         "installedAt": "2026-11-24T20:40:00",
-        "updateVersion": "1.5.3"
+        "updateVersion": "1.6.5"
       },
       {
         "entryId": "twellie",
@@ -31,7 +31,7 @@
       {
         "entryId": "jellyfin",
         "packageId": "TznShlfjel.App",
-        "version": "2026-12-01-0438",
+        "version": "2026-12-16-2359",
         "counter": 3,
         "status": "installed",
         "policy": "auto",
@@ -41,7 +41,7 @@
       {
         "entryId": "moonlight",
         "packageId": "TznShlfmoo.App",
-        "version": "v1.20.0",
+        "version": "v2.0.0",
         "counter": 3,
         "status": "installed",
         "policy": "manual",
@@ -1047,127 +1047,6 @@
             "vi",
             "zh-CN",
             "zh-TW"
-          ]
-        },
-        {
-          "id": "tizenshelf",
-          "name": "TizenShelf",
-          "summary": "The TizenShelf store itself, listed so that it can offer its own updates.",
-          "category": "tools",
-          "kind": "wgt",
-          "source": {
-            "type": "github-release",
-            "repo": "tizenshelf/tizenshelf",
-            "ownerId": 363950801,
-            "tag": "v0.10.1",
-            "asset": "tizenshelf-store-unsigned.wgt"
-          },
-          "artifact": {
-            "url": "https://github.com/tizenshelf/tizenshelf/releases/download/v0.10.1/tizenshelf-store-unsigned.wgt",
-            "sha256": "f50dd3246b91d93faba2c7401887ad710947b73c73f4f9e7eb589bd6fcb1e12a",
-            "size": 4000267
-          },
-          "author": {
-            "name": "TizenShelf",
-            "confirmed": true,
-            "github": "tizenshelf",
-            "url": "https://tizenshelf.github.io/tizenshelf/"
-          },
-          "badge": "reviewed",
-          "privileges": [
-            "http://developer.samsung.com/privilege/productinfo",
-            "http://tizen.org/privilege/application.launch",
-            "http://tizen.org/privilege/filesystem.read",
-            "http://tizen.org/privilege/filesystem.write",
-            "http://tizen.org/privilege/internet",
-            "http://tizen.org/privilege/tv.inputdevice"
-          ],
-          "hosts": ["*"],
-          "minTizen": "3.0",
-          "debugStart": false,
-          "rollout": {
-            "approvedBy": "human",
-            "mergedAt": "2026-12-16T22:10:56Z"
-          },
-          "effects": ["listens", "service"],
-          "icon": {
-            "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf/v0.5.0/packages/runtime/assets/mark.png",
-            "sha256": "583cb208fd63f53c97f6cf08b428696f960dcfccb682349ab32ec9acce7ab324",
-            "size": 16606
-          },
-          "screenshots": [
-            {
-              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf/8f2f49b3c2393c3dd6e9c933390a932da8b55601/site/assets/screens/home-1600.jpg",
-              "sha256": "2737cc304ec4f6c7cba2046500b7eb2e6205c1191353ef96582976b9421a65be",
-              "size": 108889
-            },
-            {
-              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf/8f2f49b3c2393c3dd6e9c933390a932da8b55601/site/assets/screens/app-1600.jpg",
-              "sha256": "770e0eb4bd14b29b9d9fb441c498aa0a223e3e2b72796cf704c0dc9cd87da25c",
-              "size": 103823
-            },
-            {
-              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf/8f2f49b3c2393c3dd6e9c933390a932da8b55601/site/assets/screens/updates-1600.jpg",
-              "sha256": "b31e4c593710879452f13fbaa0da66a03e0d3ae844db7f1987965c692adfebff",
-              "size": 64581
-            },
-            {
-              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf/8f2f49b3c2393c3dd6e9c933390a932da8b55601/site/assets/screens/phone-1600.jpg",
-              "sha256": "d79aae39ebbe4f51030242cd953bd1216054e2b6880247b963c8b9bebc2d2b5b",
-              "size": 93612
-            },
-            {
-              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf/8f2f49b3c2393c3dd6e9c933390a932da8b55601/site/assets/screens/install-1600.jpg",
-              "sha256": "048a5439e6a83bab5f86f0c78b2a416c60f790cbe239a6b3d8a73a270ab9d284",
-              "size": 107018
-            }
-          ],
-          "description": "TizenShelf installs and updates the apps of this catalog on the TV. This entry is the store's own package: the store-unsigned.wgt of each TizenShelf release, built reproducibly from its tag and signed on the TV with the TV's own certificate.\n\nIt is how the store learns of its own new versions. The store asks before it updates itself.",
-          "license": "GPL-3.0-only",
-          "links": {
-            "homepage": "https://tizenshelf.github.io/tizenshelf/",
-            "source": "https://github.com/tizenshelf/tizenshelf",
-            "support": "https://github.com/tizenshelf/tizenshelf/blob/main/SUPPORT.md"
-          },
-          "art": {
-            "hero": {
-              "url": "https://raw.githubusercontent.com/tizenshelf/tizenshelf/8f2f49b3c2393c3dd6e9c933390a932da8b55601/site/assets/screens/store-art.jpg",
-              "sha256": "b0cf7ecc7740eec96330d8416747f6f55c3ee1e0036fb66a6f45d7dea52282ce",
-              "size": 36731
-            }
-          },
-          "tags": ["app-store", "updates"],
-          "released": "2026-12-16",
-          "listed": "2026-12-02",
-          "changes": "- A site modification such as TizenTube starts once, like any app. The TV shows its icon while the site loads, and then the site. It no longer restarts behind its start screen. On a TV with Tizen 9 the site shows 1 to 3 seconds after the start. Before, it took about 8 seconds.\n- Cancel stops an install while it downloads.\n- A failed install shows a code. Scan it with your phone to open the help for that problem. The health check has a code for each problem too.\n- After the store updates itself, it shows what is new, one time.\n- The download links in the README, Getting started and the…",
-          "languages": [
-            "en",
-            "ar",
-            "bs",
-            "ca",
-            "cs",
-            "da",
-            "de",
-            "el",
-            "es",
-            "fi",
-            "fr",
-            "hr",
-            "hu",
-            "it",
-            "ja",
-            "lt",
-            "nl",
-            "pl",
-            "pt-BR",
-            "pt-PT",
-            "ru",
-            "sr",
-            "sr-Latn",
-            "th",
-            "tr",
-            "vi",
-            "zh-Hant"
           ]
         }
       ],
