@@ -170,7 +170,7 @@ export async function buildPage(outDir, { names = false } = {}) {
   }
 
   const { pageCss, rtlCss } = require(path.join(root, "build", "page", "css.js"));
-  // Every module that adds CSS at load: the screens, and the shell (notice, splash) that wraps them.
+  // Every module that adds CSS at load: the screens, and the shell (notice, start) that wraps them.
   require(path.join(root, "build", "page", "screens", "index.js"));
   require(path.join(root, "build", "page", "shell.js"));
   // page.css, and page-rtl.css with the twins of its rules for a right-to-left language (i18n.ts),
