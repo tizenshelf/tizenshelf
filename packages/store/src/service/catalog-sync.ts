@@ -215,9 +215,10 @@ export function fetchLimits(maxBytes: number): {
 
 /** The bounded fetch over https (see `fetchLimits`); `ca` adds trusted roots for old TVs. */
 export function createFetch(ca?: string | string[]): Fetch {
-  return function (url, maxBytes, onBytes, cancel) {
+  return function (url, maxBytes, onBytes, cancel, head) {
     return httpFetch(url, maxBytes, {
       ...fetchLimits(maxBytes),
+      ...head,
       ca: ca,
       onBytes: onBytes,
       cancel: cancel,
