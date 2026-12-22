@@ -426,7 +426,7 @@ test("the store goes only once the apps that go with it are gone", async () => {
       .map((c) => c[1].entryId);
   const job = (entryId) => ({ entryId, kind: "remove", reason: "user", state: "running" });
   await refresh({ apps });
-  await go("remove-store");
+  await go("settings", { pane: "remove" });
   const before = removed().length;
   await press("rm-apps");
   await press("rm-yes");
@@ -861,6 +861,21 @@ test("Settings: the pane follows the list, OK enters it, each row shows its valu
   await has(t("settings.language.tv"));
   await has(t("settings.hidden"));
   await has(t("settings.cert.none"));
+});
+
+test("Remove on TizenShelf's own page asks in Settings, and Keep leads back", async () => {
+  await refresh({
+    apps: [app("tizenshelf")],
+    catalog: { entries: [entry("tizenshelf", "verified")], fetchedAt: "", stale: false }
+  });
+  for (const leave of [() => press("rm-keep"), () => key(10009)]) {
+    await go("app", { id: "tizenshelf" });
+    await press("app-remove");
+    await on("settings", { pane: "remove", ask: "1" });
+    await focused("rm-keep");
+    await leave();
+    await on("app", { id: "tizenshelf" });
+  }
 });
 
 test("My apps: Up from the first row reaches the filter, the page scrolls with focus", async () => {

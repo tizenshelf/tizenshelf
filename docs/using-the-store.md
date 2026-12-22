@@ -84,8 +84,8 @@ The store never updates development apps (see
 
 Automatic updates run only inside your quiet hours, so nothing changes while
 you watch. The default quiet hours are 23:30 to 07:00, in the TV's local time.
-Change them in **Settings** > **Updates and quiet hours**, in steps of 30
-minutes.
+Change them in **Settings** > **Updates and quiet hours**, in steps of
+one hour.
 
 Every five minutes, while the store's service runs, the store looks for apps
 set to **Automatic** that have an update. The first look is five minutes after
@@ -142,11 +142,11 @@ removed the app from the TV's own menu, the store only removes it from
 
 ## Remove TizenShelf
 
-1. In **Settings**, open **Remove TizenShelf** and choose
-   **Remove TizenShelf…**.
+1. In **Settings**, open **Remove TizenShelf**.
 2. Turn on **Also remove its apps** to remove the apps that the store
    installed, with their data. With the switch off, they stay on the TV, but
-   nothing updates them after that.
+   nothing updates them after that. If you install TizenShelf again, it can
+   only replace these apps, and their data goes then.
 3. Choose **Remove**. The store's updater, `TizenShlfU`, comes to the front.
    It removes the store, then itself. The TV deletes the store's certificate
    and its other data with it.
@@ -194,18 +194,20 @@ protection.
 The store signs every app it installs with this certificate. Samsung made the
 certificate for this TV. Without it, the TV refuses installs and updates.
 
-The pane shows which TV the certificate is for, the last day it is valid and
-whether it signs apps.
+The page shows the last day the certificate is valid and which TV it is for.
+From 14 days before the end, the list says when it ends too, and Settings
+opens on this page.
 
 **A copy is kept for other apps** shows when TizenBrew Installer's
 certificate file is in the TV's shared folder, which any app on the TV can
 read. [Shared copy](troubleshooting.md#shared-copy) tells when to remove it.
+**Remove the copy**, pressed twice, deletes that file.
 
 The store's own certificate stays in the store's private data. Other apps
 cannot read it there, and it never leaves the TV.
 
-To renew the certificate, run the installer on your phone or computer again
-and choose **It does not work** on the page that says that the TV has
+To renew the certificate, scan the code on the page with your phone, run the
+installer again and choose **It does not work** on the page that says that the TV has
 TizenShelf.
 [Certificate](troubleshooting.md#certificate) tells when your apps and their
 data stay.
@@ -215,14 +217,14 @@ data stay.
 The health check shows each thing that can stop an install. Choose
 **Check again** to run it again.
 
-| Row                         | What it checks                                                                            |
-| --------------------------- | ----------------------------------------------------------------------------------------- |
-| **Developer Mode**          | Developer Mode is on, with the Host PC IP set to `127.0.0.1`.                             |
-| **Install service**         | The TV's install service answers.                                                         |
-| **Free space**              | The TV has 100 MB or more free.                                                           |
-| **Certificate**             | There is a certificate, it is for this TV and it is valid for 14 days or more.            |
-| **Catalog**                 | The store has a catalog, and the last refresh worked.                                     |
-| **Shared certificate copy** | A warning while TizenBrew Installer's certificate file is on the TV. Any app can read it. |
+| Row                         | What it checks                                                                    |
+| --------------------------- | --------------------------------------------------------------------------------- |
+| **Developer Mode**          | Developer Mode is on, with the Host PC IP set to `127.0.0.1`.                     |
+| **Install service**         | The TV's install service answers.                                                 |
+| **Free space**              | The TV has 100 MB or more free.                                                   |
+| **Certificate**             | There is a certificate, it is for this TV and it is valid for 14 days or more.    |
+| **Catalog**                 | The store has a catalog, and the last refresh worked.                             |
+| **Shared certificate copy** | Whether TizenBrew Installer's certificate file is on the TV. It stops no install. |
 
 Five more rows show only when there is a problem: **Withdrawn versions**,
 **Older copies**, **Store version**, **Store update** and
@@ -231,9 +233,8 @@ Five more rows show only when there is a problem: **Withdrawn versions**,
 A row that is not fine says what to do. **Help on your phone** shows a code
 for each problem: the code opens the part of
 [Troubleshooting](troubleshooting.md#the-store) for it. Some rows have a
-button: **Refresh** loads the catalog again, **Update** gets the newest
-TizenShelf, and **Remove the copy**, pressed twice, deletes TizenBrew
-Installer's certificate file.
+button: **Refresh** loads the catalog again, and **Update** gets the newest
+TizenShelf.
 
 ### Language
 

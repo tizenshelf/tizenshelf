@@ -4,22 +4,15 @@
 import { h, type VNode } from "preact";
 import type { Policy, StoreState } from "../../api";
 import { extras } from "../../components/settings-extras";
-import {
-  Note,
-  PaneHead,
-  Segmented,
-  Stepper,
-  Toggle,
-  useAction
-} from "../../components/settings-parts";
+import { Note, Segmented, Stepper, Toggle, useAction } from "../../components/settings-parts";
+import { addCss } from "../../css";
 import { addStrings, t } from "../../i18n";
 import { two } from "../../entry-info";
 import type { Api } from "../../api";
 
 addStrings({
   "settings.updates": "Updates and quiet hours",
-  "settings.updates.lead":
-    "Automatic updates run only inside quiet hours, so nothing changes while you watch.",
+  "settings.updates.only": "Apps update by themselves only in these hours.",
   "settings.updates.from": "From",
   "settings.updates.until": "Until",
   "settings.updates.policy": "For new apps",
@@ -27,14 +20,10 @@ addStrings({
   "settings.updates.earlyRisk": "Fewer people have tried them."
 });
 
-const STEP_MIN = 30;
-/** "HH:MM" moved by `delta` minutes, around midnight. */
-export function shiftTime(time: string, delta: number): string {
-  const parts = time.split(":");
-  const total = (Number(parts[0]) * 60 + Number(parts[1]) + delta + 1440) % 1440;
-  const hh = Math.floor(total / 60);
-  const mm = total % 60;
-  return two(hh) + ":" + two(mm);
+/** The full hour before (-1) or after (+1) "HH:MM", around midnight. */
+export function nextHour(time: string, way: 1 | -1): string {
+  const [hour, minutes] = time.split(":").map(Number);
+  return two((hour + (way > 0 ? 1 : minutes > 0 ? 0 : 23)) % 24) + ":00";
 }
 
 export function UpdatesPane(props: { state: StoreState; api: Api | null }): VNode {
@@ -46,8 +35,7 @@ export function UpdatesPane(props: { state: StoreState; api: Api | null }): VNod
   };
   return (
     <div>
-      <PaneHead title={t("settings.updates")} lead={t("settings.updates.lead")} />
-      <div class="os-gap">
+      <div>
         <Stepper
           id="set-qs"
           label={t("settings.updates.from")}
@@ -55,10 +43,10 @@ export function UpdatesPane(props: { state: StoreState; api: Api | null }): VNod
           more={t("quiet.laterStart")}
           value={s.quietStart}
           onMinus={() => {
-            set({ quietStart: shiftTime(s.quietStart, -STEP_MIN) });
+            set({ quietStart: nextHour(s.quietStart, -1) });
           }}
           onPlus={() => {
-            set({ quietStart: shiftTime(s.quietStart, STEP_MIN) });
+            set({ quietStart: nextHour(s.quietStart, 1) });
           }}
         />
         <Stepper
@@ -68,14 +56,15 @@ export function UpdatesPane(props: { state: StoreState; api: Api | null }): VNod
           more={t("quiet.laterEnd")}
           value={s.quietEnd}
           onMinus={() => {
-            set({ quietEnd: shiftTime(s.quietEnd, -STEP_MIN) });
+            set({ quietEnd: nextHour(s.quietEnd, -1) });
           }}
           onPlus={() => {
-            set({ quietEnd: shiftTime(s.quietEnd, STEP_MIN) });
+            set({ quietEnd: nextHour(s.quietEnd, 1) });
           }}
         />
       </div>
-      <div class="os-gap">
+      <p class="os-lead set-only">{t("settings.updates.only")}</p>
+      <div class="set-pol">
         <span class="os-label">{t("settings.updates.policy")}</span>
         <Segmented
           idPrefix="set-pol-"
@@ -90,18 +79,21 @@ export function UpdatesPane(props: { state: StoreState; api: Api | null }): VNod
           }}
         />
       </div>
-      <div class="os-gap">
-        <Toggle
-          id="set-early"
-          label={t("settings.updates.early")}
-          hint={t("settings.updates.earlyRisk")}
-          on={s.earlyGroup}
-          onSelect={() => {
-            set({ earlyGroup: !s.earlyGroup });
-          }}
-        />
-      </div>
+      <Toggle
+        id="set-early"
+        label={t("settings.updates.early")}
+        hint={t("settings.updates.earlyRisk")}
+        on={s.earlyGroup}
+        onSelect={() => {
+          set({ earlyGroup: !s.earlyGroup });
+        }}
+      />
       <Note text={message} />
     </div>
   );
 }
+
+addCss(
+  // the times begin where a page's first line stands
+  ".set-only{margin-top:26px}.set-pol{margin-top:44px}.set-pol .os-label{display:block;margin-bottom:14px;font-weight:400}"
+);

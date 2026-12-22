@@ -21,6 +21,16 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - Search needs about a third fewer presses. The keyboard is over the apps it finds, the first match
   shows in large while you type, and Play on the remote opens it. The apps you searched for last come
   first. The code for your phone is on the page of each app
+- Settings answers first: each page starts with its answer in large words, and the list shows the
+  answers of all pages. Settings opens on the page that needs you
+- The certificate page has a code that opens the installer on your phone, to renew the certificate
+
+### Changed
+
+- Quiet hours change by one hour per press, in place of 30 minutes
+- The copy of the certificate that TizenBrew Installer keeps is not counted as a problem in the
+  health check. **Settings** > **Certificate** shows it and can remove it
+- Remove TizenShelf asks on its page in Settings, in place of a second screen
 
 ### Fixed
 

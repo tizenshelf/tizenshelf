@@ -539,7 +539,8 @@ function appActions(
           label={t("common.remove")}
           onSelect={() => {
             // the store's own removal has its own question, in Settings
-            if (installed.entryId === SELF_ID) router.push("remove-store");
+            if (installed.entryId === SELF_ID)
+              router.push("settings", { pane: "remove", ask: "1" });
             else open("remove");
           }}
         />

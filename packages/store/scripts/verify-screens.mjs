@@ -1326,10 +1326,11 @@ const calm = (page, condition, { from = null, ms = 2000 } = {}) =>
   );
 // The focused item carries its "f" class: the page has drawn the focus. A scene with nothing to
 // focus while it loads (first run has no top bar to fall back on) is drawn once its bones show.
+// A Settings page follows its row in the list once the focus rests there (.set-p.go until then).
 const DRAWN =
   "(function () { var id = window.__os.focus.current(), el = id === null ? null : document.getElementById('f-' + id);" +
   " if (id === null && document.querySelector('[id^=\"f-\"]') === null) return document.querySelector('.os-ld') !== null;" +
-  " return el !== null && /\\bf\\b/.test(el.className); })()";
+  " return el !== null && /\\bf\\b/.test(el.className) && !document.querySelector('.set-p.go'); })()";
 /** Every picture of key art the screen shows is drawn and showing (art.tsx's ArtCanvas). */
 const ART_IN =
   "Array.prototype.every.call(document.querySelectorAll('.os-art-w'), function (w) {" +

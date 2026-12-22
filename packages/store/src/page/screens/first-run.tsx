@@ -7,6 +7,7 @@
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { addCss } from "../css";
+import { two } from "../entry-info";
 import { extras } from "../components/settings-extras";
 import { Segmented, Stepper } from "../components/settings-parts";
 import { addStrings, t } from "../i18n";
@@ -15,7 +16,6 @@ import { registerScreen, router } from "../router";
 import { useStore } from "../state";
 import { FRAME, TOP, colX, ev, spanW, type as typeScale } from "../tokens";
 import type { Policy } from "../api";
-import { shiftTime } from "./settings/updates";
 import { ScrollArea } from "../scroll";
 import { TvSteps, useTvRefuses } from "../install-problem";
 
@@ -31,6 +31,15 @@ addStrings({
   "firstrun.until": "Until",
   "firstrun.policy": "For new apps"
 });
+
+/** "HH:MM" moved by `delta` minutes, around midnight. */
+function shiftTime(time: string, delta: number): string {
+  const parts = time.split(":");
+  const total = (Number(parts[0]) * 60 + Number(parts[1]) + delta + 1440) % 1440;
+  const hh = Math.floor(total / 60);
+  const mm = total % 60;
+  return two(hh) + ":" + two(mm);
+}
 
 function Step(props: { title: string; lead: string; children: ComponentChildren }): VNode {
   return (
