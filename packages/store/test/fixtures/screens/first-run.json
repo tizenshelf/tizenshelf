@@ -25,7 +25,8 @@
           "ok": false,
           "code": "needs-dev"
         }
-      ]
+      ],
+      "focus": "fr-later"
     },
     {
       "name": "tv-restart",
@@ -49,7 +50,8 @@
           "ok": false,
           "code": "needs-restart"
         }
-      ]
+      ],
+      "focus": "fr-later"
     }
   ]
 }

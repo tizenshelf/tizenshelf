@@ -126,12 +126,14 @@ again through TizenShelf.
 Open TizenShelf from the home screen. The first run asks one question: when
 apps may update.
 
-![First run of TizenShelf on a TV: the question when apps may update, with the quiet hours, the setting for new apps and Continue.](../site/assets/screens/first-run-1600.jpg)
+![First run of TizenShelf on a TV: the question when apps may update, with its three answers.](../site/assets/screens/first-run-1600.jpg)
 
-1. **Updates.** Choose your quiet hours and the update setting for new apps
-   (see [Update settings](using-the-store.md#update-settings)), then Continue.
+1. **Updates.** Choose **Ask me**, **At night** or **Never by themselves**. One
+   press answers. You can change it in **Settings** (see
+   [Update settings](using-the-store.md#update-settings)).
 2. **Developer mode.** Only when the TV does not let the store install. The
-   screen shows how to point Developer mode back at the TV.
+   screen shows how to point Developer mode back at the TV, and goes on by
+   itself when the TV allows installs.
 
 Then Home opens.
 

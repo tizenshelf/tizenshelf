@@ -45,24 +45,21 @@ test("first run asks when apps may update, tells the service, then opens Home", 
     // one question, no welcome, no steps counted
     await sees(box, /When may apps update\?/);
     assert.doesNotMatch(box.textContent, /Welcome/);
-    assert.equal(box.querySelectorAll(".os-prog").length, 0);
-    await until(() => focus.current() === "fr-next", "Continue has focus");
+    assert.match(box.textContent, /between 02:00 and 05:00/);
+    await until(() => focus.current() === "fr-ask", "Ask me has focus");
 
-    // what the page asked the service to do (not the drawings it gives the store to keep)
+    // one press answers: the policy is saved, first run is done, and Home opens by itself
     const posts = () =>
       fake.log.requests
         .filter((r) => r[0] === "POST" && !r[1].startsWith("/icon/"))
         .map((r) => [r[1], r[3]]);
-    await press("fr-qs-p");
-    await equals(() => posts().at(-1), ["/settings", { quietStart: "02:30" }], "the last post");
-    await press("fr-qe-m");
-    await equals(() => posts().at(-1), ["/settings", { quietEnd: "04:30" }], "the last post");
-    await press("fr-pol-auto");
-    await equals(() => posts().at(-1), ["/settings", { defaultPolicy: "auto" }], "the last post");
-
-    await press("fr-next");
-    await equals(() => posts().at(-1), ["/settings", { firstRunDone: true }], "the last post");
+    await press("fr-auto");
+    focus.select(); // (a second press while it leaves does nothing)
     await until(() => router.current().name === "home", "the router is on home");
+    assert.deepEqual(posts(), [
+      ["/settings", { firstRunDone: true }],
+      ["/settings", { defaultPolicy: "auto" }]
+    ]);
     preact.render(null, box);
     await settle();
   } finally {
@@ -109,34 +106,23 @@ test("first run asks about Developer mode next while the TV refuses the store", 
     live.api.health = () => answer();
     router.go("first-run");
     const tv = await draw();
-    await press("fr-next");
+    await press("fr-ask");
     await sees(tv, new RegExp(t("tv.title")));
     assert.match(tv.textContent, /127\.0\.0\.1/);
-    await press("fr-tv-check"); // no answer: the step stays
-    const ready = live.api;
-    live.api = null; // nor before the store is ready
-    await press("fr-tv-check");
-    live.api = ready;
-    await sees(tv, new RegExp(t("tv.title")));
-    // the TV takes the connection again: setup is done
-    answer = async () => [
-      { id: "developer-mode", ok: true, detail: "" },
-      { id: "install-service", ok: true, detail: "" }
-    ];
-    await press("fr-tv-check");
-    await until(() => router.current().name === "home", "the router is on home");
-    assert.deepEqual(sent.at(-1), { firstRunDone: true });
+    assert.ok(!sent.some((patch) => patch.firstRunDone), "not done while the TV refuses");
     preact.render(null, tv);
     await settle();
     // Its address right, the TV still refuses: the restart comes first. Then, by itself, the step ends.
     live.state.health = { ok: false, problems: 1, tv: false, restart: true };
-    answer = () => Promise.reject(new Error("no answer"));
     router.go("first-run");
     mock.timers.enable({ apis: ["setInterval"] });
     const waits = await draw();
-    await press("fr-next");
+    await press("fr-ask");
     await sees(waits, new RegExp(t("tv.again").replace("?", "\\?")));
     assert.ok(waits.textContent.indexOf(t("tv.step4")) < waits.textContent.indexOf(t("tv.step1")));
+    mock.timers.tick(5000); // no answer: the step stays
+    await settle();
+    await sees(waits, new RegExp(t("tv.title")));
     let asked = 0;
     let settleAsk;
     answer = () => {
@@ -149,6 +135,8 @@ test("first run asks about Developer mode next while the TV refuses the store", 
       { id: "developer-mode", ok: true, code: "dev-on" },
       { id: "install-service", ok: true, code: "service-ok" }
     ]);
+    await sees(waits, new RegExp(t("firstrun.ready")));
+    await equals(() => sent.at(-1), { firstRunDone: true }, "the last setting");
     await until(() => router.current().name === "home", "the router is on home");
     preact.render(null, waits);
     await settle();
@@ -156,14 +144,14 @@ test("first run asks about Developer mode next while the TV refuses the store", 
     assert.equal(asked, 1, "nothing asks once the step is gone");
     mock.timers.reset();
     delete live.state.health.restart;
-    // Continue on the step goes Home too, the TV still refusing
+    // Not now goes Home too, the TV still refusing
     answer = () => Promise.reject(new Error("no answer"));
     router.go("first-run");
     const again = await draw();
-    await press("fr-next");
+    await press("fr-ask");
     await sees(again, new RegExp(t("tv.title")));
     sent.length = 0;
-    await press("fr-next");
+    await press("fr-later");
     await until(() => router.current().name === "home", "the router is on home");
     assert.deepEqual(sent, [{ firstRunDone: true }]);
     preact.render(null, again);
@@ -207,9 +195,16 @@ test("first run's choice for new apps starts on the one saved", async () => {
   replaceShared(store);
   store.start();
   await until(() => store.view().status === "ready", "the store is connected");
-  const picked = render(preact.h(FirstRun)).match(/<[^>]*class="os-tab on"[^>]*>/g);
-  assert.equal(picked?.length, 1);
-  assert.match(picked[0], /id="f-fr-pol-auto"/);
+  const { fakeDocument } = await import("./page-fake.mjs");
+  const { focus } = require("../build/page/focus.js");
+  globalThis.document = fakeDocument();
+  globalThis.getComputedStyle = () => ({ paddingTop: "0", paddingBottom: "0" });
+  const box = globalThis.document.createElement("div");
+  preact.render(preact.h(FirstRun), box);
+  await until(() => focus.current() === "fr-auto", "the saved answer has the focus");
+  preact.render(null, box);
+  delete globalThis.document;
+  delete globalThis.getComputedStyle;
   store.stop();
 });
 
