@@ -8,7 +8,7 @@
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { jobOf, jobShare, useJobRoom, usePace } from "../app-progress";
-import { atRest, prefetchArt } from "../art";
+import { afterArt, prefetchArt } from "../art";
 import { addCss } from "../css";
 import { focus } from "../focus";
 import { Focusable, focusAt } from "../focusable";
@@ -456,8 +456,8 @@ type Place = ReturnType<typeof usePlace>;
 /**
  * The rows come one a frame: no frame has more than six tiles to make. A new choice has its first
  * row at once (its field is over it); as the list comes, the words and the choices are before it.
- * The rows below the frame (after the third) come while the remote rests, unless the focus is
- * about to reach them.
+ * The rows below the frame (after the third) come while the remote rests, once their pictures are
+ * drawn, unless the focus is about to reach them.
  */
 function useRows(reading: boolean, pick: Choice, all: number, near: number): number {
   const [drawn, setDrawn] = useState({ pick: pick, rows: 0 });
@@ -467,7 +467,7 @@ function useRows(reading: boolean, pick: Choice, all: number, near: number): num
     const add = (): void => {
       setDrawn({ pick: pick, rows: rows + 1 });
     };
-    return rows < near + 3 ? nextPart(add) : atRest(add);
+    return rows < near + 3 ? nextPart(add) : afterArt(add);
   }, [reading, pick, rows, all, rows < near + 3]);
   return near > 0 ? Math.max(rows, Math.min(near + 3, all)) : rows;
 }

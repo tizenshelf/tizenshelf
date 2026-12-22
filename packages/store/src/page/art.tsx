@@ -20,7 +20,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { letterGradient } from "@tizenshelf/core/dist/letter-tile";
 import { addCss } from "./css";
-import { iconSource, iconState, letterHash, setIconSmall } from "./kit";
+import { iconSource, iconState, letterHash, nextPart, setIconSmall } from "./kit";
 import { pictureUrl, whenDecoded } from "./picture";
 import { artColor } from "./entry-info";
 import { type Field, contrast, fieldOf, hueOf, isEmpty, luminance } from "./field";
@@ -361,19 +361,23 @@ const EDGE_RATIO = 3.6;
  */
 interface Fit {
   kind: "square" | "rounded" | "logo";
-  /** The icon's rim colour near each corner: top left, top right, bottom left, bottom right. */
+  /** The icon's rim colour near each corner: top left, top right, bottom left, bottom right (none for a logo). */
   corners: number[][];
 }
 const fits: Record<string, Fit> = {};
-function fitFor(src: Source, fld: Field): Fit {
+function fitFor(src: Source): Fit {
   const e = src.entry;
   const key = e.id + ":" + iconState(e.id);
   const known = fits[key] as Fit | undefined;
   if (known) return known;
-  const flat = [fld.rgb, fld.rgb, fld.rgb, fld.rgb];
+  // (the field takes a third of a card's drawing, and most icons fill their card without it)
+  const flat = (): number[][] => {
+    const { rgb } = fieldFor(src);
+    return [rgb, rgb, rgb, rgb];
+  };
   const img = src.icon?.img ?? null;
   // the letter tile fills its square; a picture that cannot be read is drawn whole over its field
-  if (!img) return (fits[key] = { kind: "square", corners: flat });
+  if (!img) return (fits[key] = { kind: "square", corners: flat() });
   let p: Uint8ClampedArray | null = null;
   if (src.icon?.readable)
     try {
@@ -383,7 +387,7 @@ function fitFor(src: Source, fld: Field): Fit {
     } catch {
       p = null;
     }
-  if (!p) return (fits[key] = { kind: "rounded", corners: flat });
+  if (!p) return (fits[key] = { kind: "rounded", corners: flat() });
   const px = p;
   const n = SAMPLE;
   // a corner of its own reaches at most this far along each edge
@@ -394,8 +398,7 @@ function fitFor(src: Source, fld: Field): Fit {
     (x < q || x >= n - q) && (y < q || y >= n - q);
   for (let y = 0; y < n; y += 1)
     for (let x = 0; x < n; x += 1)
-      if (!inCorner(x, y) && alpha(x, y) < 250)
-        return (fits[key] = { kind: "logo", corners: flat });
+      if (!inCorner(x, y) && alpha(x, y) < 250) return (fits[key] = { kind: "logo", corners: [] });
   // the rim near each corner: opaque pixels two or less from transparency
   const corners = [
     [0, 0],
@@ -416,7 +419,7 @@ function fitFor(src: Source, fld: Field): Fit {
         sum[2] += px[i + 2];
         count += 1;
       }
-    return count ? sum.map((v) => v / count) : flat[k];
+    return count ? sum.map((v) => v / count) : flat()[k];
   });
   const square = [alpha(0, 0), alpha(n - 1, 0), alpha(0, n - 1), alpha(n - 1, n - 1)].every(
     (v) => v >= 250
@@ -542,12 +545,12 @@ function onPlate(c: CanvasRenderingContext2D, img: Pic, s: number, src: Source):
 function card(src: Source, s: number, faint = false): { el: HTMLCanvasElement; fit: Fit["kind"] } {
   const out = canvas(s, s);
   const c = ctx(out);
-  const fld = fieldFor(src);
-  const fit = fitFor(src, fld);
+  const fit = fitFor(src);
   const img = src.icon?.img ?? null;
   if (img && "tile" in src.entry && (fit.kind !== "square" || img.width > img.height * 1.2)) {
     if (!onPlate(c, img, s, src)) icon(c, null, src.entry, 0, 0, s, 0);
   } else if (fit.kind === "logo") {
+    const fld = fieldFor(src);
     c.fillStyle = "rgb(" + fld.rgb.map(Math.round).join(",") + ")";
     c.fillRect(0, 0, s, s);
     // its opaque part 70 % of the card at its longer side, centred, so logos look one size
@@ -826,6 +829,21 @@ export function atRest(then: () => void): () => void {
   };
 }
 
+let drawnAll: (() => void)[] = [];
+/** Runs `then` once no picture waits to be drawn and the remote rests; the function returned calls it off. */
+export function afterArt(then: () => void): () => void {
+  let stop: (() => void) | undefined;
+  const rest = (): void => {
+    stop = atRest(then);
+  };
+  if (running) drawnAll.push(rest);
+  else rest();
+  return () => {
+    drawnAll = drawnAll.filter((f) => f !== rest);
+    if (stop) stop();
+  };
+}
+
 /** Starts the queue when it is not running. */
 function wake(): void {
   if (running) return;
@@ -849,14 +867,21 @@ function next(): void {
   };
   const found = queue.findIndex(inHand);
   const card = found >= 0 ? found : queue.findIndex(isCard);
-  const job =
-    card >= 0 ? queue.splice(card, 1)[0] : (queue.shift() ?? (held ? undefined : ahead.shift()));
+  const asked = card >= 0 ? queue.splice(card, 1)[0] : queue.shift();
+  const job = asked ?? (held ? undefined : ahead.shift());
   if (!job) {
     running = false;
+    const then = drawnAll;
+    drawnAll = [];
+    then.forEach((f) => {
+      f();
+    });
     return;
   }
+  // (one drawn ahead leaves the frame after it to what the screen does)
   start(job, () => {
-    setTimeout(next, 0);
+    if (asked) setTimeout(next, 0);
+    else nextPart(next);
   });
 }
 

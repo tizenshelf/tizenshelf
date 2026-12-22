@@ -64,6 +64,8 @@ const doc = fakeDocument((el) => {
   });
 });
 globalThis.document = doc;
+globalThis.requestAnimationFrame = (f) => setTimeout(f, 1);
+globalThis.cancelAnimationFrame = clearTimeout;
 
 const art = require("../build/page/art.js");
 const { setIconSources } = require("../build/page/kit.js");
@@ -312,7 +314,6 @@ test("drawing waits while keys are pressed; a picture that cannot be read back s
 });
 
 test("an art box shows its picture: at once when kept, faded in when new, never after it leaves", async () => {
-  globalThis.requestAnimationFrame ??= (f) => setTimeout(f, 1);
   const root = doc.createElement("div");
   doc.body.appendChild(root);
   const shown = () => root.querySelector(".os-art-w").firstChild;
