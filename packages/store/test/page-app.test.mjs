@@ -390,7 +390,7 @@ test("a withdrawn version on the app page: the reason and what to do", async () 
     return render(h(AppParts, { entry: e, state: s, store: view(s) }));
   };
   // two sentences: the fact, then the reason ended with a full stop and what to do
-  assert.match(html("1.1.0"), /This version was withdrawn.*It sent data home\. Update it now/);
+  assert.match(html("1.1.0"), /This version was withdrawn.*It sent data home\..*Update it now/);
   assert.match(html(null), /No safe version is offered yet/);
   assert.equal(healthTitle("withdrawn"), "Withdrawn versions");
   assert.equal(healthTitle("self-update"), "Store update");

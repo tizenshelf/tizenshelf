@@ -717,7 +717,7 @@ export function plateRoom(id, min, keyRoom) {
     var hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
     return hit !== null && (e.contains(hit) || hit.contains(e));
   };
-  if (!top(el)) return "";
+  if (!top(el) || el.closest(".os-bar.hide")) return "";
   var r = el.getBoundingClientRect();
   var dx = (r.width * (kx - 1)) / 2;
   var dy = (r.height * (ky - 1)) / 2;

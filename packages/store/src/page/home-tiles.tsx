@@ -7,16 +7,17 @@
 
 import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import { Cover, jobShare, stepLabel, usePace } from "./app-progress";
 import { ArtCanvas } from "./art";
 import { addCss } from "./css";
 import { Focusable } from "./focusable";
 import { addStrings, isRtl, t } from "./i18n";
 import { Icon } from "./icons";
 import { notInstalled } from "./install-problem";
-import { Label } from "./kit";
+import { iconState, Label, Same } from "./kit";
 import { isPreview } from "./entry-info";
 import { router } from "./router";
-import type { Failure } from "./state";
+import type { Failure, LiveJob } from "./state";
 import { ev, move, type as typeScale } from "./tokens";
 
 addStrings({
@@ -218,8 +219,7 @@ export function lean(from: string | null, to: string): void {
   });
 }
 
-/** An app's card: its art, its name, and how it stands with it. */
-function Card(props: {
+interface CardProps {
   entry: CatalogEntry;
   id: string;
   group: string;
@@ -229,11 +229,25 @@ function Card(props: {
   up?: string;
   /** Installed, or an update ready. */
   owned?: string;
-}): VNode {
+  /** Its job, while it runs: the icon fills with the download and the line says the step. */
+  job?: LiveJob;
+}
+
+/** An app's card: its art, its name, and how it stands with it. */
+function Card(props: CardProps): VNode {
   const e = props.entry;
-  const warn = props.failed || isPreview(e);
+  const { job } = props;
+  const share = jobShare(job);
+  const ms = usePace(share);
+  const warn = !job && (props.failed || isPreview(e));
   const kind = t("common." + (unreviewed(e) ? "community" : e.category));
-  const what = props.failed ? t("fail.title") : isPreview(e) ? t("preview.not") : null;
+  const what = job
+    ? stepLabel(job)
+    : props.failed
+      ? t("fail.title")
+      : isPreview(e)
+        ? t("preview.not")
+        : null;
   const have = what === null && props.owned !== undefined;
   return (
     <Focusable
@@ -252,16 +266,30 @@ function Card(props: {
           {/* always the icon on its field: every card in a row is the same kind of thing (the
             pictures belong to the app page) */}
           <ArtCanvas entry={e} kind="card" />
+          {share !== null && job?.kind !== "remove" ? (
+            <Cover share={share} size={CARD.w} radius={ev.radius.card} ms={ms} />
+          ) : null}
         </div>
       </div>
       <div class="lab">
         <Label text={e.name} isolate />
-        <div class={"cat" + (warn ? " warn" : "")}>
+        <div class={"cat" + (warn ? " warn" : job ? " now" : "")}>
           {have && props.owned === t("common.installed") ? <Icon name="check" size={24} /> : null}
           <Label text={what ?? props.owned ?? t("common." + e.category)} />
         </div>
       </div>
     </Focusable>
+  );
+}
+
+/** A card that draws again only when what it shows changes: not with the percent of another one. */
+function OneCard(props: CardProps): VNode {
+  const { entry, far, failed, owned, job } = props;
+  const k = [iconState(entry.id), far, failed, owned, JSON.stringify(job)].join("|");
+  return (
+    <Same k={k}>
+      <Card {...props} />
+    </Same>
   );
 }
 
@@ -272,6 +300,8 @@ export function Shelf(props: {
   failed?: Record<string, Failure>;
   /** Entry id to its installed state, for Voice Guide (Card). */
   owned?: Record<string, string>;
+  /** Entry id to its running job. */
+  jobs?: Record<string, LiveJob>;
 }): VNode {
   const n = props.entries.length;
   const pitch = CARD.w + CARD.gap;
@@ -293,7 +323,7 @@ export function Shelf(props: {
       <div class="hm-clip">
         <div class="hm-strip" style={shift(off)}>
           {props.entries.map((e, i) => (
-            <Card
+            <OneCard
               key={e.id}
               entry={e}
               id={"home-card-" + e.id}
@@ -301,6 +331,7 @@ export function Shelf(props: {
               up="home-actions"
               failed={notInstalled(props.failed?.[e.id])}
               owned={props.owned?.[e.id]}
+              job={props.jobs?.[e.id]}
               far={far(i)}
             />
           ))}
@@ -325,6 +356,8 @@ export function AllApps(props: {
   onCommunity: () => void;
   failed?: Record<string, Failure>;
   owned?: Record<string, string>;
+  /** Entry id to its running job. */
+  jobs?: Record<string, LiveJob>;
 }): VNode {
   const top = Math.max(0, props.row - 1);
   const pitch = props.pitch ?? GRID.pitch;
@@ -337,13 +370,14 @@ export function AllApps(props: {
       <h4>{t("home.all")}</h4>
       <div class="hm-grid">
         {props.entries.map((e, i) => (
-          <Card
+          <OneCard
             key={e.id}
             entry={e}
             id={"home-all-" + e.id}
             group="home-all"
             failed={notInstalled(props.failed?.[e.id])}
             owned={props.owned?.[e.id]}
+            job={props.jobs?.[e.id]}
             far={far(i)}
           />
         ))}
