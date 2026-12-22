@@ -301,6 +301,17 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   router.back();
   set([onTv("try_7", { name: "App 7", trial })], answer(rows));
 
+  // a file that no try can install: not "try again in a moment"
+  fake.events().handler({
+    type: "queue",
+    data: { entryId: "try_8", kind: "install", step: "failed", code: "PACK_INVALID" }
+  });
+  await press("tg-c-all");
+  await press("tg-t-try_8");
+  await sees(t("refuse.failedText"));
+  router.back();
+  await press("tg-c-here");
+
   // the same from Settings, and every computer forgotten
   router.go("settings", { pane: "dev" });
   await press("set-dev-removeall");
