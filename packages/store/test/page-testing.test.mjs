@@ -321,7 +321,13 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   await press("tg-t-dev-mine");
   await sees("of mine");
   assert.equal(root.textContent.includes("of the other"), false);
-  router.back();
+  // a computer that asks meanwhile is seen, and a press that was on its way says no
+  const other = { id: "c0", name: "other-pc", code: "HSTT" };
+  set(mine, answer([], { computer: { open: true, ended: false, ask: other, known: [] } }));
+  await sees("other-pc");
+  assert.equal(focus.current(), "tg-b-1");
+  focus.select();
+  await posted("/testing/answer", { id: "c0", allow: false });
   set([onTv("try_7", { name: "App 7", trial })], answer(rows));
   await press("tg-c-here");
 
