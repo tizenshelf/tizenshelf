@@ -5,11 +5,11 @@
 // the old page starts to fade. Right enters the page, and draws it at once if it is still to come.
 
 import { h, type VNode } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { StoreState } from "../../api";
 import { addCss } from "../../css";
 import { focus } from "../../focus";
-import { Focusable } from "../../focusable";
+import { focusAt, Focusable } from "../../focusable";
 import { addStrings, t } from "../../i18n";
 import { Icon } from "../../icons";
 import { At, Label } from "../../kit";
@@ -97,6 +97,16 @@ function firstPane(s: StoreState | null): PaneId {
 /** The pane open last: Settings opens on it again, while the same store runs. */
 let last: { store: unknown; pane: PaneId } | null = null;
 
+// The first date takes a third of the task that opens the screen: it is worked out while the focus
+// rests on the tab, after the key's own frame.
+focus.onChange((id) => {
+  if (id !== "rail-settings") return;
+  setTimeout(() => {
+    const state = sharedStore().view().state;
+    if (state) certificateAnswer(state.certificate);
+  }, 50);
+});
+
 /** How long the focus rests on an entry before its page is drawn: a held key passes pages by. */
 const REST_MS = 160;
 const LIST = "set-li-";
@@ -170,6 +180,11 @@ function SettingsScreen(props: { pane?: PaneId; ask?: boolean }): VNode | null {
     () => props.pane ?? (last?.store === sharedStore() ? last.pane : firstPane(state))
   );
   const { pane, page, list } = usePane(opened);
+  // (opened from its tab, the page comes a frame after the list: both do not fit in one)
+  const [rest, setRest] = useState(!(focusAt() ?? "").startsWith("rail-"));
+  useEffect(() => {
+    setRest(true);
+  }, []);
   const [health, setHealth] = useState<HealthPhase>("");
   // Back inside a page goes up one level, to its row in the list (not to Home)
   const paneRef = useRef(pane);
@@ -223,27 +238,29 @@ function SettingsScreen(props: { pane?: PaneId; ask?: boolean }): VNode | null {
       </At>
       <At x={colX(4)} y={TOP} w={spanW(8)} grid>
         <div ref={page} class="set-p">
-          <ScrollArea key={pane} max={FRAME.h - FRAME.safeY - TOP} bleed={40}>
-            <div class="os-pane">
-              {pane === "updates" ? <UpdatesPane state={state} api={store.api} /> : null}
-              {pane === "cert" ? <CertificatePane state={state} /> : null}
-              {pane === "health" ? (
-                <HealthPane api={store.api} state={state} onPhase={setHealth} />
-              ) : null}
-              {pane === "language" ? <LanguagePane state={state} api={store.api} /> : null}
-              {pane === "unreviewed" ? <UnreviewedPane state={state} api={store.api} /> : null}
-              {pane === "dev" ? <DeveloperPane state={state} api={store.api} /> : null}
-              {pane === "about" ? <AboutPane state={state} /> : null}
-              {pane === "remove" ? (
-                <RemovePane
-                  state={state}
-                  api={store.api}
-                  failed={store.failed?.[SELF]}
-                  ask={props.ask}
-                />
-              ) : null}
-            </div>
-          </ScrollArea>
+          {rest ? (
+            <ScrollArea key={pane} max={FRAME.h - FRAME.safeY - TOP} bleed={40}>
+              <div class="os-pane">
+                {pane === "updates" ? <UpdatesPane state={state} api={store.api} /> : null}
+                {pane === "cert" ? <CertificatePane state={state} /> : null}
+                {pane === "health" ? (
+                  <HealthPane api={store.api} state={state} onPhase={setHealth} />
+                ) : null}
+                {pane === "language" ? <LanguagePane state={state} api={store.api} /> : null}
+                {pane === "unreviewed" ? <UnreviewedPane state={state} api={store.api} /> : null}
+                {pane === "dev" ? <DeveloperPane state={state} api={store.api} /> : null}
+                {pane === "about" ? <AboutPane state={state} /> : null}
+                {pane === "remove" ? (
+                  <RemovePane
+                    state={state}
+                    api={store.api}
+                    failed={store.failed?.[SELF]}
+                    ask={props.ask}
+                  />
+                ) : null}
+              </div>
+            </ScrollArea>
+          ) : null}
         </div>
       </At>
     </div>
