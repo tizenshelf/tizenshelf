@@ -474,8 +474,9 @@ export function liftCut() {
  */
 export function focusRing() {
   var el = document.querySelector(
-    ".os-frame .f .art, .os-frame .f .os-appicon, .os-frame .f .ap-pic"
+    ".os-frame .f .art, .os-frame .f:not(.ma-row) .os-appicon, .os-frame .f .ap-pic"
   );
+  // (a row of My apps has the plate alone)
   if (!el) return null;
   var r = el.getBoundingClientRect();
   var f = el.closest(".f");

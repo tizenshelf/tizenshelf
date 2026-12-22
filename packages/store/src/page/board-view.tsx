@@ -4,10 +4,18 @@
 // the app's actions. The whole screen scrolls with focus, as the app page does.
 
 import { h, type VNode } from "preact";
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Api, Policy, StoreState } from "./api";
-import { boardRows, boardCounts, type BoardRow, type Filter } from "./board-model";
-import { BoardRowView, inProgress, isOpen, RowIcon, useCurrent, type Primary } from "./board-row";
+import { boardCounts, boardRows, inFilter, type BoardRow, type Filter } from "./board-model";
+import {
+  BoardRowView,
+  inProgress,
+  isOpen,
+  ROW,
+  RowIcon,
+  useCurrent,
+  type Primary
+} from "./board-row";
 import { addCss } from "./css";
 import { dayText } from "./entry-info";
 import { focus } from "./focus";
@@ -27,6 +35,7 @@ addStrings({
   "myApps.progress": "In progress",
   "myApps.waiting": "Waiting for you",
   "myApps.installed": "Installed",
+  "myApps.updated": "Updated",
   "myApps.empty": "Apps you install from TizenShelf appear here.",
   "myApps.browse": "Browse apps",
   "myApps.empty.updates": "No updates. An updated app shows here while its update can be undone.",
@@ -71,7 +80,16 @@ export function Board(props: {
   const [filter, setFilter] = useState<Filter>(props.filter ?? "all");
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const current = useCurrent();
-  const rows = boardRows(props.state, props.jobs, filter);
+  // an update that ends while the person looks keeps its row and its place until they leave
+  const ended = useRef<Record<string, "runs" | "done">>({}).current;
+  const rows = boardRows(props.state, props.jobs).filter((r) => {
+    if (r.status === "running" && r.job?.kind === "update") ended[r.id] = "runs";
+    else if (ended[r.id] === "runs") {
+      if (r.status === "updated") ended[r.id] = "done";
+      else delete ended[r.id];
+    }
+    return inFilter(filter, r) || ended[r.id] === "done";
+  });
   const counts = boardCounts(props.state, props.jobs);
   const api = props.api;
   const sheetRow = sheet ? boardRows(props.state, props.jobs).find((r) => r.id === sheet.id) : null;
@@ -79,11 +97,11 @@ export function Board(props: {
   useEffect(() => {
     if (sheet && !sheetRow) setSheet(null);
   }, [sheet, sheetRow]);
-  const groups: [string, BoardRow[]][] = [
-    ["myApps.progress", rows.filter((r) => groupOf(r) === "progress")],
-    ["myApps.waiting", rows.filter((r) => groupOf(r) === "waiting")],
-    ["myApps.installed", rows.filter((r) => groupOf(r) === "installed")]
-  ];
+  const group = (r: BoardRow): string => (ended[r.id] === "done" ? "updated" : groupOf(r));
+  const groups = ["progress", "updated", "waiting", "installed"].map((g): [string, BoardRow[]] => [
+    "myApps." + g,
+    rows.filter((r) => group(r) === g)
+  ]);
   // focus starts on the first row on screen
   const first = groups.map((g) => g[1]).find((list) => list.length > 0)?.[0];
   // Up from the first row goes to the filter, not past it to the top bar
@@ -119,12 +137,14 @@ export function Board(props: {
     else if (api && what === "update") void api.update(r.id);
     else if (api && what === "open") void api.open(r.id);
   };
+  const opened = rows.find((r) => isOpen(current, r.id) || sheet?.id === r.id)?.id;
   const row = (r: BoardRow): VNode => (
     <BoardRowView
       key={r.id}
       row={r}
       initial={r === first}
-      open={isOpen(current, r.id) || sheet?.id === r.id}
+      open={r.id === opened}
+      now={ended[r.id] === "done"}
       focused={current === "row-" + r.id}
       onPrimary={(what) => {
         primary(r, what);
@@ -168,15 +188,18 @@ export function Board(props: {
               ))}
             </div>
             {rows.length === 0 ? <p class="ma-empty">{t("myApps.empty." + filter)}</p> : null}
-            {groups.map(([key, list]) =>
-              list.length > 0
-                ? [
-                    <h2 key={key} class="ma-g">
-                      {t(key)}
-                    </h2>,
-                    list.map(row)
-                  ]
-                : null
+            <Plate at={opened} />
+            {/* (one list, so a row that goes to another group is moved, not made again) */}
+            {([] as VNode[]).concat(
+              ...groups.map(([key, list]) =>
+                list.length > 0
+                  ? [
+                      <h2 key={key} class="ma-g">
+                        {t(key)}
+                      </h2>
+                    ].concat(list.map(row))
+                  : []
+              )
             )}
           </div>
         </ScrollArea>
@@ -197,6 +220,35 @@ export function Board(props: {
       ) : null}
     </div>
   );
+}
+
+/**
+ * The focus, one plate for all rows: it is under the open row in the key's own frame and settles
+ * there from the side it came from. It only moves, so no row is drawn again for it.
+ */
+function Plate(props: { at: string | undefined }): VNode {
+  const ref = useRef<HTMLDivElement>(null);
+  const last = useRef<{ id?: string; y: number }>({ y: 0 });
+  // (after every render: the rows over it may have come or gone)
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const row = props.at === undefined ? null : document.getElementById("f-row-" + props.at);
+    if (!el) return;
+    el.style.opacity = row ? "1" : "0";
+    const was = last.current;
+    last.current = { id: row ? props.at : undefined, y: row ? row.offsetTop : was.y };
+    if (!row) return;
+    const at = (y: number): string => "translateY(" + String(y) + "px)";
+    const y = last.current.y;
+    el.style.transform = at(y);
+    if (was.id === undefined || was.id === props.at || typeof el.animate !== "function") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.animate([{ transform: at(y + (y > was.y ? -6 : 6)) }, { transform: at(y) }], {
+      duration: ev.ms.text,
+      easing: ev.ease
+    });
+  });
+  return <div ref={ref} class="ma-plate" />;
 }
 
 const POLICIES: { id: Policy; key: string }[] = [
@@ -282,7 +334,7 @@ export function Sheet(props: {
       <At x={0} y={0} w={1920} h={1080} class="ma-dim" layer />
       <At x={1248} y={0} w={672} h={1080} class="ma-sheet" layer>
         <div class="ma-sh">
-          <RowIcon row={r} />
+          <RowIcon row={r} size={80} />
           <Label text={r.name} isolate />
         </div>
         {props.ask ? (
@@ -376,13 +428,21 @@ addCss(
       String(colX(0)) +
       "px;padding:" +
       String(TOP - FRAME.safeY) +
-      "px 0 24px}",
+      "px 0 8px}",
+    ".ma{position:relative}",
+    ".ma-plate{position:absolute;left:-24px;right:-24px;top:0;height:" +
+      String(ROW) +
+      "px;border-radius:36px;background:" +
+      ev.plate +
+      ";opacity:0;will-change:transform,opacity}",
+    // high contrast: the focus is a white ring as well
+    "html.os-hc .ma-plate{box-shadow:inset 0 0 0 4px #fff}",
     ".ma-h{margin:0;font-size:" +
       String(typeScale.title) +
       "px;letter-spacing:-.03em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     // the filter: plain words under the title, the chosen one white and underlined; focused, a
     // word takes the button's white plate. The words start on the margin, their plates hang past it
-    ".ma-fs{display:flex;margin:20px 0 24px -24px}",
+    ".ma-fs{display:flex;margin:6px 0 30px -24px}",
     ".ma-fs>*+*{margin-left:8px}",
     ".os-btn.ma-f{height:64px;min-width:0;padding:0 24px;color:" + ev.muted + "}",
     ".os-btn.ma-f:after{background:none}",

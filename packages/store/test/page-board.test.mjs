@@ -64,7 +64,7 @@ test("the board orders now, next, undoable, available, current", () => {
       ["e", "current", "none"]
     ]
   );
-  assert.equal(rows[0].percent, 70, "live SSE progress wins over the snapshot");
+  assert.equal(rows[0].job.percent, 70, "live SSE progress wins over the snapshot");
   assert.deepEqual([rows[0].from, rows[0].to], ["1.8.2", "1.9.0"]);
   assert.deepEqual([rows[2].from, rows[2].to], ["10.9.4", "10.9.6"]);
   assert.equal(rows[2].undoUntil, "2026-12-08T00:00:00Z");
@@ -73,7 +73,7 @@ test("the board orders now, next, undoable, available, current", () => {
 });
 
 test("filters and counts", () => {
-  assert.deepEqual(boardCounts(state, {}), { all: 5, updates: 2, installing: 2 });
+  assert.deepEqual(boardCounts(state, {}), { all: 5, updates: 4, installing: 2 });
   assert.deepEqual(
     boardRows(state, {}, "installing").map((r) => r.id),
     ["a", "b"]
@@ -224,7 +224,7 @@ test("rows: a staged next version, clock times, a job with no percent yet, an un
         previous: { version: "0.1.0", counter: 1, sha256: "x", expires: "" }
       })
     ],
-    queue: [{ entryId: "a", kind: "update", reason: "auto", state: "running" }]
+    queue: [{ entryId: "a", kind: "update", reason: "auto", state: "running", step: "sign" }]
   };
   const rows = boardRows(s, {});
   const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
@@ -233,8 +233,8 @@ test("rows: a staged next version, clock times, a job with no percent yet, an un
   const view = (row, open) =>
     h(BoardRowView, { row, initial: false, open, focused: open, onPrimary() {}, onMore() {} });
   const html = render(h("div", null, [view(byId.a, false), view(byId.c, true)]));
-  assert.match(html, /class="os-run ma-bar"/, "a running job with no percent yet runs the line");
-  assert.match(html, /Updating to 2\.1\.0</);
+  assert.match(html, /class="os-run job-b"/, "a step with no percent runs the line");
+  assert.match(html, /Signing for this TV<.*2\.1\.0</);
   assert.match(html, /Updated at 09:05\.</, "an unreadable date is left out");
   assert.match(html, /os-btn ma-btn f.*Open.*More/, "the focused row's button is white");
 });
@@ -247,11 +247,11 @@ test("a board opened on a filter shows only its rows", async () => {
   assert.doesNotMatch(html, /Epsilon/);
 });
 
-test("a row's sentence: an install with its percent, an app the catalog dropped", () => {
+test("a row's sentence: a running job's step, an app the catalog dropped", () => {
   const line = (row) => rowLine({ policy: "auto", withdrawn: null, ...row }).replace(/[‪‬]/g, "");
-  assert.equal(line({ status: "running", percent: 40.4 }), "Installing, 40 %");
-  assert.equal(line({ status: "running" }), "Installing");
-  assert.equal(line({ status: "running", removing: true, to: "2.0" }), "Removing");
+  const runs = (kind, step) => line({ status: "running", job: { kind, step } });
+  assert.equal(runs("install", "download"), "Downloading");
+  assert.equal(runs("remove", "remove"), "Removing");
   assert.equal(line({ status: "updated", time: "", undoUntil: null }), "Updated.");
   assert.match(line({ status: "unlisted" }), /No longer in the catalog/);
   assert.equal(line({ status: "current", from: "v2.0" }), "Version 2.0. Up to date.");
@@ -289,7 +289,7 @@ test("a first install is in My apps from its start, under its name", async () =>
   assert.deepEqual(
     boardRows(s, {}).map((r) => [r.name, rowLine(r)]),
     [
-      ["Epsilon", "Installing, 40 %"],
+      ["Epsilon", "Downloading"],
       ["Wild", "Next in line."]
     ]
   );
@@ -329,7 +329,10 @@ test("a withdrawn version says so with the catalog's reason as a sentence", () =
   const line = (row) => rowLine({ policy: "ask", withdrawn: why, ...row });
   assert.equal(line({ status: "current" }), "Withdrawn from the catalog. It sent data home.");
   // an update already on its way is the remedy: its progress shows
-  assert.match(line({ status: "running", to: "2" }), /Updating to/);
+  assert.equal(
+    line({ status: "running", to: "2", job: { kind: "update", step: "download" } }),
+    "Downloading"
+  );
   assert.equal(line({ status: "waiting" }), "Waiting in line.");
   const rows = boardRows({ ...state, apps: [app("a", { withdrawn: why })] }, {});
   assert.equal(rows[0].withdrawn, why);
