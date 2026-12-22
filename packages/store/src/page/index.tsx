@@ -6,6 +6,7 @@ import "./screens";
 import { focus } from "./focus";
 import { detectTvLocale, onStrings } from "./i18n";
 import { installKeys } from "./keys";
+import { linkPhones } from "./phone-link";
 import { backToBar, router } from "./router";
 import { followFocus, scrollFirst } from "./scroll";
 import { Shell } from "./shell";
@@ -37,6 +38,7 @@ function start(root: HTMLElement): void {
   followFocus(focus);
   trackContent(focus);
   followBar(focus);
+  linkPhones();
   // A window other than 1920x1080 (1280x720 on some TVs) shows the whole frame, scaled to fit.
   // (the TV's own keyboard takes the lower half of the window from the page while a field is in use:
   // the frame stays as large as it is, under it)
