@@ -9,7 +9,9 @@
 <a href="https://tizenshelf.github.io/tizenshelf/"><b>Website</b></a>
 </p>
 
-<p align="center"><a href="https://tizenshelf.github.io/tizenshelf/"><img src="site/assets/product/home.webp" alt="The TizenShelf store on a TV: Nuvio in large with Install and Details, and below it a row of apps."></a></p>
+<p align="center"><a href="https://tizenshelf.github.io/tizenshelf/assets/film/tizenshelf.mp4"><img src="site/assets/film/readme.webp" alt="The TizenShelf store starts on a TV. The focus goes along a row of apps: Nuvio, TizenTube, Jellyfin."></a></p>
+
+<p align="center"><a href="https://tizenshelf.github.io/tizenshelf/assets/film/tizenshelf.mp4">Watch the film</a> (42 seconds)</p>
 
 <p align="center">
 <a href="https://github.com/tizenshelf/tizenshelf/releases/latest"><img src="https://img.shields.io/github/v/release/tizenshelf/tizenshelf?label=release" alt="Latest release"></a>

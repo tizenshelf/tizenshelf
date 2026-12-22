@@ -60,6 +60,12 @@ node docs/screens/product.mjs
 The TV that the installer draws is a plain drawing, not Samsung's screen.
 Its addresses (`192.0.2.*`) are documentation addresses.
 
+## Film
+
+`../film/tizenshelf.mp4` is the website's film, and `readme.webp` its first nine
+seconds for the README. They show the real pages of the store and the installer
+with example data. The film posters are in Nuvio's own screenshots.
+
 ## App icons
 
 The icons belong to the apps' authors and are shown to identify their apps:

@@ -11,8 +11,6 @@ import { CATEGORY } from "../lib/words.mjs";
 
 const { apps, version } = await catalog();
 const product = BASE + "assets/product/";
-/** The film's address. The link under the opening is there once this has one. */
-const FILM = "";
 const STEPS = [
   ["Get the installer", "For a computer or an Android phone on the TV’s network."],
   ["Follow it", "It finds the TV and leads you through Developer mode and a Samsung sign-in."],
@@ -102,7 +100,7 @@ const facts = {
         <li><Icon name="eye-off" /><a href="docs/privacy.html">No tracking</a></li>
       </ul>
       <figure class="tv"><div class="window"><Screen {apps} /></div></figure>
-      {FILM && <p class="film"><a href={FILM}>Watch the film</a></p>}
+      <p class="film"><a href={BASE + "assets/film/tizenshelf.mp4"}>Watch the film</a></p>
     </div>
 
     <section class="wrap" id="install" aria-labelledby="install-h">
