@@ -55,7 +55,7 @@ addCss(
     "}" +
     // the open screen's tab while focus is below the bar: full white words and a short line under
     // them, no plate, so it never reads as focus (centred alike both ways: no right-to-left twin)
-    ".os-tab:before{content:'';position:absolute;left:0;right:0;bottom:3px;width:24px;height:3px;margin:auto;border-radius:2px;background:" +
+    ".os-tab:before{content:'';position:absolute;left:0;right:0;bottom:-1px;width:24px;height:3px;margin:auto;border-radius:2px;background:" +
     ev.text +
     ";opacity:0}" +
     // (the bar hides it while focus is in it: the pill is then the one mark)
