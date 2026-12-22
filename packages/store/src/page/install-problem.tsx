@@ -156,9 +156,12 @@ export function useTvRefuses(
     });
   };
   useTvWatch(watching, health, told);
-  const last = state?.health;
+  const last = state?.tv;
   return {
-    ...(checked ?? { refuses: last?.tv === false, restart: last?.restart === true }),
+    ...(checked ?? {
+      refuses: last?.takes === false,
+      restart: last?.takes === false && last.restart
+    }),
     check: () => {
       // no answer: what was known stays
       health().then(told, () => undefined);

@@ -14,6 +14,7 @@ import type { IdentityStore } from "./identity-store";
 import type { Job } from "./installer";
 import type { PhoneWindow } from "./phone-window";
 import type { Queue } from "./queue";
+import type { Ready } from "./ready";
 import { STORE_ENTRY_ID } from "./self-update";
 import type { SettingsStore } from "./settings";
 import type { StoreHealth } from "./store-health";
@@ -39,6 +40,7 @@ export interface ActionsDeps {
   tellApps: () => void;
   refreshCatalog: () => Promise<void>;
   health: Pick<StoreHealth, "check" | "checkTampered">;
+  ready: Pick<Ready, "look">;
 }
 
 export type Actions = StoreActions & {
@@ -218,8 +220,17 @@ export function createActions(d: ActionsDeps): Actions {
       }, resolved);
     },
     refreshCatalog: d.refreshCatalog,
-    look: d.health.checkTampered,
-    health: d.health.check,
+    look: function () {
+      void d.ready.look();
+      return d.health.checkTampered();
+    },
+    tv: d.ready.look,
+    health: function () {
+      return d.health.check().then(function (rows) {
+        void d.ready.look();
+        return rows;
+      });
+    },
     open: function (entryId) {
       return checked(
         function () {

@@ -1330,9 +1330,13 @@
       "state": {
         "health": {
           "ok": false,
-          "problems": 1,
-          "tv": false,
-          "restart": true
+          "problems": 1
+        },
+        "tv": {
+          "takes": false,
+          "code": "SDB_CLOSED",
+          "restart": true,
+          "address": "10.0.0.50"
         }
       },
       "health": [

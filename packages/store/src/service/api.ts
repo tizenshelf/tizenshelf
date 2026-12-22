@@ -19,8 +19,9 @@ export interface StoreEvent {
    * and `id` are the app's old and new entry id).
    * "phone": somebody types on a phone (`search` is all of the text), or, without it, a phone
    * opened or left the page: read the state again.
+   * "tv": the TV takes the store's own connection, or not any more; `data` is `tv` of the state.
    */
-  type: "queue" | "catalog" | "notice" | "preview" | "testing" | "phone";
+  type: "queue" | "catalog" | "notice" | "preview" | "testing" | "phone" | "tv";
   data: unknown;
 }
 
@@ -50,6 +51,8 @@ export interface StoreActions {
   /** Looks whether the store's apps are still on the TV: while the store was away, some can be gone. */
   look(): Promise<void>;
   health(): Promise<unknown>;
+  /** Tries whether the TV takes the store's own connection now; null when it does not say. */
+  tv(): Promise<unknown>;
   open(entryId: string): Promise<void>;
   certRemoveShared(): Promise<{ removed: boolean }>;
   /** Development apps and tried ones: remove them all, DevTools per app. */
@@ -107,6 +110,8 @@ const CONFLICTS = [
   "JOB_RUNNING",
   "NOT_INSTALLED",
   "NOT_AVAILABLE",
+  "SDB_CLOSED",
+  "SDB_UNREACHABLE",
   "NO_IDENTITY",
   "IDENTITY_OTHER_TV",
   "IDENTITY_EXPIRED",
@@ -586,6 +591,9 @@ export function startApi(deps: ApiDeps): RunningApi {
         return;
       case "/health":
         answerLater(response, deps.actions.health(), cors);
+        return;
+      case "/tv":
+        answerLater(response, deps.actions.tv(), cors);
         return;
       default:
         notFound(response, cors);

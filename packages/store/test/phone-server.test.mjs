@@ -898,7 +898,9 @@ test("however many ask, the TV is tried once at a time and once in a while", asy
   let answer;
   let probes = 0;
   let busy = false;
-  const ready = createReady({
+  let own = false;
+  const told = [];
+  const live = createReady({
     sdbShell: () => {
       probes += 1;
       return new Promise((resolve, reject) => {
@@ -906,9 +908,13 @@ test("however many ask, the TV is tried once at a time and once in a while", asy
       });
     },
     busy: () => busy,
+    hasOwnAddress: async () => own,
+    address: () => "10.0.0.9",
+    changed: (now) => told.push(now),
     log() {},
     shareMs
   });
+  const ready = live.ask;
   const asked = Array.from({ length: 50 }, ready);
   answer("app_tizen_id = TizenShelf.App\n");
   assert.ok((await Promise.all(asked)).every((tv) => tv === true));
@@ -930,6 +936,20 @@ test("however many ask, the TV is tried once at a time and once in a while", asy
   busy = true;
   assert.equal(await ready(), null);
   assert.equal(probes, 4);
+  // Each change is told once; no answer changes nothing, and a doubt forgets what was known.
+  const no = (code, restart) => ({ takes: false, code, restart, address: "10.0.0.9" });
+  assert.deepEqual(told, [{ takes: true }, no("SDB_CLOSED", false), no("SDB_UNREACHABLE", false)]);
+  assert.deepEqual(await live.look(), no("SDB_UNREACHABLE", false));
+  busy = false;
+  own = true;
+  const looked = live.look();
+  answer(Object.assign(new Error("no"), { code: "SDB_CLOSED" }));
+  assert.deepEqual(await looked, no("SDB_CLOSED", true));
+  live.failed("INSTALL_FAILED");
+  assert.notEqual(live.answer(), null);
+  live.failed("SDB_CLOSED");
+  assert.equal(live.answer(), null);
+  assert.equal(told.length, 5);
 });
 
 /** A connection kept open by hand; `said` is what came back, `closed` resolves once it is gone. */

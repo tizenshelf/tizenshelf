@@ -17,6 +17,8 @@ export interface SchedulerDeps {
   /** The ids of the apps that are running now (`tizen.application.getAppsContext`). */
   runningApps(): Promise<string[]>;
   enqueue(job: Job): Promise<JobResult>;
+  /** The code with which the TV refuses every install now: the updates wait, and none counts as failed. */
+  refusal?: () => Promise<string | null>;
   /** The TV's own local time (`tizen.time`); the service's clock when left out. */
   localNow?: () => Date;
   /** Whether the person was asked about this version, here or in the app (see asks.ts). */
@@ -211,18 +213,25 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       .reduce(function (chain: Promise<boolean>, item) {
         return chain.then(function (go) {
           if (!go) return false;
-          return mayRun().then(function (allowed) {
-            if (!allowed) return false;
-            const entryId = item.record.entryId;
-            return deps
-              .enqueue({ kind: "update", entryId: entryId, reason: item.reason })
-              .then(function (result) {
-                // Another job for the app was queued: that is no failure of this update.
-                if (result.ok || result.code === "JOB_RUNNING") failed[entryId] = undefined;
-                else failed[entryId] = { version: entryVersion(item.entry), at: now.getTime() };
-                return true;
+          return mayRun()
+            .then(function (allowed) {
+              if (!allowed || !deps.refusal) return allowed;
+              return deps.refusal().then(function (code) {
+                return code === null;
               });
-          });
+            })
+            .then(function (allowed) {
+              if (!allowed) return false;
+              const entryId = item.record.entryId;
+              return deps
+                .enqueue({ kind: "update", entryId: entryId, reason: item.reason })
+                .then(function (result) {
+                  // Another job for the app was queued: that is no failure of this update.
+                  if (result.ok || result.code === "JOB_RUNNING") failed[entryId] = undefined;
+                  else failed[entryId] = { version: entryVersion(item.entry), at: now.getTime() };
+                  return true;
+                });
+            });
         });
       }, Promise.resolve(true))
       .then(

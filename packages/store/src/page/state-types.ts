@@ -191,6 +191,12 @@ export interface Showing {
   app: string;
   letters: string;
 }
+/**
+ * Whether the TV takes the store's own connection. `code` names its refusal; `restart`: its address
+ * is right, only the restart is missing; `address`: the TV's own on its network, for a phone's code.
+ */
+export type TvAnswer =
+  { takes: true } | { takes: false; code: string; restart: boolean; address: string | null };
 /** The /state snapshot. */
 export interface PhoneLink {
   url: string;
@@ -236,8 +242,9 @@ export interface StoreState {
   /** True for a store built from a release tag; a test build is not one. */
   release?: boolean;
   certificate: CertificateView;
-  /** `tv` false: the TV refuses the store's own connection (Developer Mode points elsewhere). */
-  health: { ok: boolean; problems: number; tv?: boolean; restart?: boolean } | null;
+  health: { ok: boolean; problems: number } | null;
+  /** Null while it is not known (and left out by an older service). */
+  tv?: TvAnswer | null;
   /** The apps with DevTools on: the port on the TV, and when they switch off (ISO). */
   devtools?: Record<string, { port: number; until: string }>;
   /** Entry id to its last job's failure, kept until another job for it starts. */
