@@ -9,6 +9,7 @@
 //               frame, every visible card's icon, the hero picture
 //   start-cold  the same with nothing kept yet: the pictures come over the link
 //   lift ... tab  the scenarios (smooth-probe.mjs), from Home at rest
+//   page-scroll  an app's page from its top to its end and back (part "page")
 //   testing     the place Testing, turned on: its tab, its choices, its tiles, an app's page
 //   update      the store's own update from its card's Update now through its steps; then the
 //               updater app's screen (update-helper) and the new store opening under its screen
@@ -25,15 +26,17 @@
 // scenario, its frames over one at 60 Hz and the work that ran while each was due (frameWork in
 // smooth-probe.mjs, the same as a recording on a TV names).
 //
-//   node packages/store/scripts/smooth.mjs [out-dir] [--art dir] [--runs 3] [--cpu 6] [--cores 2] [--mbit 10]
-//       [--rtt 80] [--only name] [--calibrate recording.json] [--budget] [--dump name,name]
-//       [--part warm,testing,update,back,cold] [--merge dir,dir]
+//   node packages/store/scripts/smooth.mjs [out-dir] [--art dir] [--runs 3] [--cpu 6] [--cores 2] [--raster 1]
+//       [--mbit 10] [--rtt 80] [--only name] [--calibrate recording.json] [--budget] [--dump name,name]
+//       [--part warm,page,testing,update,back,cold] [--merge dir,dir]
 //
-// --part measures only the named groups (testing; warm: the warm start and scenarios; update; back:
+// --part measures only the named groups (testing; warm: the warm start and scenarios; page; update; back:
 // update-back; cold: start-cold), so CI can run them on runners side by side. --merge measures
 // nothing: it joins the smooth.json of each part's out-dir and makes the table and the budget
 // check from all of them, so the medians and the budget are those of one whole run.
 //
+// --raster draws every tile that many times over, as slow as a TV does (PAGE_RASTER); the part page
+// does so by itself.
 // --dump writes the named windows' traces to out-dir, to see what runs in their frames.
 // --art takes <dir>/icons/<id>.png and <dir>/pics/<id>, or "showcase": the showcase's icons and
 // three of the site's pictures, as CI measures. --calibrate compares a TV recording
@@ -59,6 +62,7 @@ import { downloadIcons } from "../../../docs/screens/icons.mjs";
 import { startStore, tizenApis } from "./bench-store.mjs";
 import { buildPage } from "./build-page.mjs";
 import {
+  PAGE,
   PROBE,
   SCENARIOS,
   TESTING,
@@ -79,6 +83,14 @@ import {
  */
 const CORES = 2;
 const TV_RASTER_WAIT = 2.1;
+
+/**
+ * How many times each tile is drawn on an app's page, to take as long as on a TV. The CPU throttle
+ * slows the page's thread alone, so without this a tile costs a tenth of a TV's and the frames
+ * that a TV loses to drawing are not seen. A tile takes 2 ms of its thread on a QN90C (270 tiles,
+ * page down and up); here 0.2 at 1, 0.9 at 8, 1.7 at 18.
+ */
+const PAGE_RASTER = 18;
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const repo = path.join(root, "..", "..");
@@ -102,8 +114,9 @@ const art = option("--art");
 const runs = Math.min(3, Number(option("--runs", "3")));
 const cpu = Number(option("--cpu", "6"));
 const link = { mbit: Number(option("--mbit", "10")), rttMs: Number(option("--rtt", "80")) };
+const raster = Number(option("--raster", "1"));
 const only = option("--only");
-const parts = new Set(option("--part", "warm,testing,update,back,cold").split(","));
+const parts = new Set(option("--part", "warm,page,testing,update,back,cold").split(","));
 const merged = option("--merge")
   ?.split(",")
   .map((dir) => JSON.parse(readFileSync(path.join(dir, "smooth.json"), "utf8")));
@@ -275,7 +288,7 @@ function samplesOf(profile) {
  * service on loopback: with the browser's cache on, and with no hop through this script (a
  * page.route would turn the cache off and pass each request through Playwright one by one).
  */
-function storeContext(store) {
+function storeContext(browser, store) {
   return browser.newContext({
     viewport: { width: 1920, height: 1080 },
     proxy: {
@@ -309,9 +322,12 @@ const there = (selector) => "document.querySelector(" + JSON.stringify(selector)
  * One run: the store started (cold: nothing kept, the pictures over the link) on a fresh browser
  * context, then, unless `startOnly`, the scenarios. Returns a line per scenario.
  */
-async function run(browser, { cold, cpu: target, startOnly, testing, linkOf = link }) {
+async function run(
+  browser,
+  { cold, cpu: target, startOnly, testing, page: appPage, linkOf = link }
+) {
   const store = await startStore({ dist, ...artDirs, link: cold ? linkOf : undefined });
-  const context = await storeContext(store);
+  const context = await storeContext(browser, store);
   const page = await context.newPage();
   await page.addInitScript(tizenApis("en"));
   await page.addInitScript(PROBE);
@@ -372,7 +388,7 @@ async function run(browser, { cold, cpu: target, startOnly, testing, linkOf = li
     const url = store.entries.find((e) => id.endsWith("-" + e.id))?.icon?.url;
     return url && store.arrived[url] ? store.arrived[url] - origin : null;
   });
-  if (!testing)
+  if (!testing && !appPage)
     windows.push({
       name: cold ? "start-cold" : "start-warm",
       from: 0,
@@ -392,7 +408,7 @@ async function run(browser, { cold, cpu: target, startOnly, testing, linkOf = li
       // (the page reads the list and draws the first tiles once its start is over)
       await page.waitForTimeout(5000);
     }
-    for (const sc of testing ? TESTING : SCENARIOS) {
+    for (const sc of testing ? TESTING : appPage ? PAGE : SCENARIOS) {
       await play(send, sc.setup ?? [], rtl);
       const from = await mark(sc.name + "-start");
       await play(send, sc.keys, rtl);
@@ -504,7 +520,7 @@ async function runUpdate(browser, target, refuse = false) {
       ask: {}
     }
   ];
-  const context = await storeContext(store);
+  const context = await storeContext(browser, store);
   const page = await context.newPage();
   await page.addInitScript(tizenApis("en"));
   await page.addInitScript(PROBE);
@@ -691,9 +707,12 @@ function slowFrames(events, from, to) {
   return { over34: pageSlow, over34Compositor: compositorSlow };
 }
 
-const browser = merged
-  ? null
-  : await chromium.launch({ headless: true, args: ["--force-device-scale-factor=1"] });
+const launch = (raster) =>
+  chromium.launch({
+    headless: true,
+    args: ["--force-device-scale-factor=1", "--slow-down-raster-scale-factor=" + String(raster)]
+  });
+const browser = merged ? null : await launch(raster);
 const reference = merged ? null : await browserReference(browser);
 const cpuRate = merged ? merged[0].cpuRate : throttle(cpu, reference);
 // 6x matches a QN90C's start (first Home frame within 2 %) and its keys (within a frame); one
@@ -725,6 +744,12 @@ const group = async (name, measure) => {
   console.log(name + ": " + Math.round((Date.now() - started) / 1000) + " s");
 };
 await group("warm", () => run(browser, { cold: false, cpu }));
+await group("page", async () => {
+  const slow = await launch(args.includes("--raster") ? raster : PAGE_RASTER);
+  const lines = await run(slow, { cold: false, cpu, page: true });
+  await slow.close();
+  return lines;
+});
 await group("testing", () => run(browser, { cold: false, cpu, testing: true }));
 await group("update", () => runUpdate(browser, cpu));
 await group("back", () => runUpdate(browser, cpu, true));
