@@ -82,10 +82,9 @@ catalog. The command keeps no data of its own.
 ## This website
 
 The website is on GitHub Pages. It has no cookies, no analytics and no
-tracking. The [Apps](../site/apps.html) page reads the catalog from
-`tizenshelf.github.io` or `cdn.jsdelivr.net`, and the icons from the hosts
-that the catalog names. GitHub's own privacy statement applies to GitHub
-Pages.
+tracking, and your browser loads every file from the site itself. The pages of
+the apps, with their icons and pictures, are written from the signed catalog
+when the site is built. GitHub's own privacy statement applies to GitHub Pages.
 
 ## Changes
 
