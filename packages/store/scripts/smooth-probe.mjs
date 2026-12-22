@@ -2,15 +2,15 @@
 // What smooth.mjs (the page in the harness) and a recorder of the page on a TV both do and
 // read: the scenarios as keys, played the same way over the DevTools protocol, and a probe put
 // into the page that writes down, in the page's own clock (performance.now), every animation
-// frame, every key, every focus change, each hero picture (or its icon's colour) shown (under its
-// veil, in the backdrop's slot that shows) and each card's art shown. Both sides summarize the
+// frame, every key, every focus change, each large picture shown (room.tsx) and each card's art
+// shown. Both sides summarize the
 // probe's records the same way, and name the work in each late frame of a DevTools trace the same
 // way, so a TV recording and a harness run compare line by line.
 
 /** The probe, ES5 (it runs on a TV's Chromium too); window.__sm holds what it saw. */
 export const PROBE = `(function () {
   if (window.__sm) return;
-  var sm = window.__sm = { raf: [], keys: [], focus: [], hero: [], art: {}, marks: [], calls: [], bare: [], fades: [] };
+  var sm = window.__sm = { raf: [], keys: [], focus: [], hero: [], art: {}, marks: [], calls: [], tile: "" };
   var now = function () { return performance.now(); };
   // the page's own encodes and pixel reads on its thread: when, and which
   var count = function (owner, name) {
@@ -27,9 +27,6 @@ export const PROBE = `(function () {
   var loop = function (t) {
     sm.raf.push(t);
     if (sm.raf.length > 40000) sm.raf.splice(0, 20000);
-    // a frame with a hero's picture, or its icon's colour, and no veil over its edge
-    var slot = document.querySelector(".os-bd-l.on");
-    if (slot && slot.querySelector(".pic.on,.tint.on") && !slot.querySelector(".veil.on")) sm.bare.push(t);
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
@@ -38,17 +35,16 @@ export const PROBE = `(function () {
   var seen = function (el, t) {
     if (el.nodeType !== 1 || typeof el.className !== "string") return;
     if (el.id && el.id.indexOf("f-") === 0 && has(el, "f")) sm.focus.push([t, el.id.slice(2)]);
-    // a hero shows: its picture or its icon's colour itself, its veil or its backdrop's slot turned on, and now all three are
-    // (a picture that decodes late in the slot that is hidden is not one a person sees)
-    if (has(el, "pic") || has(el, "tint") || has(el, "veil") || has(el, "os-bd-l")) {
-      var slot = el;
-      while (slot && !has(slot, "os-bd-l")) slot = slot.parentNode && slot.parentNode.nodeType === 1 ? slot.parentNode : null;
-      var pic = slot && has(slot, "on") && slot.querySelector(".veil.on") ? slot.querySelector(".pic.on,.tint.on") : null;
+    // the large picture that shows: the upper of the two places that is not clear
+    if (has(el, "room-s") || (el.parentNode && has(el.parentNode, "room-s"))) {
+      var at = has(el, "room-s") ? el.parentNode : el.parentNode.parentNode;
+      var top = at.childNodes[at.childNodes[1].style.opacity > 0 ? 1 : 0];
+      var pic = +top.style.opacity > 0 && top.firstChild;
       // (one just drawn is a canvas, with no address: a name of its own)
-      if (pic) sm.hero.push([t, pic.getAttribute("src") || (pic.smName = pic.smName || "drawn " + sm.hero.length)]);
+      var name = pic ? pic.src || (pic.smName = pic.smName || "drawn " + sm.hero.length) : "";
+      if (name && name !== sm.tile) sm.hero.push([t, name]);
+      sm.tile = name;
     }
-    // a backdrop slot turned on: one crossfade
-    if (has(el, "os-bd-l") && has(el, "on")) sm.fades.push(t);
     if (has(el, "os-art") && has(el, "on")) {
       var card = el.parentNode && el.parentNode.parentNode && el.parentNode.parentNode.parentNode;
       if (card && card.id) (sm.art[card.id] = sm.art[card.id] || []).push(t);
@@ -59,7 +55,9 @@ export const PROBE = `(function () {
       var t = now();
       for (var i = 0; i < list.length; i += 1) {
         var m = list[i];
-        if (m.type === "attributes") seen(m.target, t);
+        if (m.type === "attributes") {
+          if (m.attributeName === "class" || has(m.target, "room-s")) seen(m.target, t);
+        }
         else for (var j = 0; j < m.addedNodes.length; j += 1) {
           var added = m.addedNodes[j];
           seen(added, t);
@@ -68,7 +66,7 @@ export const PROBE = `(function () {
           if (lit) sm.focus.push([t, lit.id.slice(2)]);
         }
       }
-    }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+    }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style"] });
   };
   if (document.documentElement) watch(); else document.addEventListener("DOMContentLoaded", watch);
 })();`;
@@ -235,8 +233,6 @@ export function summarizeProbe(sm, from, to) {
     pixelReads: (sm.calls ?? []).filter(
       ([t, name]) => t >= from && t <= to && name === "getImageData"
     ).length,
-    unveiled: (sm.bare ?? []).filter((t) => t >= from && t <= to).length,
-    crossfades: (sm.fades ?? []).filter((t) => t >= from && t <= to).length,
     keyToFocusP50: round(pct(keyToFocus, 50)),
     keyToFocusMax: round(keyToFocus.length ? Math.max(...keyToFocus) : null),
     restToHero: heroDrawn === null ? null : round(heroDrawn - lastKey)

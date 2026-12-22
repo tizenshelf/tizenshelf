@@ -8,24 +8,23 @@ import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { PhoneLink, StoreState } from "./api";
-import { ArtCanvas, prefetchArt } from "./art";
+import { prefetchArt } from "./art";
 import { addCss } from "./css";
 import { communityNote } from "./community";
 import { communityOf, listed, textsOf, unlisted } from "./entry-info";
-import { flipLeave } from "./flip";
 import { focus } from "./focus";
 import { focusAt, registerDrawn } from "./focusable";
 import { addStrings, language, t } from "./i18n";
 import { Icon } from "./icons";
 import { hasPlay, PLAY } from "./keys";
-import { At, Same, Spoken } from "./kit";
+import { At, iconState, Same, Spoken } from "./kit";
 import { RunLine } from "./loading";
-import { Mark } from "./mark";
 import { router } from "./router";
+import { setRoom, type Picture } from "./room";
 import { applyKey, KB, Keyboard } from "./search-keyboard";
 import { completed, keepSearched, lastSearched, searchEntries } from "./search-model";
 import { placesOf, ResultRow, RowPlaces, type Row } from "./search-row";
-import { ev, move, type as typeScale } from "./tokens";
+import { ev, type as typeScale } from "./tokens";
 
 addStrings({
   "search.placeholder": "Search apps",
@@ -38,9 +37,7 @@ addStrings({
 });
 
 /** The words end over the keys; the cards stand where the rings of their lift clear the heading. */
-const Y = { textBottom: 308, keys: 332, meta: 554, tile: 156, row: 604, cards: 664 };
-/** The focus rests on a card for this long before the screen is about its app. */
-const REST_MS = 160;
+const Y = { textBottom: 308, keys: 332, meta: 554, row: 604, cards: 664 };
 /** Names and queries longer than this many characters are set smaller. */
 const LONG = 20;
 
@@ -153,10 +150,8 @@ function lineOf(state: StoreState, query: string): string {
   return hidden > 0 ? t("search.hidden", { n: hidden }) : t("search.none");
 }
 
-type Picture = CatalogEntry | "store" | "none";
 const emptyPicture = (state: StoreState, query: string): Picture =>
   query.trim() !== "" || state.catalog === null ? "none" : "store";
-const pictureKey = (p: Picture): string => (typeof p === "string" ? p : p.id);
 
 /**
  * Two places for one thing that changes, both drawn for good: a new one goes into the place not
@@ -175,36 +170,6 @@ function useSlots<T>(key: string, now: T): { on: number; is: [T, T] } {
   }
   s.is[s.on] = now;
   return s;
-}
-
-/** The large picture: the upper place comes and goes over the lower one. */
-function Tile(props: { picture: Picture }): VNode {
-  const s = useSlots(pictureKey(props.picture), props.picture);
-  return (
-    <div class="sr-tile">
-      {s.is.map((p, i) => (
-        <div
-          key={i}
-          class={
-            "sr-slot" +
-            (i === 1 ? " sr-top" : "") +
-            (s.on === 1 ? " on" : "") +
-            (p === "none" ? " sr-dark" : "")
-          }
-        >
-          {p === "none" ? (
-            <div class="sr-no" />
-          ) : p === "store" ? (
-            <div class="sr-mk">
-              <Mark size={160} />
-            </div>
-          ) : (
-            <ArtCanvas key={p.id} entry={p} kind="tile" />
-          )}
-        </div>
-      ))}
-    </div>
-  );
 }
 
 /** The line under the name: the old one goes, then the new one comes. */
@@ -329,7 +294,7 @@ function useRowFocus(row: Row, start: string): [string, number, (col: number) =>
       else
         timer = setTimeout(() => {
           setOver(m[1]);
-        }, REST_MS);
+        }, ev.ms.rest);
       inRow = true;
     });
     return () => {
@@ -379,7 +344,6 @@ export function SearchView(props: {
     // (opened with Play, the focus comes back to the key)
     params.at = focus.current()?.startsWith("hit-") ? id : "";
     keepSearched(id, typed);
-    flipLeave(id);
     router.push("app", { id: id });
   };
   const type = (key: string): void => {
@@ -420,8 +384,13 @@ export function SearchView(props: {
     .map((e) => e.id)
     .join(",");
   useEffect(() => {
-    prefetchArt(listed(state), ["tile"]);
+    prefetchArt(listed(state), "tile");
   }, [allKey, state.icons]);
+
+  const picture = app ?? emptyPicture(state, query);
+  useLayoutEffect(() => {
+    setRoom({ picture: picture });
+  }, [typeof picture === "string" ? picture : picture.id + iconState(picture.id)]);
 
   // a new query starts its row at the first place
   const at = rowQuery === query ? col : 0;
@@ -456,9 +425,6 @@ export function SearchView(props: {
       </At>
       <At x={ev.safe.x} y={Y.meta} w={KB.w} class="sr-meta">
         {app ? <Meta app={app} play={!overApp && hasPlay()} /> : null}
-      </At>
-      <At x={1920 - ev.safe.x - ev.tile} y={Y.tile} w={ev.tile} h={ev.tile}>
-        <Tile picture={app ?? emptyPicture(state, query)} />
       </At>
       {loading ? (
         <At x={0} y={Y.cards} w={1920}>
@@ -527,27 +493,6 @@ addCss(
     ".sr-m em{display:flex;align-items:center;justify-content:center;width:54px;height:36px;margin-right:14px;border-radius:9px;box-shadow:inset 0 0 0 2px " +
       ev.muted +
       "}.sr-m em svg{margin:0}",
-    ".sr-tile{width:" + String(ev.tile) + "px;height:" + String(ev.tile) + "px}",
-    ".sr-slot{position:absolute;left:0;top:0;width:" +
-      String(ev.tile) +
-      "px;height:" +
-      String(ev.tile) +
-      "px;overflow:hidden;border-radius:" +
-      String(Math.round((ev.radius.card * ev.tile) / ev.card.w)) +
-      "px;background:#1c1b1a;box-shadow:0 30px 50px rgba(0,0,0,.5);will-change:opacity}",
-    ".sr-slot.sr-dark{box-shadow:none}",
-    ".sr-slot.sr-top{opacity:0;transition:" + move("opacity", ev.ms.focus, ev.fadeEase) + "}",
-    ".sr-slot.sr-top.on{opacity:1}",
-    // nothing typed: the store's own mark, small, so the row's pictures stay the colour of the screen
-    ".sr-mk{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:inherit;box-shadow:inset 0 0 0 2px " +
-      ev.hair +
-      "}",
-    // nothing to show: the place stays, dark
-    ".sr-no{width:100%;height:100%;border-radius:inherit;background:" +
-      ev.ground +
-      ";box-shadow:inset 0 0 0 2px " +
-      ev.hair +
-      "}",
     // the groups of an address, a narrow space apart (the same on both sides: never mirrored)
     // a group never breaks inside: a long address breaks between them
     ".os-grp>span{display:inline-block;margin:0 .07em}.os-grp{margin:0 -.07em}"

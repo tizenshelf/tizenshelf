@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The app page body (Evening). The first screen: icon, name, who made it and the summary; the
-// buttons; the fact ribbon; the screenshots. The title of the next section peeks at the bottom,
-// the one sign that there is more. The second screen is sections, each a stop for Down: what a
-// person needs, what is new, the app's own words, what it can reach beside how it was checked,
-// and its addresses for a phone. Everything scrolls under the top bar, over the app's art.
+// The app page body. The first screen is Home's, formed around the same large picture (room.tsx):
+// the name makes room for who made it, the buttons and the status keep their places, and the facts
+// and the screenshots stand where Home has its shelf. The second screen is sections, each a stop
+// for Down: what a person needs, what is new, the app's own words, what it can reach beside how it
+// was checked, and its addresses for a phone. Everything scrolls under the top bar.
 
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -17,29 +17,29 @@ import {
   ReportView,
   linksOf
 } from "./app-extra";
-import { Trust } from "./app-trust";
+import { warningOf } from "./app-trust";
 import { About, ChecksList, Effects, Needs, NewIn, ReachList, Ribbon, Row } from "./app-parts";
-import { pictureOk, setBackdrop, sizeIcon, useFailedPictures } from "./art";
+import { sizeIcon, useFailedPictures } from "./art";
 import { FullShot, Screenshots } from "./app-shots";
 import "./community";
 import {
+  dayText,
   actionFor,
   asksFirst,
   installedApp,
   isPreview,
   refusedForKey,
-  textsOf,
   versionOf,
   type Action
 } from "./entry-info";
 import { addCss } from "./css";
-import { flipArrive, flipLeave } from "./flip";
 import { focus } from "./focus";
 import { Focusable, focusComing, registerDrawn } from "./focusable";
 import { addStrings, t } from "./i18n";
-import { Icon } from "./icons";
-import { AppIcon, At, Button, Label, Spoken, iconState } from "./kit";
+import { At, Button, Label, Spoken, iconState } from "./kit";
+import { checkedPart, LINES, Status, Words, type StatusPart } from "./home-hero";
 import { setBarHidden } from "./rail";
+import { setRoom } from "./room";
 import { router } from "./router";
 import { SELF_ID } from "./board-model";
 import { ScrollArea, scrolled } from "./scroll";
@@ -56,18 +56,20 @@ import {
 } from "./install-problem";
 import { FailureReport } from "./report-failure";
 import { failHelp, HelpCode } from "./help-link";
-import { FRAME, ev, type as typeScale } from "./tokens";
+import { FRAME, ev, move, type as typeScale } from "./tokens";
 import { liveRegions } from "./tv-settings";
 
 addStrings({
   "app.kind.tizenbrew-mods": "Changes a website",
+  "app.onTv": "On this TV",
+  "trust.preview": "Not in the catalog: nobody checked this entry.",
+  "trust.pull": "Not in the catalog: pull request #{n}, not approved yet.",
   "app.madeBy": "Made by {name}",
   "app.listedBy": "Listed by TizenShelf"
 });
 
-/** The page scrolls inside the safe area: it starts there, the header 156 px down the frame. */
+/** The page scrolls from here to the frame's foot. */
 const PAGE_TOP = FRAME.safeY;
-const ICON = 160;
 
 addCss(
   // The page, its rows of buttons and the strip are layers of their own from the start. Left to
@@ -77,43 +79,55 @@ addCss(
   // both times, over a hundred tiles for one step of the focus and three times over while the
   // page opened. Now a move inside a row of buttons draws that row again and nothing else.
   ".ap,.ap-acts{will-change:transform}" +
-    ".ap{padding:" +
-    String(156 - PAGE_TOP) +
-    "px " +
+    ".ap{padding:0 " +
     String(ev.safe.x) +
     "px 24px}" +
-    ".ap-hd{display:flex;align-items:flex-start}" +
-    ".ap-hd>.os-appicon{flex:none;margin:6px 32px 0 0}" +
-    "html[dir=rtl] .ap-hd>.os-appicon{margin:6px 0 0 32px}" +
-    ".ap-tx{flex:1 1 auto;min-width:0;max-width:1100px}" +
-    // two lines at most, by the stylesheet alone: no measuring while the page opens
-    ".ap-tx h2{margin:0;font-size:" +
-    String(typeScale.title) +
-    "px;letter-spacing:-.03em;line-height:1.1;-webkit-line-clamp:2;word-wrap:break-word}" +
+    // Home's lines at Home's places (home-hero.tsx)
+    ".ap-wd{position:relative;height:" +
+    String(LINES.words - PAGE_TOP) +
+    "px}" +
     // who made it, who listed it and what kind of app: each part whole, a part that does not fit
     // starts a line of its own. The hairline before each part lies outside the box for the first
     // part of a line
-    ".ap-tx .dev{overflow:hidden;margin:8px 0 0;font-weight:500;color:" +
+    ".ap-mk{overflow:hidden;margin:12px 0 -3px;line-height:1.35;font-weight:500;color:" +
     ev.muted +
-    "}" +
-    ".ap-tx .dev>div{display:flex;flex-wrap:wrap;margin-left:-48px}" +
-    ".ap-tx .dev .it{position:relative;display:flex;align-items:center;max-width:calc(100% - 48px);margin-left:24px;padding-left:24px;white-space:nowrap}" +
-    ".ap-tx .dev .it:before{content:'';position:absolute;left:0;top:50%;width:1px;height:20px;margin-top:-10px;background:" +
+    ";will-change:opacity,transform}" +
+    ".ap-mk>div{display:flex;flex-wrap:wrap;margin-left:-48px}" +
+    ".ap-mk .it{position:relative;display:flex;align-items:center;max-width:calc(100% - 48px);margin-left:24px;padding-left:24px;white-space:nowrap}" +
+    ".ap-mk .it:before{content:'';position:absolute;left:0;top:50%;width:1px;height:20px;margin-top:-10px;background:" +
     ev.sep +
     "}" +
-    ".ap-tx .dev bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
-    ".ap-tx .dev svg{flex:none;margin-right:8px;color:" +
-    ev.passed +
-    "}" +
-    ".ap-tx .tag{max-width:900px;margin:12px 0 0;line-height:1.35;-webkit-line-clamp:2;color:" +
-    ev.text2 +
-    "}" +
-    // the buttons, 16 px apart, under the header
-    ".ap-acts{display:flex;margin-top:32px}" +
+    ".ap-mk bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
+    ".ap-acts{display:flex}" +
+    ".ap-wd+.ap-acts{margin-top:" +
+    String(LINES.buttons - LINES.words) +
+    "px}" +
     // room for a lifted button's plate: 12 px clear of its neighbour (navigation rule)
     ".ap-acts>.os-btn+.os-btn{margin-left:32px}" +
     // the primary keeps one width while its words change through the steps
     ".ap-acts>.ap-pri{min-width:440px}" +
+    ".ap-st{max-width:1300px;min-height:" +
+    String(LINES.below - LINES.status) +
+    "px;padding-top:" +
+    String(LINES.status - LINES.buttons - 78) +
+    "px}" +
+    ".ap-low,.ap-sh{will-change:opacity,transform}" +
+    // the page forms around the picture: its parts come up into their places as the screen opens,
+    // and go the same way (each from where it stands: a Back on the way turns them round)
+    parts(".ap-mk", 80, 200, 260) +
+    parts(".ap-low", 80, 200, 300) +
+    parts(".ap-sh", 120, 220, 340) +
+    ".ap.pre .ap-mk{opacity:0;transform:translateY(12px)}" +
+    ".ap.pre .ap-low{opacity:0;transform:translateY(32px)}" +
+    ".ap.pre .ap-sh{opacity:0;transform:translateY(48px)}" +
+    '.os-scr.gone[data-held="1"]{transform:none}' +
+    ".gone .ap .ap-low,.gone .ap .ap-sh{opacity:0;transition:" +
+    move("opacity", 120, ev.fadeEase) +
+    "}" +
+    ".gone .hm-tx{opacity:0;transition:" +
+    move("opacity", 100, ev.fadeEase) +
+    "}.gone .hm-tx h2,.gone .ap-acts,.gone .hm-st{opacity:0;transition:none}" +
+    "@media (prefers-reduced-motion:reduce){.ev .ap-mk,.ev .ap-low,.ev .ap-sh{transition-duration:160ms,0s!important;transition-delay:0s!important}}" +
     // a problem or a withdrawn version: a row of its own, an amber glyph, never a box
     ".ap-warn{max-width:1300px;margin-top:24px}" +
     ".ap-warn .ap-r{border-top:0;padding-bottom:0}" +
@@ -131,15 +145,29 @@ addCss(
     ".ap-fail>.ap-help{margin-top:18px}"
 );
 
+/** A part comes in by `at` ms after the page: its fade and its way up. */
+function parts(sel: string, at: number, fade: number, up: number): string {
+  const wait = " " + String(at) + "ms";
+  return (
+    sel +
+    "{transition:" +
+    move("opacity", fade, ev.fadeEase) +
+    wait +
+    "," +
+    move("transform", up) +
+    wait +
+    "}"
+  );
+}
+
 /** Who made it: a confirmed author by name with a tick, else whom the catalog says and who listed it. */
 function Maker(props: { entry: CatalogEntry }): VNode {
   const e = props.entry;
   const kind = e.kind === "tizenbrew-mods" ? t("app.kind.tizenbrew-mods") : null;
   return (
-    <div class="dev">
+    <div class="ap-mk">
       <div>
         <span class="it" data-trunc="1">
-          {e.author.confirmed ? <Icon name="check" size={30} /> : null}
           <bdi>{e.author.confirmed ? e.author.name : t("app.madeBy", { name: e.author.name })}</bdi>
         </span>
         {e.author.confirmed || isPreview(e) ? null : <span class="it">{t("app.listedBy")}</span>}
@@ -365,22 +393,18 @@ function primaryLabel(
   return t("common." + action);
 }
 
-function appHeader(e: CatalogEntry): VNode {
-  return (
-    <div class="ap-hd">
-      <AppIcon id={e.id} name={e.name} size={ICON} />
-      <div class="ap-tx">
-        <h2 class="os-clamp" data-trunc="1">
-          <bdi>{e.name}</bdi>
-        </h2>
-        <Maker entry={e} />
-        <div class="tag os-clamp" data-trunc="1">
-          <bdi>{textsOf(e).summary}</bdi>
-        </div>
-        <Trust entry={e} />
-      </div>
-    </div>
-  );
+/** What is true of the app now, in one line: on the TV, or how it was checked and what to know. */
+function statusOf(e: CatalogEntry, installed: AppView | null): StatusPart[] {
+  if (installed?.withdrawn) return [{ icon: "warn", tone: "w", text: t("withdrawn.title") }];
+  if (installed?.status === "installed")
+    return [{ icon: "check", tone: "ok", text: t("app.onTv") }];
+  const checked = checkedPart(e);
+  if (isPreview(e)) checked.text = e.pull ? t("trust.pull", { n: e.pull }) : t("trust.preview");
+  // (a person looked at this version, not only at its listing)
+  else if (e.badge !== "community" && e.rollout.approvedBy === "human")
+    checked.text += " " + dayText(e.rollout.mergedAt);
+  const warning = warningOf(e);
+  return warning ? [checked, { icon: "warn", tone: "w", text: warning }] : [checked];
 }
 
 /** The update removed the app first, and the new version did not install. */
@@ -434,18 +458,15 @@ function phoneFor(state: StoreState | null, e: CatalogEntry): PhoneLink | null {
   return isPreview(e) ? null : (state?.phone ?? null);
 }
 
-/** The second screen: screenshots, needs, what is new, about, reach and checks, the end buttons. */
+/** The second screen: needs, what is new, about, reach and checks, the end buttons. */
 function appSections(
   e: CatalogEntry,
   phone: PhoneLink | null,
   installed: AppView | null,
-  shots: string[],
   about: { open: boolean; show: () => void },
-  open: (next: View) => void,
-  openShot: (index: number) => void
+  open: (next: View) => void
 ): VNode[] {
   return [
-    <Screenshots key="s" entry={e} shas={shots} onOpen={openShot} />,
     <Effects key="d" entry={e} />,
     <Needs key="n" entry={e} />,
     <NewIn key="w" entry={e} updateReady={installed?.updateVersion != null} now={Date.now()} />,
@@ -610,27 +631,30 @@ export function AppParts(props: {
 }): VNode {
   const e = props.entry;
   const [rest, setRest] = useState(props.staged !== true);
-  // the icon comes from the tile it was opened from, and goes back to it
-  useLayoutEffect(() => {
-    flipArrive(e.id, document.querySelector(".ap-hd .os-appicon"));
-    return () => {
-      flipLeave(e.id);
-    };
-  }, [e.id]);
+  // (the parts come in with a transition: Back on the way turns it round)
+  const [pre, setPre] = useState(props.staged === true);
   useEffect(() => {
-    setRest(true);
+    setPre(false);
+    const later = setTimeout(() => {
+      setRest(true);
+    }, 0);
+    return () => {
+      clearTimeout(later);
+    };
   }, []);
   const views = useViews(props.ask ? questionFor(props.state, e) : "main");
   const [shot, setShot] = useState(0);
   const [aboutOpen, setAboutOpen] = useState(false);
   const shots = props.state.screenshots?.[e.id] ?? [];
-  // the art prepared for the store, softened so the page reads over it; else (none, or it would
-  // not load) the plain ground
+  // (a screenshot that will not load: the page draws again without it)
   useFailedPictures();
-  const heroArt = [e.art?.hero?.sha256].find(pictureOk);
-  useEffect(() => {
-    setBackdrop(heroArt ? e : null, "soft", heroArt);
-  }, [e.id, heroArt]);
+  useLayoutEffect(() => {
+    setRoom(
+      ["main", "confirm", "replace", "remove"].includes(views.view)
+        ? { picture: e, light: 1, back: 260 }
+        : { picture: null }
+    );
+  }, [e.id, iconState(e.id), views.view]);
   // (an app reached from a list of rows: its icon's sized copy is made on the first visit)
   useEffect(() => {
     sizeIcon(e);
@@ -666,8 +690,12 @@ export function AppParts(props: {
           start={views.off.current}
           hint=".ap-sec h3"
         >
-          <div class="ap">
-            {appHeader(e)}
+          <div class={"ap" + (pre ? " pre" : "")}>
+            <div class="ap-wd">
+              <Words entry={e}>
+                <Maker entry={e} />
+              </Words>
+            </div>
             {appActions(
               installed,
               busy,
@@ -686,12 +714,17 @@ export function AppParts(props: {
                   }
                 : null
             )}
-            {busy ? <Stages job={job} /> : null}
-            {appWarning(e.name, problem, failed, installed, action)}
-            <Ribbon entry={e} version={installed?.version} />
-            {rest
-              ? appSections(e, phoneFor(props.state, e), installed, shots, about, open, openShot)
-              : null}
+            <div class="ap-st">
+              {busy ? <Stages job={job} /> : <Status parts={statusOf(e, installed)} />}
+              {appWarning(e.name, problem, failed, installed, action)}
+            </div>
+            <div class="ap-low">
+              <Ribbon entry={e} version={installed?.version} />
+            </div>
+            <div class="ap-sh">
+              {rest ? <Screenshots entry={e} shas={shots} onOpen={openShot} /> : null}
+            </div>
+            {rest ? appSections(e, phoneFor(props.state, e), installed, about, open) : null}
           </div>
         </ScrollArea>
       </At>

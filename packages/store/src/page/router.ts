@@ -25,8 +25,8 @@ export interface Screen {
   parent?: string;
   /** Which top bar tab shows as selected. */
   rail?: RailItem;
-  /** It sets the backdrop itself (setBackdrop); any other screen has the plain evening ground. */
-  art?: boolean;
+  /** It has the large picture (room.tsx: it calls setRoom); any other screen has the plain ground. */
+  room?: boolean;
   /** Its parts are in their places from its first frame: it does not rise as it comes in. */
   still?: boolean;
   /** A scene of its own (what is new): the top bar shows the brand only, nothing to navigate to. */

@@ -13,30 +13,6 @@ export const FIELD_FLOOR = 0.12;
 /** Its saturation at most. */
 const FIELD_SAT = 0.55;
 
-/**
- * The ground behind Home for an app's field: the same hue, a low dark wash (the page stays dark;
- * white words on it read at 4.5:1 or more wherever the scrim has faded).
- */
-export function heroGround(rgb: number[]): number[] {
-  const c = toHsl(rgb[0], rgb[1], rgb[2]);
-  return fromHsl(c[0], Math.min(c[1], 0.4), Math.min(c[2], 0.16));
-}
-
-/**
- * The colour under a hero's icon for the app's field: the field's hue, moved lighter or darker until
- * its luminance is in HERO_LUM. Below the top, white and muted words on it read at 4.5:1 or more and
- * no hero shouts; above the bottom, each still shows its colour.
- */
-export const HERO_LUM = [0.025, 0.04];
-export function heroColor(rgb: number[]): number[] {
-  const c = toHsl(rgb[0], rgb[1], rgb[2]);
-  const at = (l: number): number[] => fromHsl(c[0], c[1], l);
-  let l = c[2];
-  while (luminance(at(l)) > HERO_LUM[1]) l -= 0.01;
-  while (luminance(at(l)) < HERO_LUM[0]) l += 0.01;
-  return at(l);
-}
-
 /** WCAG relative luminance of an sRGB colour (channels 0-255). */
 export function luminance(rgb: number[]): number {
   const f = (v: number): number => {
@@ -165,6 +141,24 @@ function readIcon(pixels: ArrayLike<number>, n: number): IconRead {
   return read;
 }
 
+/** The strongest colour of an icon's pixels, or its mean when it is grey. */
+function strongest(read: IconRead): number[] {
+  return read.weight > read.count * 0.04
+    ? read.strong.map((v) => v / read.weight)
+    : read.all.map((v) => v / read.count);
+}
+
+/**
+ * The colour of the light beside a tile (room.tsx), from its pixels: its strongest colour's hue, as
+ * bright for a dark icon as for a light one, so each app's light is as strong as the next one's.
+ */
+export function lightOf(pixels: ArrayLike<number>, n: number, fallback: number[]): number[] {
+  const read = readIcon(pixels, n);
+  const rgb = read.count === 0 ? fallback : strongest(read);
+  const c = toHsl(rgb[0], rgb[1], rgb[2]);
+  return fromHsl(c[0], Math.min(0.8, c[1] * 1.6), 0.57);
+}
+
 /** The least move of the lightness from `start`, in steps of a point, darker first, that is ok. */
 function leastMove(start: number, ok: (l: number) => boolean): number | null {
   for (let step = 0; step <= 100; step += 1)
@@ -200,10 +194,7 @@ export function fieldOf(pixels: ArrayLike<number> | null, n: number, fallback: n
   const outline = luminance(read.line.map((v) => v / read.lines));
   // the hue: the strong colour, so a shelf of dark plates still reads as many colours; a grey
   // icon has none to carry (its mean, nearly grey)
-  const coloured = read.weight > read.count * 0.04;
-  const base = coloured
-    ? read.strong.map((v) => v / read.weight)
-    : read.all.map((v) => v / read.count);
+  const base = strongest(read);
   const hsl = toHsl(base[0], base[1], base[2]);
   const sat = Math.min(hsl[1], FIELD_SAT);
   // the lightness starts at the strong colour's, inside the band

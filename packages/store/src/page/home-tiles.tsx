@@ -15,7 +15,6 @@ import { Icon } from "./icons";
 import { notInstalled } from "./install-problem";
 import { Label } from "./kit";
 import { isPreview } from "./entry-info";
-import { flipLeave } from "./flip";
 import { router } from "./router";
 import type { Failure } from "./state";
 import { ev, move, type as typeScale } from "./tokens";
@@ -32,7 +31,7 @@ const CARD = ev.card;
  * last line. `pitch` is a row's height at the default text size; the page measures the real one,
  * which grows with the TV's text size.
  */
-export const GRID = { cols: 6, w: CARD.w, h: CARD.h, gap: CARD.gap, rowGap: 48, pitch: 397 };
+export const GRID = { cols: 6, w: CARD.w, h: CARD.h, gap: CARD.gap, rowGap: 54, pitch: 397 };
 /** The shelf fills up to this many cards (a full row) with apps not reviewed. */
 const SHELF_FILL = 6;
 
@@ -49,11 +48,11 @@ function under(w: number): string {
 export const SHELF_MAX = 6;
 
 addCss(
-  // (the heading's line grows with the text size, upwards: its words keep their room above a
-  // lifted card's ring, and the cards stay where they are)
-  ".hm-row h4{margin:calc(36px - 1.2em) 0 26px;padding:0 " +
+  // (the heading's line grows with the text size, upwards: its foot stays 24 px over the cards,
+  // clear of a lifted one's ring, and the cards stay where they are)
+  ".hm-row h4{box-sizing:content-box;height:1.125em;margin:-16px 0 24px;padding:calc(52px - 1.125em) " +
     String(ev.safe.x) +
-    "px;font-size:30px;line-height:1.2;font-weight:600;letter-spacing:-.01em;color:" +
+    "px 0;font-size:32px;line-height:1.125;font-weight:600;letter-spacing:-.01em;color:" +
     ev.text2 +
     "}" +
     // the strip is clipped at the frame's sides only: room above and below for the lift and shadow
@@ -92,20 +91,18 @@ addCss(
     "px;height:" +
     String(CARD.h) +
     "px;transform:scale(1);transform-origin:50% 50%;transition:" +
-    move("transform", ev.ms.card) +
+    move("transform", ev.ms.focus) +
     "}" +
     ".hm-row .art .os-art,.hm-row .art:after{border-radius:" +
     String(ev.radius.card) +
     "px}" +
-    // the shadow is a layer over the art, fading in: it is cast outside the art only, so it can
-    // sit on top
+    // the ring and the shadow are a layer over the art, cast outside it only. They are on the card
+    // in the key's own frame, and grow with it
     ".hm-row .art:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;box-shadow:" +
     ev.ring +
     "," +
     under(CARD.w) +
-    ";opacity:0;transition:" +
-    move("opacity", ev.ms.card) +
-    "}" +
+    ";opacity:0}" +
     ".hm-row .f .art{transform:scale(" +
     String(ev.lift.card) +
     ")}" +
@@ -115,23 +112,33 @@ addCss(
     "ms}" +
     // the cards keep their moving parts in layers of their own, so a lift neither makes nor drops
     // layers, and the rest of the screen is not drawn again when one ends
-    ".hm-card .art{will-change:transform}.hm-card .art:after{will-change:opacity}" +
-    // the name stays where it is and brightens to full white; it sits far enough under the art
-    // that the lifted art still clears it, and above the art's shadow layer (positioned, so it is
-    // painted after the art), which would otherwise dim the focused card's name below the others
-    ".hm-row .lab{position:relative;margin:34px 0 0;font-size:26px;line-height:1.25;font-weight:600;opacity:.82;transition:" +
-    move("opacity", ev.ms.card) +
-    "}" +
-    ".hm-row .f .lab{opacity:1;color:#fff}.hm-row .f .lab>:first-child{font-weight:700}" +
-    // under the name, what the app is: its category, or Community for an app nobody reviewed
-    ".hm-row .cat{margin-top:4px;font-size:" +
+    ".hm-lean,.hm-card .art{will-change:transform}.hm-card .art:after{will-change:opacity}" +
+    // two lines of one size, clear of the ring; the name is white once its card has the focus
+    ".hm-row .lab{position:relative;margin:32px 0 0;font-size:" +
     String(typeScale.secondary) +
-    "px;opacity:.62}" +
-    "html.os-hc .hm-row .cat:not(.warn){opacity:1;color:#fff}" +
+    "px;line-height:1.3;font-weight:600;color:rgba(245,245,247,.82)}" +
+    ".hm-row .f .lab{color:#fff}" +
+    // under the name, what the app is, or how it stands with it
+    ".hm-row .cat{display:flex;align-items:center;margin-top:1px;font-weight:400;color:" +
+    ev.muted +
+    "}.hm-row .cat svg{flex:none;margin-right:8px}" +
+    ".hm-row .cat.now{color:" +
+    ev.text +
+    "}" +
+    "html.os-hc .hm-row .lab,html.os-hc .hm-row .cat:not(.warn){color:#fff}" +
     // its last job failed: the line says so instead, as the app page does
     ".hm-row .cat.warn{color:" +
     ev.attention +
-    ";opacity:1}" +
+    "}" +
+    // All apps under the shelf: its title and names stay behind strips of the ground until the
+    // page has moved to it. (Three strips fade, not a name on each card.)
+    ".hm-sh-c{position:absolute;left:0;width:1920px;background:" +
+    ev.ground +
+    ";will-change:opacity;transition:" +
+    move("opacity", 120, ev.fadeEase) +
+    "}.hm.down .hm-sh-c{opacity:0;transition:" +
+    move("opacity", ev.ms.text, ev.fadeEase) +
+    " 120ms}" +
     // the community card: a plain field with the shield
     ".hm-cm{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:" +
     String(ev.radius.card) +
@@ -190,7 +197,28 @@ function shift(px: number): Record<string, string> {
   return { transform: "translateX(" + String(isRtl() ? px : -px) + "px)" };
 }
 
-/** An app's card: its art, its name, and what it is. */
+/** How far a card settles as the focus comes to it, from the side it came from. */
+const LEAN = 6;
+/** The focus went from one item to another of a row or a grid: the new one's card settles. */
+export function lean(from: string | null, to: string): void {
+  const a = from === null ? null : document.getElementById("f-" + from);
+  const el = document.getElementById("f-" + to);
+  const box = el?.querySelector<HTMLElement>(".hm-lean");
+  if (!a || !el || !box || typeof box.animate !== "function") return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // (from the layout: neither the page's move nor the lift counts)
+  const at = (x: HTMLElement): number[] => [x.offsetLeft, x.offsetTop];
+  const [x0, y0] = at(a);
+  const [x1, y1] = at(el);
+  const px = (d: number): string => String(d === 0 ? 0 : d > 0 ? -LEAN : LEAN) + "px";
+  const axis = y1 !== y0 ? "Y(" + px(y1 - y0) : "X(" + px(x1 - x0);
+  box.animate([{ transform: "translate" + axis + ")" }, { transform: "none" }], {
+    duration: ev.ms.focus,
+    easing: ev.ease
+  });
+}
+
+/** An app's card: its art, its name, and how it stands with it. */
 function Card(props: {
   entry: CatalogEntry;
   id: string;
@@ -199,35 +227,39 @@ function Card(props: {
   failed?: boolean;
   /** The group Up enters from the card (the shelf's: the hero's buttons). */
   up?: string;
-  /** Installed, or an update ready: said after the name and what it is (Voice Guide). */
+  /** Installed, or an update ready. */
   owned?: string;
 }): VNode {
   const e = props.entry;
-  const what =
-    props.failed || isPreview(e)
-      ? t(props.failed ? "fail.title" : "preview.not")
-      : t("common." + (unreviewed(e) ? "community" : e.category));
+  const warn = props.failed || isPreview(e);
+  const kind = t("common." + (unreviewed(e) ? "community" : e.category));
+  const what = props.failed ? t("fail.title") : isPreview(e) ? t("preview.not") : null;
+  const have = what === null && props.owned !== undefined;
   return (
     <Focusable
       id={props.id}
       group={props.group}
       up={props.up}
-      label={[e.name, what].concat(props.owned ?? []).join(", ")}
+      label={[e.name, what ?? kind].concat(props.owned ?? []).join(", ")}
       column
       class={"hm-card" + (props.far ? " far" : "")}
       onSelect={() => {
-        flipLeave(e.id);
         router.push("app", { id: e.id });
       }}
     >
-      <div class="art">
-        {/* always the icon on its field: every card in a row is the same kind of thing (the
+      <div class="hm-lean">
+        <div class="art">
+          {/* always the icon on its field: every card in a row is the same kind of thing (the
             pictures belong to the app page) */}
-        <ArtCanvas entry={e} kind="card" />
+          <ArtCanvas entry={e} kind="card" />
+        </div>
       </div>
       <div class="lab">
         <Label text={e.name} isolate />
-        <Label class={"cat" + (props.failed || isPreview(e) ? " warn" : "")} text={what} />
+        <div class={"cat" + (warn ? " warn" : "")}>
+          {have && props.owned === t("common.installed") ? <Icon name="check" size={24} /> : null}
+          <Label text={what ?? props.owned ?? t("common." + e.category)} />
+        </div>
       </div>
     </Focusable>
   );
@@ -281,17 +313,21 @@ export function Shelf(props: {
 /**
  * Every app as a card, four to a row; with unreviewed apps shown, the Community card ends it.
  * `row` is the row with focus (-1: none): the page shows it and the one before it, or the first
- * two rows.
+ * two rows. `peeks`: it stands under the shelf, its names covered until the page moves to it;
+ * `pitch`: its rows as drawn.
  */
 export function AllApps(props: {
   entries: CatalogEntry[];
   community: number;
   row: number;
+  peeks?: boolean;
+  pitch?: number;
   onCommunity: () => void;
   failed?: Record<string, Failure>;
   owned?: Record<string, string>;
 }): VNode {
   const top = Math.max(0, props.row - 1);
+  const pitch = props.pitch ?? GRID.pitch;
   const far = (i: number): boolean => {
     const r = Math.floor(i / GRID.cols);
     return r < top || r > top + 1;
@@ -319,9 +355,11 @@ export function AllApps(props: {
             class={"hm-card" + (far(props.entries.length) ? " far" : "")}
             onSelect={props.onCommunity}
           >
-            <div class="art">
-              <div class="hm-cm">
-                <Icon name="shield" size={72} />
+            <div class="hm-lean">
+              <div class="art">
+                <div class="hm-cm">
+                  <Icon name="shield" size={72} />
+                </div>
               </div>
             </div>
             <div class="lab">
@@ -330,6 +368,20 @@ export function AllApps(props: {
           </Focusable>
         ) : null}
       </div>
+      {props.peeks
+        ? [0, 1, 2].map((i) => (
+            // (the title over the cards, then the names under each of the two rows in sight, from
+            // where a lifted card's ring ends)
+            <i
+              key={String(i)}
+              class="hm-sh-c"
+              style={{
+                top: String(i === 0 ? -16 : 60 + (i - 1) * pitch + 272) + "px",
+                height: String(i === 0 ? 52 : pitch - 272 - 24) + "px"
+              }}
+            />
+          ))
+        : null}
     </div>
   );
 }

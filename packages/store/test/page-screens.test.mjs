@@ -532,17 +532,10 @@ test("Home: the hero follows focus along the shelf once it rests, the icon row l
   await refresh({ catalog: catalog(picks), screenshots: { b: ["s0"] } });
   await go("home");
   await shows(/Summary of a/);
-  // an app not visited yet: its hero is ready, veil and all
-  await until(
-    () => ["hero", "veil", "lit"].every((kind) => artNow(picks[2], kind)),
-    "the hero of c, drawn ahead"
-  );
+  // an app not visited yet: its large picture is ready
+  await until(() => artNow(picks[2], "tile"), "the tile of c, drawn ahead");
   focus.set("home-card-b"); // it has a screenshot
   await shows(/Summary of b/);
-  const slot = () =>
-    root.querySelectorAll(".os-bd-l").find((el) => el.attributes.class === "os-bd-l on");
-  await until(() => slot()?.querySelectorAll("i").length === 1, "its hero");
-  assert.equal(slot().querySelectorAll(".os-art-w").length, 0, "never the screenshot");
   // a held D-pad: only where focus rests shows
   focus.set("home-card-a");
   focus.set("home-card-c");

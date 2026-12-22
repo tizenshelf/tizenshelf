@@ -36,8 +36,6 @@ export const ev = {
   /** Secondary text: the same white at 62 %; 80 % in a focused row. */
   muted: "rgba(245,245,247,.62)",
   mutedLit: "rgba(245,245,247,.8)",
-  /** Home's meta line (4.5:1 or more on every app's wash: field.ts). */
-  meta: "rgba(245,245,247,.78)",
   passed: "#f5f5f7",
   attention: "#ffbd6b",
   /** Text on the focused plate, the one white fill on screen. */
@@ -70,7 +68,17 @@ export const ev = {
   /** Curves and durations; nothing else moves. */
   ease: "cubic-bezier(.2,.9,.25,1)",
   fadeEase: "cubic-bezier(.4,0,.2,1)",
-  ms: { press: 70, focus: 240, card: 260, scroll: 420, fade: 520, text: 200, enter: 360 },
+  /** (`rest`: the focus has stopped on a card, and the screen may be about its app) */
+  ms: {
+    press: 70,
+    rest: 160,
+    focus: 240,
+    card: 260,
+    scroll: 420,
+    fade: 520,
+    text: 200,
+    enter: 360
+  },
   safe: { x: 96, top: 48, bottom: 1026 },
   /** A square card: six across the safe area (6 x 248 + 5 x 48 = 1728). */
   card: { w: 248, h: 248, gap: 48 },
@@ -88,7 +96,6 @@ export const contrast: Record<string, string> = {
   [ev.text2]: "#fff",
   [ev.muted]: "#fff",
   [ev.mutedLit]: "#fff",
-  [ev.meta]: "#fff",
   [colors.text2]: "#fff",
   [colors.muted]: "#fff",
   [ev.panel]: "#1f1e1d",
