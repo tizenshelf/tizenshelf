@@ -42,3 +42,16 @@ updates:
       actions:
         patterns: ["*"]
         update-types: ["major", "minor", "patch"]
+  # The desktop installer's Rust crates. Their majors come too: hmac and sha2 only work as a pair.
+  - package-ecosystem: cargo
+    directory: /packages/installer-desktop/src-tauri
+    schedule:
+      interval: weekly
+    # A release gets a week in the wild before it is proposed here.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3
+    groups:
+      cargo:
+        patterns: ["*"]
+        update-types: ["major", "minor", "patch"]
