@@ -276,3 +276,17 @@ test("trusted roots go with every https request; a response without a status fai
   assert.equal(seen[0].ca, "PEM ROOT");
   assert.equal(seen[0].hostname, "catalog.example.invalid");
 });
+
+test("a file that has not changed costs an empty answer", async () => {
+  const server = await serve((request, response) => {
+    if (request.headers["if-none-match"] === '"a"') response.writeHead(304);
+    else response.writeHead(200, { etag: '"a"' });
+    response.end(request.headers["if-none-match"] ? undefined : "list");
+  });
+  let etag;
+  const told = (headers) => (etag = headers.etag);
+  assert.equal((await httpFetch(server.base, 100, { told })).toString(), "list");
+  assert.equal(etag, '"a"');
+  await assert.rejects(httpFetch(server.base, 100, { etag }), { code: "NOT_MODIFIED" });
+  await server.close();
+});

@@ -18,6 +18,7 @@
 import * as buffers from "./buffers";
 import { canonicalJson } from "./canonical-json";
 import { codedError } from "./errors";
+import type { FetchHead } from "./fetch";
 import { verifySha256 } from "./hash";
 import { trimSlashes } from "./module-source";
 import { verifyBundle, type SignerPolicy } from "./sigstore";
@@ -27,7 +28,8 @@ export type Fetch = (
   url: string,
   maxBytes: number,
   onBytes?: (received: number) => void,
-  cancel?: Promise<unknown>
+  cancel?: Promise<unknown>,
+  head?: FetchHead
 ) => Promise<Buffer | null>;
 
 /** What the client trusts: Sigstore's roots and the catalog's signing workflows. Ships with the store. */
