@@ -44,6 +44,23 @@ documentation address) and the pairing code. The installer's TV address
 | `first-run-*.jpg`    | First run, its question about when apps may update                      |
 | `store-art.jpg`      | Not a screen: the picture Home shows for the store's own catalog entry  |
 
+## Product pictures
+
+**Stand-ins: the product pictures are sketches, not renders.**
+
+`../product/` holds the store and the installer as the website shows them: the
+layers of Home that the opening moves, two close-ups, and the installer beside
+the TV. One command writes all of them from renders, and takes the line about
+stand-ins away. The site is not published while that line is here.
+
+```sh
+node docs/screens/product.mjs <folder-with-the-renders>
+```
+
+The table in `docs/screens/product.mjs` names each picture, its size and what it
+shows. The TV that the installer draws is a plain drawing, not Samsung's screen.
+Its addresses (`192.0.2.*`) are documentation addresses.
+
 ## App icons
 
 The icons belong to the apps' authors and are shown to identify their apps:
