@@ -326,5 +326,10 @@
   "no": "Ne",
   "there_refused": "Još ne može da instalira ni ažurira aplikacije: televizor mu to ne dozvoljava.",
   "there_finish": "Dovrši podešavanje",
-  "lock_open": "Otvorite TizenShelf na televizoru"
+  "lock_open": "Otvorite TizenShelf na televizoru",
+  "repair_title": "Popravi TizenShelf",
+  "repair_keeps": "Instalacioni program još ima njegov sertifikat. Podešavanja i aplikacije ostaju.",
+  "repair_new": "Ponovo se prijavljujete na Samsung. Zatim vas instalacioni program pita pre nego što ukloni staru kopiju.",
+  "repair_renew": "Obnovi sertifikat",
+  "repair_renew_hint": "TizenShelf traži novi sertifikat? Obnovite ga: ništa se ne briše."
 }

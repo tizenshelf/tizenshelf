@@ -96,7 +96,7 @@ test("a new certificate can be asked for instead of the saved one", async () => 
   assert.equal(engine.state().identity, null);
 });
 
-test("a TV that does not say what it has is asked for its certificate, then says what a new one costs", async () => {
+test("a TV that does not say what it has signs in, with what a new certificate costs", async () => {
   const { engine } = await atSignIn({
     sdbShell: (command) =>
       command === "0 vd_applist"

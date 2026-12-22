@@ -326,5 +326,10 @@
   "no": "Không",
   "there_refused": "Chưa thể cài hoặc cập nhật ứng dụng: TV không cho phép.",
   "there_finish": "Hoàn tất thiết lập",
-  "lock_open": "Mở TizenShelf trên TV"
+  "lock_open": "Mở TizenShelf trên TV",
+  "repair_title": "Sửa TizenShelf",
+  "repair_keeps": "Trình cài đặt vẫn còn chứng chỉ của nó. Cài đặt và ứng dụng được giữ nguyên.",
+  "repair_new": "Bạn đăng nhập lại vào Samsung. Sau đó trình cài đặt hỏi bạn trước khi gỡ bản cũ.",
+  "repair_renew": "Gia hạn chứng chỉ",
+  "repair_renew_hint": "TizenShelf yêu cầu chứng chỉ mới? Hãy gia hạn: không có gì bị xóa."
 }

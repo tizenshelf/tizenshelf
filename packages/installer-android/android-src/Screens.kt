@@ -179,7 +179,7 @@ private const val HELP_URL = "https://tizenshelf.github.io/tizenshelf/docs/troub
 /** The part of the troubleshooting page (docs/troubleshooting.md, "The Android installer") for each screen. */
 private fun helpFor(page: Page): String = HELP_URL + when (page) {
     Page.FIND -> "#find-your-tv"
-    Page.THERE, Page.WARNING -> "#tizenshelf-is-already-on-the-tv"
+    Page.THERE, Page.REPAIR, Page.WARNING -> "#tizenshelf-is-already-on-the-tv"
     Page.DEVELOPER, Page.READY -> "#turn-on-developer-mode"
     Page.SIGN_IN -> "#sign-in-to-samsung"
     Page.INSTALL -> "#installing-tizenshelf"
@@ -204,7 +204,7 @@ private const val STILL_WAITING_MS = 3 * 60 * 1000L
 private const val RETURN_WAIT_MS = 3000L
 
 /** The screens, in order; the engine's steps map onto them (pageFor). */
-enum class Page { FIND, THERE, DEVELOPER, READY, WARNING, SIGN_IN, INSTALL, LOCK, DONE }
+enum class Page { FIND, THERE, REPAIR, DEVELOPER, READY, WARNING, SIGN_IN, INSTALL, LOCK, DONE }
 
 /** What the screens remember beyond the engine's state. */
 @Stable
@@ -225,6 +225,7 @@ class Memory {
 fun pageFor(state: EngineState, acked: Boolean): Page = when (state.step) {
     "find" -> Page.FIND
     "there" -> Page.THERE
+    "repair" -> Page.REPAIR
     "warning" -> Page.WARNING
     "developer-mode" -> Page.DEVELOPER
     "sign-in" -> if (acked) Page.SIGN_IN else Page.READY
@@ -371,7 +372,7 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
     }
 
     val back: (() -> Unit)? = when (page) {
-        Page.THERE, Page.DEVELOPER, Page.READY, Page.WARNING -> { { Engine.act("back") } }
+        Page.THERE, Page.REPAIR, Page.DEVELOPER, Page.READY, Page.WARNING -> { { Engine.act("back") } }
         Page.SIGN_IN -> { { acked = false } }
         Page.LOCK -> if (state.store != null) { { Engine.act("back") } } else null
         Page.INSTALL -> if (!state.writing && previousStep(state.step, state.store != null) != null) { { Engine.act("back") } } else null
@@ -379,7 +380,8 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
     }
     val backPage = if (back == null) null else when (page) {
         Page.THERE -> Page.FIND
-        Page.DEVELOPER -> if (state.store != null) Page.THERE else Page.FIND
+        Page.REPAIR -> if (state.store != null) Page.THERE else Page.DEVELOPER
+        Page.DEVELOPER -> if (state.store != null) Page.REPAIR else Page.FIND
         Page.WARNING -> if (state.store != null) Page.THERE else Page.DEVELOPER
         Page.READY, Page.INSTALL -> Page.DEVELOPER
         Page.SIGN_IN -> Page.READY
@@ -619,7 +621,7 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
                 ),
             )
         }
-        Page.THERE -> ArtSpec(TvView(Scene.HOME, shelf = true, focused = true), stringResource(R.string.art_done))
+        Page.THERE, Page.REPAIR -> ArtSpec(TvView(Scene.HOME, shelf = true, focused = true), stringResource(R.string.art_done))
         // The TV came back from its restart: Home, as it is now.
         Page.READY -> ArtSpec(TvView(Scene.HOME, trusted = true), stringResource(R.string.art_trusted))
         Page.WARNING -> ArtSpec(TvView(Scene.HOME, shelf = true), stringResource(R.string.art_done))
@@ -651,7 +653,7 @@ private fun tvAddress(state: EngineState): String? = when (state.problem?.code) 
 
 /** The step's place in the flow, for the app bar; Done has none. */
 private fun stepNumber(page: Page): Int? = when (page) {
-    Page.FIND, Page.THERE -> 1
+    Page.FIND, Page.THERE, Page.REPAIR -> 1
     Page.DEVELOPER, Page.READY -> 2
     Page.WARNING, Page.SIGN_IN -> 3
     Page.INSTALL -> 4
@@ -764,7 +766,7 @@ private fun Modifier.underKeyboard(): Modifier {
 private fun TopBar(page: Page, state: EngineState, open: (String) -> Unit, modifier: Modifier) {
     val extra = LocalExtra.current
     val number = stepNumber(page)
-    val there = page == Page.THERE
+    val there = page == Page.THERE || page == Page.REPAIR
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -824,6 +826,7 @@ private fun PageBody(page: Page, state: EngineState, memory: Memory, open: (Stri
         when (page) {
             Page.FIND -> FindPage(state, memory)
             Page.THERE -> TherePage(state, leave)
+            Page.REPAIR -> RepairPage(state)
             Page.DEVELOPER -> DeveloperPage(state, memory, open)
             Page.READY -> ReadyPage(state, onAck)
             Page.WARNING -> WarningPage(onAck)
@@ -1572,6 +1575,41 @@ private fun TherePage(state: EngineState, leave: () -> Unit) {
     }
 }
 
+/**
+ * What installing it again does to the TizenShelf on the TV, before the person chooses it. Where the TV
+ * refuses the store, the set-up left over comes first; where the store asks for a certificate, only the
+ * person knows, so the renewal is theirs to press.
+ */
+@Composable
+private fun RepairPage(state: EngineState) {
+    StepFrame(
+        actions = {
+            if (state.refused) {
+                Primary(stringResource(R.string.there_finish), { Engine.act("point-back") })
+                Secondary(stringResource(R.string.install_again), { Engine.act("set-up-again") })
+            } else {
+                Primary(stringResource(R.string.install_again), { Engine.act("set-up-again") })
+                if (!state.keeps) Secondary(stringResource(R.string.repair_renew), { Engine.act("renew") })
+            }
+        },
+    ) {
+        Headline(stringResource(R.string.repair_title))
+        if (state.refused) Note(null, stringResource(R.string.there_refused), Icons.error, LocalExtra.current.bad)
+        Body(stringResource(if (state.keeps) R.string.repair_keeps else R.string.repair_new))
+        if (!state.keeps) LostByRemoving()
+        if (!state.keeps && !state.refused) {
+            Spacer(Modifier.height(12.dp))
+            Mini(stringResource(R.string.repair_renew_hint))
+        }
+    }
+}
+
+/** What goes with the TizenShelf on the TV when another certificate replaces it. */
+@Composable
+private fun LostByRemoving() {
+    Text(html(R.string.replace_lost_body), style = MaterialTheme.typography.bodyMedium, color = LocalExtra.current.muted, modifier = Modifier.widthIn(max = 420.dp))
+}
+
 /** A new certificate deletes what the TizenShelf on the TV has: said before the sign-in, the way back first. */
 @Composable
 private fun WarningPage(onAck: () -> Unit) {
@@ -1875,7 +1913,7 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                     } else if (code == "INSTALL_REFUSED_AUTHOR") {
                         // A question, not a failure: what happens, then what it costs.
                         Body(stringResource(R.string.fail_other_cert_body))
-                        Text(html(R.string.replace_lost_body), style = MaterialTheme.typography.bodyMedium, color = LocalExtra.current.muted, modifier = Modifier.widthIn(max = 420.dp))
+                        LostByRemoving()
                     } else {
                         ErrorCard(null, if (body != null) stringResource(body) else say(state.problem?.words))
                     }

@@ -85,16 +85,21 @@ take some days until the update shows.
 **"The TV did not open it."** Wake the TV with its remote, then press again.
 
 **It does not work.** Choose this when the store does not open, does not
-update, or asks you to run the installer again, for example for its
-certificate. The installer goes on with Developer Mode. Then it asks the store
-for its certificate request:
+update, or asks you to run the installer again. The page **Repair TizenShelf**
+opens:
 
-- The store answers: you sign in to Samsung, and the store gets a renewed
-  certificate. Your apps and settings stay, and the store installs its own
-  update after the restart.
-- The store does not answer, or the TV has Tizen 3.0: **"Setting it up again
-  deletes its data"** says what is lost, before you sign in. **Back** leaves
-  the TV as it is. The installer asks one more time before it removes the store.
+- **Install again** always installs TizenShelf. When the installer still has
+  the certificate of the TizenShelf on the TV, its settings and apps stay. The
+  installer keeps a certificate only until the store has it, so most often you
+  sign in to Samsung again. The TV takes the new copy only after the old one is
+  removed. The installer says what this deletes and asks you first.
+- **Renew the certificate** installs nothing. Choose it when the store asks for
+  a new certificate. You sign in to Samsung, and your apps and settings stay.
+  When the store does not answer, or the TV has Tizen 3.0, **"Setting it up
+  again deletes its data"** says what is lost, before you sign in. **Back**
+  leaves the TV as it is.
+- **Finish the set-up** shows when the TV does not let the store install yet.
+  Try this first: it deletes nothing.
 
 ### Turn on Developer Mode
 
@@ -431,7 +436,7 @@ check to try again.
 
 **The store does not open after an update.** If the store does not open, and
 it did not put the previous version back, run the installer again on your
-phone or computer and choose **It does not work**.
+phone or computer and choose **It does not work**, then **Install again**.
 
 **The store opens, but its screen stays black.** Restart the TV: hold the power
 button on the remote until the TV turns off and on again. If the screen stays
@@ -459,10 +464,11 @@ for this TV. Run the installer again on your phone or computer.
 ### Certificate
 
 **"The certificate is for another TV."** Each certificate is made for one TV.
-Run the installer again for this TV and choose **It does not work**.
+Run the installer again for this TV and choose **It does not work**, then
+**Install again**.
 
 **"The certificate ends on …" or "The certificate has expired."** Run the
-installer again and choose **It does not work** to renew the certificate. On a
+installer again and choose **It does not work**, then **Renew the certificate**. On a
 TV with Tizen 4.0 or newer, your apps and their data stay. If the installer
 says that setting it up again deletes the data, the TV has Tizen 3.0, or the
 TizenShelf on the TV is older than 0.9 or did not answer. If it did not
@@ -488,7 +494,7 @@ install it in TizenShelf. The app's own data is deleted with it.
 **"The TV refused TizenShelf's certificate."** The TV does not trust the
 certificate that the store signs with. Often the certificate is for another
 TV, or the TV was reset. Run the installer again on your phone or computer
-and choose **It does not work**.
+and choose **It does not work**, then **Install again**.
 
 ### Shared copy
 

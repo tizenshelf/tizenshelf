@@ -326,5 +326,10 @@
   "no": "Hayır",
   "there_refused": "Henüz uygulama yükleyemiyor veya güncelleyemiyor: TV izin vermiyor.",
   "there_finish": "Kurulumu tamamla",
-  "lock_open": "TV'de TizenShelf'i açın"
+  "lock_open": "TV'de TizenShelf'i açın",
+  "repair_title": "TizenShelf'i onar",
+  "repair_keeps": "Sertifikası hâlâ yükleyicide. Ayarları ve uygulamaları kalır.",
+  "repair_new": "Samsung'da yeniden oturum açarsınız. Ardından yükleyici, eski kopyayı kaldırmadan önce size sorar.",
+  "repair_renew": "Sertifikayı yenile",
+  "repair_renew_hint": "TizenShelf yeni bir sertifika mı istiyor? Yenileyin: hiçbir şey silinmez."
 }

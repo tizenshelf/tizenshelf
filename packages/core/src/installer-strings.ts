@@ -128,6 +128,12 @@ export const INSTALLER_STRINGS = {
   there_refused: "It cannot install or update apps yet: the TV does not let it.",
   there_finish: "Finish the set-up",
   there_failed: "The TV did not open it. Is the TV on? Press again.",
+  repair_title: "Repair TizenShelf",
+  repair_keeps: "The installer still has its certificate. Its settings and apps stay.",
+  repair_new:
+    "You sign in to Samsung again. Then the installer asks you before it removes the old copy.",
+  repair_renew: "Renew the certificate",
+  repair_renew_hint: "Does TizenShelf ask for a new certificate? Renew it: nothing is deleted.",
   update_title: "Update TizenShelf on the TV",
   update_body: "TizenShelf is open on the TV. Take the remote: the rest happens there.",
   update_list: "Open <b>My apps</b>, then <b>Updates</b>.",

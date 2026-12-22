@@ -47,7 +47,8 @@ export async function storeReady(ctx: Context, ip: string): Promise<boolean | nu
 async function checkReady(ctx: Context, ip: string): Promise<void> {
   if (ctx.secret.takes) return;
   const ready = await storeReady(ctx, ip);
-  if (ready === null || ctx.state().step !== "there" || ctx.state().tv?.ip !== ip) return;
+  const { step, tv } = ctx.state();
+  if (ready === null || (step !== "there" && step !== "repair") || tv?.ip !== ip) return;
   ctx.secret.takes = ready;
   ctx.set({ refused: !ready });
 }

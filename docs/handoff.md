@@ -111,6 +111,11 @@ app. A new author key means that each app must be removed and installed again,
 and its data is lost. So the author key stays on the TV, and a renewal makes a
 new certificate for that key.
 
+The installer renews only when the person chooses **Renew the certificate**: the
+store says on the TV when it needs a certificate. **Install again** never asks
+for a request: it installs with a new key, or with the certificate that the
+installer still has.
+
 The installer first reads the TV's list of apps (`0 vd_applist`). When
 TizenShelf is not in it, there is nothing to renew: the installer asks nothing
 and continues as at a first setup. Order on the installer's side, before the

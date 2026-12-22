@@ -326,5 +326,10 @@
   "no": "Nee",
   "there_refused": "Het kan nog geen apps installeren of bijwerken: de tv staat het niet toe.",
   "there_finish": "Installatie afronden",
-  "lock_open": "Open TizenShelf op de tv"
+  "lock_open": "Open TizenShelf op de tv",
+  "repair_title": "TizenShelf repareren",
+  "repair_keeps": "Het installatieprogramma heeft het certificaat nog. Instellingen en apps blijven.",
+  "repair_new": "Je logt opnieuw in bij Samsung. Daarna vraagt het installatieprogramma het je voordat het de oude kopie verwijdert.",
+  "repair_renew": "Certificaat vernieuwen",
+  "repair_renew_hint": "Vraagt TizenShelf om een nieuw certificaat? Vernieuw het: er wordt niets gewist."
 }

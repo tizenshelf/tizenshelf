@@ -46,6 +46,7 @@ const PLAIN = [
   "handoff",
   "open-store",
   "set-up-again",
+  "renew",
   "point-back",
   "new-certificate",
   "back",

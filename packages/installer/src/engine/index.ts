@@ -7,6 +7,7 @@ import { handoff } from "./handoff";
 import { cancel, install, replace } from "./install";
 import { backToRestart, checkLocked, lockedByHand, pointBack, stillAsks } from "./lock";
 import { noDialog, pressOnTv, resumeOnTv } from "./remote";
+import { showRepair, startRepair } from "./repair";
 import { newCertificate, signInAnew, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
 import { cleanOld, resume, save } from "./store";
 import { checkUpdated, openOnTv, showStore, within } from "./there";
@@ -44,6 +45,7 @@ export type Action =
   | { type: "handoff" }
   | { type: "open-store" }
   | { type: "set-up-again" }
+  | { type: "renew" }
   | { type: "point-back" }
   | { type: "tv-set-up" }
   | { type: "tv-type-address" }
@@ -73,14 +75,30 @@ function restored(deps: Deps): InstallerState {
   // changed, and the certificate and the TV's id are read again by the steps that follow.
   const hostIp = deps.hostIpFor(saved.tv.ip);
   // Nothing was done on that TV yet: the search finds it, and asks it again.
-  if (saved.step === "find" || saved.step === "there") return state;
+  if (saved.step === "find" || saved.step === "there" || saved.step === "repair") return state;
+  const repair = saved.repair ?? null;
   // The store is on the TV and has its certificate: only Developer Mode is left, and it needs no address here.
   if (saved.step === "lock") {
     const identity = saved.renewal ? { validUntil: null, renewal: true } : null;
-    return { ...state, step: "lock", tv: saved.tv, hostIp, duid: saved.duid ?? null, identity };
+    return {
+      ...state,
+      step: "lock",
+      tv: saved.tv,
+      hostIp,
+      duid: saved.duid ?? null,
+      identity,
+      repair
+    };
   }
   if (hostIp) {
-    return { ...state, step: "developer-mode", tv: saved.tv, hostIp, duid: saved.duid ?? null };
+    return {
+      ...state,
+      step: "developer-mode",
+      tv: saved.tv,
+      hostIp,
+      duid: saved.duid ?? null,
+      repair
+    };
   }
   return { ...state, problem: NO_ADDRESS };
 }
@@ -126,7 +144,12 @@ function goBack(context: Context): void {
   const { store } = context.state();
   const step = previousStep(context.state().step, !!store);
   if (!step) return;
-  if (step === "there" && store) {
+  if (step === "repair") {
+    showRepair(context);
+    return;
+  }
+  // Back from the page before the choice: what the TV said of it stays.
+  if (step === "there" && store && context.state().step !== "repair") {
     showStore(context, store.version);
     return;
   }
@@ -139,10 +162,18 @@ function goBack(context: Context): void {
   });
 }
 
-/** The person wants today's steps on a TV that has TizenShelf, or a new certificate after the warning. */
-function setUpAgain(context: Context): void {
-  if (context.state().step === "there") context.set({ step: "developer-mode", opening: null });
-  else if (context.state().step === "warning") signInAnew(context);
+/** Towards installing TizenShelf again: the page that says what it does, then the steps, or the sign-in. */
+async function setUpAgain(context: Context): Promise<void> {
+  const { step } = context.state();
+  if (step === "there") showRepair(context);
+  else if (step === "repair") await repairWith(context, "install");
+  else if (step === "warning") signInAnew(context);
+}
+
+async function repairWith(context: Context, repair: "install" | "renew"): Promise<void> {
+  if (context.state().step !== "repair") return;
+  startRepair(context, repair);
+  await checkChosen(context);
 }
 
 /** The actions that wait for their turn; the others are answered at once (act). */
@@ -186,7 +217,10 @@ async function perform(context: Context, action: Queued): Promise<void> {
       await handoff(context);
       return;
     case "set-up-again":
-      setUpAgain(context);
+      await setUpAgain(context);
+      return;
+    case "renew":
+      await repairWith(context, "renew");
       return;
     case "point-back":
       pointBack(context);

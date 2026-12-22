@@ -266,7 +266,7 @@ cannot read it there, and it never leaves the TV.
 
 To renew the certificate, scan the code on the page with your phone, run the
 installer again and choose **It does not work** on the page that says that the TV has
-TizenShelf.
+TizenShelf, then **Renew the certificate**.
 [Certificate](troubleshooting.md#certificate) tells when your apps and their
 data stay.
 

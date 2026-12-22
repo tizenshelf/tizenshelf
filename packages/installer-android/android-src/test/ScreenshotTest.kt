@@ -91,6 +91,9 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "there-current" to Shot(state("there") { there(old = false) }),
     "there-unreleased" to Shot(state("there") { there(old = false).put("store", JSONObject().put("version", "0.0.1").put("before", "0.0.1").put("old", false)) }),
     "there-refused" to Shot(state("there") { there().put("opening", "open").put("refused", true) }),
+    "repair" to Shot(state("repair") { there() }),
+    "repair-keeps" to Shot(state("repair") { there().put("keeps", true) }),
+    "repair-refused" to Shot(state("repair") { there().put("refused", true) }),
     "there-updated" to Shot(state("done") { there(now = "0.11.0") }),
     "warning" to Shot(state("warning") { there() }),
     "dev-checking" to Shot(state("developer-mode") { atTv().put("busy", words("dev_checking")).put("firstCheck", true) }),
@@ -155,7 +158,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
 )
 
 /** The steps with the most words: their last line must never sit under the actions. */
-private val LONGEST = listOf("dev", "dev-problem", "lock", "warning")
+private val LONGEST = listOf("dev", "dev-problem", "lock", "warning", "repair", "repair-refused")
 
 /** Robolectric knows only the manifest's activities: the compose rule's empty one joins them. */
 internal object EmptyActivity : TestRule {
