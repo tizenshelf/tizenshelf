@@ -595,10 +595,13 @@ test("the page's own store connects through the browser: token file, /whoami, /s
     }
   }
   class ES {
+    static heard = {};
     constructor(url) {
       ES.url = url;
     }
-    addEventListener() {}
+    addEventListener(type, handler) {
+      ES.heard[type] = handler;
+    }
     close() {
       ES.closed = true;
     }
@@ -619,6 +622,8 @@ test("the page's own store connects through the browser: token file, /whoami, /s
     await until(() => store.view().status === "ready", "the store is ready");
     assert.deepEqual(store.view().state.apps, []);
     assert.equal(ES.url, "http://127.0.0.1:2790/events?token=tok");
+    // every event of the service's StoreEvent
+    assert.deepEqual(Object.keys(ES.heard).sort(), ["catalog", "notice", "preview", "queue"]);
     assert.equal(sharedStore(), store, "one store for the page");
   } finally {
     store.stop();
