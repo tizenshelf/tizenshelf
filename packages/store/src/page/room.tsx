@@ -156,10 +156,8 @@ function shape(el: HTMLCanvasElement, then: () => void): () => void {
       for (let i = w - 1; i >= 0; i -= 1) {
         const far = down + across[i];
         if (FORM === "corner" && far >= FALL) break;
-        px[at] = Math.max(
-          0,
-          (FORM === "corner" ? fall[Math.floor(far)] : 255 * flat(i, j)) + dither(i, j)
-        );
+        const a = FORM === "corner" ? fall[Math.floor(far)] : 255 * flat(i, j);
+        px[at] = a > 0 ? Math.max(0, a + dither(i, j)) : 0;
         at -= step;
       }
     }
@@ -305,7 +303,10 @@ function fade(el: HTMLElement, to: number, ms: number, wait = 0, curve = ev.fade
   el.style.opacity = String(to);
 }
 
-function painter({ light, slots, cover }: Layers, marks: HTMLElement[]): (s: RoomState) => void {
+function painter(
+  { light, slots, cover }: Layers,
+  marks: HTMLElement[]
+): { paint: (s: RoomState) => void; stop: () => void } {
   const clip = cover.firstChild as HTMLElement;
   const [dark, edge] = Array.prototype.slice.call(clip.childNodes) as HTMLElement[];
   let now: RoomState = { picture: null };
@@ -484,7 +485,7 @@ function painter({ light, slots, cover }: Layers, marks: HTMLElement[]): (s: Roo
     edge.style.visibility = share > 0.02 && share < 1 ? "visible" : "hidden";
   };
 
-  return (next) => {
+  const draw = (next: RoomState): void => {
     const was = now;
     now = next;
     const share = next.cover ?? null;
@@ -526,6 +527,12 @@ function painter({ light, slots, cover }: Layers, marks: HTMLElement[]): (s: Roo
     }
     shine(comes ? MS.back : (next.ms ?? MS.light), wait);
   };
+  return {
+    paint: draw,
+    stop: () => {
+      stopShape();
+    }
+  };
 }
 
 export function Room(): VNode {
@@ -535,12 +542,14 @@ export function Room(): VNode {
   useLayoutEffect(() => {
     if (!light.current) return;
     const [a, b, cover] = Array.prototype.slice.call(box.current?.childNodes) as HTMLElement[];
-    paint = painter(
+    const it = painter(
       { light: light.current, slots: [a, b], cover: cover },
       Array.prototype.slice.call(marks.current?.childNodes) as HTMLElement[]
     );
+    paint = it.paint;
     show();
     return () => {
+      it.stop();
       paint = null;
     };
   }, []);
