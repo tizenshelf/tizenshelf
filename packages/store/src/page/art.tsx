@@ -19,6 +19,7 @@
 //         bar it turns into the ground
 //   lit   340x340, the hero's icon: the whole of it, or its drawing alone off a dark ground of its own
 //   card  248x248, a shelf or All apps card: the icon is the card, never a picture (below)
+//   tile  400x400, the same as one large picture beside an app's name (Search)
 //   soft  240x135, the app page's backdrop, blurred once when drawn: the field, or the art prepared
 //         for the store (never a screenshot)
 //   shot  560 wide, a screenshot at the size the app page's strip shows it (560x315, so pixel for
@@ -48,11 +49,12 @@ import { blurOnce } from "./blur";
 import { type Field, contrast, fieldOf, heroColor, heroGround, luminance } from "./field";
 import { ev, FRAME, move } from "./tokens";
 
-export type ArtKind = "hero" | "lit" | "card" | "soft" | "veil" | "shot" | "lift" | "icon";
+export type ArtKind = "hero" | "lit" | "card" | "tile" | "soft" | "veil" | "shot" | "lift" | "icon";
 const SIZE: Record<ArtKind, [number, number]> = {
   hero: [960, 540],
   lit: [340, 340],
   card: [ev.card.w, ev.card.h],
+  tile: [ev.tile, ev.tile],
   soft: [240, 135],
   veil: [576 + 4, 540],
   // (as wide as the strip's box, as high as the picture's shape makes it)
@@ -510,7 +512,7 @@ function fitFor(src: Source, fld: Field): Fit {
  * where the rim already does.
  */
 function rim(c: CanvasRenderingContext2D, s: number): void {
-  const r = ev.radius.card * ev.lift.card;
+  const r = (ev.radius.card * s) / ev.card.w;
   let a = 0.1;
   const d = pixelsOf(c, s, s);
   const ground = luminance(GROUND);
@@ -915,7 +917,7 @@ function soften(hero: HTMLCanvasElement): HTMLCanvasElement {
 
 /** Every kind but the soft one, which is a small hero blurred (below), at `size` pixels. */
 function draw(
-  kind: Exclude<ArtKind, "soft" | "lit">,
+  kind: Exclude<ArtKind, "soft" | "lit" | "tile">,
   src: Source,
   size: [number, number]
 ): HTMLCanvasElement {
@@ -1147,7 +1149,8 @@ function kept(kind: ArtKind, src: Source, done: (art: Art) => void, rest?: () =>
     const made = card(src, drawnSize(kind)[0]);
     fitOf[key] = made.fit;
     finish(made.el);
-  } else if (kind === "soft") {
+  } else if (kind === "tile") finish(card(src, SIZE.tile[0]).el);
+  else if (kind === "soft") {
     // (the soft one is the hero drawn at its own small size: a sixteenth of the work)
     finish(soften(draw("hero", src, SIZE.soft)));
   } else if (kind === "lit") finish(lit(src, SIZE.lit[0]));
