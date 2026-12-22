@@ -3,6 +3,7 @@
 
 import type { Policy } from "./api";
 import { readJson, writeJsonAtomic } from "./state";
+import type { TrialFacts } from "./trials";
 
 /** The signed package of the version before the last update, kept so the update can be undone. */
 export interface PreviousVersion {
@@ -36,14 +37,18 @@ export interface AppRecord {
   /** sha256 of current/<packageId>.wgt, the signed package that is installed. */
   sha256?: string;
   /** Set while an install runs: the version and counter being installed. */
-  next?: { version: string; counter: number };
+  next?: { version: string; counter: number; low?: true };
   previous?: PreviousVersion;
   /** The version the person undid: not offered again until the catalog offers another. */
   skip?: string;
   /** The store's version that did not start and was put back: quiet hours do not try it again. */
   rolledBack?: string;
-  /** A development app installed from a PC: marked DEV, never updated by the store. */
+  /** A development app or one that is only tried: marked DEV, never updated by the store. */
   dev?: boolean;
+  /** Where a tried app is from (trials.ts); not set for one that `tizenshelf dev` runs. */
+  trial?: TrialFacts;
+  /** The widget on the TV counts below 1.0.0 (widgetVersionFor): it was installed as a tried app. */
+  low?: true;
   /**
    * The TV's copy is signed with another key (an earlier TizenShelf installed it): the TV takes an
    * update only once that copy is removed, with its data.

@@ -48,6 +48,11 @@ function recordIfFound(
   busy: (entryId: string) => unknown
 ): Promise<void> {
   const packageId = packageIdFor(entry.id);
+  // (a tried app can have the name until the catalog lists it: trials.ts)
+  const held = d.apps.list().some(function (record) {
+    return record.packageId === packageId;
+  });
+  if (held) return Promise.resolve();
   const own = ids.find(function (id) {
     // the store's own services beside the app, should the TV list them with a tile
     return id.startsWith(packageId + ".") && !/\.(Svc|TsNotice)$/.test(id);
