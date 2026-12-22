@@ -1,10 +1,24 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { readFileSync, statSync } from "node:fs";
+import { createServer } from "node:http";
 import test from "node:test";
 import { connectTv, defaultSend, tvAddress } from "../dist/tv.js";
 import { fakeTv } from "./fake-tv.mjs";
 
 const quiet = () => {};
+
+test("a kept connection still says this computer's address", async () => {
+  const server = createServer((_request, response) => response.end("{}")).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  try {
+    const url = `http://127.0.0.1:${server.address().port}/`;
+    assert.equal((await defaultSend("GET", url)).from, "127.0.0.1");
+    assert.equal((await defaultSend("GET", url)).from, "127.0.0.1");
+  } finally {
+    server.close();
+  }
+});
 
 test("the TV asks once; after that its yes is remembered", async () => {
   const tv = await fakeTv();
