@@ -93,6 +93,9 @@ The nightly run of `ci` changes nothing. It builds every installer and
 audits the development dependencies too, so a broken registry, runner or
 download shows before a release needs it.
 
+Dependabot opens one pull request a week for each of npm, the actions and the
+desktop app's Rust crates, for releases that are at least a week old.
+
 ## How a maintainer merges
 
 A pull request merges when the four required checks pass. `required` fails
