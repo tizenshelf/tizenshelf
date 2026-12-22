@@ -23,7 +23,8 @@ test("the page waits for the TV language's strings, then draws in it, scaled to 
     },
     tizen: { systeminfo: { getPropertyValue: (p, ok) => ok({ language: "it_IT" }) } }
   };
-  const store = require("../build/page/state.js").sharedStore(fakeIo().io);
+  const { io, log } = fakeIo();
+  const store = require("../build/page/state.js").sharedStore(io);
   try {
     require("../build/page/index.js");
     assert.equal(root.style.transform, "scale(0.6666666666666666)");
@@ -50,10 +51,16 @@ test("the page waits for the TV language's strings, then draws in it, scaled to 
     let used = 0;
     doc.dispatch("keydown", { keyCode: 40, preventDefault: () => (used += 1) });
     assert.equal(used, 1);
+    // the service hears what the page shows, a quarter of a second after the last key
+    await new Promise((done) => setTimeout(done, 400));
+    const shown = log.requests.filter((r) => r[1] === "/showing").map((r) => r[3]);
+    assert.deepEqual(shown, [{ page: "home", app: "", letters: "" }]);
   } finally {
     // the page's pending effects end with it, before the document goes
     require("preact").render(null, root);
     store.stop();
+    // (and what it was about to tell the service: phone-link.ts)
+    await new Promise((done) => setTimeout(done, 300));
     delete globalThis.TIZENSHELF_PAGE;
     delete globalThis.document;
     delete globalThis.window;

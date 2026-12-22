@@ -29,6 +29,7 @@ import {
 import { entryById, iconAddresses, installedApp, refusedForKey, versionOf } from "./entry-info";
 import { setIconSources } from "./kit";
 import { setArtKeeper, setMade } from "./art";
+import { phoneState, phoneTyped, tellShowing } from "./phone-link";
 import { router } from "./router";
 import { SELF } from "./updater-host";
 
@@ -114,11 +115,13 @@ export interface Store {
   retry(): void;
 }
 
-const READS: (keyof Api)[] = ["state", "events", "health", "keepArt", "look", "testing"];
+const READS: (keyof Api)[] = ["state", "events", "health", "keepArt", "look", "testing", "showing"];
 const JOBS: (keyof Api)[] = ["install", "update", "undo", "remove"];
 // The screen that calls these waits for the answer: a refusal reaches it as a rejection, and it
 // says why. The other calls return nothing, and their refusal is the notice.
 const ANSWERED: (keyof Api)[] = ["qr", "devtools", "testingOpen", "testingAnswer"];
+/** The longest text a phone sends (service/api.ts, LETTERS_MAX). */
+const LETTERS_MAX = 40;
 
 // Failures the person dismissed, by entry id to code. A failure stays in the service's state until
 // the app's next job, so without this one dismissed would come back every time the page connects.
@@ -237,6 +240,7 @@ export function createStore(io: Io): Store {
         .map((e) => e.id);
       setIconSources(iconAddresses(BASE + "/icon/", st.icons), waiting);
       setMade(st.made);
+      phoneState(st.queue, st.phone?.here ?? []);
     }
     listeners.slice().forEach((listener) => {
       listener();
@@ -311,6 +315,11 @@ export function createStore(io: Io): Store {
   const onEvent = (api: Api, event: StoreEvent): void => {
     const sent = event.data as { id?: string; open?: boolean } | null;
     if (event.type === "preview" && sent?.open) show = sent.id ?? "";
+    const typed = event.type === "phone" ? (event.data as { search?: unknown }).search : undefined;
+    if (typeof typed === "string") {
+      phoneTyped(typed.slice(0, LETTERS_MAX));
+      return;
+    }
     if (event.type === "testing") {
       set({ testingTold: (view.testingTold ?? 0) + 1 });
       // (the list, the computers and the log are not in the state)
@@ -453,8 +462,10 @@ export function createStore(io: Io): Store {
                 () => {
                   // the stream broke: the service may be gone; /state says whether it is
                   refresh(api);
+                  tellShowing(null);
                 }
               );
+              tellShowing(api.showing);
               wireExtras(wrapped);
               // what the page draws once from a kept picture, the store keeps for the next start
               setArtKeeper((name, data) => {

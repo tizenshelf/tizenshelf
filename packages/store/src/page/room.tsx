@@ -219,6 +219,9 @@ export function setRoom(next: RoomState): void {
   want = next;
   show();
 }
+/** The app whose picture stands there, "" when it is none. */
+export const roomApp = (): string =>
+  want.picture !== null && typeof want.picture !== "string" ? want.picture.id : "";
 /** What the start shows in place of what the screens ask for, until it is over (null). */
 let start: RoomState | null = null;
 export function startRoom(s: RoomState | null): void {

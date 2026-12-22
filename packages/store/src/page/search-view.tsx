@@ -19,6 +19,7 @@ import { Icon } from "./icons";
 import { hasPlay, PLAY } from "./keys";
 import { At, iconState, Same, Spoken } from "./kit";
 import { RunLine } from "./loading";
+import { onPhoneLetters, showingChanged } from "./phone-link";
 import { router } from "./router";
 import { setRoom, type Picture } from "./room";
 import { applyKey, KB, Keyboard } from "./search-keyboard";
@@ -222,11 +223,21 @@ function Title(props: {
   );
 }
 
-/** What the app is; before it, what Play does (from the keys, on a TV that has it). */
-function Meta(props: { app: CatalogEntry; play: boolean }): VNode {
+/**
+ * What the app is; before it, where the letters came from, or what Play does (from the keys, on a
+ * TV that has it).
+ */
+function Meta(props: { app: CatalogEntry; play: boolean; phone: boolean }): VNode {
   const { app } = props;
   return (
     <div class="sr-m">
+      {props.phone ? (
+        <span>
+          <Icon name="phone" size={26} />
+          {t("box.fromPhone")}
+          <i class="os-sep" />
+        </span>
+      ) : null}
       {props.play ? (
         <span class="sr-op" data-trunc="1">
           <em>
@@ -246,6 +257,30 @@ function Meta(props: { app: CatalogEntry; play: boolean }): VNode {
       <span>{t("common." + app.category)}</span>
     </div>
   );
+}
+
+/** The letters of a phone (phone-link.ts), as if typed; true until a key of the remote types. */
+function useLetters(
+  query: string,
+  set: (text: string) => void,
+  start: boolean
+): [boolean, () => void] {
+  const [from, setFrom] = useState(start);
+  useEffect(() => {
+    onPhoneLetters((text) => {
+      set(text);
+      setFrom(true);
+    });
+    return () => {
+      onPhoneLetters(null);
+    };
+  }, []);
+  return [
+    from && query !== "",
+    () => {
+      setFrom(false);
+    }
+  ];
 }
 
 /** The remote's number keys type wherever the focus is, and Play opens what `opens` does. */
@@ -308,7 +343,7 @@ function useRowFocus(row: Row, start: string): [string, number, (col: number) =>
 export function SearchView(props: {
   state: StoreState;
   /** The query and the app to start on: kept on the route for the way back. */
-  start?: { query?: string; at?: string };
+  start?: { query?: string; at?: string; phone?: boolean };
 }): VNode {
   const state = props.state;
   const s = props.start ?? {};
@@ -360,7 +395,10 @@ export function SearchView(props: {
     keepSearched(id, typed);
     router.push("app", { id: id });
   };
+  const [fromPhone, typedHere] = useLetters(query, setQuery, s.phone === true);
+  useEffect(showingChanged, [query]);
   const type = (key: string): void => {
+    typedHere();
     setQuery((q) => applyKey(q, key));
   };
 
@@ -434,6 +472,7 @@ export function SearchView(props: {
               value={() => params.q}
               onKey={type}
               onText={(text) => {
+                typedHere();
                 setQuery(text);
               }}
             />
@@ -441,7 +480,9 @@ export function SearchView(props: {
         ) : null}
       </At>
       <At x={ev.safe.x} y={Y.meta} w={KB.w} class="sr-meta">
-        {app ? <Meta app={app} play={!overApp && hasPlay()} /> : null}
+        {app ? (
+          <Meta app={app} play={!overApp && !fromPhone && hasPlay()} phone={fromPhone} />
+        ) : null}
       </At>
       {loading ? (
         <At x={0} y={Y.cards} w={1920}>

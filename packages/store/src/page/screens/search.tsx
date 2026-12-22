@@ -8,8 +8,8 @@ import { useStore } from "../state";
 function Search(props: { params: Params }): VNode | null {
   const store = useStore();
   if (!store.state) return null;
-  const { q, at } = props.params;
-  return <SearchView state={store.state} start={{ query: q, at: at }} />;
+  const { q, at, by } = props.params;
+  return <SearchView state={store.state} start={{ query: q, at: at, phone: by === "phone" }} />;
 }
 
 registerScreen({

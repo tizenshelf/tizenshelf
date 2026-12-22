@@ -185,6 +185,12 @@ export interface HealthRow {
   args?: Record<string, string>;
   fix?: "renew-certificate" | "refresh-catalog" | "update-store";
 }
+/** What the page has on the screen, for a phone to draw (service/api.ts, Showing). */
+export interface Showing {
+  page: "home" | "search" | "app" | "apps" | "settings" | "other";
+  app: string;
+  letters: string;
+}
 /** The /state snapshot. */
 export interface PhoneLink {
   url: string;
@@ -192,6 +198,10 @@ export interface PhoneLink {
   paired: number;
   /** The kind of device that paired last: "android", "iphone", "ipad", or "" when not known. */
   device?: string;
+  /** The kinds of the phones that have the page open now, "phone" when not known. */
+  here?: string[];
+  /** Those of all phones that were let in and not forgotten. */
+  known?: string[];
 }
 export interface StoreState {
   /** The phone page's address and pairing code; null while it is off. */

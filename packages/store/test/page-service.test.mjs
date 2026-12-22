@@ -638,6 +638,7 @@ test("the page's own store connects through the browser: token file, /whoami, /s
     assert.deepEqual(Object.keys(ES.heard).sort(), [
       "catalog",
       "notice",
+      "phone",
       "preview",
       "queue",
       "testing"
