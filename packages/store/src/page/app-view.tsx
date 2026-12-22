@@ -90,7 +90,12 @@ addCss(
   // was split into layers too and merged again when the move ended: the page was drawn anew
   // both times, over a hundred tiles for one step of the focus and three times over while the
   // page opened. Now a move inside a row of buttons draws that row again and nothing else.
-  ".ap,.ap-acts{will-change:transform}.ap .hm-st{margin-top:0}" +
+  ".ap-acts,.rest .ap-acts>.os-btn:after{will-change:transform}.rest .ap-acts>.os-btn:before{will-change:transform,opacity}.ap .hm-st{margin-top:0}" +
+    // (a button's shadow is drawn at its lifted size and shown smaller, all but clear, until the
+    // focus comes: a TV draws nothing that is wholly clear, and drew it in the key's own frame.
+    // Once the remote rests: the opening has no time for it)
+    ".ap-acts>.os-btn:before{left:-3%;top:-3%;right:-3%;bottom:-3%}" +
+    ".ap-acts>.os-btn:not(.f):before{transform:scale(.943)}.rest .ap-acts>.os-btn:not(.f):before{visibility:visible;opacity:.001}.ap-acts>.os-btn.f:before{transform:none}" +
     ".ap{padding:0 " +
     String(ev.safe.x) +
     "px 24px}" +

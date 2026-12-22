@@ -256,7 +256,7 @@ test("kept screenshots make a strip; none leaves it out", async () => {
   assert.doesNotMatch(plain, /ap-shots/);
   const s = state([e], { screenshots: { tube: ["a".repeat(64), "b".repeat(64)] } });
   const html = render(h(AppParts, { entry: e, state: s, store: view(s) }));
-  assert.equal(html.match(/class="ap-shot"/g).length, 2);
+  assert.equal(html.match(/class="ap-shot[ "]/g).length, 2);
 });
 
 test("a kept copy the engine will not decode ahead still shows; one decoded after Back joins nothing", async (t) => {
@@ -283,9 +283,10 @@ test("a kept copy the engine will not decode ahead still shows; one decoded afte
   const root = doc.body.appendChild(doc.createElement("div"));
   const e = entry("tube", "verified");
   const strip = (shas) => preact.render(h(Screenshots, { entry: e, shas, onOpen() {} }), root);
-  // the pictures in each box (its plate and badge stay)
-  const shown = (el) =>
+  // the pictures in each box (its plate and badge stay), without the copies that lift
+  const all = (el) =>
     el.childNodes.filter((c) => c.localName === "img" || c.localName === "canvas");
+  const shown = (el) => all(el).filter((c) => c.className !== "lf");
   const pics = () => root.querySelectorAll(".ap-pic").map((el) => shown(el).length);
   strip(["a", "b", "c"]);
   await until(() => held.length === 3, "each screenshot asked for its decode");
@@ -302,6 +303,8 @@ test("a kept copy the engine will not decode ahead still shows; one decoded afte
   held[2].no(new Error("broken"));
   await until(() => pics()[1] === 1, "the loaded picture joined");
   assert.deepEqual(pics(), [1, 1, 0]);
+  // what the focus lifts is there before the focus comes
+  assert.equal(all(root.querySelector(".ap-pic")).length, 2);
   // Back before the decode: the page is gone, the picture joins nothing
   strip(["d"]);
   await until(() => held.length === 4, "the next screenshot asked for its decode");
@@ -310,7 +313,7 @@ test("a kept copy the engine will not decode ahead still shows; one decoded afte
   held[3].yes();
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(held[3].el.parentNode, null);
-  assert.equal(shown(box).length, 0);
+  assert.equal(all(box).length, 0);
   assert.equal(root.querySelector("img"), null);
 });
 
