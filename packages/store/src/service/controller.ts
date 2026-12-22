@@ -14,7 +14,7 @@ import { createAsks } from "./asks";
 import { createCatalogRefresh, REFRESH_MS, REFRESH_RETRY_MS } from "./catalog-refresh";
 import { createCatalogSync, MIRRORS, type CatalogSync } from "./catalog-sync";
 import { createClock } from "./clock";
-import { createAppFinder } from "./found-apps";
+import { createAppFinder, type AppFinder } from "./found-apps";
 import { createHandoffWatch, watchPointer, type HandoffDeps } from "./handoff";
 import { createIconCache, type IconCache } from "./icons";
 import { createIdentityStore, type IdentityStore } from "./identity-store";
@@ -25,14 +25,14 @@ import { createPhoneWindow, PHONE_IDLE_MS } from "./phone-window";
 import { claimPort, listenFailed } from "./port";
 import { PACKAGE_ID, loadToken } from "./private-data";
 import type { JobEvent, Queue } from "./queue";
-import { createReady } from "./ready";
+import { createReady, type Ready } from "./ready";
 import { createScheduler, TICK_MS, type Scheduler } from "./scheduler";
 import { STORE_ENTRY_ID, type SelfUpdate } from "./self-update";
 import { createSettings } from "./settings";
 import { sweepStaged } from "./stage";
 import { createStateView } from "./state-view";
-import { createStatusMirror } from "./test-status";
-import { createStoreHealth } from "./store-health";
+import { createStatusMirror, type StatusMirror } from "./test-status";
+import { createStoreHealth, type StoreHealth } from "./store-health";
 import { createTesting } from "./testing";
 import type { TizenFacade } from "./tizen-facade";
 import { contains } from "./util";
@@ -200,6 +200,37 @@ function stepLog(log: StoreDeps["log"]): (event: JobEvent) => void {
   };
 }
 
+interface JobWatchDeps extends Pick<StoreDeps, "log"> {
+  emit: (event: StoreEvent) => void;
+  ready: Pick<Ready, "failed">;
+  mirror: StatusMirror;
+  health: Pick<StoreHealth, "checkTampered">;
+  finder: Pick<AppFinder, "look">;
+}
+
+/** What follows from each step of a job. */
+function jobWatch(d: JobWatchDeps, tellApps: () => void): (event: JobEvent) => void {
+  const logStep = stepLog(d.log);
+  return function (event) {
+    logStep(event);
+    // (before the page hears of the failure: it says why, and not what was true before the job)
+    if (event.step === "failed") d.ready.failed(event.code);
+    if (event.reason !== "repack") d.emit({ type: "queue", data: event });
+    d.mirror("job", {
+      step: event.step,
+      entry: event.entryId,
+      kind: event.kind,
+      code: "code" in event ? event.code : null
+    });
+    if (event.step === "done" || event.step === "failed") {
+      tellApps();
+      void d.health.checkTampered();
+    }
+    // What a refused install met on the TV.
+    if (event.step === "failed") d.finder.look();
+  };
+}
+
 /** Starts the service: the API first, so a second start of the service finds the port taken and does nothing. */
 export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   const dir = deps.dataDir;
@@ -259,6 +290,17 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     signedUntil: now.signedUntil
   });
   const otherKey = otherKeyCheck(readAuthorCert(deps.widgetDir), deps.tizen);
+  const ready = createReady({
+    ...deps.sdb,
+    busy: () => jobs.usesTv(),
+    hasOwnAddress: deps.hasOwnAddress,
+    changed: (answer) => {
+      emit({ type: "tv", data: answer });
+      // (its rows say the same of the TV; before the first check there are none)
+      if (answer && health.summary()) void health.check();
+    },
+    log: log
+  });
   const jobs = createJobs({
     dataDir: dir,
     widgetDir: deps.widgetDir,
@@ -284,6 +326,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     },
     otherKey: otherKey,
     handedOver: deps.handedOver,
+    refusal: ready.refusal,
     log: log
   });
   const { queue, installer, selfUpdate, devApps } = jobs;
@@ -364,16 +407,15 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     tizen: deps.tizen,
     submit: jobs.submit,
     queue: queue,
-    phones: function () {
-      return phoneWindow;
-    },
+    phones: () => phoneWindow,
     tellApps: function () {
       tellApps();
     },
     refreshCatalog: function () {
       return catalog.refresh().then(refresher.tell);
     },
-    health: health
+    health: health,
+    ready: ready
   });
   const state = createStateView({
     catalog: catalog,
@@ -386,9 +428,8 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     icons: icons,
     identity: identity,
     health: health,
-    phone: function () {
-      return phoneWindow.current();
-    },
+    tv: ready.answer,
+    phone: () => phoneWindow.current(),
     loading: refresher.loading,
     shown: shown
   });
@@ -409,7 +450,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     devApps: devApps,
     queue: queue,
     apps: apps,
-    ready: createReady({ sdbShell: deps.sdb.sdbShell, busy: jobs.usesTv, log: log }),
+    ready: ready.ask,
     log: log
   });
 
@@ -429,6 +470,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       pageSeen = true;
       refresher.refreshOld();
       void testing.refresh();
+      void ready.look();
       void health.checkTampered();
       phoneWindow.streamOpened();
       const unsubscribe = subscribe(listener);
@@ -467,23 +509,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     api.close();
   };
 
-  const logStep = stepLog(log);
-  const jobChanged = function (event: JobEvent): void {
-    logStep(event);
-    if (event.reason !== "repack") emit({ type: "queue", data: event });
-    mirror("job", {
-      step: event.step,
-      entry: event.entryId,
-      kind: event.kind,
-      code: "code" in event ? event.code : null
-    });
-    if (event.step === "done" || event.step === "failed") {
-      tellApps();
-      void health.checkTampered();
-    }
-    // What a refused install met on the TV.
-    if (event.step === "failed") finder.look();
-  };
+  const jobChanged = jobWatch({ log, emit, ready, mirror, health, finder }, () => {
+    tellApps();
+  });
 
   const lookForHandoff = createHandoffWatch({
     take: { ...deps.handoffDeps, dir: deps.stageDir, identity: identity },
@@ -506,7 +534,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   };
   // sdbd serves one session at a time and the TV is busy right after the service starts.
   const afterStartDelay = function (): void {
-    void health.check();
+    void health.check().then(ready.look);
     void health.checkTampered();
     finder.start();
     // What an abandoned update of the store left (an update under way has a fresh plan),
@@ -524,6 +552,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       runningApps: deps.tizen.runningApps,
       wasAsked: asks.wasAsked,
       enqueue: queue.enqueue,
+      refusal: ready.refusal,
       writeNotice: function (list) {
         const written = writeNoticeFile(list, deps.noticeFile, {
           checkedAt: refresher.checkedAt(),
@@ -574,7 +603,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     };
   };
 
-  const ready = function (): Promise<RunningStore> {
+  const begin = function (): Promise<RunningStore> {
     claimPort(dir, now());
     const closeWatch = watchPointer(deps.stageDir, lookForHandoff);
     halt = function () {
@@ -605,13 +634,14 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     timers.push(setInterval(tidy, DAY_MS));
     refresher.start();
     lookForHandoff();
+    void ready.look();
     // Installs the TV never confirmed are settled before the scheduler may start new ones.
     return installer.reconcile().then(undefined, reconcileFailed).then(startScheduler);
   };
 
   return api.ready.then(function () {
     return Promise.resolve()
-      .then(ready)
+      .then(begin)
       .then(undefined, function (error: unknown) {
         halt();
         throw error;

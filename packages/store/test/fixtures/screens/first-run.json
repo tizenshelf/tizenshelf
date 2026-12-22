@@ -9,8 +9,13 @@
       "state": {
         "health": {
           "ok": false,
-          "problems": 2,
-          "tv": false
+          "problems": 2
+        },
+        "tv": {
+          "takes": false,
+          "code": "SDB_CLOSED",
+          "restart": false,
+          "address": "10.0.0.50"
         }
       },
       "keys": ["Enter"],
@@ -34,9 +39,13 @@
       "state": {
         "health": {
           "ok": false,
-          "problems": 1,
-          "tv": false,
-          "restart": true
+          "problems": 1
+        },
+        "tv": {
+          "takes": false,
+          "code": "SDB_CLOSED",
+          "restart": true,
+          "address": "10.0.0.50"
         }
       },
       "keys": ["Enter"],

@@ -638,7 +638,7 @@ test("a failed action shows the generic notice when the page has no words for it
 test("a TV that refuses the store's connection: Install explains first; a failed job says why", async () => {
   await refresh({
     catalog: { entries: [entry("plain", "reviewed")], fetchedAt: "", expires: "", stale: false },
-    health: { ok: false, problems: 2, tv: false }
+    tv: { takes: false, code: "SDB_CLOSED", restart: false, address: null }
   });
   await go("app", { id: "plain" });
   const before = posts().length;

@@ -122,8 +122,6 @@ test("a TV that gives its id and refuses its list of apps lets nothing install",
   };
   const rows = byId(await checkHealth(deps({ sdbShell, hasOwnAddress: async () => true })));
   assert.equal(rows["install-service"].code, "needs-restart");
-  const { createReady } = require("../build/service/ready.js");
-  assert.equal(await createReady({ sdbShell, busy: () => false, log() {} })(), false);
 });
 
 test("a TV with its own address that still refuses needs only the restart", async () => {

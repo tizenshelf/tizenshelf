@@ -29,10 +29,6 @@ export interface StoreHealthDeps {
 export interface HealthSummary {
   ok: boolean;
   problems: number;
-  /** The TV takes the store's own connection (both rows that probe it are fine). */
-  tv: boolean;
-  /** It refuses only because it has not restarted since it was given its own address. */
-  restart: boolean;
 }
 
 export interface StoreHealth {
@@ -58,13 +54,7 @@ function summarize(rows: HealthRow[]): HealthSummary {
     }),
     problems: rows.filter(function (row) {
       return !row.ok;
-    }).length,
-    tv: !rows.some(function (row) {
-      return (row.id === "developer-mode" || row.id === "install-service") && !row.ok;
-    }),
-    restart: rows.some(function (row) {
-      return row.code === "needs-restart";
-    })
+    }).length
   };
 }
 

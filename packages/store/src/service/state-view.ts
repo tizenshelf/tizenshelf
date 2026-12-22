@@ -6,7 +6,7 @@ import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { AppRecord, AppsStore } from "./apps";
 import type { Asks } from "./asks";
 import { entryVersion, type CatalogSync, type CatalogView } from "./catalog-sync";
-import type { AppView, PhoneLink, StoreState } from "../page/state-types";
+import type { AppView, PhoneLink, StoreState, TvAnswer } from "../page/state-types";
 import type { DevApps } from "./dev-apps";
 import type { IconCache } from "./icons";
 import type { IdentityStore } from "./identity-store";
@@ -31,6 +31,8 @@ export interface StateDeps {
   icons: IconCache;
   identity: IdentityStore;
   health: StoreHealth;
+  /** Whether the TV takes the store's own connection (ready.ts). */
+  tv: () => TvAnswer | null;
   phone: () => PhoneServer | null;
   /** True while the first download runs with no saved catalog. */
   loading: () => boolean;
@@ -122,7 +124,8 @@ export function createStateView(d: StateDeps): () => StoreState {
       // Built from a release tag: anything else is a test build, and Settings says so.
       release: typeof TIZENSHELF_RELEASE_BUILD !== "undefined" && TIZENSHELF_RELEASE_BUILD,
       certificate: d.identity.status(),
-      health: d.health.summary()
+      health: d.health.summary(),
+      tv: d.tv()
     };
   };
 }

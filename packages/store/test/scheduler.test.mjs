@@ -126,6 +126,30 @@ test("an app packed with another runtime is packed again in the quiet hours, wha
   assert.equal(offeredUpdate(s.apps.get("manual-app"), s.catalog), null, "never shown");
 });
 
+test("while the TV refuses installs the updates wait, and none counts as failed", async () => {
+  const s = setup();
+  let takes = false;
+  const scheduler = createScheduler({
+    apps: s.apps,
+    catalog: s.catalog,
+    settings: () => DEFAULT_SETTINGS,
+    runningApps: async () => [],
+    refusal: async () => (takes ? null : "SDB_CLOSED"),
+    enqueue: async (job) => {
+      s.enqueued.push(job.entryId);
+      return { entryId: job.entryId, kind: job.kind, ok: true };
+    },
+    wasAsked: () => false,
+    writeNotice: () => {},
+    intervalMs: 0
+  });
+  await scheduler.tick(at(23, 45));
+  assert.deepEqual(s.enqueued, []);
+  takes = true;
+  await scheduler.tick(at(23, 50));
+  assert.deepEqual(s.enqueued, ["auto-app"]);
+});
+
 test("quiet hours run across midnight, and a window inside one day works too", () => {
   const night = (h, m) => inQuietHours(at(h, m), "23:30", "07:00");
   assert.deepEqual(
