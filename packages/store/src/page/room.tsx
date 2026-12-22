@@ -12,7 +12,7 @@
 import { h, render, type VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { requestArt, copyOf, dither } from "./art";
+import { requestArt, copyOf, dither, keysRest } from "./art";
 import { addCss } from "./css";
 import { artColor } from "./entry-info";
 import { lightOf } from "./field";
@@ -258,6 +258,29 @@ function codeOf(text: string, then: (el: HTMLElement) => void): void {
 /** What stands in the picture's place. */
 const placeOf = (s: RoomState): string =>
   s.picture === null ? "" : s.code === undefined ? keyOf(s.picture) : "code:" + s.code;
+
+/** Between two of `warmTiles`: the page's other work, and any key, gets its turn. */
+const WARM_GAP_MS = 100;
+/**
+ * The same for apps a key can come to, one at a time while the remote rests: reading a tile's
+ * colour takes the page's thread for more than a frame, which a key's own move must not share.
+ * Returns its cancel.
+ */
+export function warmTiles(list: CatalogEntry[]): () => void {
+  let left = list;
+  const step = (): void => {
+    const wait = keysRest();
+    if (wait <= 0) {
+      warmTile(left[0]);
+      left = left.slice(1);
+    }
+    if (left.length > 0) timer = setTimeout(step, wait > 0 ? wait : WARM_GAP_MS);
+  };
+  let timer = left.length > 0 ? setTimeout(step, WARM_GAP_MS) : undefined;
+  return () => {
+    clearTimeout(timer);
+  };
+}
 
 interface Layers {
   light: HTMLCanvasElement;
