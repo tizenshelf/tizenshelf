@@ -12,18 +12,20 @@ import type { StoreState } from "../api";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { prefetchArt } from "../art";
 import { addCss } from "../css";
-import { communityOf, dayText, listed, previewsOf } from "../entry-info";
+import { jobOf, jobShare, useJobRoom, usePace } from "../app-progress";
+import { communityOf, dayText, installedApp, listed, previewsOf } from "../entry-info";
 import { focus } from "../focus";
 import { layoutRect } from "../focusable";
 import { Hero, heldFeatured } from "../home-hero";
 import { AllApps, GRID, lean, Shelf, shelfOf } from "../home-tiles";
 import { addStrings, t } from "../i18n";
 import { Button, Empty, At, iconState, Same } from "../kit";
+import { notInstalled } from "../install-problem";
 import { RunLine, useShown } from "../loading";
 import { setBarHidden } from "../rail";
 import { registerScreen, router } from "../router";
 import { setRoom, warmTile } from "../room";
-import { sharedStore, useStore } from "../state";
+import { sharedStore, useStore, type LiveJob, type StoreView } from "../state";
 import { ev, FRAME, move } from "../tokens";
 import { warmOnRest } from "../warm-text";
 
@@ -109,6 +111,35 @@ function ownedOf(state: StoreState | null): Record<string, string> {
       );
   });
   return owned;
+}
+
+/** The large picture and its light, as the shown app and its job want them. */
+function useHeroRoom(
+  hero: CatalogEntry | null,
+  store: StoreView,
+  out: boolean,
+  down: boolean,
+  onTop: boolean
+): void {
+  const job = hero ? jobOf(store, hero.id) : undefined;
+  const failed =
+    hero !== null &&
+    !job &&
+    notInstalled(store.failed?.[hero.id]) &&
+    installedApp(store.state, hero.id) === null;
+  const room = useJobRoom(hero?.id ?? "", job, failed, usePace(jobShare(job)));
+  useLayoutEffect(() => {
+    if (!onTop) return;
+    if (hero)
+      setRoom({
+        picture: hero,
+        away: down,
+        back: 260,
+        ...room,
+        ...(out ? { light: 0, ms: 120 } : {})
+      });
+    else setRoom({ picture: "mark", dim: true, light: 0.15 });
+  }, [hero?.id, hero && iconState(hero.id), out, down, onTop, room.light, room.cover]);
 }
 
 function Home(): VNode | null {
@@ -210,20 +241,15 @@ function Home(): VNode | null {
   const failedKey = Object.keys(store.failed ?? {}).join(",");
   const owned = ownedOf(state);
   const ownedKey = JSON.stringify(owned);
+  const jobs: Record<string, LiveJob> = {};
+  all.concat(shelf).forEach((e) => {
+    const job = jobOf(store, e.id);
+    if (job) jobs[e.id] = job;
+  });
+  const jobsKey = JSON.stringify(jobs);
   // the icons kept and given up: a card drawn while its icon was on its way draws again
   const iconsKey = JSON.stringify(state?.icons ?? {});
-  useLayoutEffect(() => {
-    if (!onTop) return;
-    if (hero)
-      setRoom({
-        picture: hero,
-        light: out ? 0 : 1,
-        ms: out ? 120 : undefined,
-        away: down,
-        back: 260
-      });
-    else setRoom({ picture: "mark", dim: true, light: 0.15 });
-  }, [hero?.id, hero && iconState(hero.id), out, down, onTop]);
+  useHeroRoom(hero, store, out, down, onTop);
   // the other shelf apps' large pictures, drawn while nothing else happens
   useEffect(() => {
     // (an app whose icon is on its way has none yet)
@@ -308,9 +334,17 @@ function Home(): VNode | null {
           first: the strips over its names never cover the shelf's) */}
       <div class="hm-low">
         <Same
-          k={[allKey, community, allRow, failedKey, iconsKey, ownedKey, pitch, String(peeks)].join(
-            "|"
-          )}
+          k={[
+            allKey,
+            community,
+            allRow,
+            failedKey,
+            iconsKey,
+            ownedKey,
+            jobsKey,
+            pitch,
+            String(peeks)
+          ].join("|")}
         >
           <At x={0} y={allTop} w={1920} class="hm-all">
             <AllApps
@@ -321,6 +355,7 @@ function Home(): VNode | null {
               pitch={pitch}
               failed={store.failed}
               owned={owned}
+              jobs={jobs}
               onCommunity={() => {
                 router.push("search");
               }}
@@ -328,9 +363,9 @@ function Home(): VNode | null {
           </At>
         </Same>
         {shelf.length > 0 ? (
-          <Same k={[key, col, failedKey, iconsKey, ownedKey].join("|")}>
+          <Same k={[key, col, failedKey, iconsKey, ownedKey, jobsKey].join("|")}>
             <At x={0} y={ROWS.shelf} w={1920} class="hm-sh">
-              <Shelf entries={shelf} col={col} failed={store.failed} owned={owned} />
+              <Shelf entries={shelf} col={col} failed={store.failed} owned={owned} jobs={jobs} />
             </At>
           </Same>
         ) : null}

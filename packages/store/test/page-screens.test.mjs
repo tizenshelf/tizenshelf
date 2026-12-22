@@ -652,17 +652,17 @@ test("a TV that refuses the store's connection: Install explains first; a failed
     fake.events().handler({ type: "queue", data: { entryId: "plain", kind: "install", ...data } });
   // the job fails: one sentence for its cause; the TV's own block when sdbd refused or closed
   fail({ step: "failed", code: "HASH_MISMATCH" });
-  await has(t("fail.integrity"));
+  await has(t("fail.integrity").split(". ")[0]);
   fail({ step: "failed", code: "SDB_CLOSED" });
   await has(t("tv.title"));
-  assert.doesNotMatch(text(), new RegExp(t("fail.integrity")));
+  assert.doesNotMatch(text(), new RegExp(t("fail.integrity").split(". ")[0]));
   // the TV took the package but never confirmed it: not a Developer mode problem
   fail({ step: "failed", code: "INSTALL_UNCONFIRMED" });
-  await has(t("fail.INSTALL_UNCONFIRMED"));
+  await has(t("fail.INSTALL_UNCONFIRMED").split(". ")[0]);
   assert.doesNotMatch(text(), new RegExp(t("tv.title")));
   // the app's server answered with an error: the TV's connection is not to blame
   fail({ step: "failed", code: "SERVER_ERROR" });
-  await has(t("fail.SERVER_ERROR"));
+  await has(t("fail.SERVER_ERROR").split(". ")[0]);
   // the main button is the recovery while a failure shows; Back leaves the page, and the failure
   // is there to report when the page opens again
   await focused("app-primary");
@@ -670,7 +670,7 @@ test("a TV that refuses the store's connection: Install explains first; a failed
   await key(10009);
   await until(() => router.current().name !== "app", "Back left the page");
   await go("app", { id: "plain" });
-  await has(t("fail.SERVER_ERROR"));
+  await has(t("fail.SERVER_ERROR").split(". ")[0]);
   await has(t("report.title"));
   fail({ step: "failed" });
   await has(t("notice.failed"));
@@ -1174,8 +1174,20 @@ test("the app page: a queued app shows its step and stages, an update updates, a
   };
   await refresh({ apps: [], queue: [job], catalog });
   await go("app", { id: "waiting" });
-  await has(t("app.step.downloadPct", { n: "40" }));
+  await has("40 %");
+  // Cancel asks first, with Keep installing under the focus; the download goes on meanwhile
+  const asked = posts().length;
+  await press("app-primary");
+  await has(t("app.stopAsk"));
+  await has(t("app.keepOn"));
+  assert.equal(posts().length, asked);
+  await press("app-stop");
+  await posted(["/cancel", { entryId: "waiting" }]);
+  // (the question goes with the download)
+  await press("app-primary");
+  await has(t("app.stopAsk"));
   await refresh({ apps: [app("waiting")], queue: [], catalog });
+  assert.doesNotMatch(text(), new RegExp(t("app.stopAsk").replace("?", "[?]")));
   await has(t("common.open"));
 });
 

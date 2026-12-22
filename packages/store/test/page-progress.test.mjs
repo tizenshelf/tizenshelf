@@ -38,14 +38,19 @@ test("the button names the step, with the percent while it downloads", () => {
   assert.equal(stepLabel({ kind: "remove", step: "install" }), "Removing");
 });
 
-test("the bar fills with the download, then each step", async () => {
-  const { jobShare } = await import("../build/page/app-progress.js");
-  assert.equal(jobShare(undefined), 0);
-  assert.equal(jobShare({ kind: "install", step: "ready" }), 0);
-  assert.equal(jobShare({ kind: "install", step: "download", percent: 50 }), 0.3);
-  assert.ok(
-    jobShare({ kind: "install", step: "sign" }) < jobShare({ kind: "install", step: "install" })
-  );
+test("the bar fills with the download; no share is made up for the other steps", async () => {
+  const { jobShare, jobRoom } = await import("../build/page/app-progress.js");
+  const install = (step, percent) => ({ kind: "install", step, percent });
+  assert.equal(jobShare(undefined), null);
+  assert.equal(jobShare(install("queued")), 0);
+  assert.equal(jobShare(install("download", 50)), 0.5);
+  assert.equal(jobShare(install("download")), null);
+  assert.equal(jobShare(install("sign")), null);
+  // the large picture fills with it, stands whole while the TV works, and is dark after a failure
+  assert.equal(jobRoom(install("download", 50), false, 200).cover, 0.5);
+  assert.equal(jobRoom(install("sign"), false, 200).cover, undefined);
+  assert.equal(jobRoom({ kind: "remove", step: "remove" }, false, 200).light, 1);
+  assert.equal(jobRoom(undefined, true, 200).cover, 0);
 });
 
 test("a full disk, a failed staging and too little room all say to free some space", async () => {

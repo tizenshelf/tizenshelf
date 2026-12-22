@@ -16,7 +16,15 @@ import { notInstalled } from "./install-problem";
 import { router } from "./router";
 import { ev, move } from "./tokens";
 import type { StoreView } from "./state";
-import { JobBar, jobOf, stepLabel, stepWords } from "./app-progress";
+import {
+  JobLine,
+  jobOf,
+  jobShare,
+  stepWords,
+  useJobControl,
+  useLanded,
+  usePace
+} from "./app-progress";
 
 /** Names longer than this many characters are set smaller (96 px fits about 17 in 1000 px). */
 const LONG_NAME = 16;
@@ -44,8 +52,6 @@ addCss(
     ".os-acts{display:flex}" +
     // (room for a lifted button: 12 px clear of the next one)
     ".os-acts>*+*{margin-left:28px}" +
-    // while it installs the words change with the percent: a width that holds them
-    ".os-acts>.hm-busy{min-width:440px}" +
     // the status: what is true now, in one line of its own
     ".hm-st{display:flex;align-items:center;min-height:32px;font-size:24px;font-weight:600;white-space:nowrap;color:" +
     ev.mutedLit +
@@ -158,13 +164,18 @@ export function Hero(props: {
   // its install or update failed: as on the app page, the button tries again and the status says so
   const failed =
     (action === "install" || action === "update") && notInstalled(props.store.failed?.[entry.id]);
+  const landed = useLanded(
+    entry.id,
+    action === "busy",
+    installedApp(props.state, entry.id) !== null
+  );
+  const busy = action === "busy" || landed;
+  const control = useJobControl(entry.id, job, api?.cancel);
+  const ms = usePace(jobShare(job));
   const primary = (): void => {
     if (failed) props.store.dismiss(entry.id);
-    if (api && action === "open") void api.open(entry.id);
-    else if (action === "busy") {
-      // (a second press of the same Install opens nothing)
-      if (!job?.asked) router.push("my-apps");
-    }
+    if (api && action === "open" && !landed) void api.open(entry.id);
+    else if (busy) control.press();
     // an app that asks first installs only from its page, after the question
     else if (action === "install" && asksFirst(entry))
       router.push("app", { id: entry.id, ask: "1" });
@@ -184,28 +195,31 @@ export function Hero(props: {
         <Words entry={entry} out={props.out} />
       </At>
       <At x={ev.safe.x} y={LINES.buttons} w={1200} class="os-acts">
+        {busy ? (
+          <JobLine key="line" job={job} asks={control.stop !== null} ms={ms} landed={landed} />
+        ) : null}
         <Button
+          key="go"
           id="home-primary"
           group="home-actions"
           initial
-          class={action === "busy" ? " hm-busy" : ""}
-          label={
-            action === "busy" ? stepLabel(job) : failed ? t("start.retry") : t("common." + action)
-          }
+          label={busy ? control.label : failed ? t("start.retry") : t("common." + action)}
           onSelect={primary}
-        >
-          {action === "busy" ? <JobBar job={job} /> : null}
-        </Button>
-        <Spoken text={action === "busy" ? stepWords(job) : ""} />
+        />
         <Button
+          key="more"
           id="home-details"
           group="home-actions"
           kind="secondary"
-          label={t("common.details")}
-          onSelect={() => {
-            router.push("app", { id: entry.id });
-          }}
+          label={control.stop ? t("app.stop") : t("common.details")}
+          onSelect={
+            control.stop ??
+            (() => {
+              router.push("app", { id: entry.id });
+            })
+          }
         />
+        <Spoken text={busy ? stepWords(job) : ""} />
       </At>
       <At x={ev.safe.x} y={LINES.status} w={1300}>
         <Status parts={[state, { text: t("common." + entry.category) }]} out={props.out} />

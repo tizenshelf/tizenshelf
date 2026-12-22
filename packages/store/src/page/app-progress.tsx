@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// An install or update while it runs. The page is never left: the primary button shows the step in
-// words with the download's real percent ("Downloading 40 %") and a bar along its bottom edge; the
-// three stages sit under the buttons. Once the app is in place the button turns into Open.
+// An install or update while it runs, on Home and on the app's page alike. Where the wide button
+// was, a plain line says the step, with the download's percent and a thin bar; the button beside it
+// is the same one, still with the focus: Cancel while the file downloads, which asks first, then
+// the way to My apps. The large picture (room.tsx) fills with the same share at the same pace.
 
 import { h, type VNode } from "preact";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { addCss } from "./css";
 import { addStrings, t } from "./i18n";
 import { Icon } from "./icons";
+import { Label } from "./kit";
+import { RunLine } from "./loading";
+import type { RoomState } from "./room";
+import { router } from "./router";
 import type { LiveJob, StoreView } from "./state";
-import { ev, move, type as typeScale } from "./tokens";
+import { ev } from "./tokens";
 
 addStrings({
   "app.step.queued": "Waiting in line",
@@ -20,7 +26,12 @@ addStrings({
   "app.step.pack": "Packing for this TV",
   "app.step.sign": "Signing for this TV",
   "app.step.install": "Installing",
-  "app.step.remove": "Removing"
+  "app.step.remove": "Removing",
+  "app.stage.signed": "Signed",
+  "app.canLeave": "You can leave this page.",
+  "app.stopAsk": "Stop the download?",
+  "app.keepOn": "Keep installing",
+  "app.stop": "Stop"
 });
 
 /** The app's job: the live step from the event stream, else what the last /state said. */
@@ -56,85 +67,250 @@ export function stepWords(job: LiveJob | undefined): string {
   return stepLabel(job?.step === "download" ? { ...job, percent: undefined } : job);
 }
 
-/** The bar along the bottom edge of a primary button while its app's job runs. */
-export function JobBar(props: { job: LiveJob | undefined }): VNode {
+/** How far the download is, 0 to 1; null while nobody knows how long the step takes. */
+export function jobShare(job: LiveJob | undefined): number | null {
+  if (job && ["queued", "ready"].includes(job.step)) return 0;
+  return job?.step === "download" && job.percent !== undefined ? job.percent / 100 : null;
+}
+
+/** The time between two reports, at most: the fill takes as long, so it never stands and jumps. */
+const PACE = { least: 100, most: 400 };
+/** How long the fill takes to the share now told: as long as the last report was in coming. */
+export function usePace(share: number | null): number {
+  const last = useRef({ share: share, at: 0, ms: PACE.least });
+  if (last.current.share !== share) {
+    const now = Date.now();
+    const ms = Math.max(PACE.least, Math.min(PACE.most, now - last.current.at));
+    last.current = { share: share, at: now, ms: ms };
+  }
+  return last.current.ms;
+}
+
+/** For so long the line says "Installed" before the button takes its place. */
+const LANDED = 420;
+/** The job of `id` ended a moment ago, and the app is `there`. */
+export function useLanded(id: string, busy: boolean, there: boolean): boolean {
+  const last = useRef({ id: id, busy: busy, until: 0 });
+  const [, again] = useState(0);
+  const now = Date.now();
+  const ended = last.current.id === id && last.current.busy && !busy && there;
+  last.current = {
+    id: id,
+    busy: busy,
+    until: ended ? now + LANDED : last.current.id === id && !busy ? last.current.until : 0
+  };
+  const landed = now < last.current.until;
+  useEffect(() => {
+    if (!landed) return;
+    const timer = setTimeout(() => {
+      again(Date.now());
+    }, LANDED);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [landed]);
+  return landed;
+}
+
+/**
+ * The large picture and its light while `job` runs: dark, filling from the bottom with the
+ * download, whole once the file is there, and in full light when the app is. After a failed
+ * install (`failed`) it is dark again.
+ */
+export function jobRoom(job: LiveJob | undefined, failed: boolean, ms: number): Partial<RoomState> {
+  if (failed) return { light: 0.1, cover: 0, ms: 320 };
+  if (!job || job.kind === "remove") return { light: 1 };
+  if (!["queued", "ready", "download"].includes(job.step)) return { light: 0.62, ms: 400 };
+  const share = jobShare(job) ?? 0;
+  return { light: 0.22 + 0.4 * share, cover: share, ms: share > 0 ? ms : 240 };
+}
+
+/** jobRoom for the app a screen shows; as its job ends well, the light comes up slowly. */
+export function useJobRoom(
+  id: string,
+  job: LiveJob | undefined,
+  failed: boolean,
+  ms: number
+): Partial<RoomState> {
+  const had = useRef("");
+  useEffect(() => {
+    had.current = job ? id : "";
+  });
+  const room = jobRoom(job, failed, ms);
+  return !job && !failed && had.current === id ? { ...room, ms: 700 } : room;
+}
+
+export interface JobControl {
+  /** The words of the button beside the line, and what it does. */
+  label: string;
+  press: () => void;
+  /** The person is asked whether to stop: the second button. */
+  stop: (() => void) | null;
+}
+
+/** The button beside a running job. */
+export function useJobControl(
+  id: string,
+  job: LiveJob | undefined,
+  cancel: ((id: string) => Promise<void>) | undefined
+): JobControl {
+  // (signing and the TV's own install are not stopped halfway)
+  const can = job?.step === "download" && job.kind !== "remove" && cancel !== undefined;
+  const [asks, setAsks] = useState(false);
+  useEffect(() => {
+    setAsks(false);
+  }, [can, id]);
+  if (can && asks)
+    return {
+      label: t("app.keepOn"),
+      press: () => {
+        setAsks(false);
+      },
+      stop: () => {
+        setAsks(false);
+        void cancel(id);
+      }
+    };
+  const starts = job?.step === "ready" && job.kind !== "remove";
+  return {
+    label: t(can || starts ? "community.cancel" : "rail.myApps"),
+    press: () => {
+      if (can) setAsks(true);
+      // (a second press of the same Install opens nothing)
+      else if (!starts && !job?.asked) router.push("my-apps");
+    },
+    stop: null
+  };
+}
+
+/**
+ * The dark over a small icon while its app is on the way: it leaves upwards with the download, as
+ * the large picture's does (room.tsx). A box slides up while the dark in it slides down as much, so
+ * the chip cuts a plain rectangle.
+ */
+export function Cover(props: { share: number; size: number; radius: number; ms: number }): VNode {
+  const { share, size } = props;
+  const at = (px: number): Record<string, string> => ({
+    transform: "translateY(" + String(px) + "px)",
+    transitionDuration: String(props.ms) + "ms"
+  });
   return (
-    <span class="ap-bar">
+    <span class={"job-c" + (share > 0 ? " go" : "")}>
+      <i style={at(-share * size)}>
+        <b style={{ ...at(share * size), borderRadius: String(props.radius) + "px" }} />
+        {share > 0.02 ? <em /> : null}
+      </i>
+    </span>
+  );
+}
+
+/** The thin bar; it runs while nobody knows how long the step takes (`share` null). */
+export function Bar(props: { share: number | null; ms: number; width: number }): VNode {
+  const { share, width } = props;
+  return share === null ? (
+    <RunLine width={width} class="job-b" />
+  ) : (
+    <span class="job-b" style={{ width: width }}>
+      {/* (a layer of its own from the first percent on, not from the key that asked) */}
       <i
+        class={share > 0 && share < 1 ? "go" : ""}
         style={{
-          transform: "scaleX(" + String(jobShare(props.job)) + ")",
-          // the download's percents come as fast as the bytes: each is drawn as it is, not chased
-          transition: props.job?.step === "download" ? "none" : undefined
+          transform: "scaleX(" + String(share) + ")",
+          transitionDuration: String(props.ms) + "ms"
         }}
       />
     </span>
   );
 }
 
-/** How far the job is, 0 to 1, for the bar on the button: the download's percent, then the steps. */
-export function jobShare(job: LiveJob | undefined): number {
-  if (!job || job.step === "queued" || job.step === "ready") return 0;
-  if (job.step === "download") return ((job.percent ?? 0) / 100) * 0.6;
-  return job.step === "install" ? 0.9 : ["sign", "pack", "remove"].includes(job.step) ? 0.75 : 0.6;
+/** The step in words, the download's percent and the thin bar; `asks`: the question instead. */
+export function JobLine(props: {
+  job: LiveJob | undefined;
+  asks?: boolean;
+  ms: number;
+  /** It is over, and the app is there. */
+  landed?: boolean;
+}): VNode {
+  const share = props.landed ? 1 : jobShare(props.job);
+  const words = props.landed ? t("common.installed") : stepWords(props.job);
+  return (
+    <div class="ap-line">
+      <div class="w">
+        <Label text={props.asks ? t("app.stopAsk") : words} />
+        {share !== null && props.job?.step === "download" ? (
+          <b>{String(Math.round(share * 100)) + " %"}</b>
+        ) : null}
+      </div>
+      <Bar share={share} ms={props.ms} width={LINE} />
+    </div>
+  );
 }
+const LINE = 440;
 
 /**
- * The three stages under the buttons: getting the file, signing it for this TV, installing. A stage
- * done has a tick, the current one is white, the next ones wait at 62 %.
+ * The three stages under the line: getting the file, signing it for this TV, installing. A stage
+ * done has a tick, the current one is white, the next ones wait.
  */
 export function Stages(props: { job: LiveJob | undefined }): VNode {
   const step = props.job?.step ?? "queued";
+  if (step === "remove" || props.job?.kind === "remove")
+    return <div class="ap-stages">{t("app.canLeave")}</div>;
   // before the first step none of them has begun
-  const now =
-    step === "ready"
-      ? -1
-      : step === "install" || step === "remove"
-        ? 2
-        : step === "sign" || step === "pack"
-          ? 1
-          : 0;
-  const first =
-    now > 0
-      ? t("app.stage.got")
-      : step === "queued"
-        ? t("app.step.queued")
-        : t("app.step." + (step === "verify" ? "verify" : "download"));
+  const now = ["queued", "ready"].includes(step)
+    ? -1
+    : ["download", "verify"].includes(step)
+      ? 0
+      : ["sign", "pack"].includes(step)
+        ? 1
+        : 2;
+  const words = [
+    t(now > 0 ? "app.stage.got" : "app.step." + (step === "verify" ? "verify" : "download")),
+    t(now > 1 ? "app.stage.signed" : "app.step.sign"),
+    t("app.step.install")
+  ];
   return (
     <div class="ap-stages">
-      {[
-        first,
-        t("app.step.sign"),
-        t(step === "remove" ? "app.step.remove" : "app.step.install")
-      ].map((label, i) => (
+      {words.map((label, i) => (
         <span key={String(i)} class={i < now ? "d" : i === now ? "n" : ""}>
           {i < now ? <Icon name="check" size={26} /> : null}
           {label}
         </span>
       ))}
+      {now === 2 ? <span class="n">{t("app.canLeave")}</span> : null}
     </div>
   );
 }
 
 addCss(
   [
-    ".ap-stages{display:flex;flex-wrap:wrap;margin-top:20px;font-size:" +
-      String(typeScale.secondary) +
-      "px;font-weight:500;color:" +
-      ev.muted +
-      "}",
-    ".ap-stages>span{display:inline-flex;align-items:center;margin-right:32px}",
-    ".ap-stages>span>svg{margin-right:8px}",
-    ".ap-stages .d,.ap-stages .n{color:" + ev.text + "}",
-    // the bar along the primary button's bottom edge: it only scales, on a layer of its own for the
-    // whole install, or each step's move would make and drop the layers around it
-    ".ap-bar{position:absolute;left:20px;right:20px;bottom:8px;height:4px;border-radius:2px;background:rgba(255,255,255,.25)}",
-    ".ap-bar>i{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:2px;background:" +
+    ".ap-line{flex:none;width:" + String(LINE) + "px;height:78px;margin-right:32px}",
+    ".os-acts>.ap-line{margin-right:0}",
+    ".ap-line .w{display:flex;align-items:baseline;height:58px;padding-top:9px;box-sizing:border-box;font-weight:600;color:" +
       ev.text +
-      ";transform-origin:0 0;will-change:transform;transition:" +
-      move("transform", ev.ms.card) +
       "}",
-    "html[dir=rtl] .ap-bar>i{transform-origin:100% 0}",
-    ".os-btn.f .ap-bar{background:rgba(21,20,19,.18)}",
-    ".os-btn.f .ap-bar>i{background:" + ev.ink + "}"
+    ".ap-line .w>.os-mq{flex:1 1 auto;min-width:0}",
+    ".ap-line b{flex:none;min-width:88px;font-weight:600;text-align:right}",
+    ".job-b{position:relative;display:block;height:4px;border-radius:2px;overflow:hidden;background:" +
+      ev.sep +
+      "}",
+    ".job-b>i{position:absolute;left:0;top:0}",
+    "span.job-b:not(.os-run)>i{width:100%;height:100%;background:" +
+      ev.text +
+      ";transform-origin:0 0;transition:transform 200ms linear}",
+    ".job-b>i.go{will-change:transform}",
+    "html[dir=rtl] .job-b:not(.os-run)>i{transform-origin:100% 0}",
+    // (less motion: the fill still moves, it is what is told)
+    "@media (prefers-reduced-motion:reduce){.ev .job-b:not(.os-run)>i{transition:transform 200ms linear!important}}",
+    ".job-c,.job-c>i,.job-c b{position:absolute;left:0;top:0;width:100%;height:100%}",
+    ".job-c>i{overflow:hidden}.job-c>i,.job-c b{transition:transform 200ms linear}",
+    // (layers of their own from the first percent on, not from the key that asked)
+    ".job-c.go>i,.job-c.go b{will-change:transform}",
+    ".job-c b{background:rgba(13,12,11,.8)}",
+    ".job-c em{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(255,255,255,.5)}",
+    "@media (prefers-reduced-motion:reduce){.ev .job-c>i,.ev .job-c b{transition:transform 200ms linear!important}}",
+    ".ap-stages{display:flex;flex-wrap:wrap;min-height:32px;font-size:24px;font-weight:600;color:rgba(245,245,247,.62)}",
+    ".ap-stages>span{display:inline-flex;align-items:center;margin-right:34px;white-space:nowrap}",
+    ".ap-stages>span>svg{margin-right:9px}",
+    ".ap-stages .d{color:rgba(245,245,247,.82)}.ap-stages .n{color:" + ev.text + "}"
   ].join("\n")
 );

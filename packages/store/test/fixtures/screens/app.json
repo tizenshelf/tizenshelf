@@ -56,8 +56,8 @@
           }
         ]
       },
-      "keys": ["ArrowEnd"],
-      "focus": "app-cancel"
+      "keys": ["Enter", "ArrowEnd"],
+      "focus": "app-stop"
     },
     {
       "name": "failed-author",
@@ -580,6 +580,7 @@
     {
       "name": "report-back",
       "langs": ["en"],
+      "state": { "queue": [] },
       "params": { "id": "tizentube" },
       "keys": ["ArrowEnd", "ArrowEnd", "Enter", "Escape"],
       "focus": "app-report-btn",
@@ -588,6 +589,7 @@
     {
       "name": "report-end-back",
       "langs": ["en"],
+      "state": { "queue": [] },
       "params": { "id": "tizentube" },
       "keys": ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowEnd", "Enter", "Escape"],
       "focus": "app-report-end",
