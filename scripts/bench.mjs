@@ -324,13 +324,23 @@ const TIZEN_STUB = `(function () {
 
 // When the first usable screen is up (Home's icons begin to land: without an app it never is), when all of Home is (its
 // arrival is over: start-frame.tsx), and every focus move's latency: key press to the second frame
-// after the focused item's class changes.
+// after the focused item's class changes. Both are the frame after the change that brings them, seen
+// by an observer: looking in every frame made the page's thread draw one in each frame of the arrival,
+// which it does not do by itself (60 to 100 ms each at the start's CPU speed).
 const PROBES = `window.__ready = window.__home = 0;
-(function poll() {
-  if (!window.__ready && document.querySelector(".os-scr .hm-card")) window.__ready = performance.now();
-  if (window.__ready && !document.querySelector(".os-frame.arr,.os-frame.arr-l")) window.__home = performance.now();
-  else requestAnimationFrame(poll);
-})();
+window.__started = new Promise(function (done) {
+  var seen = 0;
+  var o = new MutationObserver(function () {
+    if (!seen && document.querySelector(".os-scr .hm-card")) {
+      seen = 1;
+      requestAnimationFrame(function () { window.__ready = performance.now(); });
+    }
+    if (!seen || document.querySelector(".os-frame.arr,.os-frame.arr-l")) return;
+    o.disconnect();
+    requestAnimationFrame(function () { window.__home = performance.now(); done([window.__ready, window.__home]); });
+  });
+  o.observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+});
 window.__lat = []; window.__keyAt = 0;
 document.addEventListener("keydown", function (e) { window.__keyAt = e.timeStamp; }, true);
 new MutationObserver(function (ms) {
@@ -376,6 +386,21 @@ async function browserPage(browser, origin, servicePort) {
   return { context, page, cdp, done: () => clearTimeout(timer) };
 }
 
+/**
+ * The first screen's time and Home's, once both are there. Asked over the DevTools protocol alone:
+ * Playwright's own waits put its script into the page first (180 ms in the middle of the start).
+ */
+async function started(cdp) {
+  const { result, exceptionDetails } = await cdp.send("Runtime.evaluate", {
+    awaitPromise: true,
+    returnByValue: true,
+    expression:
+      "Promise.race([window.__started, new Promise(function (_, no) { setTimeout(function () { no(new Error('no Home after 60 s')); }, 60000); })])"
+  });
+  if (exceptionDetails) throw new Error("the start: no Home with an app on it after 60 s");
+  return result.value;
+}
+
 const launchBrowser = () =>
   chromium.launch({
     headless: true,
@@ -403,18 +428,17 @@ async function benchPage(browser) {
       }
     }
   );
-  const START = "[window.__ready, window.__home]";
   const runs = await repeat(async () => {
     service = null;
     starting = null;
     const { context, page, cdp } = await browserPage(browser, server.origin, () => service?.port);
     try {
       await page.goto(server.origin + "/index.html");
-      await page.waitForFunction("window.__home > 0", null, { timeout: 60000, polling: 50 });
-      const [cold, coldHome] = await page.evaluate(START);
+      const [cold, coldHome] = await started(cdp);
+      // (the page at rest, its pictures drawn and kept: its own work would hold up the reload)
+      await page.waitForTimeout(CPU.startupMs + 2000);
       await page.reload();
-      await page.waitForFunction("window.__home > 0", null, { timeout: 60000, polling: 50 });
-      const [warm, warmHome] = await page.evaluate(START);
+      const [warm, warmHome] = await started(cdp);
       const script = await page.evaluate(
         "performance.getEntriesByType('navigation')[0].loadEventStart"
       );
