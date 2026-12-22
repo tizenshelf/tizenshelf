@@ -55,7 +55,8 @@ for (const file of docs) {
 // Every link and anchor inside the site must resolve; /tizenshelf/ is the site's root.
 const idsOf = (file) =>
   new Set([...readFileSync(file, "utf8").matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
-for (const file of [...HOME.map((name) => join(SITE, name)), ...docs]) {
+// (tv/ is only for the code on a TV: checked, but not in the sitemap)
+for (const file of [...HOME, "tv/index.html"].map((name) => join(SITE, name)).concat(docs)) {
   for (const [, raw] of readFileSync(file, "utf8").matchAll(/\s(?:href|src)="([^"]*)"/g)) {
     const href = raw.replace(/&amp;/g, "&");
     if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(href)) continue;

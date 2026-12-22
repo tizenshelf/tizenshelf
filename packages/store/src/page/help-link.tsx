@@ -5,6 +5,7 @@
 import { h, type VNode } from "preact";
 import { addCss } from "./css";
 import { SAME } from "./fail-codes";
+import type { TvRefusal } from "./state-types";
 import { addStrings, t } from "./i18n";
 import { Qr } from "./search-qr";
 import { ev, type } from "./tokens";
@@ -81,6 +82,13 @@ export const HEALTH_HELP: Record<string, string | undefined> = {
 export const failHelp = (code: string): string =>
   PAGE + (FAIL_HELP[SAME[code] ?? code] ?? "the-store");
 export const healthHelp = (id: string): string => PAGE + (HEALTH_HELP[id] ?? "the-store");
+
+/**
+ * What a phone opens while the TV refuses installs: the site's page that opens the installer at this
+ * TV. The address comes after the "#", which the phone does not send to the site.
+ */
+export const tvHelp = (tv: TvRefusal | null): string =>
+  tv?.address ? WEBSITE + "tv/#" + tv.address : failHelp("SDB_UNREACHABLE");
 
 /** The code for a phone, with "Help on your phone" under it unless `quiet`. */
 export function HelpCode(props: { url: string; size?: number; quiet?: boolean }): VNode {
