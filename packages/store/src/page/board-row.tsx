@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // One My apps row: the icon, the name and one sentence that says where the app stands. A focused
-// row shows its one action as a white button at its end (OK presses it) and "More" beside it.
+// row shows its one action as a white button at its end (OK presses it) and "More" beside it. While
+// its job runs, the icon fills with the download and a thin bar runs under the words.
 
 import { versionParts } from "@tizenshelf/core/dist/labels";
 import { dayText, versionWords } from "./entry-info";
@@ -12,21 +13,24 @@ import { Focusable } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { AppIcon, Label } from "./kit";
 import { Mark } from "./mark";
-import { RunLine } from "./loading";
+import { Bar, Cover, jobShare, stepWords, usePace } from "./app-progress";
 import { addCss } from "./css";
-import { ev, move, type as typeScale } from "./tokens";
+import { Icon } from "./icons";
+import { ev, type as typeScale } from "./tokens";
+
+/** A row's height, its icon and its bar. */
+export const ROW = 144;
+const ICON = 96;
+const BAR = 900;
 
 addStrings({
-  "myApps.line.installing": "Installing",
-  "myApps.line.installingPct": "Installing, {n} %",
-  "myApps.line.updating": "Updating to {to}",
-  "myApps.line.updatingPct": "Updating to {to}, {n} %",
   "myApps.line.next": "Next in line.",
   "myApps.line.later": "Waiting in line.",
   "myApps.line.update": "Update ready: {from} to {to}.",
   "myApps.line.replace": "Update ready. It needs your OK.",
   "myApps.line.updated": "Updated at {time}.",
   "myApps.line.updatedAgo": "Updated.",
+  "myApps.line.updatedNow": "Updated now.",
   "myApps.line.undo": "Undo until {date}.",
   "myApps.line.current": "Version {v}. Up to date.",
   "myApps.line.currentBuild": "{v}. Up to date.",
@@ -65,11 +69,11 @@ function pulled(r: BoardRow): boolean {
 }
 
 /** The app's icon; the store's own mark for the store. */
-export function RowIcon(props: { row: BoardRow }): VNode {
+export function RowIcon(props: { row: BoardRow; size: number }): VNode {
   return props.row.self ? (
-    <Mark size={80} />
+    <Mark size={props.size} />
   ) : (
-    <AppIcon id={props.row.id} name={props.row.name} size={80} />
+    <AppIcon id={props.row.id} name={props.row.name} size={props.size} />
   );
 }
 
@@ -86,23 +90,15 @@ function sentence(text: string): string {
   return /[.!?]$/.test(text) ? text : text + ".";
 }
 
-/** Where the app stands, in one sentence. */
-export function rowLine(r: BoardRow): string {
-  const pct = r.percent === undefined ? null : String(Math.round(r.percent));
+/** Where the app stands, in one sentence; `now`: its update ended while the person looks. */
+export function rowLine(r: BoardRow, now = false): string {
   if (pulled(r)) return t("myApps.line.pulled", { reason: sentence(r.withdrawn ?? "") });
   if (r.status === "available" && r.replace) return t("myApps.line.replace");
   // found on the TV: which version it is, nobody knows
   if (!r.from && (r.status === "available" || r.status === "current")) return t("common.installed");
   switch (r.status) {
     case "running":
-      if (r.removing === true) return t("app.step.remove");
-      return r.to
-        ? pct === null
-          ? t("myApps.line.updating", { to: versionWords(r.to) })
-          : t("myApps.line.updatingPct", { to: versionWords(r.to), n: pct })
-        : pct === null
-          ? t("myApps.line.installing")
-          : t("myApps.line.installingPct", { n: pct });
+      return stepWords(r.job);
     case "waiting":
       return t(r.timeKind === "next" ? "myApps.line.next" : "myApps.line.later");
     case "available":
@@ -112,7 +108,11 @@ export function rowLine(r: BoardRow): string {
       const until =
         r.undoUntil === null || isNaN(Date.parse(r.undoUntil)) ? "" : dayText(r.undoUntil);
       return (
-        (r.time ? t("myApps.line.updated", { time: r.time }) : t("myApps.line.updatedAgo")) +
+        (now
+          ? t("myApps.line.updatedNow")
+          : r.time
+            ? t("myApps.line.updated", { time: r.time })
+            : t("myApps.line.updatedAgo")) +
         (until ? " " + t("myApps.line.undo", { date: until }) : "")
       );
     }
@@ -140,6 +140,8 @@ export function BoardRowView(props: {
   open: boolean;
   /** The row itself has focus (not its More button). */
   focused: boolean;
+  /** Its update ended while the person looks. */
+  now: boolean;
   /** OK on the row: its white button, or More when it has none (its page while it first installs). */
   onPrimary: (what: Primary) => void;
   onMore: () => void;
@@ -149,25 +151,47 @@ export function BoardRowView(props: {
   const more = "act-" + r.id + ":more";
   // the white button is the row's while the row has focus; on More, More is
   const rowFocused = props.focused;
+  const running = r.status === "running";
+  const share = running ? jobShare(r.job) : null;
+  const ms = usePace(share);
   return (
     <Focusable
       id={"row-" + r.id}
       group="rows"
       initial={props.initial}
-      class={"os-row ma-row" + (props.open ? " x" : "")}
+      class={"ma-row" + (props.open ? " x" : "")}
       onSelect={() => {
         if (primary) props.onPrimary(primary);
         else props.onMore();
       }}
     >
-      <RowIcon row={r} />
+      <div class="ma-ic">
+        <RowIcon row={r} size={ICON} />
+        {share !== null && r.removing !== true ? (
+          <Cover share={share} size={ICON} radius={Math.round(ICON * 0.22)} ms={ms} />
+        ) : null}
+      </div>
       <div class="ma-t">
         <Label text={r.name} isolate />
-        <div class={"ma-l" + (pulled(r) ? " warn" : "")} data-trunc="1">
-          <bdi>{rowLine(r)}</bdi>
+        <div class={"ma-l" + (pulled(r) ? " warn" : running ? " run" : "")} data-trunc="1">
+          {props.now ? <Icon name="check" size={24} /> : null}
+          <bdi>{rowLine(r, props.now)}</bdi>
+          {running && r.to && r.removing !== true ? (
+            <span>
+              <i class="os-sep" />
+              <bdi>{versionWords(r.to)}</bdi>
+            </span>
+          ) : null}
+          {share !== null && r.job?.step === "download" ? (
+            <em>{String(Math.round(share * 100)) + " %"}</em>
+          ) : null}
         </div>
       </div>
-      {r.status === "running" ? <Progress row={r} /> : null}
+      {running ? (
+        <div class="ma-bar">
+          <Bar share={share} ms={ms} width={BAR} />
+        </div>
+      ) : null}
       {props.open && !r.coming ? (
         <div class="ma-acts">
           {primary ? (
@@ -189,48 +213,35 @@ export function BoardRowView(props: {
   );
 }
 
-/** The bar while it installs; a step that reports no percent runs the line instead of a stuck bar. */
-function Progress(props: { row: BoardRow }): VNode {
-  const r = props.row;
-  return r.percent === undefined ? (
-    <RunLine width={180} class="ma-bar" />
-  ) : (
-    <span class="ma-bar">
-      <b style={{ transform: "scaleX(" + String(r.percent / 100) + ")" }} />
-    </span>
-  );
-}
-
 addCss(
   [
-    // 132 px a row (the focused plate keeps 12 px clear of the next row's words); the plate reaches
-    // 22 px past the text on both sides: the focused icon (80 px, grown 12 %) and its ring keep 12
-    // px of the plate clear all round. A full-width row does not scale (it would push its icon and
-    // its end off the lines the other rows keep)
-    ".ma-row{position:relative;display:flex;align-items:center;min-height:132px;margin:0 -22px;padding:0 22px;border-radius:" +
-      String(ev.radius.iconRow) +
+    // 144 px a row. The focus is one plate behind the rows (board-view.tsx), 24 px past the text on
+    // both sides; a row itself has no fill, and its icon stays as it is
+    ".ma-row{position:relative;display:flex;align-items:center;height:" +
+      String(ROW) +
+      "px;margin:0 -24px;padding:0 24px}",
+    ".ma-ic{position:relative;flex:none;width:" +
+      String(ICON) +
+      "px;height:" +
+      String(ICON) +
       "px}",
-    ".ma-row.x,.ma-row.f{background:" + ev.plate + "}",
-    ".ma-row .os-appicon{flex:none}",
-    ".ma-row.f .ma-t>.os-mq{font-weight:700}",
-    ".ma-t{flex:1;min-width:0;margin-left:32px}",
+    ".ma-t{flex:1;min-width:0;margin-left:36px}",
     ".ma-t>.os-mq{font-size:" + String(typeScale.head) + "px;line-height:1.15;font-weight:600}",
-    ".ma-l{margin-top:2px;font-size:" +
+    ".ma-l{display:flex;align-items:center;margin-top:3px;line-height:1.3;font-size:" +
       String(typeScale.secondary) +
       "px;color:" +
       ev.muted +
-      ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ";white-space:nowrap}",
+    ".ma-l>bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}",
+    ".ma-l>span,.ma-l>svg{flex:none}.ma-l>svg{margin-right:10px}",
     ".ma-row.x .ma-l{color:" + ev.mutedLit + "}",
-    ".ma-bar{flex:none;margin-left:32px;width:180px;height:6px;border-radius:3px;overflow:hidden;background:" +
-      ev.hair +
-      "}",
-    ".ma-bar b{display:block;height:6px;background:" +
+    ".ma-bar{position:absolute;left:156px;top:118px;width:" + String(BAR) + "px}",
+    ".ma-l.run{max-width:" + String(BAR) + "px}",
+    ".ma-l em{flex:none;margin-left:auto;padding-left:24px;font-style:normal;font-weight:600;color:" +
       ev.text +
-      ";transform-origin:0 0;transition:" +
-      move("transform", ev.ms.scroll) +
       "}",
     ".ma-acts{display:flex;flex:none;align-items:center;margin-left:32px}",
     ".ma-acts>*+*{margin-left:16px}",
-    ".ma-btn{height:72px;min-width:0;padding:0 36px}"
+    ".ma-btn{height:72px;min-width:166px;padding:0 36px}"
   ].join("\n")
 );

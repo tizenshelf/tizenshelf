@@ -28,6 +28,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   go back, and the light of its colours fills the corner. A key pressed on the way takes over at once
 - An install shows its step, its percent and a thin line on Home and on the app's page, and the icon
   fills with the download. **Cancel** is beside it and asks before it stops the download
+- My apps shows a running update under the words of its row. An update that ends while you look
+  keeps its row, with the date until which you can undo it
 - First run is one question with one press. If the TV refuses installs, the next page shows the
   steps for older and newer TVs, and goes on by itself when they are done
 - Testing lists every app that waits for a review, also without a sign-in and when GitHub does not

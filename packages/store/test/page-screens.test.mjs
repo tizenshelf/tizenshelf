@@ -1191,6 +1191,23 @@ test("the app page: a queued app shows its step and stages, an update updates, a
   await has(t("common.open"));
 });
 
+test("My apps: an update that ends while the person looks keeps its place until they leave", async () => {
+  const catalog = { entries: [entry("u", "verified")], fetchedAt: "", expires: "", stale: false };
+  const job = { entryId: "u", kind: "update", state: "running", step: "install" };
+  await refresh({ apps: [app("u", { updateVersion: "2.0.0" })], queue: [job], catalog });
+  await go("my-apps");
+  await has(t("myApps.progress"));
+  const row = doc.getElementById("f-row-u");
+  const previous = { version: "1.0.0", counter: 1, sha256: "x", expires: "2026-12-08T00:00:00Z" };
+  const updated = app("u", { version: "2.0.0", previous, installedAt: "2026-12-01T20:58:00Z" });
+  await refresh({ apps: [updated], queue: [], catalog });
+  await has(t("myApps.line.updatedNow"));
+  assert.equal(doc.getElementById("f-row-u"), row, "the same row");
+  await go("home");
+  await go("my-apps");
+  await has("Updated at");
+});
+
 test("My apps: More opens the sheet, Remove asks there, Back puts focus on More", async () => {
   await refresh({
     apps: [
