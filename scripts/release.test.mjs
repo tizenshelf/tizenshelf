@@ -1,4 +1,5 @@
-// release.sh: `green` passes a commit only when ci finished green on main for exactly it;
+// release.sh: `green` passes a commit only when ci finished green on main for exactly it, with
+// every screen swept;
 // `version` names the version a commit of main releases, a merge commit's too; `waits` tells a
 // release that still waits for ci from one that waits for nothing.
 import assert from "node:assert/strict";
@@ -126,21 +127,35 @@ test("a release whose ci is red, was cancelled or never ran fails loudly", (t) =
 });
 
 test("a green run on main for exactly the commit passes, nothing else does", (t) => {
-  const { green, first } = setup(t);
+  const { green, commit } = setup(t);
+  const release = commit("chore(release): v1.2.0 (#9)");
   const other = "b".repeat(40);
-  assert.equal(green(first, [run(first, { conclusion: "failure" }), run(first, {})]).status, 0);
+  assert.equal(green(release, [run(release, { conclusion: "failure" }), run(release)]).status, 0);
   for (const list of [
     [],
-    [run(first, { conclusion: "failure" })],
-    [run(first, { conclusion: "cancelled" })],
-    [run(first, { status: "in_progress", conclusion: null })],
+    [run(release, { conclusion: "failure" })],
+    [run(release, { conclusion: "cancelled" })],
+    [run(release, { status: "in_progress", conclusion: null })],
     [run(other, {})],
-    [run(first, { head_branch: "release-next" })],
-    [run(first, { event: "pull_request" })]
+    [run(release, { head_branch: "release-next" })],
+    [run(release, { event: "pull_request" })],
+    [run(release, { event: "workflow_dispatch" })]
   ]) {
-    const r = green(first, list);
+    const r = green(release, list);
     assert.equal(r.status, 1);
     assert.match(r.stdout, /::error::ci has not finished green/);
   }
   assert.equal(green("main", []).status, 2, "not a commit id");
+});
+
+test("a commit that is no release commit needs a run that swept every screen", (t) => {
+  const { green, commit } = setup(t);
+  const sha = commit("fix(store): x");
+  for (const more of [[], [run(sha, { event: "schedule", conclusion: "failure" })]]) {
+    const r = green(sha, [run(sha), ...more]);
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /::error::ci has not swept every screen/);
+  }
+  for (const event of ["workflow_dispatch", "schedule"])
+    assert.equal(green(sha, [run(sha), run(sha, { event })]).status, 0, event);
 });

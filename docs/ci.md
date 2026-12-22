@@ -124,5 +124,7 @@ changelog under that version.
    and then; the kept copy counts only if it is under 48 hours old.
 
 "Run workflow" on `release-pr` tags `main` without the pull request, but only
-when `ci` passed on that exact commit. A tag pushed by hand stops at the same
-check. No tag is ever moved or deleted.
+when `ci` passed on that exact commit. That commit is not a release commit, so
+its run did not check every screen: start `ci` by hand on `main` first
+("Run workflow"), and wait until it is green. A tag pushed by hand stops at the
+same check. No tag is ever moved or deleted.
