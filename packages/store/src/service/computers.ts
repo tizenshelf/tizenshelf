@@ -8,32 +8,17 @@
 
 import * as crypto from "crypto";
 import { codedError } from "@tizenshelf/core/dist/errors";
-import { sha256Hex } from "@tizenshelf/core/dist/hash";
-import { fromString } from "@tizenshelf/core/dist/buffers";
 import type { ComputerAsk, ComputerView, LogLine } from "../page/state-types";
 import { randomCode } from "./phone-server";
-import { readJson, writeJsonAtomic } from "./state";
+import { createRemembered } from "./remembered";
 import { contains, plain } from "./util";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-export const REMEMBER_MS = 30 * DAY_MS;
 export const ASK_MS = 2 * 60 * 1000;
 /** The page says that it is open again every few minutes; a page that is gone does not. */
 export const OPEN_MS = 10 * 60 * 1000;
 const MAX_WRONG = 10;
-const MAX_COMPUTERS = 8;
 const MAX_LINES = 200;
-const SECRET = /^[0-9a-f]{64}$/;
 const LEVELS = ["log", "info", "warn", "error", "key", "start"];
-
-interface Computer {
-  id: string;
-  name: string;
-  /** The SHA-256 of its secret. */
-  hash: string;
-  added: string;
-  until: string;
-}
 
 type Answer = { state: "waiting" | "refused" | "gone" } | { state: "allowed"; secret: string };
 
@@ -65,7 +50,7 @@ export function createComputers(d: {
   /** Something the page shows changed. */
   changed: () => void;
 }): Computers {
-  let loaded: Computer[] | null = null;
+  const known = createRemembered(d.file, d.now);
   let openUntil = -Infinity;
   let wrong = 0;
   let asked: (ComputerAsk & { secret: string; state: "waiting" | "allowed" | "refused" }) | null =
@@ -74,16 +59,6 @@ export function createComputers(d: {
 
   const now = function (): number {
     return d.now().getTime();
-  };
-  const all = function (): Computer[] {
-    loaded = (loaded ?? readJson<Computer[]>(d.file, [])).filter(function (computer) {
-      return Date.parse(computer.until) > now();
-    });
-    return loaded;
-  };
-  const save = function (list: Computer[]): void {
-    loaded = list;
-    writeJsonAtomic(d.file, list);
   };
   const isOpen = function (): boolean {
     return now() < openUntil && wrong < MAX_WRONG;
@@ -100,15 +75,7 @@ export function createComputers(d: {
     if (!isOpen()) throw codedError("COMPUTER_CLOSED", "The page is not open on the TV");
   };
   const remember = function (name: string): string {
-    const secret = crypto.randomBytes(32).toString("hex");
-    const computer = {
-      id: crypto.randomBytes(8).toString("hex"),
-      name: plain(name, 40) || "?",
-      hash: sha256Hex(fromString(secret)),
-      added: d.now().toISOString(),
-      until: new Date(now() + REMEMBER_MS).toISOString()
-    };
-    save([computer].concat(all()).slice(0, MAX_COMPUTERS));
+    const secret = known.add(name);
     d.changed();
     return secret;
   };
@@ -174,14 +141,10 @@ export function createComputers(d: {
       throw codedError("BAD_CODE", "That is not the code the TV shows");
     },
     knows: function (secret) {
-      if (!SECRET.test(secret)) return false;
-      const hash = sha256Hex(fromString(secret));
-      return all().some(function (computer) {
-        return computer.hash === hash;
-      });
+      return known.find(secret) !== null;
     },
     list: function () {
-      return all().map(function (computer) {
+      return known.list().map(function (computer) {
         return {
           id: computer.id,
           name: computer.name,
@@ -192,7 +155,7 @@ export function createComputers(d: {
     },
     forget: function () {
       asked = null;
-      save([]);
+      known.forget();
       d.changed();
     },
     log: function (given) {
