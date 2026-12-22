@@ -14,7 +14,7 @@ export const colors = {
   text2: "#dddce0",
   muted: "#a3a2a5",
   faint: "#7c7a79",
-  /** The mark's terracotta: the mark and the phone page only. */
+  /** The mark's terracotta: the mark only. */
   focus: "#ff8a4c",
   // Success is white text with a tick; the one alert hue (amber) carries warnings and failures.
   ok: "#f5f5f7",

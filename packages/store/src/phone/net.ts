@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The phone page's calls to the store's phone server (relative URLs: the page lives under /p/<path>/).
+// The phone page's calls to the store's phone server (relative URLs: the page is under six digits).
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 
@@ -10,32 +10,97 @@ export interface PhoneJob {
   step?: string;
   percent?: number;
 }
+/** What the store shows on the TV. */
+export interface PhoneTv {
+  name: string;
+  page: string;
+  app: string;
+  letters: string;
+}
 export interface PhoneState {
   apps: { entryId: string; status: "installed" | "installing"; version: string }[];
   queue: PhoneJob[];
   /** Entry id to the code of its last job's failure, until its next job. */
-  failures?: Record<string, string>;
+  failures: Record<string, string>;
   catalog: { entries: CatalogEntry[] } | null;
   /** Entry id to the SHA-256 of its icon, for the apps whose icon the TV keeps. */
-  icons?: Record<string, string>;
+  icons: Record<string, string>;
+  /** Entry id to the SHA-256 of its screenshots that the TV keeps. */
+  screenshots: Record<string, string[]>;
+  tv: PhoneTv;
+  /** The apps whose install this phone started. */
+  mine: string[];
 }
-export type PairResult = "ok" | "bad" | "locked" | "error";
+/**
+ * Why the TV gives no state: it wants a code, it forgot the phone and its address, too many wrong
+ * codes (then for how many seconds), or no answer.
+ */
+export type Refusal =
+  { is: "code" } | { is: "ended" } | { is: "locked"; seconds: number } | { is: "lost" };
 
-async function post(route: string, body: unknown): Promise<Response> {
-  return fetch(route, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body)
-  });
-}
+const LOST: Refusal = { is: "lost" };
+/** The TV is asked again after this long without an answer. */
+const PATIENCE_MS = 2500;
 
-export async function pair(code: string): Promise<PairResult> {
+async function call(route: string, body?: object, patience = PATIENCE_MS): Promise<Response> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => {
+    stop.abort();
+  }, patience);
   try {
-    const reply = await post("pair", { code: code });
+    return await fetch(route, {
+      signal: stop.signal,
+      ...(body
+        ? {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          }
+        : {})
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const locked = async (reply: Response): Promise<Refusal> => ({
+  is: "locked",
+  seconds: Number(((await reply.json()) as { seconds?: number }).seconds) || 60
+});
+
+/** "ok" when the TV let the phone in, "bad" for a wrong code. */
+export async function pair(code: string): Promise<"ok" | "bad" | Refusal> {
+  try {
+    const reply = await call("pair", { code });
     if (reply.ok) return "ok";
-    return reply.status === 429 ? "locked" : reply.status === 403 ? "bad" : "error";
+    if (reply.status === 429) return await locked(reply);
+    return reply.status === 404 ? { is: "ended" } : "bad";
   } catch {
-    return "error";
+    return LOST;
+  }
+}
+
+export async function loadState(patience?: number): Promise<PhoneState | Refusal> {
+  try {
+    const reply = await call("state", undefined, patience);
+    if (reply.ok) return (await reply.json()) as PhoneState;
+    if (reply.status === 429) return await locked(reply);
+    return reply.status === 401 ? { is: "code" } : reply.status === 404 ? { is: "ended" } : LOST;
+  } catch {
+    return LOST;
+  }
+}
+
+/** Resolves with the refusal's code, or "" when the TV did it. */
+export async function ask(
+  route: "install" | "stop" | "search" | "leave",
+  body: object = {}
+): Promise<string> {
+  try {
+    const reply = await call(route, body);
+    return reply.ok ? "" : (((await reply.json()) as { code?: string }).code ?? "INTERNAL");
+  } catch {
+    return "NETWORK";
   }
 }
 
@@ -52,30 +117,61 @@ export function readAddress(hash: string): { code: string; app: string | null } 
   };
 }
 
-/** The trimmed state, "unpaired" when the session is gone, null when the TV cannot be reached. */
-export async function loadState(): Promise<PhoneState | "unpaired" | null> {
-  try {
-    const reply = await fetch("state");
-    if (reply.status === 401) return "unpaired";
-    return reply.ok ? ((await reply.json()) as PhoneState) : null;
-  } catch {
-    return null;
-  }
-}
+/** The last word of a stream: "closed" (the store), "forgotten" (this phone), "silent" (no sign of life). */
+export type Ending = "closed" | "forgotten" | "silent";
 
-/** Resolves with the refusal's code, or "" when the install was queued. */
-export async function install(entryId: string): Promise<string> {
-  try {
-    const reply = await post("install", { entryId: entryId });
-    if (reply.ok) return "";
-    return ((await reply.json()) as { code?: string }).code ?? "INTERNAL";
-  } catch {
-    return "NETWORK";
+/** Listens to the TV until its stream ends or falls silent; returns how to stop. */
+export function listen(on: {
+  job: (job: PhoneJob) => void;
+  state: () => void;
+  tv: (tv: PhoneTv) => void;
+  end: (how: Ending) => void;
+}): () => void {
+  const stream = new EventSource("events");
+  let silence = 0;
+  const close = (): void => {
+    clearTimeout(silence);
+    document.removeEventListener("visibilitychange", heard);
+    stream.close();
+  };
+  const end = (how: Ending): void => {
+    close();
+    on.end(how);
+  };
+  function heard(): void {
+    clearTimeout(silence);
+    // (a page in the background gets no time: it is asked when it is seen again)
+    if (!document.hidden)
+      silence = window.setTimeout(() => {
+        end("silent");
+      }, PATIENCE_MS);
   }
-}
-
-/** The version the catalog entry pins, from its source. */
-export function versionOf(entry: CatalogEntry): string {
-  const source = entry.source;
-  return source.type === "npm" ? source.version : source.tag.replace(/^v/, "");
+  const hear = (name: string, then: (data: string) => void): void => {
+    stream.addEventListener(name, (event) => {
+      heard();
+      then((event as MessageEvent<string>).data);
+    });
+  };
+  // (what changed between the page's first read and this stream)
+  let first = true;
+  hear("alive", () => {
+    if (first) on.state();
+    first = false;
+  });
+  hear("state", on.state);
+  hear("queue", (data) => {
+    on.job(JSON.parse(data) as PhoneJob);
+  });
+  hear("tv", (data) => {
+    on.tv(JSON.parse(data) as PhoneTv);
+  });
+  hear("closed", () => {
+    end("closed");
+  });
+  hear("forgotten", () => {
+    end("forgotten");
+  });
+  document.addEventListener("visibilitychange", heard);
+  heard();
+  return close;
 }

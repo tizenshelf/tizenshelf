@@ -229,18 +229,3 @@ test("Settings > Health check: named rows while it runs, then the rows; errors a
     preact.render(null, box);
   }
 });
-
-test("the phone page: bones like its list while the TV answers, the run line while pairing", async () => {
-  const { ListBones, PairView } = require("../build/phone/views.js");
-  const bones = render(h(ListBones));
-  assert.equal((bones.match(/class="sk-row"/g) ?? []).length, 6);
-  assert.match(bones, /class="os-bone sk-in"/);
-  const box = globalThis.document.createElement("div");
-  const draw = (busy) => preact.render(h(PairView, { error: null, busy, onPair() {} }), box);
-  draw(true);
-  assert.equal(box.querySelectorAll(".os-run").length, 0, "not in the first moment");
-  await until(() => box.querySelectorAll(".os-run").length === 1, "the run line");
-  draw(false);
-  await until(() => box.querySelectorAll(".os-run").length === 0, "gone once paired");
-  preact.render(null, box);
-});
