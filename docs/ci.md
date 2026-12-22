@@ -55,8 +55,8 @@ The `main` ruleset requires four checks: `required` (from `ci`), `analyze` (from
   `src-tauri/`, `scripts/build.mjs` and `scripts/mac-tools.sh`), every night
   and for every release. To run it locally: "The `.dmg` on Linux" in
   `packages/installer-desktop/README.md`.
-- Nothing runs on a Mac. Linux builds the two Mac single files on every run
-  that builds installers:
+- Nothing runs on a Mac. The job `linux-x64` builds the two Mac single files
+  too, on every run that builds installers:
   `scripts/build-sea.mjs` puts the program into the official Node for the
   Mac, and `rcodesign` signs the file. Linux checks what it can read:
 
