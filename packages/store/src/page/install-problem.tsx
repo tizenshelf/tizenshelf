@@ -5,8 +5,8 @@
 // that pointing at the phone. Its words are the installer's last step (packages/installer).
 
 import { h, type ComponentChildren, type VNode } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
-import type { HealthRow, StoreState } from "./api";
+import { useEffect, useRef } from "preact/hooks";
+import type { HealthRow, StoreState, TvRefusal } from "./api";
 import { SAME } from "./fail-codes";
 import { addStrings, t } from "./i18n";
 import type { Failure } from "./state";
@@ -22,6 +22,8 @@ addStrings({
   "tv.step4":
     "Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
   "tv.again": "Still here after the restart? Set the address again, then restart:",
+  "tv.not": "The TV does not allow installs",
+  "tv.allow": "Allow installs",
   "health.needs-restart": "The TV has the right address, but it has not restarted since.",
   "fail.title": "It did not install",
   "fail.remove": "It was not removed",
@@ -78,6 +80,10 @@ addStrings({
 export const refusedBy = (code: string | undefined): boolean =>
   code === "SDB_UNREACHABLE" || code === "SDB_CLOSED";
 
+/** The TV refuses every install now, and how; null when it takes them or that is not known. */
+export const refusal = (state: StoreState | null): TvRefusal | null =>
+  state?.tv?.takes === false ? state.tv : null;
+
 /** An install or an update failed. (One that could not be removed or undone is there and works.) */
 export const notInstalled = (f: Failure | undefined): boolean =>
   f !== undefined && f.kind !== "remove" && f.kind !== "undo";
@@ -130,43 +136,6 @@ export function useTvWatch(
       clearInterval(timer);
     };
   }, [on]);
-}
-
-export interface TvRefuses {
-  refuses: boolean;
-  /** Its address is right: only the restart is missing. */
-  restart: boolean;
-  check: () => void;
-}
-
-/**
- * Whether the TV refuses the store's connection: what the service's last health check said, until
- * it is checked again here, by the person or (while `watching`) by itself.
- */
-export function useTvRefuses(
-  state: StoreState | null,
-  health: () => Promise<HealthRow[]>,
-  watching: boolean
-): TvRefuses {
-  const [checked, setChecked] = useState<{ refuses: boolean; restart: boolean } | null>(null);
-  const told = (rows: HealthRow[]): void => {
-    setChecked({
-      refuses: !tvFromRows(rows),
-      restart: rows.some((row) => row.code === "needs-restart")
-    });
-  };
-  useTvWatch(watching, health, told);
-  const last = state?.tv;
-  return {
-    ...(checked ?? {
-      refuses: last?.takes === false,
-      restart: last?.takes === false && last.restart
-    }),
-    check: () => {
-      // no answer: what was known stays
-      health().then(told, () => undefined);
-    }
-  };
 }
 
 const ADDRESS = "127.0.0.1";

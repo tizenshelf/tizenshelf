@@ -18,6 +18,8 @@ const QUIET = { phone: 400, none: 1000 };
 const TRY = { ms: 25, times: 40 };
 
 let lastKey = -HANDS_OFF_MS;
+/** No key was pressed since the page started. */
+export const untouched = (): boolean => lastKey < 0;
 /** False until the page has started (tests of the store alone have no page). */
 let linked = false;
 let send: ((view: Showing) => Promise<void>) | null = null;

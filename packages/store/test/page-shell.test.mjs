@@ -156,6 +156,7 @@ test("the page bundle is ES5 and its stylesheet has nothing Chromium 47 lacks", 
     "search",
     "settings",
     "testing",
+    "tv",
     "whats-new"
   ]);
   for (const name of screens)

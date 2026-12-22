@@ -34,7 +34,7 @@ export function fakeIo(options = {}) {
           body: { proof: createHmac("sha256", secret).update(nonce).digest("hex") }
         };
       }
-      if (path === "/state") return { status: 200, body: state };
+      if (path === "/state") return { status: 200, body: structuredClone(state) };
       if (path === "/undo")
         return { status: 409, body: { code: "UNDO_EXPIRED", message: "Too late" } };
       return { status: 200, body: { ok: true } };

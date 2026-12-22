@@ -24,12 +24,14 @@ import {
   type StoreEvent,
   type JobView,
   type SettingsView,
-  type StoreState
+  type StoreState,
+  type TvAnswer
 } from "./api";
 import { entryById, iconAddresses, installedApp, refusedForKey, versionOf } from "./entry-info";
 import { setIconSources } from "./kit";
 import { setArtKeeper, setMade } from "./art";
-import { phoneState, phoneTyped, tellShowing } from "./phone-link";
+import { refusal, refusedBy } from "./install-problem";
+import { phoneState, phoneTyped, tellShowing, untouched } from "./phone-link";
 import { router } from "./router";
 import { SELF } from "./updater-host";
 
@@ -122,8 +124,21 @@ export interface Store {
   retry(): void;
 }
 
-const READS: (keyof Api)[] = ["state", "events", "health", "keepArt", "look", "testing", "showing"];
+const READS: (keyof Api)[] = [
+  "state",
+  "events",
+  "health",
+  "tv",
+  "keepArt",
+  "look",
+  "testing",
+  "showing"
+];
 const JOBS: (keyof Api)[] = ["install", "update", "undo", "remove"];
+/** Those that the TV refuses while it does not take the store's connection. */
+const INSTALLS: (keyof Api)[] = ["install", "update"];
+/** How often a TV that refuses the store is asked again. */
+const TV_MS = 5000;
 // The screen that calls these waits for the answer: a refusal reaches it as a rejection, and it
 // says why. The other calls return nothing, and their refusal is the notice.
 const ANSWERED: (keyof Api)[] = ["qr", "devtools", "testingOpen", "testingAnswer"];
@@ -166,6 +181,7 @@ export function createStore(io: Io): Store {
   let stopped = false;
   let noticeTimer: ReturnType<typeof setTimeout> | null = null;
   let poll: ReturnType<typeof setInterval> | null = null;
+  let tvTimer: ReturnType<typeof setInterval> | null = null;
   let again = (): void => {
     // Nothing to start over before connect() first waits.
   };
@@ -219,12 +235,18 @@ export function createStore(io: Io): Store {
     // (a state still on its way can be from before the change: the read that follows replaces it)
     asked += 1;
   };
-  // An update the TV refused for the app's key is a question the page asks, not a failure.
+  // An update the TV refused for the app's key is a question the page asks, not a failure. What
+  // failed because the TV took no installs is over once it takes them.
   const realFailures = (patch: Partial<StoreView>): Record<string, Failure> => {
     const failed = { ...(patch.failed ?? view.failed) };
+    const over = refusal(view.state) !== null && patch.state?.tv?.takes === true;
+    const seen = seenFailures();
     Object.keys(failed).forEach((id) => {
-      if (refusedForKey(patch.state ?? null, id)) delete failed[id];
+      const past = over && refusedBy(failed[id].code);
+      if (past) seen[id] = failed[id].code;
+      if (past || refusedForKey(patch.state ?? null, id)) delete failed[id];
     });
+    if (over) keepSeen(seen);
     return failed;
   };
   const set = (patch: Partial<StoreView>): void => {
@@ -248,23 +270,74 @@ export function createStore(io: Io): Store {
       setIconSources(iconAddresses(BASE + "/icon/", st.icons), waiting);
       setMade(st.made);
       phoneState(st.queue, st.phone ?? null);
+      watchTv();
     }
     listeners.slice().forEach((listener) => {
       listener();
     });
+  };
+  /** The answer of a question or an event, at once: the state read after it can take a while. */
+  const heardTv = (tv: TvAnswer | null): void => {
+    if (stopped || !view.state || JSON.stringify(tv) === JSON.stringify(view.state.tv)) return;
+    // (a state still on its way can be from before the answer)
+    asked += 1;
+    set({ state: { ...view.state, tv: tv } });
+    openRefused(view.state);
+  };
+  // A TV that refuses the store is asked again and again while the page shows: what tells the
+  // person about it goes away by itself.
+  const watchTv = (): void => {
+    if (refusal(view.state) === null) {
+      if (tvTimer !== null) clearInterval(tvTimer);
+      tvTimer = null;
+      return;
+    }
+    if (tvTimer !== null) return;
+    let asking = false;
+    tvTimer = setInterval(() => {
+      if (asking || !view.api || (typeof document !== "undefined" && document.hidden)) return;
+      asking = true;
+      const done = (): void => {
+        asking = false;
+      };
+      view.api.tv().then(heardTv).then(done, done);
+    }, TV_MS);
+    // (as the poll of the state: Node must not wait for it)
+    (tvTimer as unknown as { unref?: () => void }).unref?.();
+  };
+  const notify = (code: string): void => {
+    set({ notice: code });
+    if (noticeTimer !== null) clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => {
+      set({ notice: "" });
+    }, 6000);
+  };
+  /** The step that ends the refusal, over whatever is open. */
+  const toTvStep = (): void => {
+    if (!["tv", "first-run"].includes(router.current().name)) router.push("tv");
   };
   // jobs that ended since the state was last read
   const ended: Record<string, true> = {};
   let show = "";
   // First run opens once, at the first state read, while the person has not finished it (also
   // after an update from a store that never asked: its settings file reads as not finished).
-  // Else What is new opens, once for each version. A fresh install has nothing new: first run
-  // marks its version as shown too.
+  // Else a TV that refuses the store opens the step that ends it (`openRefused`). Else What is new
+  // opens, once for each version. A fresh install has nothing new: first run marks its version as
+  // shown too.
   let started = false;
+  // (the service may learn it a moment after the page starts, or know an answer that is old by
+  // now; nothing opens under the hands of a person who has begun to use the store)
+  const openRefused = (state: StoreState): boolean => {
+    if (!started || !refusal(state) || router.current().name !== "home" || !untouched())
+      return false;
+    router.go("first-run", { tv: "1" });
+    return true;
+  };
   const firstRun = (api: Api, state: StoreState | null): void => {
     if (started || !state) return;
     started = true;
     if (router.current().name !== "home") return;
+    if (state.settings.firstRunDone && openRefused(state)) return;
     const fresh = newToShow(state);
     if (fresh) void api.setSettings({ newShown: fresh }).then(undefined, () => undefined);
     if (!state.settings.firstRunDone) router.go("first-run");
@@ -290,6 +363,7 @@ export function createStore(io: Io): Store {
           });
           set({ state: withAsked(state), away: false, jobs: jobs });
           firstRun(api, state);
+          openRefused(state);
           // an entry a computer sent is shown at once: the developer looks at the TV
           if (show && state.previews?.some((e) => e.id === show)) router.push("app", { id: show });
           show = "";
@@ -334,6 +408,7 @@ export function createStore(io: Io): Store {
       const what = (event.data as { what?: string }).what;
       if (what !== "answer" && what !== "adopted") return;
     }
+    if (event.type === "tv") heardTv(event.data as TvAnswer | null);
     if (event.type === "queue") {
       const data = event.data as {
         entryId: string;
@@ -416,6 +491,13 @@ export function createStore(io: Io): Store {
                   ...args: unknown[]
                 ): Promise<unknown> => {
                   const job = JOBS.includes(key);
+                  const refused = INSTALLS.includes(key) ? refusal(view.state) : null;
+                  if (refused) {
+                    // (the update screen reads why in the notice)
+                    notify(refused.code);
+                    toTvStep();
+                    return Promise.resolve();
+                  }
                   if (job) ask(key, args[0] as string);
                   const patch =
                     key === "setSettings" ? (args[0] as Partial<SettingsView>) : undefined;
@@ -434,16 +516,11 @@ export function createStore(io: Io): Store {
                         refresh(api);
                         throw error;
                       }
-                      const notify = (): void => {
-                        set({ notice: (error as { code?: string }).code ?? "FAILED" });
-                        if (noticeTimer !== null) clearTimeout(noticeTimer);
-                        noticeTimer = setTimeout(() => {
-                          set({ notice: "" });
-                        }, 6000);
-                      };
+                      const code = (error as { code?: string }).code ?? "FAILED";
                       if (!unanswered(error)) {
                         refresh(api);
-                        notify();
+                        notify(code);
+                        if (refusedBy(code) && INSTALLS.includes(key)) toTvStep();
                         return;
                       }
                       // No answer: a failure only if the service is there; else it is restarting.
@@ -453,7 +530,7 @@ export function createStore(io: Io): Store {
                         (state) => {
                           if (!stopped && read === asked)
                             set({ state: withAsked(state), away: false });
-                          notify();
+                          notify(code);
                         },
                         () => {
                           if (!stopped) away(api);
@@ -518,6 +595,7 @@ export function createStore(io: Io): Store {
       if (timer !== null) clearTimeout(timer);
       if (noticeTimer !== null) clearTimeout(noticeTimer);
       if (poll !== null) clearInterval(poll);
+      if (tvTimer !== null) clearInterval(tvTimer);
     }
   };
 }

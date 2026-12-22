@@ -62,8 +62,8 @@ import {
   failText,
   failTitle,
   notInstalled,
+  refusal,
   refusedBy,
-  tvFromRows,
   withdrawnAdvice
 } from "./install-problem";
 import { FailureReport } from "./report-failure";
@@ -255,6 +255,7 @@ function useViews(first: View): {
 /** The question the app's Install or Update asks before it runs; the page itself without one. */
 function questionFor(state: StoreState, e: CatalogEntry): View {
   const action = actionFor(state, e.id);
+  if (refusal(state)) return "main";
   if (action === "update" && installedApp(state, e.id)?.otherKey) return "replace";
   return action === "install" && asksFirst(e) ? "confirm" : "main";
 }
@@ -267,7 +268,6 @@ interface Primary {
   problem: string | undefined;
   failed: Failure | undefined;
   open: (next: View) => void;
-  setExplain: (on: boolean) => void;
   control: JobControl;
 }
 
@@ -300,27 +300,13 @@ function pressPrimary(p: Primary): void {
     return;
   }
   if (p.problem && refusedBy(p.problem)) {
-    // checked again: once the TV takes the store's connection, the install runs
-    if (!api) return;
-    api.health().then(
-      (rows) => {
-        if (!tvFromRows(rows)) return;
-        dismiss();
-        p.setExplain(false);
-        runJob(p);
-      },
-      () => undefined
-    );
+    // (the answer reaches the page as an event: the reason goes, and the button is Install)
+    api?.tv().catch(() => undefined);
     return;
   }
   if (p.problem) {
     dismiss();
     runJob(p);
-    return;
-  }
-  // the TV refuses the store's connection: the first Install says why instead of failing
-  if ((p.action === "install" || p.action === "update") && p.props.state.tv?.takes === false) {
-    p.setExplain(true);
     return;
   }
   // The service opens it (a debugger-start mod through its own service, in one launch).
@@ -449,11 +435,13 @@ function Reason(props: {
   gone: boolean;
   installed: AppView | null;
   update: boolean;
+  /** The TV has its own address: only the restart is missing. */
+  restart: boolean;
 }): VNode {
   const { problem, installed } = props;
   const [cause, act] = problem
     ? refusedBy(problem)
-      ? [t("tv.title"), t("tv.body")]
+      ? [t("tv.title"), props.restart ? t("health.needs-restart") : ""]
       : props.gone
         ? [t("fail.gone", { name: props.name }), failText(problem)]
         : twoParts(failText(problem))
@@ -473,7 +461,7 @@ function Reason(props: {
             <bdi>{act}</bdi>
           </p>
         ) : null}
-        {problem && refusedBy(problem) ? <TvSteps /> : null}
+        {problem && refusedBy(problem) ? <TvSteps restart={props.restart} /> : null}
       </div>
       {problem ? <HelpCode url={failHelp(problem)} size={200} /> : null}
     </div>
@@ -560,20 +548,35 @@ function appSections(
   ];
 }
 
+interface Problem {
+  /** The last job's failure, when that is the reason. */
+  failed?: Failure;
+  problem?: string;
+  /** The TV refuses the store: nothing of the app's (its picture stays as it is). */
+  refused?: boolean;
+  /** What the status line says of it. */
+  line: string | null;
+}
+
 /**
- * The last job's failure, or the TV refusing the store's connection (`setExplain`): it stays, so
- * the failure can still be reported, until the job runs again; the primary button is its recovery.
+ * Why the app cannot be installed or updated now, before anybody presses, or why its last job
+ * failed: that stays, so it can still be reported, until the job runs again. The primary button is
+ * its recovery.
  */
-function useProblem(
-  store: StoreView,
-  id: string,
-  busy: boolean
-): { failed: Failure | undefined; problem: string | undefined; setExplain: (on: boolean) => void } {
-  // the TV refuses the store's connection: the first Install says why instead of failing
-  const [explain, setExplain] = useState(false);
+function problemOf(store: StoreView, id: string, action: Action): Problem {
   const failed = store.failed?.[id];
-  const problem = busy ? undefined : (failed?.code ?? (explain ? "SDB_UNREACHABLE" : undefined));
-  return { failed: failed, problem: problem, setExplain: setExplain };
+  const tv = store.state?.tv;
+  if (action === "busy") return { failed: failed, line: null };
+  const refused = refusedBy(failed?.code);
+  // (a TV that takes the store broke off once: that is no refusal)
+  const code = refused && tv?.takes === true ? "INSTALL_FAILED" : failed?.code;
+  if ((refused && code !== "INSTALL_FAILED") || (tv?.takes === false && action !== "open"))
+    return {
+      problem: tv?.takes === false ? tv.code : code,
+      refused: true,
+      line: t("tv.not")
+    };
+  return { failed: failed, problem: code, line: code ? failTitle(failed) : null };
 }
 
 /**
@@ -756,19 +759,25 @@ export function AppParts(props: {
   const action = actionFor(props.state, e.id);
   const job = jobOf(props.store, e.id);
   const busy = action === "busy";
-  const { failed, problem, setExplain } = useProblem(props.store, e.id, busy);
+  const { failed, problem, refused, line } = problemOf(props.store, e.id, action);
   const ms = usePace(jobShare(job));
   const landed = useLanded(e.id, busy, installed !== null);
   const control = useJobControl(e.id, job, props.store.api?.cancel);
   const code = usePhoneCode(phoneFor(props.state, e), e);
-  const dark = problem !== undefined && !installed;
+  const dark = problem !== undefined && !refused && !installed;
   const room = useJobRoom(e.id, busy ? job : undefined, dark, ms);
   useLayoutEffect(() => {
     setRoom(roomOf(views.view, e, { ...room, code: code.text }));
   }, [e.id, iconState(e.id), views.view, room.light, room.cover, code.text]);
-  const refused = refusedForKey(props.state, e.id);
-  useRefusal(refused, views);
-  const words = useJobWords(e.name, busy, job, problem !== undefined || refused, action === "open");
+  const otherKey = refusedForKey(props.state, e.id);
+  useRefusal(otherKey, views);
+  const words = useJobWords(
+    e.name,
+    busy,
+    job,
+    problem !== undefined || otherKey,
+    action === "open"
+  );
   const other = otherView(views, e, props.store, installed, { list: shots, at: shot }, failed);
   if (other) {
     stay();
@@ -784,7 +793,6 @@ export function AppParts(props: {
     problem,
     failed,
     open,
-    setExplain,
     control
   };
   const about = {
@@ -830,18 +838,7 @@ export function AppParts(props: {
               onPhone: code.press
             })}
             <div class="ap-st">
-              {busy ? (
-                <Stages job={job} />
-              ) : (
-                <Status
-                  parts={statusOf(
-                    e,
-                    installed,
-                    // (what the TV refuses is not the app's)
-                    problem ? failTitle(failed) : null
-                  )}
-                />
-              )}
+              {busy ? <Stages job={job} /> : <Status parts={statusOf(e, installed, line)} />}
             </div>
             {why ? (
               <Reason
@@ -850,6 +847,7 @@ export function AppParts(props: {
                 gone={isGone(failed, installed)}
                 installed={installed}
                 update={action === "update"}
+                restart={refusal(props.state)?.restart === true}
               />
             ) : null}
             <div class="ap-low">

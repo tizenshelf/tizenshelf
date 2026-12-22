@@ -72,6 +72,7 @@ const world = ({ version = "1.0.0", caller, update, lang = "en" }) =>
       var listeners = {};
       this.addEventListener = function (name, fn) { listeners[name] = fn; };
       this.close = function () {};
+      window.tell = function (name, data) { listeners[name]({ data: JSON.stringify(data) }); };
       window.play = function (data) {
         data.kind = "update";
         listeners.queue({ data: JSON.stringify(data) });
@@ -451,6 +452,16 @@ test("an update started elsewhere takes the card about that app away", { skip },
   await page.waitForTimeout(900);
   await page.keyboard.press("ArrowDown");
   await page.waitForFunction((id) => document.querySelector("#root .f")?.id !== id, before);
+});
+
+test("a TV that begins to refuse installs: the card gives way to the step", { skip }, async (t) => {
+  const { page } = await asks(t, [app("nuvio")]);
+  const no = { takes: false, code: "SDB_CLOSED", restart: false, address: null };
+  service.state.tv = no;
+  t.after(() => delete service.state.tv);
+  await page.evaluate((tv) => window.tell("tv", tv), no);
+  await gone(page);
+  await page.waitForSelector("#f-fr-later.f");
 });
 
 test("Update now updates the app and shows its page", { skip }, async (t) => {

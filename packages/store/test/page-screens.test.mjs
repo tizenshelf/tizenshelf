@@ -90,6 +90,7 @@ const { router } = require("../build/page/router.js");
 const { installKeys } = require("../build/page/keys.js");
 const { followFocus, scrollFirst } = require("../build/page/scroll.js");
 const { Shell } = require("../build/page/shell.js");
+const { linkPhones } = require("../build/page/phone-link.js");
 const { t } = require("../build/page/i18n.js");
 // (a card's picture waits for it; set after Preact loads, which then keeps its timer)
 globalThis.requestAnimationFrame = (f) => setTimeout(f, 1);
@@ -163,6 +164,7 @@ const setState = (patch) => {
 };
 setState({});
 const store = sharedStore(fake.io);
+linkPhones();
 installKeys({ focus, router, scroll: (dir) => scrollFirst(focus, dir) });
 followFocus(focus);
 const root = doc.body.appendChild(doc.createElement("div"));
@@ -635,28 +637,73 @@ test("a failed action shows the generic notice when the page has no words for it
   failing.delete("/install");
 });
 
-test("a TV that refuses the store's connection: Install explains first; a failed job says why", async () => {
-  await refresh({
-    catalog: { entries: [entry("plain", "reviewed")], fetchedAt: "", expires: "", stale: false },
-    tv: { takes: false, code: "SDB_CLOSED", restart: false, address: null }
-  });
-  await go("app", { id: "plain" });
-  const before = posts().length;
-  await press("app-primary");
+test("a TV that refuses the store: said at once, back and open again too, and gone by itself", async () => {
+  const no = { takes: false, code: "SDB_CLOSED", restart: false, address: null };
+  const catalog = {
+    entries: [entry("plain", "reviewed")],
+    fetchedAt: "",
+    expires: "",
+    stale: false
+  };
+  const tell = (tv) => {
+    fake.state.tv = tv;
+    fake.events().handler({ type: "tv", data: tv });
+  };
+  replies["/tv"] = no;
+  await refresh({ catalog, tv: no });
+  const installs = () => posts().filter((r) => r[0] === "/install").length;
+  const before = installs();
+  // Home says it, and its button leads to the step that ends it
+  await go("home");
+  await has(t("tv.not"));
+  await press("home-primary");
+  await on("tv");
   await has(t("tv.step3"));
-  assert.equal(posts().length, before, "the first Install only explains");
-  // the button is now Check again: once the TV takes the connection, the install runs
-  replies["/health"] = [{ id: "developer-mode", ok: true, code: "dev-on" }];
+  await press("fr-later");
+  await on("home");
+  await focused("home-primary");
+  // the app's page, opened twice, says why before any press; its button only asks the TV again
+  for (let i = 0; i < 2; i += 1) {
+    await go("app", { id: "plain" });
+    await has(t("tv.step3"));
+    await has(t("tv.not"));
+    await press("app-primary");
+    await until(() => fake.log.requests.at(-1)[1] === "/tv", "the TV was asked");
+    await key(10009);
+    await until(() => router.current().name !== "app", "Back left the page");
+  }
+  // any other way to an install leads to the step too, and none reaches the service
+  await go("app", { id: "plain" });
+  await store.view().api.install("plain");
+  await on("tv");
+  assert.equal(installs(), before, "no job");
+  // the TV takes the store: the step ends, and Install has the focus
+  delete replies["/tv"];
+  tell({ takes: true });
+  await has(t("firstrun.ready"));
+  await on("app");
+  await focused("app-primary");
+  await until(() => !text().includes(t("tv.step3")), "the steps are gone");
+  assert.equal(doc.getElementById("f-app-primary").textContent, t("common.install"));
   await press("app-primary");
-  await until(() => posts().length > before, "the install was asked for");
+  await posted(["/install", { entryId: "plain" }]);
+  // a job that the TV refused: the reason stays until the TV takes the store, then it is over
   const fail = (data) =>
     fake.events().handler({ type: "queue", data: { entryId: "plain", kind: "install", ...data } });
+  tell(null);
+  fail({ step: "failed", code: "SDB_CLOSED" });
+  await has(t("tv.step3"));
+  tell(no); // (nothing asks the TV within 5 s of this)
+  tell({ takes: true });
+  await until(() => !text().includes(t("tv.step3")), "the steps are gone");
+  assert.equal(store.view().failed.plain, undefined);
+  // the TV takes the store, and yet the connection broke: not a Developer mode problem
+  fail({ step: "failed", code: "SDB_CLOSED" });
+  await has(t("notice.failed").split(". ")[0]);
+  assert.doesNotMatch(text(), new RegExp(t("tv.title")));
   // the job fails: one sentence for its cause; the TV's own block when sdbd refused or closed
   fail({ step: "failed", code: "HASH_MISMATCH" });
   await has(t("fail.integrity").split(". ")[0]);
-  fail({ step: "failed", code: "SDB_CLOSED" });
-  await has(t("tv.title"));
-  assert.doesNotMatch(text(), new RegExp(t("fail.integrity").split(". ")[0]));
   // the TV took the package but never confirmed it: not a Developer mode problem
   fail({ step: "failed", code: "INSTALL_UNCONFIRMED" });
   await has(t("fail.INSTALL_UNCONFIRMED").split(". ")[0]);
@@ -674,7 +721,7 @@ test("a TV that refuses the store's connection: Install explains first; a failed
   await has(t("fail.SERVER_ERROR").split(". ")[0]);
   await has(t("report.title"));
   fail({ step: "failed" });
-  await has(t("notice.failed"));
+  await has(t("notice.failed").split(". ")[0]);
   fail({ step: "queued" });
   await until(() => !text().includes(t("notice.failed")), "a new job clears the failure");
   // the state the tests below start from
@@ -713,16 +760,6 @@ test("Try again repeats the job that failed, and the page says which one it was"
     await until(() => !text().includes(words), "the failure is put away");
     assert.equal(posts().at(-1)[0], "/" + kind);
   }
-  // the TV refused the store's connection: once it takes it, the same job again
-  replies["/health"] = [{ id: "developer-mode", ok: true, code: "dev-on" }];
-  await refresh({ apps: [app("mine")], catalog });
-  await go("app", { id: "mine" });
-  fail("mine", "remove", "SDB_CLOSED");
-  await has(t("tv.title"));
-  const before = posts().length;
-  await press("app-primary");
-  await until(() => posts().length > before, "asked again");
-  assert.deepEqual(posts().at(-1), ["/remove", { entryId: "mine" }]);
   // a removal from the page: the focus goes to the main button, which shows it and then is Install
   await refresh({ apps: [app("mine")], catalog });
   await go("app", { id: "mine" });

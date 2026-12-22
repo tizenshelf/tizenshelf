@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // First run: one question with three answers, and OK on one answers it and goes on. The TV's
-// Developer Mode follows only while the TV refuses the store's own connection: that step asks the
-// TV by itself, and ends by itself. A scene of its own, with the store's mark large where Home has
-// its first app's picture (start-frame.tsx keeps it there), and no top bar.
+// Developer Mode follows only while the TV refuses the store's own connection: that step ends by
+// itself, once the TV takes it (state.ts asks). The store opens on that step at any later start with
+// such a TV, and it is a screen of its own ("tv") for the ways that lead to it. A scene of its own,
+// with the store's mark large where Home has its first app's picture (start-frame.tsx keeps it
+// there), and no top bar.
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -21,7 +23,7 @@ import { invites, sharedStore, useStore } from "../state";
 import { FRAME, TOP, ev, move, type as typeScale } from "../tokens";
 import type { Policy } from "../api";
 import { ScrollArea } from "../scroll";
-import { TvSteps, useTvRefuses } from "../install-problem";
+import { refusal, TvSteps } from "../install-problem";
 
 addStrings({
   "firstrun.updatesTitle": "When may apps update?",
@@ -76,32 +78,80 @@ function Tile(props: { class: string; children: ComponentChildren }): VNode {
 
 /** Setup is done: the service stops showing first run. */
 function finish(): void {
+  if (sharedStore().view().state?.settings.firstRunDone) return;
   if (extras.finishFirstRun) void extras.finishFirstRun();
 }
 const goHome = (): void => {
   router.go(invites(sharedStore().view().state) ? "invite" : "home");
 };
 
-export function FirstRun(): VNode | null {
-  const store = useStore();
-  const [tvStep, setTvStep] = useState(false);
-  const [picked, setPicked] = useState<Policy | null>(null);
-  const [gone, setGone] = useState(false);
-  const tv = useTvRefuses(
-    store.state,
-    () => (store.api ? store.api.health() : Promise.reject(new Error("not ready"))),
-    tvStep
-  );
-  // the TV takes the store's connection again: nothing is left to ask
-  const done = tvStep && !tv.refuses;
+/** What to do on a TV that refuses the store's connection; `onEnd` once that is over, or not now. */
+function TvStep(props: { onEnd: () => void }): VNode {
+  const state = useStore().state;
+  const now = refusal(state);
+  // (while the answer is not known, what was true last stays)
+  const last = useRef(now);
+  last.current = now ?? last.current;
+  const done = state?.tv?.takes === true;
+  const end = useRef(props.onEnd);
+  end.current = props.onEnd;
   useEffect(() => {
     if (!done) return undefined;
     finish();
-    const timer = setTimeout(goHome, READY_MS);
+    const timer = setTimeout(() => {
+      end.current();
+    }, READY_MS);
     return () => {
       clearTimeout(timer);
     };
   }, [done]);
+  if (done)
+    return (
+      <div>
+        <Words key="done" y={196}>
+          <h1 class="fr-ok">
+            <Icon name="check" size={64} />
+            <span>{t("firstrun.ready")}</span>
+          </h1>
+        </Words>
+      </div>
+    );
+  const restart = last.current?.restart === true;
+  return (
+    <div>
+      <Words key="tv" y={196}>
+        <PaneHead title={t("tv.title")} lead={restart ? t("health.needs-restart") : undefined} />
+        <div class="fr-steps">
+          <TvSteps restart={restart} />
+        </div>
+        <RunLine width={440} />
+        <p class="fr-s">{t("firstrun.waits")}</p>
+        <div class="os-sacts">
+          <Button
+            id="fr-later"
+            initial
+            label={t("replace.no")}
+            onSelect={() => {
+              finish();
+              props.onEnd();
+            }}
+          />
+        </div>
+      </Words>
+      <Tile class="fr-qr">
+        <Qr text={failHelp("SDB_UNREACHABLE")} size={224} />
+        <b>{t("firstrun.phone")}</b>
+      </Tile>
+    </div>
+  );
+}
+
+/** `tv`: only the TV's step is left. */
+export function FirstRun(props: { tv?: boolean }): VNode | null {
+  const store = useStore();
+  const [tvStep, setTvStep] = useState(props.tv === true);
+  const [picked, setPicked] = useState<Policy | null>(null);
+  const [gone, setGone] = useState(false);
   // (the answer as the TV was when it was given: a check that ends meanwhile changes nothing)
   const next = useRef(goHome);
   useEffect(() => {
@@ -119,48 +169,7 @@ export function FirstRun(): VNode | null {
   }, [picked]);
   const state = store.state;
   if (!state) return null;
-  if (done)
-    return (
-      <div>
-        <Words key="done" y={196}>
-          <h1 class="fr-ok">
-            <Icon name="check" size={64} />
-            <span>{t("firstrun.ready")}</span>
-          </h1>
-        </Words>
-      </div>
-    );
-  if (tvStep)
-    return (
-      <div>
-        <Words key="tv" y={196}>
-          <PaneHead
-            title={t("tv.title")}
-            lead={tv.restart ? t("health.needs-restart") : undefined}
-          />
-          <div class="fr-steps">
-            <TvSteps restart={tv.restart} />
-          </div>
-          <RunLine width={440} />
-          <p class="fr-s">{t("firstrun.waits")}</p>
-          <div class="os-sacts">
-            <Button
-              id="fr-later"
-              initial
-              label={t("replace.no")}
-              onSelect={() => {
-                finish();
-                goHome();
-              }}
-            />
-          </div>
-        </Words>
-        <Tile class="fr-qr">
-          <Qr text={failHelp("SDB_UNREACHABLE")} size={224} />
-          <b>{t("firstrun.phone")}</b>
-        </Tile>
-      </div>
-    );
+  if (tvStep) return <TvStep onEnd={goHome} />;
   const s = state.settings;
   const answers: [Policy, string, string][] = [
     ["ask", t("myApps.policy.ask"), t("firstrun.askLead")],
@@ -181,7 +190,7 @@ export function FirstRun(): VNode | null {
               class={"os-row os-li fr-a" + (picked === policy ? " done" : "")}
               onSelect={() => {
                 if (picked !== null) return;
-                if (tv.refuses)
+                if (refusal(state))
                   next.current = () => {
                     setTvStep(true);
                   };
@@ -209,8 +218,24 @@ registerScreen({
   parent: "home",
   bare: true,
   still: true,
+  render: function (params) {
+    return <FirstRun key={params.tv} tv={params.tv === "1"} />;
+  }
+});
+
+registerScreen({
+  name: "tv",
+  parent: "home",
+  bare: true,
+  still: true,
   render: function () {
-    return <FirstRun />;
+    return (
+      <TvStep
+        onEnd={() => {
+          router.back();
+        }}
+      />
+    );
   }
 });
 
