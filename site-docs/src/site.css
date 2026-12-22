@@ -617,6 +617,8 @@ img.tvw {
 }
 .open .note:target {
   display: block;
+  /* the page stays at its top: the download that the note asks for is above it */
+  scroll-margin-top: 100vh;
 }
 .well {
   min-height: 56px;
