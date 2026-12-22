@@ -7,6 +7,7 @@ import path from "node:path";
 import test from "node:test";
 import { buildWidget } from "../scripts/build-widget.mjs";
 import { fakeClock, tempDir } from "./helpers.mjs";
+import { fakeDocument, until } from "./page-fake.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -145,6 +146,54 @@ test("the list has every app with what the TV says of it, and all of them when n
   const nothing = await list("<b>kodi");
   assert.match(nothing, /No app matches “&lt;b>kodi”/, "typed words are words, never markup");
   assert.match(nothing, /Demo App.*Other/s);
+});
+
+test("the way back from an app that the address opened shows the list", async (t) => {
+  const doc = fakeDocument((el) => {
+    el.animate = () => ({ cancel: () => undefined });
+    el.focus = () => undefined;
+    Object.defineProperty(el, "dataset", { get: () => ({ id: el.getAttribute("data-id") }) });
+    const one = el.querySelector.bind(el);
+    // (".big .til", the only selector of two parts that is needed here)
+    el.querySelector = (what) => what.split(" ").reduce((at, part) => at && one.call(at, part), el);
+  });
+  const env = {
+    document: doc,
+    window: globalThis,
+    innerWidth: 400,
+    innerHeight: 800,
+    matchMedia: () => ({ matches: false }),
+    getComputedStyle: (el) => el.style,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined
+  };
+  const before = Object.fromEntries(Object.keys(env).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, env);
+  const dom = require("preact");
+  const root = doc.documentElement;
+  t.after(() => {
+    dom.render(null, root);
+    Object.assign(globalThis, before);
+  });
+  const { Stage } = require("../build/phone/stage.js");
+  const at = (place) =>
+    dom.render(
+      h(Stage, {
+        state: state(),
+        front: null,
+        place,
+        first: { current: false },
+        asked: [],
+        refused: null
+      }),
+      root
+    );
+  at({ app: "demo-app" });
+  const list = root.querySelector(".br");
+  assert.equal(list.style.opacity, "0", "the app is in front of it");
+  await new Promise((done) => setTimeout(done, 50));
+  at({});
+  await until(() => list.style.opacity === "1", "the list is back");
 });
 
 test("the bottom of an app's page says what is true and offers the one thing to press", async () => {

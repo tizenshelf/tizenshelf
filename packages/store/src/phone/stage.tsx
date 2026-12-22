@@ -364,6 +364,8 @@ export function Stage(props: StageProps): VNode {
   useLayoutEffect(() => {
     const was = wasOpen.current;
     wasOpen.current = open;
+    // (also one that the address opened: its page is still drawn while it leaves)
+    if (open) setLastApp(open);
     if (was === open) return;
     if (front) {
       // (opened from the address, under the words: it comes in with the TV's way back)
@@ -387,7 +389,6 @@ export function Stage(props: StageProps): VNode {
     };
     const less = lessMotion() || !place3;
     if (open) {
-      setLastApp(open);
       go(page.current, { o: 1 }, 0);
       go(light.current, { o: 1 }, 420, { ease: SOFT, from: { o: 0 } });
       if (less) go(big, { x: 0, y: 0, s: 1, o: 1 }, 160, { ease: SOFT, from: { o: 0 } });
