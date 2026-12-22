@@ -52,8 +52,9 @@ addCss(
     ".os-acts{display:flex}" +
     // (room for a lifted button: 12 px clear of the next one)
     ".os-acts>*+*{margin-left:28px}" +
-    // the status: what is true now, in one line of its own
-    ".hm-st{display:flex;align-items:center;min-height:32px;font-size:24px;font-weight:600;white-space:nowrap;color:" +
+    // the status: what is true now, in one line of its own (larger text grows upwards, clear
+    // of the row's heading)
+    ".hm-st{display:flex;align-items:center;min-height:32px;margin-top:calc(26.4px - 1.1em);font-size:24px;line-height:1.1;font-weight:600;white-space:nowrap;color:" +
     ev.mutedLit +
     ";will-change:opacity;transition:" +
     move("opacity", ev.ms.text, ev.fadeEase) +
