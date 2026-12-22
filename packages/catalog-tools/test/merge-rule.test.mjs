@@ -306,7 +306,7 @@ test("the report lists the dynamic findings and the rebuild differences as code 
   const given = input({ dynamic, rebuild });
   const report = renderReport({ ...given, decision: decideMerge(given) });
   assert.match(report, /- Dynamic run: \*\*findings\*\*/);
-  assert.match(report, /- observedHosts: `\["evil\.test"\]`/);
+  assert.match(report, /- observedHosts: \[`"evil\.test"`\]/);
   assert.match(report, /- `undeclared-host` at \+90 days: `@evil\.test \(GET Fetch\)`/);
   assert.match(report, /- Rebuild from source: different\n {2}- `js\/app\.js: content differs`/);
   assert.match(report, /- Author confirmation in the source: missing/);

@@ -275,6 +275,9 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const KINDS: string[] = ["undeclared-host", "remote-script", "cpu-hog", "sdbd", "crash"];
 
+// A name or an address, IPv6 too.
+const HOST_NAME = /^[\w.:%[\]-]+$/;
+
 /**
  * Takes a dynamic result from a file as data: the exact shape, nothing extra, every clock present, about
  * this entry and this artifact. Throws otherwise, so a result the package could have tampered with in
@@ -326,7 +329,10 @@ export function validateDynamicResult(value: unknown, entry: CatalogEntry): Dyna
     }
     return {
       offsetDays: days(item.offsetDays),
-      hosts: (item.hosts as unknown[]).slice(0, 500).map((host) => text(host, 253)),
+      hosts: (item.hosts as unknown[]).slice(0, 500).map((host) => {
+        const name = text(host, 253);
+        return HOST_NAME.test(name) ? name : fail("a host name");
+      }),
       cpuMs: item.cpuMs,
       loaded: item.loaded
     };
