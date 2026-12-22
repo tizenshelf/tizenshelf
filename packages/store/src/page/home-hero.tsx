@@ -48,6 +48,7 @@ addCss(
     ".hm-tx h2.l{font-size:68px}" +
     ".hm-tx h2.l~p{-webkit-line-clamp:1}" +
     // two lines at most (the app page has the rest), ending in an ellipsis
+    ".hm-tx p.ln{position:relative;visibility:hidden}.hm-ln{visibility:visible;position:absolute;left:0;right:0;top:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
     ".hm-tx p{margin:12px 0 0;max-width:29em;line-height:1.35;-webkit-line-clamp:2;color:" +
     ev.text2 +
     "}" +
@@ -101,6 +102,8 @@ export function Words(props: {
   entry: CatalogEntry;
   /** They fade out while the focus moves on. */
   out?: boolean;
+  /** One line in the place of the summary, which keeps its room: nothing above it moves. */
+  line?: string | null;
   children?: ComponentChildren;
 }): VNode {
   const e = props.entry;
@@ -110,8 +113,9 @@ export function Words(props: {
         <bdi>{e.name}</bdi>
       </h2>
       {props.children}
-      <p class="os-clamp" data-trunc="1">
+      <p class={"os-clamp" + (props.line ? " ln" : "")} data-trunc="1">
         <bdi>{textsOf(e).summary}</bdi>
+        {props.line ? <span class="hm-ln">{props.line}</span> : null}
       </p>
     </div>
   );

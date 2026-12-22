@@ -504,6 +504,55 @@
       "keys": ["ArrowDown", "ArrowEnd", "Enter"]
     },
     {
+      "name": "on-phone",
+      "params": {
+        "id": "jellyfin"
+      },
+      "state": {
+        "queue": [],
+        "phone": {
+          "url": "http://192.0.2.10:2792/531904/",
+          "code": "K7QF",
+          "paired": 0
+        }
+      },
+      "keys": ["ArrowEnd", "ArrowEnd"],
+      "focus": "app-on-phone"
+    },
+    {
+      "name": "on-phone-code",
+      "params": {
+        "id": "jellyfin"
+      },
+      "state": {
+        "queue": [],
+        "phone": {
+          "url": "http://192.0.2.10:2792/531904/",
+          "code": "K7QF",
+          "paired": 0
+        }
+      },
+      "keys": ["ArrowEnd", "ArrowEnd", "Enter"],
+      "focus": "app-on-phone"
+    },
+    {
+      "name": "on-phone-long",
+      "params": {
+        "id": "long-app"
+      },
+      "entries": [{ "id": "long-app" }],
+      "state": {
+        "queue": [],
+        "phone": {
+          "url": "http://192.0.2.10:2792/531904/",
+          "code": "K7QF",
+          "paired": 0
+        }
+      },
+      "keys": ["ArrowEnd", "Enter"],
+      "focus": "app-on-phone"
+    },
+    {
       "name": "phone",
       "params": {
         "id": "tizentube"
