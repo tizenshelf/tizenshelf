@@ -16,7 +16,9 @@
 //   page     the store page in Chromium at the TV's CPU speed (CPU below): its load with its
 //            script run (the load event: the TV shows an app only after it), a cold open (no
 //            service running: the page starts it) and a warm one, to the first screen a person
-//            can use; then, over 40 focus moves, the 95th percentile of their latency (key press
+//            can use (Home's first icons land; a key works from there on) and to Home complete
+//            (*HomeMs, its arrival over: about 1 s later when no key ends it; no budget). Compare
+//            a build that has no arrival by both; then, over 40 focus moves, the 95th percentile of their latency (key press
 //            to the frame that shows it), the share of frames that missed a 60 Hz vsync
 //            meanwhile, and the heap.
 //   module   a packed app module's open (start screen, service start, then the module's own page
@@ -309,11 +311,13 @@ const TIZEN_STUB = `(function () {
   };
 })();`;
 
-// When the first usable screen is up (Home's icons begin to land), and every focus move's
-// latency: key press to the second frame after the focused item's class changes.
-const PROBES = `window.__ready = 0;
+// When the first usable screen is up (Home's icons begin to land), when all of Home is (its
+// arrival is over: start-frame.tsx), and every focus move's latency: key press to the second frame
+// after the focused item's class changes.
+const PROBES = `window.__ready = window.__home = 0;
 (function poll() {
-  if (document.querySelector(".os-scr")) window.__ready = performance.now();
+  if (!window.__ready && document.querySelector(".os-scr")) window.__ready = performance.now();
+  if (window.__ready && !document.querySelector(".os-frame.arr,.os-frame.arr-l")) window.__home = performance.now();
   else requestAnimationFrame(poll);
 })();
 window.__lat = []; window.__keyAt = 0;
@@ -388,17 +392,18 @@ async function benchPage(browser) {
       }
     }
   );
+  const START = "[window.__ready, window.__home]";
   const runs = await repeat(async () => {
     service = null;
     starting = null;
     const { context, page, cdp } = await browserPage(browser, server.origin, () => service?.port);
     try {
       await page.goto(server.origin + "/index.html");
-      await page.waitForFunction("window.__ready > 0", null, { timeout: 60000, polling: 50 });
-      const cold = await page.evaluate("window.__ready");
+      await page.waitForFunction("window.__home > 0", null, { timeout: 60000, polling: 50 });
+      const [cold, coldHome] = await page.evaluate(START);
       await page.reload();
-      await page.waitForFunction("window.__ready > 0", null, { timeout: 60000, polling: 50 });
-      const warm = await page.evaluate("window.__ready");
+      await page.waitForFunction("window.__home > 0", null, { timeout: 60000, polling: 50 });
+      const [warm, warmHome] = await page.evaluate(START);
       const script = await page.evaluate(
         "performance.getEntriesByType('navigation')[0].loadEventStart"
       );
@@ -422,7 +427,9 @@ async function benchPage(browser) {
       const heap = (await page.evaluate("performance.memory.usedJSHeapSize")) / 1048576;
       return {
         cold,
+        coldHome,
         warm,
+        warmHome,
         script,
         key: lat.length >= 10 ? percentile(lat, 0.95) : NaN,
         // a frame past 20 ms missed its vsync (60 Hz)
@@ -437,7 +444,9 @@ async function benchPage(browser) {
   server.close();
   put("page.scriptMs", median(runs.map((r) => r.script)), "ms");
   put("page.coldMs", median(runs.map((r) => r.cold)), "ms");
+  put("page.coldHomeMs", median(runs.map((r) => r.coldHome)), "ms");
   put("page.warmMs", median(runs.map((r) => r.warm)), "ms");
+  put("page.warmHomeMs", median(runs.map((r) => r.warmHome)), "ms");
   put("page.keyP95Ms", median(runs.map((r) => r.key)), "ms");
   put("page.longFramesPct", median(runs.map((r) => r.long)), "%");
   put("page.heapMB", median(runs.map((r) => r.heap)), "MB");
