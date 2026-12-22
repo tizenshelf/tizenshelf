@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 
 const require = createRequire(import.meta.url);
-const { counterOf, packageIdFor, widgetVersionFor } = require("../dist/index.js");
+const { counterOf, packageIdFor, trialPackageIdFor, widgetVersionFor } = require("../dist/index.js");
 
 test("the id of tizentube is fixed for good", () => {
   assert.equal(packageIdFor("tizentube"), "TsVGTH5PWI");
@@ -51,4 +51,13 @@ test("a widget version gives its counter back; one the store never gives has non
   for (const other of ["", "1.0.0", "2.0.1", "1.0.256", "1.256.0", "1.0.01", "1.0", "1.0.1.1"]) {
     assert.equal(counterOf(other), null, other);
   }
+});
+
+test("an app that is only tried stays apart from the catalog's", () => {
+  // the lower-case letters are in no name that packageIdFor gives
+  assert.match(trialPackageIdFor("275 someone"), /^TsTry[A-Z2-7]{5}$/);
+  assert.equal(widgetVersionFor(257, true), "0.1.1");
+  assert.equal(counterOf("0.1.1", true), 257);
+  assert.equal(counterOf("0.1.1"), null);
+  assert.equal(counterOf("1.1.1", true), null);
 });
