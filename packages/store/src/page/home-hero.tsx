@@ -187,6 +187,8 @@ export function Hero(props: {
     else if (api && action === "install") void api.install(entry.id);
     else if (api && action === "update") void api.update(entry.id);
   };
+  const fromPhone =
+    busy && props.state.queue.some((j) => j.entryId === entry.id && j.reason === "phone");
   const state: StatusPart = failed
     ? { icon: "warn", tone: "w", text: t("fail.title") }
     : installedApp(props.state, entry.id)?.status === "installed"
@@ -225,7 +227,14 @@ export function Hero(props: {
         <Spoken text={busy ? stepWords(job) : ""} />
       </At>
       <At x={ev.safe.x} y={LINES.status} w={1300}>
-        <Status parts={[state, { text: t("common." + entry.category) }]} out={props.out} />
+        <Status
+          parts={
+            fromPhone
+              ? [{ icon: "phone", text: t("box.fromPhone") }]
+              : [state, { text: t("common." + entry.category) }]
+          }
+          out={props.out}
+        />
       </At>
     </div>
   );

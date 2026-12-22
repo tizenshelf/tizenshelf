@@ -12,7 +12,14 @@
 
 import { BASE, SERVICE_ID } from "./address";
 import { hmacSha256Hex } from "./hmac";
-import type { HealthRow, Policy, SettingsView, StoreState, TestingState } from "./state-types";
+import type {
+  HealthRow,
+  Policy,
+  SettingsView,
+  Showing,
+  StoreState,
+  TestingState
+} from "./state-types";
 
 export { BASE };
 export type * from "./state-types";
@@ -37,10 +44,11 @@ export type ConnectStatus = "starting" | "impostor" | "port" | "silent";
 /**
  * A server-sent event: "queue" carries a job step, "catalog" and "notice" are small summaries,
  * "preview" names a preview that arrived (`open`: from a computer, so the page shows it),
- * "testing" says that Api.testing() has something new.
+ * "testing" says that Api.testing() has something new, "phone" that somebody types on a phone
+ * (`search`), or that one opened or left the page.
  */
 export interface StoreEvent {
-  type: "queue" | "catalog" | "notice" | "preview" | "testing";
+  type: "queue" | "catalog" | "notice" | "preview" | "testing" | "phone";
   data: unknown;
 }
 /** A refusal from the service: its error code and HTTP status (0 when no service answered). */
@@ -127,6 +135,8 @@ export interface Api {
   testingAnswer(id: string, allow: boolean): Promise<void>;
   /** Forgets every computer. */
   testingForget(): Promise<void>;
+  /** Tells the phones that are in what the page shows. */
+  showing(view: Showing): Promise<void>;
   /** A QR code of `text`: the SVG path of its dark modules and the modules per side. */
   qr(text: string): Promise<{ d: string; n: number }>;
   /** Subscribes to the event stream (reconnects with backoff); returns the unsubscriber. */
@@ -194,6 +204,7 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     testingComputer: (on) => post("/testing/computer", { open: on }),
     testingAnswer: (id, allow) => post("/testing/answer", { id: id, allow: allow }),
     testingForget: () => post("/testing/forget"),
+    showing: (view) => post("/showing", view),
     qr: (text) => call("POST", "/qr", { text: text }) as Promise<{ d: string; n: number }>,
     events: function (listener, onBreak) {
       let closed = false;
@@ -513,7 +524,7 @@ export function browserIo(): Io {
       }),
     openEvents: (path, onEvent, onError) => {
       const source = new EventSource(BASE + path);
-      (["queue", "catalog", "notice", "preview", "testing"] as const).forEach((type) => {
+      (["queue", "catalog", "notice", "preview", "testing", "phone"] as const).forEach((type) => {
         source.addEventListener(type, (event) => {
           try {
             onEvent({ type: type, data: JSON.parse(event.data as string) });

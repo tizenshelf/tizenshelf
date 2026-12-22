@@ -1,0 +1,189 @@
+// What a phone does on the TV's page, and what the page tells phones: the whole page on a fake
+// service, with the clock moved on by hand. One page for the file, so the tests run in order.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import test from "node:test";
+import { fakeContext, fakeDocument, fakeIo, until } from "./page-fake.mjs";
+
+const require = createRequire(import.meta.url);
+const preact = require("preact");
+const { h } = preact;
+
+const doc = fakeDocument((el) => {
+  if (el.localName === "canvas") el.getContext = () => fakeContext();
+});
+const proto = Object.getPrototypeOf(doc.body);
+proto.contains = () => true;
+Object.defineProperty(proto, "className", {
+  get() {
+    return this.getAttribute("class") ?? "";
+  },
+  set(value) {
+    this.setAttribute("class", value);
+  }
+});
+const listeners = [];
+globalThis.document = doc;
+globalThis.window = {
+  addEventListener: (type, fn) => type === "keydown" && listeners.push(fn),
+  removeEventListener: (type, fn) =>
+    listeners.includes(fn) && listeners.splice(listeners.indexOf(fn), 1)
+};
+globalThis.getComputedStyle = () => ({ paddingTop: "0", paddingBottom: "0", fontSize: "60px" });
+let ahead = 0;
+const realNow = Date.now;
+Date.now = () => realNow() + ahead;
+
+require("../build/page/screens/index.js");
+const { sharedStore } = require("../build/page/state.js");
+const { focus } = require("../build/page/focus.js");
+const { router } = require("../build/page/router.js");
+const { installKeys } = require("../build/page/keys.js");
+const { linkPhones } = require("../build/page/phone-link.js");
+const { Shell } = require("../build/page/shell.js");
+globalThis.requestAnimationFrame = (f) => setTimeout(f, 1);
+
+const entry = (id, name) => ({
+  id,
+  name,
+  summary: "Summary of " + id,
+  category: "video",
+  kind: "wgt",
+  source: { type: "github-release", repo: "a/" + id, ownerId: 1, tag: "v1.0.0", asset: "x" },
+  artifact: { url: "u", sha256: "s", size: 1024 },
+  author: { name: "Ann", confirmed: true },
+  badge: "reviewed",
+  privileges: [],
+  hosts: [],
+  minTizen: "3.0",
+  debugStart: false,
+  rollout: { approvedBy: "human", mergedAt: "2026-11-28T10:00:00Z" }
+});
+const LINK = {
+  url: "http://192.0.2.14:2792/381504/",
+  code: "K7QF",
+  paired: 0,
+  device: "",
+  here: [],
+  known: []
+};
+const fake = fakeIo();
+const { state, log } = fake;
+Object.assign(state, {
+  catalog: {
+    entries: [entry("jellyfin", "Jellyfin"), entry("nuvio", "Nuvio"), entry("twellie", "Twellie")],
+    fetchedAt: "",
+    expires: "",
+    stale: false
+  },
+  settings: { language: "en", firstRunDone: true, phoneInvited: true, unreviewed: false },
+  certificate: { present: true, deviceIds: [], signsApps: true, validUntil: null },
+  phone: LINK
+});
+// (a real answer to /qr: the page draws the code only once it is there)
+const { request } = fake.io;
+fake.io.request = async (method, path, token, body) => {
+  const reply = await request(method, path, token, body);
+  return path === "/qr" ? { status: 200, body: { d: "M0 0h1", n: 25 } } : reply;
+};
+const sent = (path) => log.requests.filter((r) => r[1] === path).map((r) => r[3]);
+const last = (path) => sent(path).at(-1);
+const settle = (ms = 60) => new Promise((done) => setTimeout(done, ms));
+const event = (data) => fake.events().handler({ type: "phone", data });
+const root = doc.body.appendChild(doc.createElement("div"));
+const store = sharedStore(fake.io);
+/** The service has a new state, and says so. */
+async function now(patch) {
+  Object.assign(state, patch);
+  const reads = sent("/state").length;
+  event({});
+  await until(() => sent("/state").length > reads, "the page read the state");
+  await settle();
+}
+async function key(code) {
+  const e = { keyCode: code, preventDefault() {}, stopPropagation() {} };
+  for (const fn of listeners.slice()) fn(e);
+  doc.dispatch("keydown", e);
+  await settle();
+}
+test("the page tells what it shows; app and letters only while a phone is there", async () => {
+  installKeys({ focus, router });
+  linkPhones();
+  preact.render(h(Shell), root);
+  await until(() => last("/showing"), "the page told its screen");
+  assert.equal(last("/showing").page, "home");
+  const told = sent("/showing").length;
+  focus.set("home-card-nuvio");
+  await settle(600);
+  assert.equal(sent("/showing").length, told, "no phone: the walk along the row is not told");
+  await now({ phone: { ...LINK, here: ["android"], known: ["android"] } });
+  await until(() => last("/showing").app === "nuvio", "the phone's page gets the app");
+  router.push("app", { id: "nuvio" });
+  await until(() => last("/showing").page === "app", "the app's page is told");
+  assert.deepEqual(last("/showing"), { page: "app", app: "nuvio", letters: "" });
+  router.go("settings");
+  await until(() => last("/showing").page === "settings", "settings is told");
+  assert.deepEqual(last("/showing"), { page: "settings", app: "", letters: "" });
+});
+
+test("a phone's letters open Search and stand there as typed, once the remote rests", async () => {
+  event({ search: "tw" });
+  await settle();
+  assert.equal(router.current().name, "settings", "only Home and Search follow");
+  router.go("home");
+  await settle();
+  await key(39);
+  event({ search: "tw" });
+  await settle();
+  assert.equal(router.current().name, "home", "somebody holds the remote");
+  ahead += 10000;
+  event({ search: "" });
+  await settle();
+  assert.equal(router.current().name, "home", "no letters, no Search");
+  event({ search: "tw" });
+  await until(() => router.current().name === "search", "Search opened");
+  await settle();
+  assert.match(root.textContent, /From your phone/);
+  assert.equal(focus.current(), "kb-g");
+  event({ search: "twe" });
+  await until(() => router.current().params.q === "twe", "the next letter");
+  await until(() => last("/showing").letters === "twe", "and the phones hear what stands there");
+  // somebody else's words: never markup, at most 40 characters
+  event({ search: "<b>x</b>" + "y".repeat(90) });
+  await until(() => router.current().params.q.startsWith("<b>"), "the words as they are");
+  assert.equal(router.current().params.q.length, 40);
+  assert.equal(root.querySelectorAll(".sr-q")[0].textContent.includes("<b>"), true);
+  event({ search: "twe" });
+  await settle();
+  await key(48);
+  assert.equal(router.current().params.q, "twe0");
+  assert.doesNotMatch(root.textContent, /From your phone/, "typed here from now on");
+  event({ search: "nu" });
+  await settle();
+  assert.equal(router.current().params.q, "twe0", "the remote has it for ten seconds");
+});
+
+test("an install from a phone takes Home to its app; not while the remote is in use", async () => {
+  const job = (entryId, reason) => ({ entryId, kind: "install", reason, state: "running" });
+  router.go("home");
+  await settle();
+  await key(38);
+  await now({ queue: [job("nuvio", "phone")] });
+  assert.notEqual(focus.current(), "home-card-nuvio");
+  await now({ queue: [] });
+  ahead += 10000;
+  await now({ queue: [job("twellie", "user")] });
+  assert.notEqual(focus.current(), "home-card-twellie", "one from the TV moves nothing");
+  router.go("search");
+  await settle();
+  await now({ queue: [job("twellie", "phone")] });
+  await until(() => focus.current() === "home-card-twellie", "Home, on the app's card");
+  await until(() => /From your phone/.test(root.textContent), "and says where it is from");
+  await now({ queue: [] });
+});
+
+test.after(() => {
+  store.stop();
+  preact.render(null, root);
+  setTimeout(() => process.exit(), 500).unref();
+});
