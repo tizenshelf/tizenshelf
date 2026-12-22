@@ -12,6 +12,8 @@ const { useArrival } = require("../build/page/start-frame.js");
 test("the start becomes Home in two steps, first run keeps its place, a key ends it", async () => {
   const doc = (globalThis.document = fakeDocument());
   globalThis.window = new EventTarget();
+  globalThis.requestAnimationFrame = (f) => setTimeout(f, 1);
+  globalThis.cancelAnimationFrame = clearTimeout;
   const root = doc.createElement("div");
   let now;
   const Frame = (p) => {
