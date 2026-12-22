@@ -2,10 +2,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The store's Home on a TV, in the layers that the opening moves (lib/film.mjs). As it stands it
 // shows Nuvio with Install focused; every other layer is there for the scene only.
+import { picturesOf } from "../lib/pictures.mjs";
 import { BASE } from "../lib/site.mjs";
 
+const { apps } = Astro.props;
 const src = (name) => `${BASE}assets/product/${name}.webp`;
 const APPS = ["jellyfin", "tizentube", "nuvio"];
+// The picture that the page's shelf shows too; the drawn one when the app has left the catalog.
+const tiles = {};
+for (const id of APPS) {
+  const app = apps.find((entry) => entry.id === id);
+  const card = app && (await picturesOf(app)).card;
+  tiles[id] = card ? `${BASE}apps/${card.name}` : src(`tile-${id}`);
+}
 const off = (shown) => (shown ? "" : " off");
 ---
 
@@ -20,7 +29,7 @@ const off = (shown) => (shown ? "" : " off");
     APPS.map((app) => (
       <>
         <img class={`words words-${app}${off(app === "nuvio")}`} src={src(`words-${app}`)} alt="" />
-        <img class={`tile tile-${app}${off(app === "nuvio")}`} src={src(`tile-${app}`)} alt="" />
+        <img class={`tile tile-${app}${off(app === "nuvio")}`} src={tiles[app]} alt="" />
         <img class={`status status-${app}${off(app === "nuvio")}`} src={src(`st-${app}`)} alt="" />
       </>
     ))
@@ -38,7 +47,7 @@ const off = (shown) => (shown ? "" : " off");
   {
     APPS.map((app) => (
       <div class={`focus focus-${app} off`}>
-        <img class="all" src={src(`tile-${app}`)} alt="" />
+        <img class="all" src={tiles[app]} alt="" />
       </div>
     ))
   }
