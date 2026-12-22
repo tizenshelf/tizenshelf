@@ -10,7 +10,6 @@ import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "../api";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { prefetchArt } from "../art";
 import { addCss } from "../css";
 import { jobOf, jobShare, useJobRoom, usePace } from "../app-progress";
 import { communityOf, dayText, installedApp, listed, previewsOf } from "../entry-info";
@@ -24,7 +23,7 @@ import { notInstalled } from "../install-problem";
 import { RunLine, useShown } from "../loading";
 import { setBarHidden } from "../rail";
 import { registerScreen, router } from "../router";
-import { setRoom, warmTile } from "../room";
+import { setRoom, warmTile, warmTiles } from "../room";
 import { isArriving, onArrived, Stuck } from "../start-frame";
 import { sharedStore, useStore, type LiveJob, type StoreView } from "../state";
 import { ev, FRAME, move } from "../tokens";
@@ -334,15 +333,11 @@ function Home(): VNode | null {
   // the icons kept and given up: a card drawn while its icon was on its way draws again
   const iconsKey = JSON.stringify(state?.icons ?? {});
   useHeroRoom(hero, store, out, down, onTop);
-  // the other shelf apps' large pictures, drawn while nothing else happens
+  // the shelf apps' large pictures and their colours, made ready while nothing else happens
   useEffect(() => {
-    // (an app whose icon is on its way has none yet)
-    prefetchArt(
-      shelf.filter((e) => iconState(e.id) !== "wait"),
-      "tile"
-    );
-    // (again as icons arrive, after an install)
-  }, [key, iconsKey]);
+    // (an app whose icon is on its way has none yet; again as icons arrive, after an install)
+    if (whole && onTop) return warmTiles(shelf.filter((e) => iconState(e.id) !== "wait"));
+  }, [key, iconsKey, whole, onTop]);
   useLayoutEffect(() => {
     setBarHidden(onTop && down);
   }, [down, onTop]);
