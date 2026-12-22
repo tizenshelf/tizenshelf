@@ -2,8 +2,9 @@
 // report itself when the run never starts (startup_failure) or is cut off at its time limit, and a
 // schedule that stopped firing fails nothing at all; so this looks at every workflow's recent runs
 // from the outside. A workflow fails when its latest run that counts failed (for a schedule, its
-// latest two) or its schedule has not succeeded within twice its period plus three hours (GitHub
-// starts busy schedules late). One issue per repository, "Automation status" (label ci-failure),
+// latest two), its schedule has not succeeded within twice its period plus three hours (GitHub
+// starts busy schedules late), or a run has waited over a day for a person's approval (a release's
+// "Approve and deploy"). One issue per repository, "Automation status" (label ci-failure),
 // lists what fails: opened when something fails, told when the list grows, reminded at most every
 // 12 hours while it lasts, and closed once nothing fails. When the catalog's timestamp runs low,
 // every message starts with the time TVs stop installing.
@@ -16,6 +17,7 @@ const SCHEDULE_DELAY_HOURS = 3;
 const LABEL = "ci-failure";
 const TITLE = "Automation status";
 const REMIND_HOURS = 12;
+const APPROVAL_HOURS = 24;
 // Runs nobody is waiting on. A failing pull request run is seen by its author; only its
 // startup_failure (a broken workflow file) counts, and a pull request workflow's success.
 const UNATTENDED = new Set(["schedule", "push", "workflow_dispatch", "workflow_run"]);
@@ -98,6 +100,17 @@ function verdict(runs, periodHours, now, since = 0) {
       failing: true,
       reason: `The latest ${run.event} run ended ${why}.`,
       url: run.html_url
+    };
+  }
+  const waiting = runs.find(
+    (run) => run.status === "waiting" && now - time(run.created_at) > APPROVAL_HOURS * HOUR
+  );
+  if (waiting) {
+    const from = waiting.created_at.slice(0, 16).replace("T", " ");
+    return {
+      failing: true,
+      reason: `A run from ${from} UTC waits for "Approve and deploy": approve it or reject it.`,
+      url: waiting.html_url
     };
   }
   if (periodHours) {
