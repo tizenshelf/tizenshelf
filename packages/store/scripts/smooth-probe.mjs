@@ -188,6 +188,18 @@ export const TESTING = [
 ];
 
 /**
+ * An app's page with screenshots, from its first screenful down to its end and back up, a key at a
+ * time as a person reads it: the focus goes over a screenshot both ways, and the page glides.
+ */
+export const PAGE = [
+  {
+    name: "page-scroll",
+    setup: [step("down", 1500), step("end", 1500), step("ok", 2500)],
+    keys: times(7, "down", 450).concat(times(7, "up", 450), [step(null, 700)])
+  }
+];
+
+/**
  * Plays `steps` through the DevTools protocol's `send` as a remote sends them: each key `wait` ms
  * after the one before was sent, not after the page answered it. `rtl` turns "end" and "start"
  * around. `beforeOk` runs when the keys before OK are answered (a recorder checks the focus there).
