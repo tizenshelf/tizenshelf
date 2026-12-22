@@ -1362,6 +1362,25 @@ test("an install that was cut off is told at the next start, and the next one st
   }
 });
 
+test("a cut after the TV finished the install says nothing", async () => {
+  const packageId = core.packageIdFor("demo-app");
+  const record = { entryId: "demo-app", packageId, version: "1.0.0", counter: 1, policy: "ask" };
+  const s = await running({
+    prepare: (dataDir, _dir, tv) => {
+      tv.installed.set(packageId + ".App", { version: "1.0.1" });
+      const apps = { "demo-app": { ...record, status: "installing" } };
+      writeFileSync(path.join(dataDir, "apps.json"), JSON.stringify({ apps }));
+      writeFileSync(path.join(dataDir, "installing.json"), '"demo-app"');
+    }
+  });
+  try {
+    assert.deepEqual((await s.call("GET", "/state")).body.failures, {});
+    assert.equal(readFileSync(path.join(s.dataDir, "installing.json"), "utf8"), "null");
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("a computer sends apps only with the TV's yes, from its own address", async () => {
   const s = await running();
   try {

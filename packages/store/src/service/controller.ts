@@ -636,7 +636,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     lookForHandoff();
     void ready.look();
     // Installs the TV never confirmed are settled before the scheduler may start new ones.
-    return installer.reconcile().then(undefined, reconcileFailed).then(startScheduler);
+    return installer.reconcile().then(jobs.tellCutOff, reconcileFailed).then(startScheduler);
   };
 
   return api.ready.then(function () {
