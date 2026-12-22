@@ -23,6 +23,7 @@ import {
   type Io,
   type StoreEvent,
   type JobView,
+  type SettingsView,
   type StoreState
 } from "./api";
 import { entryById, iconAddresses, installedApp, refusedForKey, versionOf } from "./entry-info";
@@ -157,10 +158,20 @@ export function createStore(io: Io): Store {
   // them from the key press on. On a TV the answer and the state read after it take long enough to
   // wonder whether the press counted.
   const asking: Record<string, JobView> = {};
+  // Settings the person changed and the service has not answered yet: a press shows at once, and
+  // the next press starts from it.
+  const changing: Partial<SettingsView>[] = [];
   const withAsked = (state: StoreState): StoreState => {
     const queue = state.queue.filter((job) => !job.asked);
     const waiting = Object.keys(asking).filter((id) => !queue.some((job) => job.entryId === id));
-    return { ...state, queue: queue.concat(waiting.map((id) => asking[id])) };
+    return {
+      ...state,
+      queue: queue.concat(waiting.map((id) => asking[id])),
+      settings: changing.reduce<SettingsView>(
+        (saved, patch) => ({ ...saved, ...patch }),
+        state.settings
+      )
+    };
   };
   const ask = (kind: string, entryId: string): void => {
     if (!view.state || view.state.queue.some((job) => job.entryId === entryId)) return;
@@ -180,6 +191,18 @@ export function createStore(io: Io): Store {
     if (!(entryId in asking)) return;
     delete asking[entryId];
     if (refused && view.state) set({ state: withAsked(view.state) });
+  };
+  const change = (patch: Partial<SettingsView>): void => {
+    changing.push(patch);
+    if (!view.state) return;
+    // (told without a new state: its pictures and failures are the same)
+    view = { ...view, state: withAsked(view.state) };
+    set({});
+  };
+  const changed = (patch: Partial<SettingsView>): void => {
+    changing.splice(changing.indexOf(patch), 1);
+    // (a state still on its way can be from before the change: the read that follows replaces it)
+    asked += 1;
   };
   // An update the TV refused for the app's key is a question the page asks, not a failure.
   const realFailures = (patch: Partial<StoreView>): Record<string, Failure> => {
@@ -366,14 +389,19 @@ export function createStore(io: Io): Store {
                 ): Promise<unknown> => {
                   const job = JOBS.includes(key);
                   if (job) ask(key, args[0] as string);
+                  const patch =
+                    key === "setSettings" ? (args[0] as Partial<SettingsView>) : undefined;
+                  if (patch) change(patch);
                   return original(...args).then(
                     (result) => {
                       if (job) answered(args[0] as string, false);
+                      if (patch) changed(patch);
                       refresh(api);
                       return result;
                     },
                     (error: unknown) => {
                       if (job) answered(args[0] as string, true);
+                      if (patch) changed(patch);
                       const notify = (): void => {
                         set({ notice: (error as { code?: string }).code ?? "FAILED" });
                         if (noticeTimer !== null) clearTimeout(noticeTimer);

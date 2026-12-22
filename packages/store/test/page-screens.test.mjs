@@ -878,6 +878,24 @@ test("Remove on TizenShelf's own page asks in Settings, and Keep leads back", as
   }
 });
 
+test("a setting shows from the press on, and the next press starts from it", async () => {
+  await refresh({});
+  await go("settings", { pane: "updates" });
+  let answer;
+  held["/settings"] = new Promise((resolve) => (answer = resolve));
+  await press("set-qs-m");
+  await press("set-qs-m");
+  await has("22:00 – 07:00"); // the list says it too, and the service has answered neither
+  assert.deepEqual(posts().slice(-2), [
+    ["/settings", { quietStart: "23:00" }],
+    ["/settings", { quietStart: "22:00" }]
+  ]);
+  delete held["/settings"];
+  // the service's own word stands once it answers: here it kept what it had
+  answer();
+  await has("23:30 – 07:00");
+});
+
 test("My apps: Up from the first row reaches the filter, the page scrolls with focus", async () => {
   const many = Array.from({ length: 10 }, (_, i) => entry("m" + i, "verified"));
   await refresh({
