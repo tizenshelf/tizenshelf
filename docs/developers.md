@@ -18,9 +18,9 @@ newer. It runs on your computer, never on the TV.
 ```sh
 tizenshelf check gh/you/your-app                       # the catalog's scan and merge rule
 tizenshelf pack npm/your-module --out your-module.wgt  # a TV app file from a module
-tizenshelf dev . --tv 192.0.2.7:2792/381504 --code ABCD  # run your module on the TV
-tizenshelf preview apps/your-app.json --tv 192.0.2.7:2792/381504 --code ABCD
-                                                       # see your entry on the TV
+tizenshelf dev .                                       # run your module on the TV
+tizenshelf dev your-app.wgt                            # run your widget on the TV
+tizenshelf preview apps/your-app.json                  # see your entry on the TV
 tizenshelf submit npm/your-module --category video \
   --summary "What it does, in one line"                # a pull request to the catalog
 ```
@@ -60,80 +60,78 @@ The file is unsigned. To sign it with your certificate, pass `--sign` with the
 ### `tizenshelf dev`
 
 ```text
-tizenshelf dev <folder> --tv ADDRESS --code CODE [--id ID] [--port N] [--host IP]
+tizenshelf dev <folder or .wgt> [--tv ADDRESS] [--code CODE] [--id ID] [--port N] [--host IP]
 ```
 
-Runs your app module on your TV while you work on it. You do not need to
-install it again after each change.
+Runs your app on your TV while you work on it, and prints what it logs.
 
-1. On the TV, open TizenShelf, then **Settings** > **For developers**. The
-   pane shows the full command, with the address and the code.
-2. On your computer, in the module's folder, run that command. The TV takes
-   a development app only while **For developers** is open there, or was in
-   the last 10 minutes.
-3. The command serves the folder on your network. It pairs with the store and
-   asks it to install a development app named "DEV" and the module's name.
-4. Open the development app on the TV. It loads the module's page from your
-   computer.
-5. Save a file. The page on the TV reloads. Changes within 300 ms cause one
-   reload.
+1. On the TV, open TizenShelf. Turn on **Testing** in **Settings** >
+   **For developers**, then open **Testing** > **From a computer**.
+2. On your computer, run `tizenshelf dev .` in the module's folder. The
+   command finds the TV in your network.
+3. The TV asks if this computer may send apps. Compare the four characters on
+   the TV with those in the command, then allow it. The TV remembers the
+   computer for 30 days.
+4. The app opens on the TV. Its name starts with "DEV".
+5. Save a file. A module reloads. A `.wgt` file is installed again.
+
+The command prints the lines of the app's console, its errors, and the keys
+that you press. The TV shows the same lines. The command adds a small script
+to the app for this: a Samsung TV gives the log of an app to nobody. An app
+whose start page is on the internet runs, but its lines do not show.
 
 The TV can fail to ask for the first file within 30 seconds. The command then
-tells you which TCP port to open in your computer's firewall. Give `--port` to use a
-fixed port. Give `--host` if the command picks the wrong network address.
+tells you which TCP port to open in your computer's firewall.
+
+| Option         | Use it when                                                     |
+| -------------- | --------------------------------------------------------------- |
+| `--tv ADDRESS` | The command does not find the TV, or finds more than one        |
+| `--code CODE`  | You want to type the TV's code and not answer its question      |
+| `--id ID`      | The package gives no id                                         |
+| `--port N`     | Your firewall lets only one port through                        |
+| `--host IP`    | The TV sees your computer at another address than it has itself |
 
 Limits:
 
-- `tizenshelf dev` runs app modules (`packageType: app`) only.
+- A folder must hold an app module (`packageType: app`).
 - Development apps have their own package ids (`TsDev` and five more
   characters). The store never updates them.
-- A development app can reach any host. The store does not know the address
-  of your computer when it makes the app.
-- **Remove all development apps** in **Settings** > **For developers** removes
-  them all.
+- A development app can reach any host, and gets only privileges that are
+  open to everybody.
+- The TV and the computer must be in the same home network.
 
-### See an entry before the catalog has it
+**DevTools.** The store can start a development app or a tried app with
+Chrome's DevTools. It then shows the port. Open
+`http://<the TV's address>:<port>` in Chrome. Everyone in your network can use
+that port, so the store ends the app after one hour. A TV with Tizen 3.0 does
+not end an app: there, close it with the remote or remove it.
 
-You can see a catalog entry on your TV as the store will show it, before a
-person approves it. There are two ways.
+### Try an app before the catalog has it
 
-**A pull request to the catalog.** On the TV, open TizenShelf, then
-**Settings** > **For developers**. The pane lists the open pull requests to
-the catalog that wait for a review. Select one. The store shows the app on
-Home and on its own app page.
+**An app that waits for a review.** On the TV, open **Testing**. It shows the
+[list of waiting apps](https://github.com/tizenshelf/tizenshelf-catalog/blob/main/docs/waiting-list.md)
+that the catalog publishes. Select an app, then **Try**.
 
 **An entry file on your computer.** Use `tizenshelf preview`:
 
 ```text
-tizenshelf preview <entry.json> --tv ADDRESS [--code CODE]
+tizenshelf preview <entry.json> [--tv ADDRESS] [--code CODE]
 ```
 
-1. On the TV, open **Settings** > **For developers**. The pane shows the
-   address and the code.
-2. Run the command with that address and code. The command checks the entry
-   as the catalog does, then sends it to the TV. The TV opens its app page.
-3. Change the file and run the command again. You do not need the code again
-   while the store stays open: the command keeps the pairing in
-   `~/.cache/tizenshelf/tv-sessions.json`.
+The command checks the entry as the catalog does, then sends it to the TV. The
+TV opens its app page. The TV finds and asks as for `tizenshelf dev`. The entry
+goes away when the TV restarts. An app that you tried stays.
 
-What the store checks before it shows a preview:
+Nobody approved these apps, and the catalog did not sign them. So:
 
-- From a pull request: the pull request is open and has the `needs-review`
-  label, it changes exactly one `apps/<id>.json` file, and its `review-card`
-  check passed. The store reads the file at the pull request's last commit.
-- From both ways: the entry passes the catalog's own validation.
-
-What nobody checked: a person did not read the app, and the catalog did not
-sign the entry. So:
-
-- The app page says "Not in the catalog". The store asks before it installs
-  the app.
-- The store installs it as a development app. The store never updates it.
-  Remove it, or use **Remove all development apps**.
-- A preview can never replace an app that you installed from the catalog:
-  it has its own id and its own package id.
-- The store keeps at most 3 previews. They go away when the TV restarts, or
-  when you select **Remove previews**.
+- An app cannot be tried when ClamAV or VirusTotal found something in it, or
+  when no scan has a result.
+- The store never updates a tried app by itself.
+- A tried app never replaces an app that you have.
+  [The security model](security-model.md#apps-that-you-try-are-outside-the-catalog)
+  has the rules.
+- When the catalog approves the app, the tried app becomes the store's app and
+  keeps its data. This happens only when the entry has the same source.
 
 #### Try it without a TV
 
@@ -145,16 +143,10 @@ cd ../tv-harness
 node bin/tv-harness.mjs run --app ../tizenshelf/packages/store/out/widget
 ```
 
-1. Open **Settings** > **For developers**. The list shows the catalog's open
-   pull requests.
-2. Select one that adds an app. Its app page opens and says "Not in the
-   catalog".
-3. Select **Install**. The store asks first. In the harness, the install
-   stops at the certificate step, because the harness has no TV
-   certificate.
-4. Go back to **For developers**. The pull request says "shown on Home
-   until the TV restarts". Select **Remove previews**. The app goes from
-   Home.
+1. Turn on **Testing** in **Settings** > **For developers**.
+2. Open **Testing** and select an app.
+3. Select **Try**. In the harness, the install stops at the certificate step,
+   because the harness has no TV certificate.
 
 ### `tizenshelf submit`
 

@@ -43,10 +43,10 @@ Each page names the functions in order, with their files:
 
 ## The store's ports
 
-| Port | Listens on               | What                                                                                                                        |
-| ---- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| 2790 | `127.0.0.1` only         | The store's API, for the store's page.                                                                                      |
-| 2792 | the TV's network address | The phone page, with a pairing code, and `/ready` for the installer ([handoff](handoff.md#ready)), while the store is open. |
+| Port | Listens on               | What                                                                                                                                                                                                     |
+| ---- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2790 | `127.0.0.1` only         | The store's API, for the store's page.                                                                                                                                                                   |
+| 2792 | the TV's network address | The phone page, with a pairing code; `/ready` for the installer ([handoff](handoff.md#ready)); `/computer` for the `tizenshelf` command ([below](#a-computer-that-sends-apps)). While the store is open. |
 
 ## Package ids on the TV
 
@@ -59,8 +59,56 @@ Tizen package ids are exactly ten letters and digits.
 | Test builds of the store (reserved)  | `TizenShTst`                                  | `TizenShTst.App` |
 | A catalog app                        | `Ts` and 8 base32 characters of its id's hash | `<id>.App`       |
 | A developer's app (`tizenshelf dev`) | `TsDev` and 5 base32 characters               | `<id>.App`       |
+| An app that waits for a review       | That of a catalog app, or `TsTry` and 5 more  | `<id>.App`       |
 
 The services of the store and the helper end in `.Svc`.
+
+A tried app has the version `0.a.b`, a catalog app `1.a.b`. So the approved
+app is always an update of the tried one.
+
+## Where waiting apps come from
+
+All of this runs only while Testing is on (`packages/store/src/service/testing.ts`).
+The store uses the first source that answers:
+
+1. The [list](https://github.com/tizenshelf/tizenshelf-catalog/blob/main/docs/waiting-list.md)
+   on the catalog's `waiting` branch. One request brings all apps. The store
+   asks when its page opens, at most every 5 minutes, and gets the file only
+   when it changed.
+2. The last list from the TV's disk, with its age. A list is old when nobody
+   made a new one for 12 hours, or when the fetch failed.
+3. GitHub's API, when the TV never had a list: the names of the pull requests
+   with one request, and one app with five. GitHub allows 60 requests in an
+   hour from one home.
+4. Nothing. A computer can still send apps, and the apps on the TV work.
+
+The list is not signed. The store checks each entry again, cuts its text, and
+takes downloads only from GitHub and npm.
+
+## A computer that sends apps
+
+The `tizenshelf` command asks port 2792 of every address in its network for
+`GET /computer`. The TV cannot announce itself: a web app on a TV has no UDP,
+and Samsung's own discovery (port 8001) names every TV, also one without the
+store. The store closes the port one minute after its page closed and the last
+computer worked.
+
+| Request                  | Answer                                              |
+| ------------------------ | --------------------------------------------------- |
+| `GET /computer`          | If Testing is on, and if a computer may ask now     |
+| `POST /computer`         | A question on the TV, or a secret for the TV's code |
+| `GET /computer/ask`      | What the person answered, and the secret, one time  |
+| `POST /computer/dev`     | Installs a module that the computer serves          |
+| `POST /computer/widget`  | Installs a `.wgt`                                   |
+| `POST /computer/preview` | Shows a catalog entry                               |
+| `POST /computer/log`     | Lines of the app, for the TV's screen               |
+| `GET /computer/job?id=`  | The step of the install, or why it failed           |
+
+`packages/store/src/service/computer-routes.ts` has the fields.
+
+The log lines come from the app's own page, through the script that the
+command adds. The system log of a TV is not available: sdbd answers nothing to
+`dlog`. The port for DevTools comes from the answer of sdbd to `debug`.
 
 ## The first install
 

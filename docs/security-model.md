@@ -53,24 +53,41 @@ An update from the update bot can merge without a reviewer only when every
 rule of the merge rule passes. Automatic merging is switched off today.
 Code: `packages/catalog-tools/src/merge-rule.ts`.
 
-### Previews are outside the catalog
+### Apps that you try are outside the catalog
 
-**Settings** > **For developers** can show a catalog entry before a person
-approves it: from an open pull request to the catalog, or from an entry file
-that `tizenshelf preview` sends from a paired computer. The catalog did not
-sign a preview, and nobody reviewed the app. The store:
+While **Testing** is on, a person can try an app that waits for a review, or
+one from a computer. The catalog did not sign it, and nobody approved it. The
+store signs every app on the TV with one certificate. So a stranger's app with
+the package name of an installed app would replace it and get its data. These
+rules stop that:
 
-- shows it only while **For developers** was open in the last 10 minutes
-  (for an entry file), or when the person selects the pull request;
-- checks it with the catalog's own validation, and for a pull request also
-  the `needs-review` label and a passed `review-card` check;
-- marks it "Not in the catalog" on Home and on the app page, and asks before
-  the install;
-- installs it as a development app, with its own package id, so it never
-  replaces or updates an app from the catalog;
-- keeps it in memory only, at most 3, until the TV restarts.
+- A tried app gets the name that it will have in the catalog only when nothing
+  else has it: no app on the TV, no app or withdrawn app of the catalog, no
+  other tried app. The TV's own list of apps decides, not only the store's
+  records. In every other case, and when the TV does not answer, the app gets
+  a name of its own.
+- The download must come from the entry's own source. If not, the app gets a
+  name of its own.
+- An app from a computer always gets a name of its own.
+- The store decides again right before the install, and reads the name from the
+  finished package, not from the entry.
+- A tried app belongs to its pull request, its author and its source. Another
+  one with the same name is refused.
+- A tried app becomes the store's app only when the signed catalog lists the
+  same package name and the same source. If the source is another, the catalog's
+  app cannot install before the person removes the tried app.
 
-Code: `packages/store/src/service/previews.ts`.
+The store does not let a person try an app that ClamAV or VirusTotal found
+something in, an app without a scan result, or a withdrawn version.
+
+A computer may send apps only after a person allowed it on the TV, while
+**From a computer** is open there. The TV asks about one computer at a time.
+Ten wrong or refused tries end this until the person opens the page again. The
+TV keeps the hash of the computer's secret, for 30 days. It takes requests
+from home networks only, and none from a web page.
+
+Code: `trials.ts`, `testing.ts` and `computers.ts` in
+`packages/store/src/service/`.
 
 ## 4. Sigstore keyless signing
 
