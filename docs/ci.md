@@ -32,6 +32,8 @@ The `main` ruleset requires four checks: `required` (from `ci`), `analyze` (from
 - Code: every job, but only the installers whose sources changed, the
   smoothness parts only for a page change, and only the screen renders whose
   inputs changed since they last passed.
+- `check` fails when a test was skipped. A test without its browser skips and
+  passes, so a missing Chromium would hide more than 50 of them.
 - The desktop app's Rust is checked (`cargo fmt`, `clippy`, `cargo test`) in
   `desktop rust` in `installer.yml`, beside the jobs that make its packages.
   The desktop jobs keep the compiled Rust dependencies of `main` in the
