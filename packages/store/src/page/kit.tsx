@@ -220,13 +220,24 @@ export function setIconSources(map: Record<string, string>, waiting: string[] = 
     iconWaiting[id] = true;
   });
 }
+// The same for the apps that only wait in Testing: the list's own pictures (testing-data.ts).
+let testSources: Record<string, string> = {};
+let testWaiting: Record<string, boolean> = {};
+export function setTestSources(
+  map: Record<string, string>,
+  waiting: Record<string, boolean>
+): void {
+  testSources = map;
+  testWaiting = waiting;
+}
 /** The app's icon as the page has it: its address, "wait" while it is fetched, else "none". */
 export function iconState(id: string): string {
-  return iconSource(id) ?? (iconWaiting[id] ? "wait" : "none");
+  return iconSource(id) ?? (iconWaiting[id] || testWaiting[id] ? "wait" : "none");
 }
 /** The address of the app's kept icon, if the store keeps one. */
 export function iconSource(id: string): string | undefined {
-  return Object.prototype.hasOwnProperty.call(iconSources, id) ? iconSources[id] : undefined;
+  const own = Object.prototype.hasOwnProperty.call(iconSources, id) ? iconSources : testSources;
+  return Object.prototype.hasOwnProperty.call(own, id) ? own[id] : undefined;
 }
 
 const letters: Record<string, string> = {};

@@ -1,0 +1,317 @@
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { isDeepStrictEqual } from "node:util";
+import test from "node:test";
+import { fakeDocument, fakeIo, until } from "./page-fake.mjs";
+
+const require = createRequire(import.meta.url);
+const model = require("../build/page/testing-model.js");
+
+// ---- what the list says, in the page's own words ----
+
+const card = (extra = {}) => ({
+  findings: 0,
+  kinds: {},
+  clamav: "clean",
+  osv: "clean",
+  yara: "no new match",
+  emulator: "clean",
+  emulatorKinds: {},
+  virustotal: { malicious: 0, suspicious: 0 },
+  reasons: [],
+  ...extra
+});
+const row = (pull, extra = {}) => ({
+  pull,
+  title: "feat(catalog): add app-" + pull,
+  author: "someone",
+  opened: "2026-12-01T10:00:00Z",
+  draft: false,
+  commit: "c" + pull,
+  change: "new",
+  card: card(),
+  app: {
+    id: "app-" + pull,
+    name: "App " + pull,
+    summary: "What app " + pull + " does",
+    author: "Maker",
+    category: "video",
+    kind: "wgt",
+    version: "1.0.0",
+    size: 1048576,
+    minTizen: "3.0"
+  },
+  picture: null,
+  blocked: null,
+  entryId: "try_" + pull,
+  ...extra
+});
+const answer = (rows, extra = {}) => ({
+  on: true,
+  list: { state: "ok", made: "2026-12-01T17:00:00Z", checked: "2026-12-01T17:30:00Z", left: 0 },
+  rows,
+  pictures: [],
+  apps: [],
+  computer: { open: false, ended: false, ask: null, known: [] },
+  log: [],
+  ...extra
+});
+const onTv = (entryId, extra = {}) => ({
+  entryId,
+  packageId: "TsTrial001",
+  version: "1.0.0",
+  counter: 1,
+  status: "installed",
+  policy: "manual",
+  installedAt: "2026-12-01T17:58:00Z",
+  updateVersion: null,
+  dev: true,
+  ...extra
+});
+const keysOf = (extra) => model.findingsOf(card(extra)).map((f) => f.key);
+
+test("what the check found is said, the weightiest first, and nothing it said is left out", () => {
+  assert.deepEqual(keysOf({}), []);
+  assert.deepEqual(keysOf({ kinds: { websocket: 3 } }), [], "a live connection alone is no line");
+  const hosts =
+    "The dynamic run reached hosts whose domains observedHosts does not list: a.example, b.example.";
+  const all = { kinds: { eval: 2, "child-process": 1, "remote-script": 1 }, reasons: [hosts] };
+  assert.deepEqual(model.findingsOf(card(all)), [
+    { key: "remote" },
+    { key: "child" },
+    { key: "hosts", n: 2 },
+    { key: "makes" }
+  ]);
+  assert.deepEqual(model.unnamedHosts(card(all)), ["a.example", "b.example"]);
+  // words the store does not know never get the tick
+  for (const odd of [
+    { kinds: { "a-new-kind": 1 } },
+    { emulatorKinds: { "a-new-kind": 1 } },
+    { reasons: ["Something nobody has seen before."] },
+    { kinds: null, findings: 4 },
+    { osv: "1 known" },
+    { virustotal: { malicious: 0, suspicious: 1 } }
+  ])
+    assert.deepEqual(keysOf(odd), ["other"], JSON.stringify(odd));
+  assert.equal(model.isGrave(card({ kinds: { loopback: 1 } })), false);
+  assert.equal(model.isGrave(card({ emulator: "did not run" })), true);
+});
+
+test("the choices, the next app and the letters", () => {
+  const state = {
+    apps: [
+      onTv("try_3", { trial: { id: "app-3", pull: 3, author: "x", sha256: "a" } }),
+      onTv("dev-mine", { name: "Mine" }),
+      onTv("app-9", { dev: undefined })
+    ],
+    settings: {}
+  };
+  const rows = [
+    row(5),
+    row(4, { refused: { code: "TRIAL_BLOCKED" } }),
+    row(3, { card: card({ kinds: { eval: 1 } }) })
+  ];
+  const lists = model.listsOf(state, answer(rows), 4, { "app-9": "2026-12-02" }, Date.now());
+  const ids = (choice) => model.appsOf(lists, choice).map((a) => a.id);
+  assert.deepEqual(ids("new"), ["try_5"], "newer than the last visit");
+  assert.deepEqual(ids("all"), ["try_5", "try_4", "try_3"]);
+  assert.deepEqual(ids("fine"), ["try_5"], "a refused one is never called fine");
+  assert.deepEqual(ids("here").sort(), ["app-9", "try_3"], "also one the store took over");
+  assert.deepEqual(ids("pc"), ["dev-mine"]);
+  assert.deepEqual(model.choicesOf(lists, answer(rows)), ["new", "all", "fine", "here", "pc"]);
+  const named = answer(rows, { list: { state: "names", made: "", checked: "", left: 0 } });
+  assert.deepEqual(model.choicesOf(lists, named), ["all", "here", "pc"]);
+  // round the end, past what cannot be tried and what is on the TV
+  assert.equal(model.nextOf(lists.waiting, "try_4").id, "try_5");
+  assert.equal(model.nextOf(lists.waiting, "try_5"), null);
+  assert.deepEqual(["Nhà Mình", "NovaRadio", "kite", "", "😀 x"].map(model.letters), [
+    "NM",
+    "NR",
+    "Ki",
+    "?",
+    "😀X"
+  ]);
+});
+
+// ---- the place, with the page's own shell and a fake service ----
+
+const doc = fakeDocument();
+globalThis.document = doc;
+globalThis.window = {
+  addEventListener() {},
+  removeEventListener() {},
+  tizen: { application: { launch() {} } }
+};
+globalThis.getComputedStyle = () => ({
+  paddingTop: "0",
+  paddingBottom: "0",
+  direction: "ltr",
+  fontSize: "60px"
+});
+const kept = {};
+globalThis.localStorage = {
+  getItem: (key) => kept[key] ?? null,
+  setItem: (key, value) => (kept[key] = value),
+  removeItem: (key) => delete kept[key]
+};
+const preact = require("preact");
+require("../build/page/screens/index.js");
+const { sharedStore } = require("../build/page/state.js");
+const { focus } = require("../build/page/focus.js");
+const { router } = require("../build/page/router.js");
+const { Shell } = require("../build/page/shell.js");
+const { t } = require("../build/page/i18n.js");
+globalThis.requestAnimationFrame = (f) => setTimeout(f, 1);
+globalThis.cancelAnimationFrame = clearTimeout;
+
+const fake = fakeIo();
+const replies = {};
+const refusals = {};
+const request = fake.io.request;
+fake.io.request = async (method, path, token, body) => {
+  const plain = await request(method, path, token, body);
+  if (path in refusals) return { status: 409, body: refusals[path] };
+  return path in replies ? { status: 200, body: replies[path] } : plain;
+};
+const words = (node) => (node.nodeType === 3 ? node.data : node.childNodes.map(words).join(""));
+const sees = (text) =>
+  until(
+    () =>
+      words(doc.body)
+        .replace(/\u200b/g, "")
+        .includes(text),
+    text + " is on screen"
+  );
+const press = async (id) => {
+  await until(() => focus.set(id), id + " is on screen");
+  focus.select();
+};
+const posted = (path, body) =>
+  until(
+    () =>
+      fake.log.requests.some(
+        (r) => r[0] === "POST" && r[1] === path && isDeepStrictEqual(r[3], body)
+      ),
+    path + " " + JSON.stringify(body) + " was asked for"
+  );
+const told = (type = "testing") => {
+  fake.events().handler({ type, data: { what: "list" } });
+};
+const set = (apps, testing) => {
+  fake.state.apps = apps;
+  replies["/testing"] = testing;
+  told("catalog");
+  told();
+};
+
+test("Testing on screen: off, on, a page, a stranger's words, a refusal, a computer", async (at) => {
+  Object.assign(fake.state, {
+    catalog: { entries: [], fetchedAt: "", expires: "", stale: false },
+    settings: { language: "en", firstRunDone: true, testing: false },
+    phone: { url: "http://192.0.2.7:2792/381504/", code: "K7F2", paired: 0 }
+  });
+  const nasty = '<img src=x onerror="alert(1)">';
+  const rows = [
+    row(8, {
+      app: { ...row(8).app, name: nasty, summary: "<b>bold</b>" },
+      card: card({ kinds: { "remote-script": 1 }, reasons: ["<script>1</script>"] })
+    }),
+    row(7)
+  ];
+  replies["/testing"] = answer(rows);
+  replies["/testing/open"] = { id: "try_8" };
+  const store = sharedStore(fake.io);
+  const root = doc.body.appendChild(doc.createElement("div"));
+  preact.render(preact.h(Shell, {}), root);
+  at.after(() => {
+    preact.render(null, root);
+    store.stop();
+  });
+  await until(() => focus.set("rail-settings"), "the bar is on screen");
+  assert.equal(focus.set("rail-testing"), false, "no tab while it is off");
+
+  // Settings turns it on, with the warning at that moment only
+  router.go("settings", { pane: "dev" });
+  await press("set-dev-testing");
+  await posted("/settings", { testing: true });
+  fake.state.settings = { ...fake.state.settings, testing: true };
+  told("catalog");
+  await sees(t("settings.dev.warn"));
+
+  // the list, the names as plain text
+  await press("rail-testing");
+  await posted("/testing/refresh", undefined);
+  await until(() => focus.set("tg-t-try_8"), "the first tile is on screen");
+  await sees(nasty);
+  await sees("Loads code from the internet");
+  await until(() => kept["tizenshelf.testingSeen"] === "8", "the visit is remembered");
+
+  // its page: Try, the details with the check's own sentence, Next
+  await press("tg-t-try_8");
+  await posted("/testing/open", { pull: 8 });
+  await press("tg-details");
+  await sees("<script>1</script>");
+  router.back();
+  await press("tg-b-1");
+  await posted("/install", { entryId: "try_8" });
+  await press("tg-b-2");
+  await sees("What app 7 does");
+
+  // the service cannot open that one: the reason, and a new try
+  refusals["/testing/open"] = { code: "PULL_NOT_SCANNED", message: "" };
+  router.back();
+  await press("tg-t-try_7");
+  await sees(t("refuse.scan"));
+  delete refusals["/testing/open"];
+
+  // on this TV: remove all asks first, and Keep changes nothing
+  router.back();
+  const trial = { id: "app-7", pull: 7, author: "Maker", sha256: "a" };
+  set([onTv("try_7", { name: "App 7", trial })], answer(rows));
+  await press("tg-c-here");
+  await press("tg-all");
+  await sees("Remove all 1?");
+  await press("tg-b-1");
+  assert.equal(
+    fake.log.requests.some((r) => r[1] === "/remove"),
+    false
+  );
+  await press("tg-all");
+  await sees("Remove all 1?");
+  await press("tg-b-2");
+  await posted("/remove", { entryId: "try_7" });
+
+  // the same from Settings, and every computer forgotten
+  router.go("settings", { pane: "dev" });
+  await press("set-dev-removeall");
+  await until(
+    () => fake.log.requests.filter((r) => r[1] === "/remove").length === 2,
+    "it was removed"
+  );
+  const known = [{ id: "c1", name: "my-laptop", added: "", until: "" }];
+  set(fake.state.apps, answer(rows, { computer: { open: false, ended: false, ask: null, known } }));
+  await press("set-dev-forget");
+  await posted("/testing/forget", undefined);
+  await press("rail-testing");
+
+  // the store took it over since: it is still here, as the store's own app
+  set([onTv("app-7", { dev: undefined, trial: undefined })], answer([rows[0]]));
+  await sees(t("testing.inStore"));
+
+  // a computer: how to begin, then the question; the way in closes with the place
+  set([], answer(rows));
+  await until(() => focus.set("tg-c-pc"), "the computer's place is on screen");
+  await sees("tizenshelf dev");
+  await sees("192.0.2.7");
+  await posted("/testing/computer", { open: true });
+  const ask = { id: "c1", name: "<i>pc</i>", code: "K7F2" };
+  set([], answer(rows, { computer: { open: true, ended: false, ask, known: [] } }));
+  await sees("<i>pc</i>");
+  await press("tg-b-2");
+  await posted("/testing/answer", { id: "c1", allow: true });
+  set([], answer(rows, { computer: { open: true, ended: false, ask: null, known: [] } }));
+  await sees(t("pc.allowed"));
+  router.go("home");
+  await posted("/testing/computer", { open: false });
+  await posted("/testing/close", undefined);
+});

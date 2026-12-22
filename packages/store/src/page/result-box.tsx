@@ -17,6 +17,7 @@ import { Icon } from "./icons";
 import { AppIcon, Spoken } from "./kit";
 import { router } from "./router";
 import { type Store, useStore } from "./state";
+import { openPage } from "./testing-data";
 import { SELF } from "./updater-host";
 import { ev, move, type as typeScale } from "./tokens";
 
@@ -372,7 +373,7 @@ export function ResultBox(props: { store: Store }): VNode {
     // behind another app: nothing is told, it waits until the store shows again
     if (!visible) return;
     const route = router.current();
-    const here = route.name === "app" ? route.params.id : "";
+    const here = route.name === "app" ? route.params.id : openPage.id;
     told.current ??= { told: readTold(), text: "" };
     const result = whatEnded(told.current.told, state, here, from.current);
     told.current = { told: result.told, text: keepTold(result.told, told.current.text) };

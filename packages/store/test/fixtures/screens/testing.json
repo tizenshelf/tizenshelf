@@ -1,0 +1,2184 @@
+{
+  "screen": "testing",
+  "state": {
+    "settings": {
+      "testing": true
+    },
+    "phone": {
+      "url": "http://192.0.2.14:2792/381504/",
+      "code": "K7QF",
+      "paired": 0
+    },
+    "previews": [
+      {
+        "id": "try_271",
+        "name": "Lantern IPTV",
+        "summary": "A free player for your own channel lists, with a guide, favourites and subtitles, without ads.",
+        "category": "video",
+        "kind": "wgt",
+        "source": {
+          "type": "github-release",
+          "repo": "sample/lantern-iptv",
+          "ownerId": 1,
+          "tag": "v1.4.0",
+          "asset": "x"
+        },
+        "artifact": {
+          "url": "u",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "size": 5138022
+        },
+        "author": {
+          "name": "swenson",
+          "confirmed": false
+        },
+        "badge": "community",
+        "privileges": [
+          "http://tizen.org/privilege/filesystem.read",
+          "http://tizen.org/privilege/internet",
+          "http://tizen.org/privilege/tv.inputdevice",
+          "http://developer.samsung.com/privilege/productinfo"
+        ],
+        "hosts": ["*"],
+        "minTizen": "2.4",
+        "debugStart": false,
+        "rollout": {
+          "approvedBy": "human",
+          "mergedAt": "2026-11-28T10:00:00Z"
+        },
+        "license": "GPL-3.0-only",
+        "preview": true,
+        "pull": 271,
+        "trial": {
+          "id": "lantern-iptv"
+        }
+      }
+    ],
+    "screenshots": {
+      "try_271": ["2222222222222222222222222222222222222222222222222222222222222222"],
+      "try_270": ["3333333333333333333333333333333333333333333333333333333333333333"]
+    },
+    "queue": [],
+    "apps": []
+  },
+  "testing": {
+    "rows": [
+      {
+        "pull": 271,
+        "title": "build(catalog): add lantern-iptv",
+        "author": "sample-author",
+        "opened": "2026-11-30T08:23:42Z",
+        "draft": false,
+        "commit": "000000000000000000000000000000000000010f",
+        "change": "new",
+        "card": {
+          "findings": 153,
+          "kinds": {
+            "obfuscation": 107,
+            "remote-script": 28,
+            "new-function": 13,
+            "child-process": 3
+          },
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": [
+            "The dynamic run reached hosts whose domains observedHosts does not list: api.lantern.example, geo.lantern.example, ip.example, cdn.example."
+          ]
+        },
+        "app": {
+          "id": "lantern-iptv",
+          "name": "Lantern IPTV",
+          "summary": "A free player for your own channel lists, with a guide, favourites and subtitles, without ads.",
+          "author": "swenson",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": "1111111111111111111111111111111111111111111111111111111111111111",
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_271"
+      },
+      {
+        "pull": 270,
+        "title": "build(catalog): add harbour-home",
+        "author": "sample-author",
+        "opened": "2026-11-29T08:00:00Z",
+        "draft": false,
+        "commit": "000000000000000000000000000000000000010e",
+        "change": "new",
+        "card": {
+          "findings": 2,
+          "kinds": {
+            "loopback": 2
+          },
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "harbour-home",
+          "name": "Harbour",
+          "summary": "A home screen for the TV with no ads. It comes back when an app closes.",
+          "author": "Marta Quay",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": "2222222222222222222222222222222222222222222222222222222222222222",
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_270"
+      },
+      {
+        "pull": 268,
+        "title": "build(catalog): add plain-clock",
+        "author": "sample-author",
+        "opened": "2026-11-28T08:00:00Z",
+        "draft": false,
+        "commit": "000000000000000000000000000000000000010c",
+        "change": "new",
+        "card": {
+          "findings": 0,
+          "kinds": {},
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "plain-clock",
+          "name": "PlainClock",
+          "summary": "Shows the time in large digits.",
+          "author": "Ode",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": null,
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_268"
+      },
+      {
+        "pull": 266,
+        "title": "build(catalog): add tidal-chart",
+        "author": "sample-author",
+        "opened": "2026-11-27T08:00:00Z",
+        "draft": false,
+        "commit": "000000000000000000000000000000000000010a",
+        "change": "new",
+        "card": {
+          "findings": 4,
+          "kinds": {
+            "websocket": 4
+          },
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "tidal-chart",
+          "name": "Tidal Chart",
+          "summary": "High and low water for the harbours you choose.",
+          "author": "J. Brandt",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": "3333333333333333333333333333333333333333333333333333333333333333",
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_266"
+      },
+      {
+        "pull": 251,
+        "title": "build(catalog): add nova-radio",
+        "author": "sample-author",
+        "opened": "2026-11-20T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000fb",
+        "change": "new",
+        "card": {
+          "findings": 0,
+          "kinds": {},
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "nova-radio",
+          "name": "Nova Radio",
+          "summary": "Internet radio from your own list.",
+          "author": "korvix",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": null,
+        "blocked": null,
+        "refused": {
+          "code": "TRIAL_NEEDS_TIZEN",
+          "args": {
+            "needs": "9.0",
+            "has": "6.5"
+          }
+        },
+        "entryId": "try_251"
+      },
+      {
+        "pull": 249,
+        "title": "build(catalog): add long-names",
+        "author": "sample-author",
+        "opened": "2026-11-19T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000f9",
+        "change": "new",
+        "card": {
+          "findings": 99,
+          "kinds": {
+            "obfuscation": 1,
+            "remote-script": 1,
+            "new-function": 1,
+            "child-process": 1,
+            "sdbd": 1,
+            "server": 1,
+            "loopback": 1,
+            "shared-folder": 1,
+            "background-start": 1,
+            "binary-data": 1
+          },
+          "clamav": "clean",
+          "osv": "1 found",
+          "yara": "new match",
+          "emulator": "findings",
+          "emulatorKinds": {
+            "cpu-hog": 1,
+            "crash": 1
+          },
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": [
+            "The entry's effects (none) are not what the scan found: set \"effects\" to [\"home-network\"].",
+            "YARA matched 1 new file(s): rules credential_files.",
+            "The dynamic run reached hosts whose domains observedHosts does not list: host-0.media-centre.example, host-1.media-centre.example, host-2.media-centre.example, host-3.media-centre.example."
+          ]
+        },
+        "app": {
+          "id": "long-names",
+          "name": "Sample Media Centre Extended Edition Pro for the Living Room and the Kitchen",
+          "summary": "Plays local and network media, keeps a watch history across rooms, syncs with your phone and shows subtitles in every language the TV knows, with a remote-friendly layout that nobody asked for.",
+          "author": "The Sample Collective of Independent Developers and Friends",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": null,
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_249"
+      },
+      {
+        "pull": 240,
+        "title": "build(catalog): add weather-wall",
+        "author": "sample-author",
+        "opened": "2026-11-15T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000f0",
+        "change": "new",
+        "card": null,
+        "app": null,
+        "picture": null,
+        "blocked": "not-scanned",
+        "refused": {
+          "code": "TRIAL_BLOCKED"
+        },
+        "entryId": "try_240"
+      },
+      {
+        "pull": 239,
+        "title": "build(catalog): add <b>bold</b>",
+        "author": "sample-author",
+        "opened": "2026-11-14T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000ef",
+        "change": "new",
+        "card": {
+          "findings": 0,
+          "kinds": {},
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "<b>bold</b>",
+          "name": "<img src=x onerror=alert(1)>",
+          "summary": "<script>alert(1)</script> & \"quotes\"",
+          "author": "<i>nobody</i>",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": null,
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_239"
+      },
+      {
+        "pull": 229,
+        "title": "build(catalog): add app-0",
+        "author": "sample-author",
+        "opened": "2026-11-13T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000e5",
+        "change": "new",
+        "card": {
+          "findings": 0,
+          "kinds": {},
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "app-0",
+          "name": "Kite",
+          "summary": "One more app that waits.",
+          "author": "sample",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": "1111111111111111111111111111111111111111111111111111111111111111",
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_229"
+      },
+      {
+        "pull": 228,
+        "title": "build(catalog): add app-1",
+        "author": "sample-author",
+        "opened": "2026-11-12T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000e4",
+        "change": "new",
+        "card": {
+          "findings": 1,
+          "kinds": {
+            "loopback": 1
+          },
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "app-1",
+          "name": "Moss TV",
+          "summary": "One more app that waits.",
+          "author": "sample",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": "4444444444444444444444444444444444444444444444444444444444444444",
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_228"
+      },
+      {
+        "pull": 227,
+        "title": "build(catalog): add app-2",
+        "author": "sample-author",
+        "opened": "2026-11-11T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000e3",
+        "change": "new",
+        "card": {
+          "findings": 2,
+          "kinds": {
+            "loopback": 2
+          },
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "app-2",
+          "name": "Paper Boat",
+          "summary": "One more app that waits.",
+          "author": "sample",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": null,
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_227"
+      },
+      {
+        "pull": 226,
+        "title": "build(catalog): add app-3",
+        "author": "sample-author",
+        "opened": "2026-11-10T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000e2",
+        "change": "new",
+        "card": {
+          "findings": 0,
+          "kinds": {},
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "app-3",
+          "name": "Relay",
+          "summary": "One more app that waits.",
+          "author": "sample",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": "1111111111111111111111111111111111111111111111111111111111111111",
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_226"
+      },
+      {
+        "pull": 225,
+        "title": "build(catalog): add app-4",
+        "author": "sample-author",
+        "opened": "2026-11-09T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000e1",
+        "change": "new",
+        "card": {
+          "findings": 1,
+          "kinds": {
+            "loopback": 1
+          },
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "app-4",
+          "name": "Sundial",
+          "summary": "One more app that waits.",
+          "author": "sample",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": "4444444444444444444444444444444444444444444444444444444444444444",
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_225"
+      },
+      {
+        "pull": 224,
+        "title": "build(catalog): add app-5",
+        "author": "sample-author",
+        "opened": "2026-11-08T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000e0",
+        "change": "new",
+        "card": {
+          "findings": 2,
+          "kinds": {
+            "loopback": 2
+          },
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "app-5",
+          "name": "Tram Times",
+          "summary": "One more app that waits.",
+          "author": "sample",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": null,
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_224"
+      },
+      {
+        "pull": 223,
+        "title": "build(catalog): add app-6",
+        "author": "sample-author",
+        "opened": "2026-11-07T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000df",
+        "change": "new",
+        "card": {
+          "findings": 0,
+          "kinds": {},
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "app-6",
+          "name": "Umbra",
+          "summary": "One more app that waits.",
+          "author": "sample",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": "1111111111111111111111111111111111111111111111111111111111111111",
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_223"
+      },
+      {
+        "pull": 222,
+        "title": "build(catalog): add app-7",
+        "author": "sample-author",
+        "opened": "2026-11-06T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000de",
+        "change": "new",
+        "card": {
+          "findings": 1,
+          "kinds": {
+            "loopback": 1
+          },
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "app-7",
+          "name": "Vole",
+          "summary": "One more app that waits.",
+          "author": "sample",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": "4444444444444444444444444444444444444444444444444444444444444444",
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_222"
+      },
+      {
+        "pull": 221,
+        "title": "build(catalog): add app-8",
+        "author": "sample-author",
+        "opened": "2026-11-05T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000dd",
+        "change": "new",
+        "card": {
+          "findings": 2,
+          "kinds": {
+            "loopback": 2
+          },
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "app-8",
+          "name": "Willow",
+          "summary": "One more app that waits.",
+          "author": "sample",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": null,
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_221"
+      },
+      {
+        "pull": 220,
+        "title": "build(catalog): add app-9",
+        "author": "sample-author",
+        "opened": "2026-11-04T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000dc",
+        "change": "new",
+        "card": {
+          "findings": 0,
+          "kinds": {},
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "app-9",
+          "name": "Xylo",
+          "summary": "One more app that waits.",
+          "author": "sample",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": "1111111111111111111111111111111111111111111111111111111111111111",
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_220"
+      },
+      {
+        "pull": 219,
+        "title": "build(catalog): add app-10",
+        "author": "sample-author",
+        "opened": "2026-11-03T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000db",
+        "change": "new",
+        "card": {
+          "findings": 1,
+          "kinds": {
+            "loopback": 1
+          },
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "app-10",
+          "name": "Yarrow",
+          "summary": "One more app that waits.",
+          "author": "sample",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": "4444444444444444444444444444444444444444444444444444444444444444",
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_219"
+      },
+      {
+        "pull": 218,
+        "title": "build(catalog): add app-11",
+        "author": "sample-author",
+        "opened": "2026-11-02T08:00:00Z",
+        "draft": false,
+        "commit": "00000000000000000000000000000000000000da",
+        "change": "new",
+        "card": {
+          "findings": 2,
+          "kinds": {
+            "loopback": 2
+          },
+          "clamav": "clean",
+          "osv": "clean",
+          "yara": "no new match",
+          "emulator": "clean",
+          "emulatorKinds": {},
+          "virustotal": {
+            "malicious": 0,
+            "suspicious": 0
+          },
+          "reasons": []
+        },
+        "app": {
+          "id": "app-11",
+          "name": "Zinc",
+          "summary": "One more app that waits.",
+          "author": "sample",
+          "category": "video",
+          "kind": "wgt",
+          "version": "1.4.0",
+          "size": 5138022,
+          "minTizen": "2.4"
+        },
+        "picture": null,
+        "blocked": null,
+        "refused": null,
+        "entryId": "try_218"
+      }
+    ],
+    "pictures": [
+      "1111111111111111111111111111111111111111111111111111111111111111",
+      "2222222222222222222222222222222222222222222222222222222222222222",
+      "3333333333333333333333333333333333333333333333333333333333333333",
+      "4444444444444444444444444444444444444444444444444444444444444444"
+    ]
+  },
+  "states": [
+    {
+      "name": "default",
+      "keys": ["ArrowDown", "ArrowDown", "ArrowEnd"],
+      "focus": "tg-t-try_270"
+    },
+    {
+      "name": "choices",
+      "keys": [],
+      "focus": "tg-c-new"
+    },
+    {
+      "name": "all",
+      "keys": ["ArrowEnd", "ArrowDown", "ArrowEnd", "ArrowEnd"],
+      "focus": "tg-t-try_268"
+    },
+    {
+      "name": "grid",
+      "keys": ["ArrowEnd", "ArrowDown", "ArrowDown", "ArrowEnd", "ArrowDown"]
+    },
+    {
+      "name": "fine",
+      "keys": ["ArrowEnd", "ArrowEnd", "ArrowDown"]
+    },
+    {
+      "name": "app",
+      "params": {
+        "id": "try_271"
+      },
+      "focus": "tg-b-1"
+    },
+    {
+      "name": "app-fine",
+      "params": {
+        "id": "try_268"
+      }
+    },
+    {
+      "name": "app-long",
+      "params": {
+        "id": "try_249"
+      }
+    },
+    {
+      "name": "app-hostile",
+      "params": {
+        "id": "try_239"
+      }
+    },
+    {
+      "name": "details",
+      "keys": ["ArrowEnd", "ArrowDown", "Enter"],
+      "params": {
+        "id": "try_271"
+      },
+      "focus": "tg-dv"
+    },
+    {
+      "name": "details-long",
+      "keys": ["ArrowEnd", "ArrowDown", "Enter"],
+      "params": {
+        "id": "try_249"
+      }
+    },
+    {
+      "name": "trying",
+      "state": {
+        "queue": [
+          {
+            "entryId": "try_271",
+            "kind": "install",
+            "reason": "user",
+            "state": "running",
+            "step": "download",
+            "percent": 62
+          }
+        ]
+      },
+      "params": {
+        "id": "try_271"
+      }
+    },
+    {
+      "name": "signing",
+      "state": {
+        "queue": [
+          {
+            "entryId": "try_271",
+            "kind": "install",
+            "reason": "user",
+            "state": "running",
+            "step": "sign"
+          }
+        ]
+      },
+      "params": {
+        "id": "try_271"
+      }
+    },
+    {
+      "name": "after",
+      "params": {
+        "id": "try_270"
+      },
+      "state": {
+        "apps": [
+          {
+            "entryId": "try_270",
+            "packageId": "TsTrial270",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T17:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Harbour",
+            "trial": {
+              "id": "harbour-home",
+              "pull": 270,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_271",
+            "packageId": "TsTrial271",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Lantern IPTV",
+            "trial": {
+              "id": "lantern-iptv",
+              "pull": 271,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_233",
+            "packageId": "TsTrial233",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Pier",
+            "trial": {
+              "id": "pier",
+              "pull": 233,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "closed",
+                "at": "2026-11-30T10:00:00Z"
+              }
+            }
+          },
+          {
+            "entryId": "try_231",
+            "packageId": "TsTrial231",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Frigate",
+            "trial": {
+              "id": "frigate",
+              "pull": 231,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "approved",
+                "at": "2026-12-01T10:00:00Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "on-tv",
+      "keys": ["ArrowEnd", "ArrowEnd", "ArrowEnd", "ArrowDown", "ArrowEnd"],
+      "state": {
+        "apps": [
+          {
+            "entryId": "try_270",
+            "packageId": "TsTrial270",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T17:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Harbour",
+            "trial": {
+              "id": "harbour-home",
+              "pull": 270,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_271",
+            "packageId": "TsTrial271",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Lantern IPTV",
+            "trial": {
+              "id": "lantern-iptv",
+              "pull": 271,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_233",
+            "packageId": "TsTrial233",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Pier",
+            "trial": {
+              "id": "pier",
+              "pull": 233,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "closed",
+                "at": "2026-11-30T10:00:00Z"
+              }
+            }
+          },
+          {
+            "entryId": "try_231",
+            "packageId": "TsTrial231",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Frigate",
+            "trial": {
+              "id": "frigate",
+              "pull": 231,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "approved",
+                "at": "2026-12-01T10:00:00Z"
+              }
+            }
+          }
+        ]
+      },
+      "testing": {
+        "apps": [
+          {
+            "entryId": "try_271",
+            "update": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "remove-all",
+      "keys": [
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowDown",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "ArrowEnd",
+        "Enter"
+      ],
+      "state": {
+        "apps": [
+          {
+            "entryId": "try_270",
+            "packageId": "TsTrial270",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T17:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Harbour",
+            "trial": {
+              "id": "harbour-home",
+              "pull": 270,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_271",
+            "packageId": "TsTrial271",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Lantern IPTV",
+            "trial": {
+              "id": "lantern-iptv",
+              "pull": 271,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_233",
+            "packageId": "TsTrial233",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Pier",
+            "trial": {
+              "id": "pier",
+              "pull": 233,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "closed",
+                "at": "2026-11-30T10:00:00Z"
+              }
+            }
+          },
+          {
+            "entryId": "try_231",
+            "packageId": "TsTrial231",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Frigate",
+            "trial": {
+              "id": "frigate",
+              "pull": 231,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "approved",
+                "at": "2026-12-01T10:00:00Z"
+              }
+            }
+          }
+        ]
+      },
+      "focus": "tg-b-1"
+    },
+    {
+      "name": "new-build",
+      "state": {
+        "apps": [
+          {
+            "entryId": "try_270",
+            "packageId": "TsTrial270",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T17:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Harbour",
+            "trial": {
+              "id": "harbour-home",
+              "pull": 270,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_271",
+            "packageId": "TsTrial271",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Lantern IPTV",
+            "trial": {
+              "id": "lantern-iptv",
+              "pull": 271,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_233",
+            "packageId": "TsTrial233",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Pier",
+            "trial": {
+              "id": "pier",
+              "pull": 233,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "closed",
+                "at": "2026-11-30T10:00:00Z"
+              }
+            }
+          },
+          {
+            "entryId": "try_231",
+            "packageId": "TsTrial231",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Frigate",
+            "trial": {
+              "id": "frigate",
+              "pull": 231,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "approved",
+                "at": "2026-12-01T10:00:00Z"
+              }
+            }
+          }
+        ]
+      },
+      "testing": {
+        "apps": [
+          {
+            "entryId": "try_271",
+            "update": true
+          }
+        ]
+      },
+      "params": {
+        "id": "try_271"
+      }
+    },
+    {
+      "name": "approved",
+      "params": {
+        "id": "try_231"
+      },
+      "state": {
+        "apps": [
+          {
+            "entryId": "try_270",
+            "packageId": "TsTrial270",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T17:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Harbour",
+            "trial": {
+              "id": "harbour-home",
+              "pull": 270,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_271",
+            "packageId": "TsTrial271",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Lantern IPTV",
+            "trial": {
+              "id": "lantern-iptv",
+              "pull": 271,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_233",
+            "packageId": "TsTrial233",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Pier",
+            "trial": {
+              "id": "pier",
+              "pull": 233,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "closed",
+                "at": "2026-11-30T10:00:00Z"
+              }
+            }
+          },
+          {
+            "entryId": "try_231",
+            "packageId": "TsTrial231",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Frigate",
+            "trial": {
+              "id": "frigate",
+              "pull": 231,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "approved",
+                "at": "2026-12-01T10:00:00Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "refused",
+      "params": {
+        "id": "try_233"
+      },
+      "state": {
+        "apps": [
+          {
+            "entryId": "try_270",
+            "packageId": "TsTrial270",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T17:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Harbour",
+            "trial": {
+              "id": "harbour-home",
+              "pull": 270,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_271",
+            "packageId": "TsTrial271",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Lantern IPTV",
+            "trial": {
+              "id": "lantern-iptv",
+              "pull": 271,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_233",
+            "packageId": "TsTrial233",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Pier",
+            "trial": {
+              "id": "pier",
+              "pull": 233,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "closed",
+                "at": "2026-11-30T10:00:00Z"
+              }
+            }
+          },
+          {
+            "entryId": "try_231",
+            "packageId": "TsTrial231",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Frigate",
+            "trial": {
+              "id": "frigate",
+              "pull": 231,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "approved",
+                "at": "2026-12-01T10:00:00Z"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "too-old",
+      "params": {
+        "id": "try_251"
+      }
+    },
+    {
+      "name": "blocked",
+      "params": {
+        "id": "try_240"
+      }
+    },
+    {
+      "name": "failed",
+      "state": {
+        "failures": {
+          "try_271": {
+            "kind": "install",
+            "code": "HASH_MISMATCH"
+          }
+        }
+      },
+      "params": {
+        "id": "try_271"
+      }
+    },
+    {
+      "name": "old",
+      "keys": ["ArrowEnd", "ArrowDown"],
+      "testing": {
+        "list": {
+          "state": "old",
+          "made": "2026-11-29T14:05:00Z",
+          "checked": "2026-11-29T14:05:00Z",
+          "left": 0
+        }
+      }
+    },
+    {
+      "name": "offline",
+      "keys": ["ArrowDown"],
+      "state": {
+        "apps": [
+          {
+            "entryId": "try_270",
+            "packageId": "TsTrial270",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T17:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Harbour",
+            "trial": {
+              "id": "harbour-home",
+              "pull": 270,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_271",
+            "packageId": "TsTrial271",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Lantern IPTV",
+            "trial": {
+              "id": "lantern-iptv",
+              "pull": 271,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_233",
+            "packageId": "TsTrial233",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Pier",
+            "trial": {
+              "id": "pier",
+              "pull": 233,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "closed",
+                "at": "2026-11-30T10:00:00Z"
+              }
+            }
+          },
+          {
+            "entryId": "try_231",
+            "packageId": "TsTrial231",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Frigate",
+            "trial": {
+              "id": "frigate",
+              "pull": 231,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "approved",
+                "at": "2026-12-01T10:00:00Z"
+              }
+            }
+          }
+        ]
+      },
+      "testing": {
+        "rows": [],
+        "list": {
+          "state": "offline",
+          "made": null,
+          "checked": null,
+          "left": 0
+        }
+      }
+    },
+    {
+      "name": "names",
+      "keys": ["ArrowDown", "ArrowEnd"],
+      "testing": {
+        "rows": [
+          {
+            "pull": 271,
+            "title": "build(catalog): add lantern-iptv",
+            "author": "sample-author",
+            "opened": "",
+            "draft": false,
+            "commit": "000000000000000000000000000000000000010f",
+            "change": "new",
+            "card": null,
+            "app": null,
+            "picture": null,
+            "blocked": null,
+            "refused": null,
+            "entryId": "try_271"
+          },
+          {
+            "pull": 270,
+            "title": "build(catalog): add harbour-home",
+            "author": "sample-author",
+            "opened": "",
+            "draft": false,
+            "commit": "000000000000000000000000000000000000010e",
+            "change": "new",
+            "card": null,
+            "app": null,
+            "picture": null,
+            "blocked": null,
+            "refused": null,
+            "entryId": "try_270"
+          },
+          {
+            "pull": 268,
+            "title": "build(catalog): add plain-clock",
+            "author": "sample-author",
+            "opened": "",
+            "draft": false,
+            "commit": "000000000000000000000000000000000000010c",
+            "change": "new",
+            "card": null,
+            "app": null,
+            "picture": null,
+            "blocked": null,
+            "refused": null,
+            "entryId": "try_268"
+          },
+          {
+            "pull": 266,
+            "title": "build(catalog): add tidal-chart",
+            "author": "sample-author",
+            "opened": "",
+            "draft": false,
+            "commit": "000000000000000000000000000000000000010a",
+            "change": "new",
+            "card": null,
+            "app": null,
+            "picture": null,
+            "blocked": null,
+            "refused": null,
+            "entryId": "try_266"
+          },
+          {
+            "pull": 251,
+            "title": "build(catalog): add nova-radio",
+            "author": "sample-author",
+            "opened": "",
+            "draft": false,
+            "commit": "00000000000000000000000000000000000000fb",
+            "change": "new",
+            "card": null,
+            "app": null,
+            "picture": null,
+            "blocked": null,
+            "refused": null,
+            "entryId": "try_251"
+          },
+          {
+            "pull": 249,
+            "title": "build(catalog): add long-names",
+            "author": "sample-author",
+            "opened": "",
+            "draft": false,
+            "commit": "00000000000000000000000000000000000000f9",
+            "change": "new",
+            "card": null,
+            "app": null,
+            "picture": null,
+            "blocked": null,
+            "refused": null,
+            "entryId": "try_249"
+          },
+          {
+            "pull": 240,
+            "title": "build(catalog): add weather-wall",
+            "author": "sample-author",
+            "opened": "",
+            "draft": false,
+            "commit": "00000000000000000000000000000000000000f0",
+            "change": "new",
+            "card": null,
+            "app": null,
+            "picture": null,
+            "blocked": null,
+            "refused": null,
+            "entryId": "try_240"
+          },
+          {
+            "pull": 239,
+            "title": "build(catalog): add <b>bold</b>",
+            "author": "sample-author",
+            "opened": "",
+            "draft": false,
+            "commit": "00000000000000000000000000000000000000ef",
+            "change": "new",
+            "card": null,
+            "app": null,
+            "picture": null,
+            "blocked": null,
+            "refused": null,
+            "entryId": "try_239"
+          }
+        ],
+        "list": {
+          "state": "names",
+          "made": null,
+          "checked": null,
+          "left": 0
+        }
+      }
+    },
+    {
+      "name": "loading",
+      "pending": ["/testing"]
+    },
+    {
+      "name": "empty",
+      "testing": {
+        "rows": []
+      }
+    },
+    {
+      "name": "computer",
+      "keys": ["ArrowEnd", "ArrowEnd", "ArrowEnd", "ArrowEnd"],
+      "testing": {
+        "computer": {
+          "open": true,
+          "ended": false,
+          "ask": null,
+          "known": []
+        }
+      },
+      "focus": "tg-c-pc"
+    },
+    {
+      "name": "computer-ended",
+      "keys": ["ArrowEnd", "ArrowEnd", "ArrowEnd", "ArrowEnd"],
+      "testing": {
+        "computer": {
+          "open": true,
+          "ended": true,
+          "ask": null,
+          "known": []
+        }
+      }
+    },
+    {
+      "name": "computer-ask",
+      "keys": ["ArrowEnd", "ArrowEnd", "ArrowEnd", "ArrowEnd"],
+      "testing": {
+        "computer": {
+          "open": true,
+          "ended": false,
+          "ask": {
+            "id": "a",
+            "name": "my-laptop",
+            "address": "192.0.2.20",
+            "code": "K7QF",
+            "expires": "2026-12-01T18:05:00Z"
+          },
+          "known": []
+        }
+      }
+    },
+    {
+      "name": "computer-apps",
+      "keys": ["ArrowEnd", "ArrowEnd", "ArrowEnd", "ArrowEnd", "ArrowDown"],
+      "state": {
+        "apps": [
+          {
+            "entryId": "dev-my-tv-app",
+            "packageId": "org.example.mytvapp",
+            "version": "1.3.2",
+            "counter": 7,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T14:32:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "My TV app"
+          },
+          {
+            "entryId": "dev-kiosk",
+            "packageId": "TsTrialosk",
+            "version": "1.3.2",
+            "counter": 2,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Kiosk"
+          }
+        ]
+      },
+      "testing": {
+        "computer": {
+          "open": true,
+          "ended": false,
+          "ask": null,
+          "known": [
+            {
+              "id": "c1",
+              "name": "my-laptop",
+              "added": "2026-11-30T10:00:00Z",
+              "until": "2026-12-30T10:00:00Z"
+            }
+          ]
+        },
+        "log": [
+          {
+            "at": "2026-12-01T17:58:08Z",
+            "level": "log",
+            "text": "app started, 1920 x 1080"
+          },
+          {
+            "at": "2026-12-01T17:58:09Z",
+            "level": "key",
+            "text": "keys: MediaPlayPause, ColorF0Red"
+          },
+          {
+            "at": "2026-12-01T17:58:10Z",
+            "level": "log",
+            "text": "GET https://api.example.org/v1/rows 200, 184 ms"
+          },
+          {
+            "at": "2026-12-01T17:58:11Z",
+            "level": "log",
+            "text": "36 rows <b>of</b> them"
+          },
+          {
+            "at": "2026-12-01T17:58:12Z",
+            "level": "error",
+            "text": "TypeError: Cannot read property 'src' of undefined, row.js:41"
+          },
+          {
+            "at": "2026-12-01T17:58:13Z",
+            "level": "log",
+            "text": "focus: row 2, tile 4, and a line that goes on and on until it is far too long for the width of the log on this page of the store"
+          }
+        ]
+      }
+    },
+    {
+      "name": "build",
+      "state": {
+        "apps": [
+          {
+            "entryId": "dev-my-tv-app",
+            "packageId": "org.example.mytvapp",
+            "version": "1.3.2",
+            "counter": 7,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T14:32:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "My TV app"
+          },
+          {
+            "entryId": "dev-kiosk",
+            "packageId": "TsTrialosk",
+            "version": "1.3.2",
+            "counter": 2,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Kiosk"
+          }
+        ]
+      },
+      "testing": {
+        "computer": {
+          "open": true,
+          "ended": false,
+          "ask": null,
+          "known": [
+            {
+              "id": "c1",
+              "name": "my-laptop",
+              "added": "2026-11-30T10:00:00Z",
+              "until": "2026-12-30T10:00:00Z"
+            }
+          ]
+        },
+        "log": [
+          {
+            "at": "2026-12-01T17:58:08Z",
+            "level": "log",
+            "text": "app started, 1920 x 1080"
+          },
+          {
+            "at": "2026-12-01T17:58:09Z",
+            "level": "key",
+            "text": "keys: MediaPlayPause, ColorF0Red"
+          },
+          {
+            "at": "2026-12-01T17:58:10Z",
+            "level": "log",
+            "text": "GET https://api.example.org/v1/rows 200, 184 ms"
+          },
+          {
+            "at": "2026-12-01T17:58:11Z",
+            "level": "log",
+            "text": "36 rows <b>of</b> them"
+          },
+          {
+            "at": "2026-12-01T17:58:12Z",
+            "level": "error",
+            "text": "TypeError: Cannot read property 'src' of undefined, row.js:41"
+          },
+          {
+            "at": "2026-12-01T17:58:13Z",
+            "level": "log",
+            "text": "focus: row 2, tile 4, and a line that goes on and on until it is far too long for the width of the log on this page of the store"
+          }
+        ]
+      },
+      "params": {
+        "id": "dev-my-tv-app"
+      }
+    },
+    {
+      "name": "devtools",
+      "keys": ["ArrowEnd"],
+      "state": {
+        "apps": [
+          {
+            "entryId": "dev-my-tv-app",
+            "packageId": "org.example.mytvapp",
+            "version": "1.3.2",
+            "counter": 7,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T14:32:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "My TV app"
+          },
+          {
+            "entryId": "dev-kiosk",
+            "packageId": "TsTrialosk",
+            "version": "1.3.2",
+            "counter": 2,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Kiosk"
+          }
+        ],
+        "devtools": {
+          "dev-my-tv-app": {
+            "port": 34127,
+            "until": "2026-12-01T18:59:00Z"
+          }
+        }
+      },
+      "testing": {
+        "computer": {
+          "open": true,
+          "ended": false,
+          "ask": null,
+          "known": [
+            {
+              "id": "c1",
+              "name": "my-laptop",
+              "added": "2026-11-30T10:00:00Z",
+              "until": "2026-12-30T10:00:00Z"
+            }
+          ]
+        },
+        "log": [
+          {
+            "at": "2026-12-01T17:58:08Z",
+            "level": "log",
+            "text": "app started, 1920 x 1080"
+          },
+          {
+            "at": "2026-12-01T17:58:09Z",
+            "level": "key",
+            "text": "keys: MediaPlayPause, ColorF0Red"
+          },
+          {
+            "at": "2026-12-01T17:58:10Z",
+            "level": "log",
+            "text": "GET https://api.example.org/v1/rows 200, 184 ms"
+          },
+          {
+            "at": "2026-12-01T17:58:11Z",
+            "level": "log",
+            "text": "36 rows <b>of</b> them"
+          },
+          {
+            "at": "2026-12-01T17:58:12Z",
+            "level": "error",
+            "text": "TypeError: Cannot read property 'src' of undefined, row.js:41"
+          },
+          {
+            "at": "2026-12-01T17:58:13Z",
+            "level": "log",
+            "text": "focus: row 2, tile 4, and a line that goes on and on until it is far too long for the width of the log on this page of the store"
+          }
+        ]
+      },
+      "params": {
+        "id": "dev-my-tv-app"
+      }
+    },
+    {
+      "name": "build-wrong",
+      "state": {
+        "apps": [
+          {
+            "entryId": "dev-my-tv-app",
+            "packageId": "org.example.mytvapp",
+            "version": "1.3.2",
+            "counter": 7,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T14:32:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "My TV app"
+          },
+          {
+            "entryId": "dev-kiosk",
+            "packageId": "TsTrialosk",
+            "version": "1.3.2",
+            "counter": 2,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Kiosk"
+          }
+        ],
+        "failures": {
+          "dev-my-tv-app": {
+            "kind": "install",
+            "code": "INSTALL_REFUSED_PLATFORM"
+          }
+        }
+      },
+      "testing": {
+        "computer": {
+          "open": true,
+          "ended": false,
+          "ask": null,
+          "known": [
+            {
+              "id": "c1",
+              "name": "my-laptop",
+              "added": "2026-11-30T10:00:00Z",
+              "until": "2026-12-30T10:00:00Z"
+            }
+          ]
+        },
+        "log": [
+          {
+            "at": "2026-12-01T17:58:08Z",
+            "level": "log",
+            "text": "app started, 1920 x 1080"
+          },
+          {
+            "at": "2026-12-01T17:58:09Z",
+            "level": "key",
+            "text": "keys: MediaPlayPause, ColorF0Red"
+          },
+          {
+            "at": "2026-12-01T17:58:10Z",
+            "level": "log",
+            "text": "GET https://api.example.org/v1/rows 200, 184 ms"
+          },
+          {
+            "at": "2026-12-01T17:58:11Z",
+            "level": "log",
+            "text": "36 rows <b>of</b> them"
+          },
+          {
+            "at": "2026-12-01T17:58:12Z",
+            "level": "error",
+            "text": "TypeError: Cannot read property 'src' of undefined, row.js:41"
+          },
+          {
+            "at": "2026-12-01T17:58:13Z",
+            "level": "log",
+            "text": "focus: row 2, tile 4, and a line that goes on and on until it is far too long for the width of the log on this page of the store"
+          }
+        ]
+      },
+      "params": {
+        "id": "dev-my-tv-app"
+      }
+    }
+  ]
+}

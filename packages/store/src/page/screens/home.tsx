@@ -121,13 +121,17 @@ const memo: { app: string; col: number; allCol: number; of?: object } = {
   allCol: 0
 };
 
-/** The shelf: the previews first (what a developer came to see), then the featured app's row. */
+/**
+ * The shelf: the entries a computer sent first (what a developer came to see), then the featured
+ * app's row. Those that wait in the catalog are in Testing.
+ */
 function shelfWithPreviews(
   state: StoreState | null,
   all: CatalogEntry[],
   first: CatalogEntry | null
 ): CatalogEntry[] {
-  return (previewsOf(state) as CatalogEntry[]).concat(first ? shelfOf(all, first) : []);
+  const sent: CatalogEntry[] = previewsOf(state).filter((e) => e.pull === undefined);
+  return sent.concat(first ? shelfOf(all, first) : []);
 }
 
 /** What each card tells Voice Guide after its name: installed, or an update ready. */

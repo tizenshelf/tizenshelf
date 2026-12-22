@@ -54,6 +54,20 @@ addStrings({
     "This app was updated too many times on this TV. Remove it, then install it again.",
   "fail.WRONG_SIGNER":
     "The catalog's signature does not match, so nothing was installed. Try again later.",
+  // what is tried before it is approved, or comes from a computer (Testing)
+  "fail.TRIAL_BLOCKED": "Its pull request has no app to try. Its maker must correct it first.",
+  "fail.TRIAL_VIRUS": "It has no clean virus scan, so it cannot be tried.",
+  "fail.TRIAL_NEEDS_TIZEN": "It needs a newer TV than this one.",
+  "fail.TRIAL_WITHDRAWN": "This version was withdrawn. Wait for a new build.",
+  "fail.TRIAL_GONE": "Its pull request does not wait any more. Choose another app.",
+  "fail.TRIAL_NAME_TAKEN": "Another app on this TV has its name. Remove that one first.",
+  "fail.TRIAL_HOLDS_NAME":
+    "An app that you try has this name. Remove it in Testing, then try again.",
+  "fail.TRIAL_OTHER_APP": "The app on this TV is from another maker. Remove it first.",
+  "fail.PACKAGE_NAME_TAKEN": "Another app on this TV has its name, so nothing was installed.",
+  "fail.PREVIEW_INVALID": "Its entry has a mistake. Its maker must correct it first.",
+  "fail.TESTING_OFF": "Testing is off. Turn it on in Settings, For developers.",
+  "fail.DEVTOOLS_FAILED": "The TV opened no DevTools. Close the app, then try again.",
   "fail.UNDO_REVOKED": "The earlier version was withdrawn. Update the app instead.",
   "withdrawn.title": "This version was withdrawn",
   "withdrawn.update": "Update it now, or remove it from the TV.",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Navigation chrome: the top bar over every screen (mark, then Home / My apps / Search /
-// Settings); over a scene of its own (what is new) only the mark, and
-// first run has none. Its focus ids are "rail-*".
+// Settings, with Testing before Search for who turned it on); over a scene of its own (what is
+// new) only the mark, and first run has none. Its focus ids are "rail-*".
 
 import { h, type VNode } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
@@ -17,7 +17,9 @@ import { focus, type Dir, type Focus } from "./focus";
 import { colors, ev, move, type } from "./tokens";
 
 addStrings({
-  "bar.stale": "Catalog not updated since {day}"
+  "bar.stale": "Catalog not updated since {day}",
+  "rail.testing": "Testing",
+  "rail.testingNew": "Testing, new apps wait"
 });
 
 addCss(
@@ -81,12 +83,15 @@ addCss(
     "}" +
     ".os-tab.f i{background:" +
     ev.ink +
-    "}"
+    "}" +
+    // (Testing's dot has a place of its own beside the word, there or not)
+    ".os-tab.dt{padding-right:46px}.os-tab.dt i{right:20px}.os-tab.dt:before{left:0;right:16px}"
 );
 
 const TABS: { id: RailItem; key: string; icon?: IconName }[] = [
   { id: "home", key: "rail.home" },
   { id: "my-apps", key: "rail.myApps" },
+  { id: "testing", key: "rail.testing" },
   { id: "search", key: "rail.search", icon: "search" },
   { id: "settings", key: "rail.settings", icon: "gear" }
 ];
@@ -99,6 +104,8 @@ export function TopBar(props: {
   selected?: RailItem;
   /** An installed app has an update. */
   updates?: boolean;
+  /** Testing is on: "new" when apps came since the last visit. */
+  testing?: "on" | "new";
   brandOnly?: boolean;
   /** The catalog's download time, when the store could not update it for a day. */
   staleSince?: string;
@@ -131,20 +138,24 @@ export function TopBar(props: {
       {props.brandOnly ? null : (
         <At x={480} y={48} w={960} class="os-nav-at">
           <div class={"os-nav" + (inBar ? " in" : "")}>
-            {TABS.map((tab) => (
+            {TABS.filter((tab) => tab.id !== "testing" || props.testing).map((tab) => (
               <Focusable
                 key={tab.id}
                 id={"rail-" + tab.id}
                 label={
                   tab.id === "my-apps" && props.updates
                     ? t(tab.key) + ", " + t("common.updateAvailable")
-                    : undefined
+                    : tab.id === "testing" && props.testing === "new"
+                      ? t("rail.testingNew")
+                      : undefined
                 }
                 group="rail"
                 remembered={props.selected === tab.id}
                 open={props.selected === tab.id}
                 class={
-                  "os-tab" + (tab.icon ? " ic" : "") + (props.selected === tab.id ? " on" : "")
+                  "os-tab" +
+                  (tab.icon ? " ic" : tab.id === "testing" ? " dt" : "") +
+                  (props.selected === tab.id ? " on" : "")
                 }
                 onSelect={() => {
                   enterTab(focus, tab.id);
@@ -157,7 +168,10 @@ export function TopBar(props: {
                 ) : (
                   <span>{t(tab.key)}</span>
                 )}
-                {tab.id === "my-apps" && props.updates ? <i /> : null}
+                {(tab.id === "my-apps" && props.updates) ||
+                (tab.id === "testing" && props.testing === "new") ? (
+                  <i />
+                ) : null}
               </Focusable>
             ))}
           </div>

@@ -4,7 +4,7 @@
 
 import { h, type VNode } from "preact";
 import { AppParts } from "../app-view";
-import { registerScreen, router, type Params } from "../router";
+import { registerScreen, router, screenFor, type Params } from "../router";
 import { addStrings, t } from "../i18n";
 import { Button, Empty } from "../kit";
 import { sharedStore, useStore } from "../state";
@@ -65,6 +65,8 @@ registerScreen({
   room: true,
   still: true,
   render: function (params) {
-    return <AppPage params={params} />;
+    // an app that waits, or comes from a computer, has its page in Testing
+    const tried = /^(try_\d+$|dev-)/.test(params.id) ? screenFor("testing") : null;
+    return tried ? tried.render(params) : <AppPage params={params} />;
   }
 });

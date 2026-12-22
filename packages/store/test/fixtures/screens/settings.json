@@ -512,64 +512,261 @@
       "params": {
         "pane": "dev"
       },
-      "entries": [
-        {
-          "id": "long-app"
-        }
-      ],
       "state": {
-        "phone": {
-          "url": "http://192.0.2.10:2792/531904/",
-          "code": "K7QF",
-          "paired": 1
-        },
-        "apps": [
-          {
-            "entryId": "long-app",
-            "packageId": "sample.long",
-            "version": "12.34.566-beta.11",
-            "counter": 3,
-            "status": "installed",
-            "policy": "ask",
-            "installedAt": "2026-11-30T20:58:00",
-            "updateVersion": null
-          },
-          {
-            "entryId": "nuvio",
-            "packageId": "sample.nuvio",
-            "version": "1.1.0",
-            "counter": 3,
-            "status": "installed",
-            "policy": "ask",
-            "installedAt": "2026-11-30T20:58:00",
-            "updateVersion": null
-          },
-          {
-            "entryId": "dev-module",
-            "packageId": "dev.module",
-            "version": "0.0.1",
-            "counter": 1,
-            "status": "installed",
-            "policy": "manual",
-            "installedAt": "2026-11-30T20:58:00",
-            "updateVersion": null,
-            "dev": true,
-            "name": "My module under development with a long name"
-          }
-        ],
-        "devtools": {
-          "nuvio": "2026-12-01T21:30:00"
-        }
+        "apps": []
       }
     },
     {
-      "name": "dev-empty",
+      "name": "dev-on",
       "params": {
         "pane": "dev"
       },
       "state": {
-        "apps": []
+        "apps": [],
+        "settings": {
+          "testing": true
+        }
       }
+    },
+    {
+      "name": "dev-turned-on",
+      "params": {
+        "pane": "dev"
+      },
+      "keys": ["ArrowEnd", "Enter"],
+      "state": {
+        "apps": []
+      },
+      "later": {
+        "settings": {
+          "testing": true
+        }
+      },
+      "focus": "set-dev-testing"
+    },
+    {
+      "name": "dev-used",
+      "params": {
+        "pane": "dev"
+      },
+      "state": {
+        "apps": [
+          {
+            "entryId": "try_270",
+            "packageId": "TsTrial270",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T17:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Harbour",
+            "trial": {
+              "id": "harbour-home",
+              "pull": 270,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_271",
+            "packageId": "TsTrial271",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Lantern IPTV",
+            "trial": {
+              "id": "lantern-iptv",
+              "pull": 271,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_233",
+            "packageId": "TsTrial233",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Pier",
+            "trial": {
+              "id": "pier",
+              "pull": 233,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "closed",
+                "at": "2026-11-30T10:00:00Z"
+              }
+            }
+          },
+          {
+            "entryId": "try_231",
+            "packageId": "TsTrial231",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Frigate",
+            "trial": {
+              "id": "frigate",
+              "pull": 231,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "approved",
+                "at": "2026-12-01T10:00:00Z"
+              }
+            }
+          }
+        ],
+        "settings": {
+          "testing": true
+        }
+      },
+      "testing": {
+        "computer": {
+          "open": true,
+          "ended": false,
+          "ask": null,
+          "known": [
+            {
+              "id": "c1",
+              "name": "my-laptop",
+              "added": "2026-11-30T10:00:00Z",
+              "until": "2026-12-30T10:00:00Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "dev-used-forget",
+      "params": {
+        "pane": "dev"
+      },
+      "keys": ["ArrowEnd", "ArrowDown", "ArrowDown"],
+      "state": {
+        "apps": [
+          {
+            "entryId": "try_270",
+            "packageId": "TsTrial270",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T17:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Harbour",
+            "trial": {
+              "id": "harbour-home",
+              "pull": 270,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_271",
+            "packageId": "TsTrial271",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Lantern IPTV",
+            "trial": {
+              "id": "lantern-iptv",
+              "pull": 271,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "try_233",
+            "packageId": "TsTrial233",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Pier",
+            "trial": {
+              "id": "pier",
+              "pull": 233,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "closed",
+                "at": "2026-11-30T10:00:00Z"
+              }
+            }
+          },
+          {
+            "entryId": "try_231",
+            "packageId": "TsTrial231",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-11-29T20:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "name": "Frigate",
+            "trial": {
+              "id": "frigate",
+              "pull": 231,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "answer": {
+                "what": "approved",
+                "at": "2026-12-01T10:00:00Z"
+              }
+            }
+          }
+        ],
+        "settings": {
+          "testing": true
+        }
+      },
+      "testing": {
+        "computer": {
+          "open": true,
+          "ended": false,
+          "ask": null,
+          "known": [
+            {
+              "id": "c1",
+              "name": "my-laptop",
+              "added": "2026-11-30T10:00:00Z",
+              "until": "2026-12-30T10:00:00Z"
+            },
+            {
+              "id": "c2",
+              "name": "a-computer-with-a-name-that-is-far-too-long-for-the-row-it-stands-in-on-the-tv",
+              "added": "2026-11-30T10:00:00Z",
+              "until": "2026-12-30T10:00:00Z"
+            }
+          ]
+        }
+      },
+      "focus": "set-dev-forget"
     },
     {
       "name": "about",
@@ -1117,120 +1314,6 @@
           "code": "shared-none"
         }
       ]
-    },
-    {
-      "name": "dev-pulls",
-      "params": {
-        "pane": "dev"
-      },
-      "state": {
-        "apps": [],
-        "phone": {
-          "url": "http://192.0.2.10:2792/531904/",
-          "code": "K7QF",
-          "paired": 1
-        },
-        "pulls": [
-          {
-            "number": 212,
-            "title": "Add Lumen, internet radio with a sleep timer",
-            "user": "lumen-dev"
-          },
-          {
-            "number": 209,
-            "title": "Add Retro Arcade Collection for Tizen 6 and newer TVs",
-            "user": "arcade-maker"
-          },
-          {
-            "number": 204,
-            "title": "Add Weather Now",
-            "user": "skyline-apps"
-          }
-        ]
-      },
-      "keys": ["ArrowRight"]
-    },
-    {
-      "name": "dev-pulls-shown",
-      "params": {
-        "pane": "dev"
-      },
-      "state": {
-        "apps": [],
-        "phone": {
-          "url": "http://192.0.2.10:2792/531904/",
-          "code": "K7QF",
-          "paired": 1
-        },
-        "pulls": [
-          {
-            "number": 212,
-            "title": "Add Lumen, internet radio with a sleep timer",
-            "user": "lumen-dev"
-          },
-          {
-            "number": 209,
-            "title": "Add Retro Arcade Collection for Tizen 6 and newer TVs",
-            "user": "arcade-maker"
-          },
-          {
-            "number": 204,
-            "title": "Add Weather Now",
-            "user": "skyline-apps"
-          }
-        ],
-        "previews": [
-          {
-            "id": "preview-lumen",
-            "name": "Lumen",
-            "summary": "Internet radio with a sleep timer",
-            "category": "audio",
-            "kind": "wgt",
-            "source": {
-              "type": "github-release",
-              "repo": "lumen-dev/lumen",
-              "ownerId": 1,
-              "tag": "v0.4.0",
-              "asset": "Lumen.wgt"
-            },
-            "artifact": {
-              "url": "https://github.com/lumen-dev/lumen/releases/download/v0.4.0/Lumen.wgt",
-              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-              "size": 2516582
-            },
-            "author": {
-              "name": "lumen-dev",
-              "confirmed": false
-            },
-            "badge": "community",
-            "privileges": ["http://tizen.org/privilege/internet"],
-            "hosts": ["example.com"],
-            "minTizen": "3.0",
-            "debugStart": false,
-            "rollout": {
-              "approvedBy": "auto",
-              "mergedAt": "2026-12-12T09:00:00Z"
-            },
-            "preview": true,
-            "pull": 212
-          }
-        ]
-      }
-    },
-    {
-      "name": "dev-pulls-none",
-      "params": {
-        "pane": "dev"
-      },
-      "state": {
-        "apps": [],
-        "phone": {
-          "url": "http://192.0.2.10:2792/531904/",
-          "code": "K7QF",
-          "paired": 1
-        },
-        "pulls": []
-      }
     },
     {
       "name": "remove",

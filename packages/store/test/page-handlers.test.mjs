@@ -113,30 +113,17 @@ test("home's community tile opens search", async () => {
   router.go("home");
 });
 
-test("For developers: remove all calls the store", async () => {
+test("For developers: the switch calls the store", async () => {
   const { DeveloperPane } = await import("../build/page/screens/settings/developer.js");
+  const { createStore, replaceShared } = require("../build/page/state.js");
+  replaceShared(createStore(fakeIo().io));
   const a = api();
-  const state = base({
-    apps: [
-      {
-        entryId: "dev-x",
-        packageId: "TsDevAAAAA",
-        version: "1",
-        counter: 1,
-        status: "installed",
-        policy: "manual",
-        installedAt: "",
-        updateVersion: null,
-        dev: true,
-        name: "X"
-      }
-    ]
-  });
-  await press(h(DeveloperPane, { state, api: a }), ["set-dev-removeall"]);
-  assert.deepEqual(a.calls, [["devRemoveAll"]]);
+  const state = base({ settings: { language: "en", testing: true } });
+  await press(h(DeveloperPane, { state, api: a }), ["set-dev-testing"]);
+  assert.deepEqual(a.calls, [["setSettings", { testing: false }]]);
   // before the service answers, nothing is called
-  await press(h(DeveloperPane, { state, api: null }), ["set-dev-removeall"]);
-  assert.deepEqual(a.calls, [["devRemoveAll"]]);
+  await press(h(DeveloperPane, { state, api: null }), ["set-dev-testing"]);
+  assert.equal(a.calls.length, 1);
 });
 
 test("every store api call goes to its route", async () => {
@@ -152,7 +139,7 @@ test("every store api call goes to its route", async () => {
   await api.setPolicy("a", "ask");
   await api.setSettings({ unreviewed: true });
   await api.refreshCatalog();
-  await api.devRemoveAll();
+  await api.testingRefresh();
   await api.health();
   assert.deepEqual(
     f.log.requests.map((r) => r[0] + " " + r[1]),
@@ -165,7 +152,7 @@ test("every store api call goes to its route", async () => {
       "POST /policy",
       "POST /settings",
       "POST /catalog/refresh",
-      "POST /dev/remove-all",
+      "POST /testing/refresh",
       "GET /health"
     ].map((x) => x)
   );
