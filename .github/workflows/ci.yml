@@ -353,7 +353,7 @@ jobs:
       args: ${{ needs.changes.outputs.sweep }}
       shards: ${{ needs.changes.outputs.shards }}
 
-  # How smooth the page is on the TV profile, in two parts on runners of their own (nothing else
+  # How smooth the page is on the TV profile, in three parts on runners of their own (nothing else
   # may run beside a measurement); required joins them and holds them to the smooth.* budgets.
   # The second part then draws the site's pictures again: a picture that differs is a notice, not
   # a fault (the release pull request draws them again, release-pr.yml).
@@ -366,7 +366,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [warm, "update,back,cold"]
+        part: [warm, "update,back,cold", testing]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -549,7 +549,7 @@ jobs:
       - if: needs.smooth-part.result == 'success'
         name: smooth
         run: |
-          node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --merge "$RUNNER_TEMP/parts/smooth-part-0,$RUNNER_TEMP/parts/smooth-part-1" --budget || {
+          node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --merge "$RUNNER_TEMP/parts/smooth-part-0,$RUNNER_TEMP/parts/smooth-part-1,$RUNNER_TEMP/parts/smooth-part-2" --budget || {
             { echo "### Not passed"; echo; echo "- smooth: a budget (the step's log names it)"; } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           }
