@@ -164,6 +164,8 @@ export interface SettingsView {
   earlyGroup: boolean;
   defaultPolicy: Policy;
   firstRunDone: boolean;
+  /** The one invitation to scan the phone's code was shown (absent in an older store's state). */
+  phoneInvited?: boolean;
   newShown: string;
   /** The place "Testing" is on. */
   testing: boolean;

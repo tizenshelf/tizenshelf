@@ -43,10 +43,10 @@ Each page names the functions in order, with their files:
 
 ## The store's ports
 
-| Port | Listens on               | What                                                                                                                                                                                                     |
-| ---- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2790 | `127.0.0.1` only         | The store's API, for the store's page.                                                                                                                                                                   |
-| 2792 | the TV's network address | The phone page, with a pairing code; `/ready` for the installer ([handoff](handoff.md#ready)); `/computer` for the `tizenshelf` command ([below](#a-computer-that-sends-apps)). While the store is open. |
+| Port | Listens on               | What                                                                                                                                                                                                                                             |
+| ---- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2790 | `127.0.0.1` only         | The store's API, for the store's page.                                                                                                                                                                                                           |
+| 2792 | the TV's network address | The phone page, with a pairing code; `/ready` for the installer ([handoff](handoff.md#ready)); `/computer` for the `tizenshelf` command ([below](#a-computer-that-sends-apps)). While the store is open, and until an install from a phone ends. |
 
 ## Package ids on the TV
 

@@ -7,7 +7,7 @@ import * as urlModule from "url";
 import { codedError, type CodedError } from "@tizenshelf/core/dist/errors";
 import { MADE_MAX } from "./icons";
 import { QR_MAX, qrPath } from "./qr";
-import { contains } from "./util";
+import { contains, plain } from "./util";
 
 export const API_PORT = 2790;
 export type Policy = "auto" | "ask" | "manual";
@@ -17,9 +17,19 @@ export interface StoreEvent {
    * "preview": an entry to preview arrived (`open`: from a computer, so the page shows it).
    * "testing": /testing changed; `what` is "list", "answer", "computer" or "adopted" (then `from`
    * and `id` are the app's old and new entry id).
+   * "phone": somebody types on a phone; `search` is all of the text.
    */
-  type: "queue" | "catalog" | "notice" | "preview" | "testing";
+  type: "queue" | "catalog" | "notice" | "preview" | "testing" | "phone";
   data: unknown;
+}
+
+/** What the store's page has on the screen, so that a phone can draw it. */
+export interface Showing {
+  page: "home" | "search" | "app" | "apps" | "settings" | "other";
+  /** The app in front, or "". */
+  app: string;
+  /** The text in Search. */
+  letters: string;
 }
 
 /** What the routes do; the controller implements it. A rejection carries a `code`. */
@@ -53,6 +63,10 @@ export interface StoreActions {
   testingComputer(open: boolean): Promise<void>;
   testingAnswer(id: string, allow: boolean): Promise<void>;
   testingForget(): Promise<void>;
+  /** The page shows something else now. */
+  showing(view: Showing): Promise<void>;
+  /** Ends every phone that was let in, and makes a new address. */
+  forgetPhones(): Promise<void>;
 }
 
 export interface ApiDeps {
@@ -81,6 +95,9 @@ const KEEPALIVE_MS = 15000;
 // (the "_" of an app that is only tried is in no id of the catalog)
 const ENTRY_ID = /^[a-z0-9_-]{3,48}$/;
 const POLICIES = ["auto", "ask", "manual"];
+const PAGES = ["home", "search", "app", "apps", "settings", "other"];
+/** The longest text of Search that goes between the TV and a phone. */
+export const LETTERS_MAX = 40;
 const CONFLICTS = [
   "BUSY_APP_RUNNING",
   "UNDO_EXPIRED",
@@ -262,6 +279,17 @@ function storeRoute(actions: StoreActions, route: string, body: Body): Promise<u
       return actions.look();
     case "/dev/remove-all":
       return actions.devRemoveAll();
+    case "/showing":
+      if (typeof body.page !== "string" || !contains(PAGES, body.page)) {
+        throw codedError("BAD_REQUEST", "page must be one of " + PAGES.join(", "));
+      }
+      return actions.showing({
+        page: body.page as Showing["page"],
+        app: body.app === undefined || body.app === "" ? "" : entryIdOf({ entryId: body.app }),
+        letters: body.letters === undefined ? "" : plain(body.letters, LETTERS_MAX)
+      });
+    case "/phones/forget":
+      return actions.forgetPhones();
     case "/qr": {
       const text = body.text;
       if (typeof text !== "string" || text.length < 1 || text.length > QR_MAX) {

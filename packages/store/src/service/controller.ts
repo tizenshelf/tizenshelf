@@ -44,6 +44,8 @@ export interface StoreDeps {
   widgetDir: string;
   /** The phone page's listener: the TV's own address and port 2792 unless given; false turns it off. */
   phone?: { address?: string; port?: number } | false;
+  /** The TV's name, "" when it does not say (tv-rest.ts). */
+  tvName?: () => Promise<string>;
   /** How long the phone page stays open after the store page's last stream closed. */
   phoneIdleMs?: number;
   fetch: Fetch;
@@ -361,7 +363,10 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     identity: identity,
     tizen: deps.tizen,
     submit: jobs.submit,
-    cancel: queue.cancel,
+    queue: queue,
+    phones: function () {
+      return phoneWindow;
+    },
     tellApps: function () {
       tellApps();
     },
@@ -388,21 +393,18 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     shown: shown
   });
   const phoneWindow = createPhoneWindow({
+    dir: dir,
     listen: deps.phone,
     idleMs: deps.phoneIdleMs ?? PHONE_IDLE_MS,
     widgetDir: deps.widgetDir,
     // The store's clock: a real clock set back must not keep a pairing code alive.
-    now: function () {
-      return now().getTime();
-    },
+    now: now,
     state: state,
-    settings: settings,
+    tvName: deps.tvName,
     subscribe: subscribe,
     emit: emit,
     icon: icons.read,
-    install: function (entryId) {
-      return actions.install(entryId, "phone");
-    },
+    actions: actions,
     testing: testing,
     devApps: devApps,
     queue: queue,

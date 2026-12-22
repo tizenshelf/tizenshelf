@@ -858,13 +858,17 @@ test("the phone sees and installs community apps only while the unreviewed switc
         headers: { Cookie: cookie, "Content-Type": "application/json" }
       });
     const entries = async () => (await (await phone("state")).json()).catalog.entries;
-    const install = () =>
-      phone("install", { method: "POST", body: JSON.stringify({ entryId: "demo-app" }) });
+    const install = async (agreed) => {
+      const body = JSON.stringify({ entryId: "demo-app", agreed });
+      const reply = await phone("install", { method: "POST", body });
+      return [reply.status, (await reply.json()).code];
+    };
     assert.equal((await entries()).length, 0);
-    assert.equal((await install()).status, 400);
+    assert.deepEqual(await install(true), [400, "UNKNOWN_ENTRY"]);
     await s.call("POST", "/settings", { unreviewed: true });
     assert.equal((await entries()).length, 1);
-    assert.equal((await install()).status, 200);
+    assert.deepEqual(await install(), [400, "NOT_AGREED"], "nobody was asked");
+    assert.deepEqual(await install(true), [200, undefined]);
     await s.idle();
   } finally {
     s.store.stop();
@@ -1642,6 +1646,73 @@ test("a new icon reaches the page with a second catalog event, and is served to 
     });
     assert.equal(reply.status, 200);
     assert.ok(Buffer.from(await reply.arrayBuffer()).equals(icon));
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a phone reads what the TV shows, types into its Search, and is forgotten from the TV", async () => {
+  const s = await running({ tvName: async () => "Samsung QN90C" });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    const cookie = await pairPhone(s);
+    const { url } = (await s.call("GET", "/state")).body.phone;
+    const tv = async () =>
+      (await (await fetch(url + "state", { headers: { Cookie: cookie } })).json()).tv;
+    const show = async (view) => (await s.call("POST", "/showing", view)).status;
+    assert.equal(await show({ page: "app", app: "demo-app" }), 200);
+    const name = "Samsung QN90C";
+    assert.deepEqual(await tv(), { page: "app", app: "demo-app", letters: "", name });
+    // an app to try is not in the phone's list: the phone does not hear its name
+    assert.equal(await show({ page: "app", app: "try_12" }), 200);
+    assert.deepEqual(await tv(), { page: "app", app: "", letters: "", name });
+    assert.equal(await show({ page: "netflix" }), 400);
+    assert.equal(await show({ page: "app", app: "<b>" }), 400);
+    assert.equal(await show({ page: "search", letters: "t\nw" }), 200);
+    assert.equal((await tv()).letters, "t w");
+    const heard = new Promise((resolve) => {
+      const request = http.get(
+        { host: "127.0.0.1", port: s.store.api.port, path: "/events?token=" + s.token() },
+        (response) =>
+          response.on("data", (chunk) => {
+            if (!String(chunk).includes("event: phone")) return;
+            request.destroy();
+            resolve(String(chunk));
+          })
+      );
+      request.on("error", () => {});
+      request.on("response", () => {
+        void fetch(url + "search", {
+          method: "POST",
+          headers: { Cookie: cookie },
+          body: JSON.stringify({ text: "twitch" })
+        });
+      });
+    });
+    assert.match(await heard, /event: phone\ndata: \{"search":"twitch"\}/);
+    assert.equal((await s.call("POST", "/phones/forget")).status, 200);
+    assert.notEqual((await s.call("GET", "/state")).body.phone.url, url);
+    assert.equal((await fetch(url + "state", { headers: { Cookie: cookie } })).status, 404);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("the phone page stays open while an install from a phone runs, and closes after it", async () => {
+  const s = await running({ phoneIdleMs: 300 });
+  let go;
+  const held = new Promise((resolve) => (go = resolve));
+  try {
+    await s.call("POST", "/catalog/refresh");
+    void s.store.queue.enqueue({ kind: "install", entryId: "demo-app", reason: "phone" });
+    const list = s.store.queue.list;
+    s.store.queue.list = () => [{ entryId: "demo-app", reason: "phone", state: "running" }];
+    void held.then(() => (s.store.queue.list = list));
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    assert.notEqual(s.store.state().phone, null);
+    go();
+    await s.idle();
+    await s.until(async () => s.store.state().phone === null);
   } finally {
     s.store.stop();
   }

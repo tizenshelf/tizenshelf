@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // How a version and a minimum Tizen version read to people. Apart from catalog.ts, so the store's
-// service, which only checks entries, does not carry them.
+// service, which only checks entries, does not carry them. And which app asks before its install.
+
+import type { CatalogEntry } from "./catalog";
+
+/** An app nobody reviewed, or one that any device on the Wi-Fi can reach, asks before it installs. */
+export function asksFirst(entry: Pick<CatalogEntry, "badge" | "effects">): boolean {
+  return entry.badge === "community" || entry.effects?.includes("listens") === true;
+}
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
