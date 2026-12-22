@@ -206,8 +206,13 @@ test("a ScrollArea turns long when rows arrive later, and a focused box holding 
       ["-10px -10px -10px", "10px", "520px"]
     );
     tall = 900;
-    watched[0].fn(); // rows arrived: measured again
-    assert.equal(area.className, "os-sa long");
+    let measured = 0;
+    globalThis.requestAnimationFrame = (f) => setTimeout(() => ((measured += 1), f()), 1);
+    globalThis.cancelAnimationFrame = clearTimeout;
+    watched[0].fn(); // rows arrived: measured again, once for both
+    watched[0].fn();
+    await until(() => area.className === "os-sa long", "the area measures itself again");
+    assert.equal(measured, 1);
     assert.deepEqual(
       [v.style.margin, v.style.padding, v.style.maxHeight],
       ["-10px -10px 0", "10px", "466px"]
@@ -226,6 +231,8 @@ test("a ScrollArea turns long when rows arrive later, and a focused box holding 
     assert.equal(watched[0].off, true, "an unmounted area stops watching");
   } finally {
     delete globalThis.MutationObserver;
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
     delete globalThis.document;
     delete globalThis.getComputedStyle;
   }
