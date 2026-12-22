@@ -86,6 +86,10 @@ data class EngineState(
     val updated: Boolean
         get() = store != null && store.version != store.before
 
+    /** The end that the TV proved: TizenShelf there can install apps, or it updated itself. */
+    val proven: Boolean
+        get() = step == "done" && (restartSeen || updated)
+
     companion object {
         private fun JSONObject.text(name: String): String? =
             if (isNull(name)) null else optString(name)
