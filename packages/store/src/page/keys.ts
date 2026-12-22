@@ -2,7 +2,8 @@
 // The remote: key codes to actions, and the handler that drives focus and routes.
 // Back (10009 on Tizen, Escape on a laptop) goes one level up and exits on Home without asking.
 // Colour keys (red 403, green 404, yellow 405, blue 406) are reported to `onColor` for Settings
-// shortcuts; media keys are swallowed so a stray Play never reaches the platform.
+// shortcuts; media keys are swallowed so a stray Play never reaches the platform (Search takes Play:
+// it opens the first match).
 
 import type { Dir, Focus } from "./focus";
 import type { Router } from "./router";
@@ -15,6 +16,8 @@ export type KeyAction =
   | { type: "ignore" };
 
 const MEDIA = [19, 412, 413, 415, 417, 10252];
+/** Play, and the one key for Play and pause of newer remotes. */
+export const PLAY = [415, 10252];
 
 export function keyAction(code: number): KeyAction | null {
   switch (code) {
@@ -80,11 +83,17 @@ export function handleKey(code: number, deps: KeyDeps): boolean {
 }
 
 interface TizenKeys {
-  tvinputdevice?: { registerKeyBatch(keys: string[]): void };
+  tvinputdevice?: { registerKey(key: string): void; registerKeyBatch(keys: string[]): void };
   application?: { getCurrentApplication(): { exit(): void } };
 }
 function tizenApi(): TizenKeys | undefined {
   return (window as unknown as { tizen?: TizenKeys }).tizen;
+}
+
+let play = false;
+/** The TV gives the page its Play key: only then does a screen speak of it. */
+export function hasPlay(): boolean {
+  return play;
 }
 
 /** Attaches the keydown listener and asks Tizen for the keys the page needs. Returns the remover. */
@@ -101,6 +110,15 @@ export function installKeys(deps: Omit<KeyDeps, "exit">): () => void {
     api.tvinputdevice.registerKeyBatch(
       ["ColorF0Red", "ColorF1Green", "ColorF2Yellow", "ColorF3Blue"].concat("0123456789".split(""))
     );
+    // Play and pause on one key, or Play alone on older remotes (each asked for alone: a TV that
+    // lacks one key of a batch refuses all of it)
+    for (const key of ["MediaPlayPause", "MediaPlay"])
+      try {
+        api.tvinputdevice.registerKey(key);
+        play = true;
+      } catch {
+        // a TV without that key
+      }
   }
   const listener = (event: KeyboardEvent): void => {
     if (!event.repeat && keyAction(event.keyCode)?.type === "select")

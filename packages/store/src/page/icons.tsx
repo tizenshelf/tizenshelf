@@ -29,6 +29,8 @@ const P: Record<string, string> = {
   refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4v4.5H15"/>',
   trash: '<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>',
   play: '<path d="m8 5 11 7-11 7z"/>',
+  // the remote's Play and pause key
+  playpause: '<path d="m3.5 6 8 6-8 6z" fill="currentColor"/><path d="M16 6v12M20.5 6v12"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   chevron: '<path d="m9 5 7 7-7 7"/>',
   more: '<path d="m5 9 7 7 7-7"/>',
@@ -56,6 +58,7 @@ export type IconName =
   | "cross"
   | "warn"
   | "undo"
+  | "playpause"
   | "lock"
   | "refresh"
   | "trash"
