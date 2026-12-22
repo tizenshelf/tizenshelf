@@ -115,12 +115,12 @@ const contextOf = (el: HTMLCanvasElement): Context =>
     el as unknown as { getContext(id: "2d", how?: CanvasRenderingContext2DSettings): Context }
   ).getContext("2d", { willReadFrequently: true });
 
-/** The corner's light at a point of the frame. */
-const wash = (x: number, y: number): number => {
-  const dx = (x - 2040) / 1520;
-  const dy = (y + 120) / 1120;
-  return smooth(1 - Math.sqrt(dx * dx + dy * dy)) * 0.58;
-};
+/** The corner's light by the square of the way out from its middle (0 to 1), in 2048 steps. */
+const FALL = 2048;
+const fall: number[] = [];
+/** How far a point of the frame is from that middle, along each side, squared. */
+const farX = (x: number): number => ((x - 2040) / 1520) * ((x - 2040) / 1520);
+const farY = (y: number): number => ((y + 120) / 1120) * ((y + 120) / 1120);
 /** The panel's at a pixel of its own: even, its corners round. */
 const flat = (i: number, j: number): number => {
   const r = 30 / LIGHT.k;
@@ -131,21 +131,56 @@ const flat = (i: number, j: number): number => {
   return 0.36 * Math.max(0, Math.min(1, r + 0.5 - Math.sqrt(dx * dx + dy * dy)));
 };
 
-/** The light without a colour: how strong it is at each pixel, dithered so that it shows no steps. */
-function shape(el: HTMLCanvasElement): void {
+/** Rows of the light worked out in one task: all of it takes four frames' time on a TV. */
+const ROWS = 40;
+/**
+ * The light without a colour: how strong it is at each pixel, dithered so that it shows no steps.
+ * It is made while the store starts, a few rows at a time, so that no frame and no answer of the
+ * service waits for it; `then` once it is there. Returns its cancel.
+ */
+function shape(el: HTMLCanvasElement, then: () => void): () => void {
   const { x, y, w, h: hh, k } = LIGHT;
   const c = contextOf(el);
-  c.globalCompositeOperation = "source-over";
-  c.clearRect(0, 0, w, hh);
   const data = c.createImageData(w, hh);
-  const flip = isRtl();
-  for (let j = 0; j < hh; j += 1)
-    for (let i = 0; i < w; i += 1) {
-      const a = 255 * (FORM === "corner" ? wash(x + (i + 0.5) * k, y + (j + 0.5) * k) : flat(i, j));
-      const at = (j * w + (flip ? w - 1 - i : i)) * 4 + 3;
-      data.data[at] = a > 0 ? Math.max(0, a + dither(i, j)) : 0;
+  const px = data.data;
+  const across: number[] = [];
+  for (let i = 0; i < w; i += 1) across.push(farX(x + (i + 0.5) * k) * FALL);
+  const step = isRtl() ? -4 : 4;
+  let timer: ReturnType<typeof setTimeout>;
+  const rows = (from: number): void => {
+    const to = Math.min(hh, from + ROWS);
+    for (let j = from; j < to; j += 1) {
+      const down = farY(y + (j + 0.5) * k) * FALL;
+      // from its end in the corner outwards, as far as there is light
+      let at = (j * w + (step > 0 ? w - 1 : 0)) * 4 + 3;
+      for (let i = w - 1; i >= 0; i -= 1) {
+        const far = down + across[i];
+        if (FORM === "corner" && far >= FALL) break;
+        px[at] = Math.max(
+          0,
+          (FORM === "corner" ? fall[Math.floor(far)] : 255 * flat(i, j)) + dither(i, j)
+        );
+        at -= step;
+      }
     }
-  c.putImageData(data, 0, 0);
+    timer = setTimeout(() => {
+      if (to < hh) {
+        rows(to);
+        return;
+      }
+      c.putImageData(data, 0, 0);
+      then();
+    }, 0);
+  };
+  timer = setTimeout(() => {
+    if (fall.length === 0)
+      for (let n = 0; n <= FALL; n += 1)
+        fall.push(255 * 0.58 * smooth(1 - Math.sqrt((n + 0.5) / FALL)));
+    rows(0);
+  }, 0);
+  return () => {
+    clearTimeout(timer);
+  };
 }
 
 /** Gives the light its colour; its shape stays. */
@@ -287,6 +322,9 @@ function painter({ light, slots, cover }: Layers, marks: HTMLElement[]): (s: Roo
   let outBy = 0;
   let lightTimer: ReturnType<typeof setTimeout> | undefined;
   let flipped: boolean | null = null;
+  /** Which way its shape is being made for, while it is. */
+  let shaping: boolean | null = null;
+  let stopShape = (): void => undefined;
   let covered = false;
   const hidden = (s: RoomState): boolean => s.picture === null || s.away === true;
 
@@ -332,8 +370,17 @@ function painter({ light, slots, cover }: Layers, marks: HTMLElement[]): (s: Roo
         return;
       }
       if (flipped !== isRtl()) {
-        flipped = isRtl();
-        shape(light);
+        const rtl = isRtl();
+        if (shaping === rtl) return;
+        stopShape();
+        shaping = rtl;
+        stopShape = shape(light, () => {
+          shaping = null;
+          flipped = rtl;
+          colour = "";
+          shine(ms);
+        });
+        return;
       }
       tint(light, rgb);
       colour = key;
