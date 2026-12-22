@@ -236,11 +236,14 @@ test("messages: values, plurals per language, fallbacks", async () => {
   i18n.addStrings({
     "x.hi": "Hi {name}, {n}",
     "x.apps": "{count, plural, =0 {No apps} one {# app} other {# apps in {place}}}",
+    "x.closed": "Closed on {day}. No more.",
     "x.only-en": "Only English",
     "common.back": "Back"
   });
   assert.equal(i18n.t("x.hi", { name: "Ann", n: 2 }), "Hi Ann, 2");
   assert.equal(i18n.t("x.hi", { name: "Ann" }), "Hi Ann, {n}");
+  assert.equal(i18n.t("x.closed", { day: "nov. 30." }), "Closed on nov. 30. No more.");
+  assert.equal(i18n.t("x.closed", { day: "Nov 30" }), "Closed on Nov 30. No more.");
   assert.equal(i18n.t("x.apps", { count: 0, place: "A" }), "No apps");
   assert.equal(i18n.t("x.apps", { count: 1, place: "A" }), "1 app");
   assert.equal(i18n.t("x.apps", { count: 5, place: "Den" }), "5 apps in Den");

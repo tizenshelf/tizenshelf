@@ -279,6 +279,8 @@ function format(text: string, params: Record<string, string | number>, lang: Lan
       out += plural(body.slice(comma + 1), Number(params[name]), lang, params);
     }
     i = end + 1;
+    // a value that ends in a full stop ("nov. 30.") at the end of a sentence: one stop, not two
+    if (out.endsWith(".") && /^\.(?!\.)/.test(text.slice(i))) i++;
   }
   return out + text.slice(i);
 }
