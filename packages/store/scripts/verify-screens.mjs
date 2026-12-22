@@ -2046,8 +2046,10 @@ new MutationObserver(function (ms) {
           else [pair, back] = [(pair + 1) % pairs.length, 0];
         }
         const lat = await page.evaluate("window.__t.lat");
-        // A state with nothing to move to has no latency to measure: report it, do not fail.
-        if (lat.length >= 5) rounds.push(percentile(lat, 0.95));
+        // A state with nothing to move to has no latency to measure: report it, do not fail. Its
+        // other rounds would only wait 200 ms a press again.
+        if (lat.length < 5) break;
+        rounds.push(percentile(lat, 0.95));
       }
       const p95 = rounds.length === KEY_ROUNDS ? percentile(rounds, 0.5) : null;
       await cdp.send("HeapProfiler.collectGarbage").catch(() => {});
