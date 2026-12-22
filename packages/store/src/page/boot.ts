@@ -106,6 +106,10 @@ afterStart(function () {
   } catch {
     startService();
   }
+  // The font, before the page asks for it: come after the first picture, it had a TV draw all of
+  // that again. (A preload link does not do it: a TV's page is a file, and its font is read twice.)
+  const fonts = (document as Partial<Document>).fonts;
+  if (fonts) fonts.load("30px Overpass").catch(() => undefined);
   const page = document.createElement("script");
   page.src = "page.js";
   document.body.appendChild(page);
