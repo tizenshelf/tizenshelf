@@ -10,10 +10,10 @@ import type { CatalogSync } from "./catalog-sync";
 import type { DevApps } from "./dev-apps";
 import type { IdentityStore } from "./identity-store";
 import type { Job } from "./installer";
-import type { Previews } from "./previews";
 import { STORE_ENTRY_ID } from "./self-update";
 import type { SettingsStore } from "./settings";
 import type { StoreHealth } from "./store-health";
+import type { Testing } from "./testing";
 import type { TizenFacade } from "./tizen-facade";
 import type { Undo } from "./undo";
 
@@ -24,9 +24,7 @@ export interface ActionsDeps {
   asks: Asks;
   undo: Undo;
   devApps: DevApps;
-  previews: Previews;
-  /** Tells the page that previews changed; `open` shows the one that came from a computer. */
-  previewed: (id: string | null, open: boolean) => void;
+  testing: Testing;
   identity: IdentityStore;
   tizen: TizenFacade;
   /** Queues a job unless another kind of job for that app waits or runs. */
@@ -37,23 +35,11 @@ export interface ActionsDeps {
   tellApps: () => void;
   refreshCatalog: () => Promise<void>;
   health: Pick<StoreHealth, "check" | "checkTampered">;
-  /** The store's clock. */
-  now: () => Date;
 }
 
 export type Actions = StoreActions & {
   install: (entryId: string, reason?: Job["reason"]) => Promise<void>;
-  /** An entry file from a paired computer (`tizenshelf preview`), shown on the TV at once. */
-  preview: (entry: unknown) => void;
-  /** For developers was opened on the TV in the last few minutes. */
-  devAllowed: () => boolean;
 };
-
-/**
- * Development apps load code from a computer: one installs only while someone opened For
- * developers on the TV in the last few minutes, never because a guest's phone paired once.
- */
-const DEV_WINDOW_MS = 10 * 60 * 1000;
 
 /** Unreviewed (community) apps stay off the phone, which shows no warning, while the switch is off. */
 export function hiddenOnPhone(
@@ -80,10 +66,14 @@ function resolved<T>(value: T): Promise<T> {
 }
 
 export function createActions(d: ActionsDeps): Actions {
-  let devOpenUntil = 0;
   const known = function (entryId: string, community?: boolean): void {
+    const tried = d.testing.entry(entryId);
+    if (tried) {
+      d.testing.check(tried);
+      return;
+    }
     const unreviewed = community === true && d.settings.get().unreviewed;
-    if (!d.previews.get(entryId) && !d.catalog.installable(entryId, unreviewed)) {
+    if (!d.catalog.installable(entryId, unreviewed)) {
       throw codedError("UNKNOWN_ENTRY", "The catalog has no such app");
     }
   };
@@ -93,6 +83,8 @@ export function createActions(d: ActionsDeps): Actions {
     return record;
   };
   const notRunning = function (record: AppRecord): Promise<void> {
+    // (the store ends a development app itself, installer.ts)
+    if (record.dev === true) return Promise.resolve();
     return d.tizen.runningApps().then(function (running) {
       const appId = appIdOf(record);
       if (
@@ -114,9 +106,9 @@ export function createActions(d: ActionsDeps): Actions {
         function () {
           // (on the TV the page warns before a listed community app is installed)
           known(entryId, true);
-          // (a preview installs only from the TV, which says first that it is not in the catalog)
+          // (an app to try installs only from the TV, which says first that it is not in the catalog)
           const hidden =
-            d.previews.get(entryId) ?? hiddenOnPhone(d.catalog.entry(entryId), d.settings);
+            d.testing.entry(entryId) ?? hiddenOnPhone(d.catalog.entry(entryId), d.settings);
           if (reason === "phone" && hidden) {
             throw codedError("UNKNOWN_ENTRY", "The catalog has no such app");
           }
@@ -183,7 +175,8 @@ export function createActions(d: ActionsDeps): Actions {
     },
     setSettings: function (patch) {
       return checked(function () {
-        d.settings.patch(patch);
+        const was = d.settings.get().testing;
+        if (d.settings.patch(patch).testing !== was) d.testing.turned();
       }, resolved);
     },
     refreshCatalog: d.refreshCatalog,
@@ -204,37 +197,35 @@ export function createActions(d: ActionsDeps): Actions {
     certRemoveShared: function () {
       return Promise.resolve({ removed: d.identity.removeSharedCopy() });
     },
-    devInstall: function (body) {
-      return d.devApps.request(body);
-    },
     devRemoveAll: function () {
       return d.devApps.removeAll();
     },
-    devWindow: function () {
-      devOpenUntil = d.now().getTime() + DEV_WINDOW_MS;
-      return Promise.resolve();
+    testing: d.testing.view,
+    testingRefresh: d.testing.refresh,
+    testingOpen: d.testing.open,
+    testingClose: function () {
+      return checked(d.testing.close, resolved);
     },
-    devAllowed: function () {
-      return d.now().getTime() < devOpenUntil;
+    testingKeep: function (entryId) {
+      return checked(function () {
+        d.testing.keep(entryId);
+      }, resolved);
     },
-    preview: function (entry) {
-      d.previewed(d.previews.fromEntry(entry).id, true);
+    testingComputer: function (open) {
+      return checked(function () {
+        if (open && !d.settings.get().testing) {
+          throw codedError("TESTING_OFF", "Testing is off in Settings");
+        }
+        d.testing.computers.open(open);
+      }, resolved);
     },
-    devPulls: function () {
-      return d.previews.refreshPulls().then(function () {
-        d.previewed(null, false);
-      });
+    testingAnswer: function (id, allow) {
+      return checked(function () {
+        d.testing.computers.answer(id, allow);
+      }, resolved);
     },
-    devPreview: function (pull) {
-      return d.previews.fromPull(pull).then(function (entry) {
-        d.previewed(entry.id, false);
-        return { id: entry.id };
-      });
-    },
-    devPreviewClear: function () {
-      d.previews.clear();
-      d.previewed(null, false);
-      return Promise.resolve();
+    testingForget: function () {
+      return checked(d.testing.computers.forget, resolved);
     },
     setDevtools: function (entryId, on) {
       return d.devApps.setDevtools(entryId, on);

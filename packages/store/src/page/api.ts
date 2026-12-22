@@ -12,7 +12,7 @@
 
 import { BASE, SERVICE_ID } from "./address";
 import { hmacSha256Hex } from "./hmac";
-import type { HealthRow, Policy, SettingsView, StoreState } from "./state-types";
+import type { HealthRow, Policy, SettingsView, StoreState, TestingState } from "./state-types";
 
 export { BASE };
 export type * from "./state-types";
@@ -36,16 +36,19 @@ export type ConnectStatus = "starting" | "impostor" | "port" | "silent";
 
 /**
  * A server-sent event: "queue" carries a job step, "catalog" and "notice" are small summaries,
- * "preview" names a preview that arrived (`open`: from a computer, so the page shows it).
+ * "preview" names a preview that arrived (`open`: from a computer, so the page shows it),
+ * "testing" says that Api.testing() has something new.
  */
 export interface StoreEvent {
-  type: "queue" | "catalog" | "notice" | "preview";
+  type: "queue" | "catalog" | "notice" | "preview" | "testing";
   data: unknown;
 }
 /** A refusal from the service: its error code and HTTP status (0 when no service answered). */
 export interface ApiError extends Error {
   code: string;
   status: number;
+  /** What the words for the code need, such as the Tizen version that an app wants. */
+  args?: Record<string, string>;
 }
 // Not a subclass of Error: lowered to ES5, a subclass's instances are plain Errors and fail instanceof.
 function apiError(code: string, message: string, status: number): ApiError {
@@ -105,13 +108,32 @@ export interface Api {
   removeSharedCopy(): Promise<void>;
   /** Removes every development app. */
   devRemoveAll(): Promise<void>;
-  /** Tells the service For developers is open, so a paired computer may install for a while. */
+  /** Starts a development app with DevTools and resolves with their port, or ends the app. */
+  devtools(entryId: string, on: boolean): Promise<{ port?: number }>;
+  /** The place "Testing"; read it again when StoreView.testingTold changes. */
+  testing(): Promise<TestingState>;
+  /** Fetches the list of waiting apps again (at most every 5 minutes). */
+  testingRefresh(): Promise<void>;
+  /**
+   * Shows a pull request's app among StoreState.previews; resolves with its entry id. install()
+   * with that id tries it, update() takes the build shown last, remove() removes it.
+   */
+  testingOpen(pull: number): Promise<string>;
+  /** Forgets the entries that were only looked at. */
+  testingClose(): Promise<void>;
+  /** The person read what became of the pull request, and keeps the app. */
+  testingKeep(entryId: string): Promise<void>;
+  /** The page "From a computer" is open (say it again every 5 minutes) or was left. */
+  testingComputer(open: boolean): Promise<void>;
+  /** Yes or no to the computer that asks (TestingState.computer.ask). */
+  testingAnswer(id: string, allow: boolean): Promise<void>;
+  /** Forgets every computer. */
+  testingForget(): Promise<void>;
+  /** The four below are the same calls under the names that Settings > For developers uses. */
   devWindow(): Promise<void>;
-  /** Fetches the pull requests waiting for review again (at most once a minute). */
   devPulls(): Promise<void>;
   /** A QR code of `text`: the SVG path of its dark modules and the modules per side. */
   qr(text: string): Promise<{ d: string; n: number }>;
-  /** Shows a pull request's entry as a preview; resolves with its entry id. */
   devPreview(pull: number): Promise<string>;
   devPreviewClear(): Promise<void>;
   /** Subscribes to the event stream (reconnects with backoff); returns the unsubscriber. */
@@ -127,12 +149,14 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
   const attempt = (method: "GET" | "POST", path: string, body?: object | Blob): Promise<unknown> =>
     io.request(method, path, token, body).then((reply) => {
       if (reply.status >= 200 && reply.status < 300) return reply.body;
-      const failure = (reply.body ?? {}) as { code?: string; message?: string };
-      throw apiError(
+      const failure = (reply.body ?? {}) as Partial<ApiError>;
+      const error = apiError(
         failure.code ?? "HTTP_" + String(reply.status),
         failure.message ?? "",
         reply.status
       );
+      if (failure.args) error.args = failure.args;
+      throw error;
     });
   const call = (method: "GET" | "POST", path: string, body?: object | Blob): Promise<unknown> =>
     attempt(method, path, body).catch((error: unknown) => {
@@ -148,6 +172,8 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     });
   const post = (path: string, body?: object | Blob): Promise<void> =>
     call("POST", path, body).then(() => undefined);
+  const open = (pull: number): Promise<string> =>
+    call("POST", "/testing/open", { pull: pull }).then((r) => (r as { id: string }).id);
   return {
     state: () => call("GET", "/state") as Promise<StoreState>,
     keepArt: (name, data) => post("/icon/" + name, data),
@@ -166,12 +192,21 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     open: (entryId) => post("/open", { entryId: entryId }),
     removeSharedCopy: () => post("/certificate/remove-shared"),
     devRemoveAll: () => post("/dev/remove-all"),
-    devWindow: () => post("/dev/window"),
-    devPulls: () => post("/dev/pulls"),
+    devtools: (entryId, on) =>
+      call("POST", "/dev/devtools", { entryId: entryId, on: on }) as Promise<{ port?: number }>,
+    testing: () => call("GET", "/testing") as Promise<TestingState>,
+    testingRefresh: () => post("/testing/refresh"),
+    testingOpen: open,
+    testingClose: () => post("/testing/close"),
+    testingKeep: (entryId) => post("/testing/keep", { entryId: entryId }),
+    testingComputer: (on) => post("/testing/computer", { open: on }),
+    testingAnswer: (id, allow) => post("/testing/answer", { id: id, allow: allow }),
+    testingForget: () => post("/testing/forget"),
+    devWindow: () => post("/testing/computer", { open: true }),
+    devPulls: () => post("/testing/refresh"),
+    devPreview: open,
+    devPreviewClear: () => post("/testing/close"),
     qr: (text) => call("POST", "/qr", { text: text }) as Promise<{ d: string; n: number }>,
-    devPreview: (pull) =>
-      call("POST", "/dev/preview", { pull: pull }).then((r) => (r as { id: string }).id),
-    devPreviewClear: () => post("/dev/preview/clear"),
     events: function (listener, onBreak) {
       let closed = false;
       let pause = 500;
@@ -481,7 +516,8 @@ export function browserIo(): Io {
         xhr.onerror = () => {
           reject(new Error("network"));
         };
-        xhr.timeout = REQUEST_MS;
+        // (it ends the app first and starts it again: half a minute on an old TV)
+        xhr.timeout = path === "/dev/devtools" ? 45000 : REQUEST_MS;
         xhr.ontimeout = () => {
           reject(new Error("timeout"));
         };
@@ -489,7 +525,7 @@ export function browserIo(): Io {
       }),
     openEvents: (path, onEvent, onError) => {
       const source = new EventSource(BASE + path);
-      (["queue", "catalog", "notice", "preview"] as const).forEach((type) => {
+      (["queue", "catalog", "notice", "preview", "testing"] as const).forEach((type) => {
         source.addEventListener(type, (event) => {
           try {
             onEvent({ type: type, data: JSON.parse(event.data as string) });

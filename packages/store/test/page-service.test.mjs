@@ -635,7 +635,13 @@ test("the page's own store connects through the browser: token file, /whoami, /s
     assert.deepEqual(store.view().state.apps, []);
     assert.equal(ES.url, "http://127.0.0.1:2790/events?token=tok");
     // every event of the service's StoreEvent
-    assert.deepEqual(Object.keys(ES.heard).sort(), ["catalog", "notice", "preview", "queue"]);
+    assert.deepEqual(Object.keys(ES.heard).sort(), [
+      "catalog",
+      "notice",
+      "preview",
+      "queue",
+      "testing"
+    ]);
     assert.equal(sharedStore(), store, "one store for the page");
   } finally {
     store.stop();

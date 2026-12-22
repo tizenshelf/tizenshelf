@@ -22,7 +22,6 @@ import { createJobs, readWidgetVersion, type Sdb } from "./jobs";
 import { writeNoticeFile } from "./notice-file";
 import { settleOwnVersion } from "./own-version";
 import { createPhoneWindow, PHONE_IDLE_MS } from "./phone-window";
-import { createPreviews } from "./previews";
 import { claimPort, listenFailed } from "./port";
 import { PACKAGE_ID, loadToken } from "./private-data";
 import type { JobEvent, Queue } from "./queue";
@@ -34,6 +33,7 @@ import { sweepStaged } from "./stage";
 import { createStateView } from "./state-view";
 import { createStatusMirror } from "./test-status";
 import { createStoreHealth } from "./store-health";
+import { createTesting } from "./testing";
 import type { TizenFacade } from "./tizen-facade";
 import { contains } from "./util";
 
@@ -161,23 +161,44 @@ function createEvents(): {
   };
 }
 
-/** Starts the service: the API first, so a second start of the service finds the port taken and does nothing. */
-/** A preview arrived or went: its pictures are fetched, and the page reads the state again. */
-function previewTold(
-  emit: (event: StoreEvent) => void,
-  icons: IconCache,
-  shown: () => CatalogEntry[]
-): (id: string | null, open: boolean) => void {
-  return function (id, open) {
-    emit({ type: "preview", data: { id: id, open: open } });
-    if (id) {
-      void icons.sync(shown(), function () {
-        emit({ type: "catalog", data: null });
-      });
-    }
+function once(run: () => void): () => void {
+  let done = false;
+  return function () {
+    if (done) return;
+    done = true;
+    run();
   };
 }
 
+/** An entry to look at arrived: its pictures are fetched, and the page reads the state again. */
+function withPictures(
+  emit: (event: StoreEvent) => void,
+  icons: IconCache,
+  shown: () => CatalogEntry[]
+): (event: StoreEvent) => void {
+  return function (event) {
+    emit(event);
+    if (event.type !== "preview") return;
+    void icons.sync(shown(), function () {
+      emit({ type: "catalog", data: null });
+    });
+  };
+}
+
+/** Logs each step of the running job once, with the ms since its first: the log times every job. */
+function stepLog(log: StoreDeps["log"]): (event: JobEvent) => void {
+  let lastStep = "";
+  let firstAt = 0;
+  return function (event) {
+    if (event.step === "queued" || event.step === lastStep) return;
+    const at = Date.now();
+    if (lastStep === "") firstAt = at;
+    log("job-step", event.step + " " + String(at - firstAt));
+    lastStep = contains(ENDS, event.step) ? "" : event.step;
+  };
+}
+
+/** Starts the service: the API first, so a second start of the service finds the port taken and does nothing. */
 export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   const dir = deps.dataDir;
   const log = function (event: string, detail?: unknown): void {
@@ -222,13 +243,11 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     root: deps.root
   });
   const icons = createIconCache({ dir: dir + "/icons", fetch: deps.fetch });
-  const previews = createPreviews({ fetch: deps.fetch, now: now });
-  // Every app the store can show: the offered entries, the community rows and the previews.
+  // Every app the store can show: the offered entries, the community rows and the ones to try.
   const shown = function (): CatalogEntry[] {
     const view = catalog.current();
-    return (view ? view.entries.concat(view.community) : []).concat(previews.list());
+    return (view ? view.entries.concat(view.community) : []).concat(testing.entries());
   };
-  const previewed = previewTold(emit, icons, shown);
   const asks = createAsks({
     file: dir + "/asks.json",
     noticeFile: deps.noticeFile,
@@ -244,7 +263,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     stageDir: deps.stageDir,
     resultFile: deps.resultFile,
     catalog: catalog,
-    previews: previews,
+    tried: function (entryId) {
+      return testing.entry(entryId);
+    },
     apps: apps,
     settings: settings,
     icons: icons,
@@ -264,6 +285,19 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     log: log
   });
   const { queue, installer, selfUpdate, devApps } = jobs;
+  const testing = createTesting({
+    dir: dir + "/testing",
+    fetch: deps.fetch,
+    now: now,
+    settings: settings,
+    apps: apps,
+    catalog: catalog,
+    trials: jobs.trials,
+    queue: queue,
+    platformVersion: deps.tizen.platformVersion,
+    emit: withPictures(emit, icons, shown),
+    log: log
+  });
   const mirror = createStatusMirror(PACKAGE_ID, now);
 
   const health = createStoreHealth({
@@ -308,6 +342,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     storeNow: now,
     log: log,
     refreshed: function () {
+      testing.adopt();
       tellApps();
       finder.look();
     },
@@ -322,8 +357,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     asks: asks,
     undo: jobs.undo,
     devApps: devApps,
-    previews: previews,
-    previewed: previewed,
+    testing: testing,
     identity: identity,
     tizen: deps.tizen,
     submit: jobs.submit,
@@ -334,8 +368,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     refreshCatalog: function () {
       return catalog.refresh().then(refresher.tell);
     },
-    health: health,
-    now: now
+    health: health
   });
   const state = createStateView({
     catalog: catalog,
@@ -343,7 +376,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     queue: queue,
     asks: asks,
     devApps: devApps,
-    previews: previews,
+    testing: testing,
     settings: settings,
     icons: icons,
     identity: identity,
@@ -370,9 +403,10 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     install: function (entryId) {
       return actions.install(entryId, "phone");
     },
-    devInstall: devApps.request,
-    devPreview: actions.preview,
-    devAllowed: actions.devAllowed,
+    testing: testing,
+    devApps: devApps,
+    queue: queue,
+    apps: apps,
     ready: createReady({ sdbShell: deps.sdb.sdbShell, busy: jobs.usesTv }),
     log: log
   });
@@ -384,22 +418,22 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       return loadToken(dir);
     },
     state: state,
-    icon: icons.read,
+    icon: function (sha256) {
+      return icons.read(sha256) ?? testing.picture(sha256);
+    },
     keepMade: icons.keepMade,
     // The page's own stream: the phone page listens only while the store is open.
     subscribe: function (listener) {
       pageSeen = true;
       refresher.refreshOld();
+      void testing.refresh();
       void health.checkTampered();
       phoneWindow.streamOpened();
       const unsubscribe = subscribe(listener);
-      let gone = false;
-      return function () {
-        if (gone) return;
-        gone = true;
+      return once(function () {
         unsubscribe();
         phoneWindow.streamClosed();
-      };
+      });
     },
     actions: actions
   });
@@ -431,16 +465,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     api.close();
   };
 
-  // Each step of the running job once, with the ms since its first: the log times every job.
-  let lastStep = "";
-  let firstAt = 0;
+  const logStep = stepLog(log);
   const jobChanged = function (event: JobEvent): void {
-    if (event.step !== "queued" && event.step !== lastStep) {
-      const at = Date.now();
-      if (lastStep === "") firstAt = at;
-      log("job-step", event.step + " " + String(at - firstAt));
-      lastStep = contains(ENDS, event.step) ? "" : event.step;
-    }
+    logStep(event);
     if (event.reason !== "repack") emit({ type: "queue", data: event });
     mirror("job", {
       step: event.step,

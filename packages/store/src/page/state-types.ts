@@ -165,6 +165,8 @@ export interface SettingsView {
   defaultPolicy: Policy;
   firstRunDone: boolean;
   newShown: string;
+  /** The place "Testing" is on. */
+  testing: boolean;
 }
 export interface CertificateView {
   validUntil: string | null;
@@ -225,7 +227,7 @@ export interface StoreState {
   /** `tv` false: the TV refuses the store's own connection (Developer Mode points elsewhere). */
   health: { ok: boolean; problems: number; tv?: boolean; restart?: boolean } | null;
   /** The apps with DevTools on: the port on the TV, and when they switch off (ISO). */
-  devtools?: Record<string, string>;
+  devtools?: Record<string, { port: number; until: string }>;
   /** Entry id to its last job's failure, kept until another job for it starts. */
   failures?: Record<string, { kind: string; code: string }>;
 }

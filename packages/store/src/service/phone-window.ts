@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The phone page is open while the store page is: closed (with its pairings) a minute after the
 // page's last event stream is gone, opened again with a new address and code when the page comes
-// back. The service outlives the page.
+// back. A computer that works on an app keeps it open: the app covers the store's page then. The
+// service outlives the page.
 
 import { hiddenOnPhone } from "./actions";
+import { createComputerRoutes, type ComputerRoutesDeps } from "./computer-routes";
 import { startPhoneServer, type PhoneDeps, type PhoneServer } from "./phone-server";
 import type { SettingsStore } from "./settings";
 
@@ -19,7 +21,8 @@ export interface PhoneWindow {
   close: () => void;
 }
 
-export interface PhoneWindowDeps extends Omit<PhoneDeps, "address" | "port"> {
+export interface PhoneWindowDeps
+  extends Omit<PhoneDeps, "address" | "port" | "computer">, Omit<ComputerRoutesDeps, "used"> {
   /** The listener: the TV's own address and port 2792 unless given; false turns it off. */
   listen?: { address?: string; port?: number } | false;
   /** How long the phone page stays open after the store page's last stream closed. */
@@ -37,7 +40,7 @@ function phoneState(full: unknown, settings: SettingsStore): unknown {
   return { ...state, catalog: { ...state.catalog, entries: entries } };
 }
 
-function serverDeps(d: PhoneWindowDeps): PhoneDeps | null {
+function serverDeps(d: PhoneWindowDeps, used: () => void): PhoneDeps | null {
   if (d.listen === false) return null;
   return {
     address: d.listen ? d.listen.address : undefined,
@@ -51,21 +54,30 @@ function serverDeps(d: PhoneWindowDeps): PhoneDeps | null {
     emit: d.emit,
     icon: d.icon,
     install: d.install,
-    devInstall: d.devInstall,
-    devPreview: d.devPreview,
-    devAllowed: d.devAllowed,
+    computer: createComputerRoutes({
+      testing: d.testing,
+      devApps: d.devApps,
+      queue: d.queue,
+      apps: d.apps,
+      used: used
+    }),
     ready: d.ready,
     log: d.log
   };
 }
 
 export function createPhoneWindow(d: PhoneWindowDeps): PhoneWindow {
-  const server = serverDeps(d);
   let phone: PhoneServer | null = null;
   let streams = 0;
   let idle: ReturnType<typeof setTimeout> | null = null;
   let closed = false;
 
+  // A remembered computer is at work: the minute starts again.
+  const server = serverDeps(d, function () {
+    if (!idle) return;
+    clearTimeout(idle);
+    armIdle();
+  });
   const open = function (): PhoneServer | null {
     return server ? startPhoneServer(server) : null;
   };
@@ -75,6 +87,7 @@ export function createPhoneWindow(d: PhoneWindowDeps): PhoneWindow {
       idle = null;
       if (phone) phone.close();
       phone = null;
+      d.testing.computers.open(false);
     }, d.idleMs);
   };
 
