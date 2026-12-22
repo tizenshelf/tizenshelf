@@ -40,7 +40,14 @@ export interface StateDeps {
 
 function phoneView(phone: PhoneServer | null): PhoneLink | null {
   return phone?.url
-    ? { url: phone.url, code: phone.code, paired: phone.paired, device: phone.device }
+    ? {
+        url: phone.url,
+        code: phone.code,
+        paired: phone.paired,
+        device: phone.device,
+        here: phone.here,
+        known: phone.known
+      }
     : null;
 }
 
