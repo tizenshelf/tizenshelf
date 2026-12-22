@@ -488,7 +488,11 @@ function nowOf(p: PageProps): Now {
       status: [warnPart(t("fail.title"))].concat(since),
       why: refusedBy(failure.code)
         ? [t("tv.title"), t("tv.body")]
-        : [t("fail.title"), failText(failure.code)]
+        : [
+            t("fail.title"),
+            // (the same file fails the same way again)
+            failure.code === "PACK_INVALID" ? t("refuse.failedText") : failText(failure.code)
+          ]
     };
   const facts = row?.app ?? pinnedFacts(pinned(view, app.id));
   return {
