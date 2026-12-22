@@ -258,6 +258,15 @@ test("the invitation comes once, after first run, and gives way to the phone", a
   await until(() => router.current().name === "home", "never again");
 });
 
+test("Settings has the code that lets a phone in, and shows the phone that came", async () => {
+  await now({ phone: LINK });
+  router.go("settings", { pane: "phones" });
+  await until(() => /Scan with your phone.*192\.0\.2\.14.*K7QF/.test(words()), "the code");
+  await until(() => classOf("ph-c").querySelector("path"), "drawn");
+  await now({ phone: { ...LINK, paired: LINK.paired + 1, device: "iphone", known: ["iphone"] } });
+  await until(() => classOf("ph-c").querySelector(".pi"), "the phone that scanned it");
+});
+
 test("Settings names the phones and forgets them after a question", async () => {
   await now({ phone: { ...LINK, known: ["android", "iphone", "android"] } });
   router.go("settings", { pane: "phones" });
