@@ -145,13 +145,7 @@ class InstallService : Service() {
     /** The end, told in a notification when the person is not looking at the app. */
     private fun finished(state: EngineState) {
         if (visible) return
-        val (title, text) = when {
-            // The store has its certificate; the step on the TV is left, and the app opens at it again.
-            state.step == "lock" -> getString(R.string.lock_notification_title) to getString(R.string.lock_notification)
-            state.step == "done" -> getString(R.string.done_title) to getString(R.string.done_notification)
-            state.problem != null -> getString(R.string.install_stopped) to state.problem.words.text(this)
-            else -> return
-        }
+        val (title, text) = ending(this, state) ?: return
         val done = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_tizenshelf)
             .setContentTitle(title)
@@ -171,6 +165,18 @@ class InstallService : Service() {
         private const val LOCK_LIMIT_MS = 15 * 60 * 1000L
         /** A sign-in with a password, a captcha and a second factor; nobody takes longer and comes back. */
         private const val SIGN_IN_WAIT_MS = 15 * 60 * 1000L
+
+        /**
+         * What the notification says when the install is over, its title and its text. On the TV only once
+         * the TV proved it; until then the last step is left, and the app opens at it.
+         */
+        fun ending(context: Context, state: EngineState): Pair<String, String>? = when {
+            state.proven -> context.getString(R.string.done_title) to context.getString(R.string.done_notification)
+            state.step == "lock" || state.step == "done" ->
+                context.getString(R.string.lock_notification_title) to context.getString(R.string.lock_notification)
+            state.problem != null -> context.getString(R.string.install_stopped) to state.problem.words.text(context)
+            else -> null
+        }
 
         /** Whether the browser is out for Samsung's sign-in and the answer has yet to come. */
         private val signIn = MutableStateFlow(false)

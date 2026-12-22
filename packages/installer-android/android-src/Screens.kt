@@ -314,7 +314,7 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
     }
     var lastPage by remember { mutableStateOf(page) }
     LaunchedEffect(page) {
-        if (page != lastPage && (page == Page.READY || (page == Page.DONE && (state.restartSeen || state.updated)))) view.buzz(confirm = true)
+        if (page != lastPage && (page == Page.READY || state.proven)) view.buzz(confirm = true)
         if ((page == Page.DEVELOPER || page == Page.LOCK) && lastPage != page) {
             memory.firstHostIp = state.hostIp
             memory.stillWaiting = false
@@ -637,7 +637,7 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
             ArtSpec(TvView(Scene.HOME, shelf = true, share = share, failed = code != null && !state.writing), stringResource(R.string.art_installing_desc))
         }
         Page.LOCK -> ArtSpec(dialogView(if (afterRestart(state)) state.copy(remote = "sent") else state, LOCAL_IP, null), stringResource(R.string.art_lock))
-        Page.DONE -> if (state.restartSeen || state.updated) {
+        Page.DONE -> if (state.proven) {
             ArtSpec(TvView(Scene.HOME, shelf = true, focused = true), stringResource(R.string.art_done))
         } else {
             ArtSpec(dialogView(state.copy(remote = "sent"), LOCAL_IP, null), stringResource(R.string.art_lock))
