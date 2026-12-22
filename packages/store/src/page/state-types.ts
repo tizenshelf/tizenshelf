@@ -109,6 +109,8 @@ export interface ComputerAsk {
   expires: string;
 }
 export interface LogLine {
+  /** The app that said it. */
+  app: string;
   at: string;
   level: string;
   text: string;

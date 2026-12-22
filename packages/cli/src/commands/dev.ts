@@ -86,13 +86,17 @@ function defaultWatch(path: string, onChange: () => void): { close(): void } {
 }
 
 /** The lines of the app's page: printed here, and shown on the TV. */
-function createLog(tv: Tv, out: (line: string) => void): (lines: PageLine[]) => void {
+function createLog(
+  tv: Tv,
+  out: (line: string) => void,
+  app: () => string
+): (lines: PageLine[]) => void {
   let sending = Promise.resolve();
   return (lines) => {
     for (const line of lines) out(`[${line.level}] ${line.text}`);
     // (the lines are here: a TV that does not take them stops nothing)
     sending = sending
-      .then(() => tv.ask("POST", "/computer/log", { lines }))
+      .then(() => tv.ask("POST", "/computer/log", { id: app(), lines }))
       .then(
         () => undefined,
         () => undefined
@@ -214,7 +218,8 @@ export async function startWidget(
   const firstFetch = new Promise<void>((done) => {
     fetched = done;
   });
-  const print = createLog(tv, out);
+  let app = "";
+  const print = createLog(tv, out, () => app);
   const { server, port } = await serveTv(
     tv,
     host,
@@ -230,10 +235,10 @@ export async function startWidget(
   const url = `http://${host}:${String(port)}`;
   let reloads = 0;
   const push = async (): Promise<void> => {
-    const app = await widgetWithLog(readFileSync(file), url + "/__tizenshelf/log");
+    const widget = await widgetWithLog(readFileSync(file), url + "/__tizenshelf/log");
     out(`sending ${file} to ${tv.address}`);
-    const { id } = await tv.ask("POST", "/computer/widget", app);
-    await tv.installed(String(id), out);
+    app = String((await tv.ask("POST", "/computer/widget", widget)).id);
+    await tv.installed(app, out);
     out("installed; it opens on the TV");
   };
   try {
@@ -279,6 +284,7 @@ export async function startDev(
   const host = options.host ?? tv.from;
 
   const streams = new Set<ServerResponse>();
+  let app = "";
   let reloads = 0;
   let fetched = false;
   let markFetched: () => void = () => undefined;
@@ -296,7 +302,7 @@ export async function startDev(
     tv,
     host,
     options.port,
-    createLog(tv, out),
+    createLog(tv, out, () => app),
     (path, response) => {
       if (path === "/__tizenshelf/hello") {
         touch();
@@ -364,7 +370,7 @@ export async function startDev(
   };
 
   try {
-    const { id: app } = await tv.ask("POST", "/computer/dev", {
+    const answer = await tv.ask("POST", "/computer/dev", {
       id,
       name: manifest.appName,
       version: manifest.version,
@@ -372,8 +378,9 @@ export async function startDev(
       keys: manifest.keys ?? [],
       devUrl: url
     });
+    app = String(answer.id);
     out(`serving ${dir} at ${url}; installing "DEV ${manifest.appName}" on ${tv.address}`);
-    await tv.installed(String(app), out);
+    await tv.installed(app, out);
     out("installed; it opens on the TV");
   } catch (error) {
     handle.close();

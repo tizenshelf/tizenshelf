@@ -40,7 +40,8 @@ export interface Computers {
   knows: (secret: string) => boolean;
   list: () => ComputerView[];
   forget: () => void;
-  log: (lines: unknown) => void;
+  /** Lines of `app`, for its page. */
+  log: (app: unknown, lines: unknown) => void;
   lines: () => LogLine[];
 }
 
@@ -158,7 +159,7 @@ export function createComputers(d: {
       known.forget();
       d.changed();
     },
-    log: function (given) {
+    log: function (app, given) {
       if (!Array.isArray(given)) throw codedError("BAD_REQUEST", "lines is not a list");
       // (none: the computer only says that it is there)
       if (!given.length) return;
@@ -166,6 +167,7 @@ export function createComputers(d: {
         const line = (item ?? {}) as { level?: unknown; text?: unknown };
         const level = String(line.level);
         return {
+          app: plain(app, 44),
           at: d.now().toISOString(),
           level: contains(LEVELS, level) ? level : "log",
           text: plain(line.text, 500)
