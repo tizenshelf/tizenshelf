@@ -51,6 +51,8 @@ export function applyKey(value: string, key: string): string {
 const IME_ENDS = [65376, 65385, 13];
 
 export function Keyboard(props: {
+  /** The focus starts on its first key (not when it stays on Search's tab). */
+  initial: boolean;
   /** The query now, for the TV's own keyboard to go on from. */
   value: () => string;
   onKey: (key: string) => void;
@@ -78,7 +80,7 @@ export function Keyboard(props: {
       key={id}
       id={"kb-" + id}
       group="kb"
-      initial={id === "g"}
+      initial={props.initial && id === "g"}
       remembered={id === "g"}
       onSelect={onSelect}
       class={"sk" + (width > KEY.w ? " wide" : "")}
