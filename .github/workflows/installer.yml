@@ -275,6 +275,11 @@ jobs:
             "$RUNNER_TEMP/rustup-init.exe" -y --profile minimal
             echo "$USERPROFILE/.cargo/bin" >> "$GITHUB_PATH"
           fi
+      # The link of the app with full LTO is 2 minutes of what a pull request waits for: thin LTO
+      # there and on main. The nightly run and a release link as Cargo.toml says. Set before the
+      # cache, whose key has it: neither kind can use the other's compiled dependencies.
+      - if: runner.os == 'Windows' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main' && github.event_name == 'push')
+        run: echo "CARGO_PROFILE_RELEASE_LTO=thin" >> "$GITHUB_ENV"
       # The compiled Rust dependencies (about 80 s of the build on Linux, 4 minutes on Windows),
       # by Cargo.lock, the compiler and the target. Not for a tag: a release builds from nothing.
       # Only main saves, so a branch reads what main built and cannot leave anything for main.
