@@ -113,6 +113,10 @@ addCss(
     "ms}" +
     // the cards keep their moving parts in layers of their own, so a lift neither makes nor drops
     // layers, and the rest of the screen is not drawn again when one ends
+    // (the edge stands out from the ground also where the icon is still dark)
+    ".hm-card .job-c:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;border-radius:" +
+    String(ev.radius.card) +
+    "px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.36)}" +
     ".hm-lean,.hm-card .art{will-change:transform}.hm-card .art:after{will-change:opacity}" +
     // two lines of one size, clear of the ring; the name is white once its card has the focus
     ".hm-row .lab{position:relative;margin:32px 0 0;font-size:" +
@@ -227,6 +231,8 @@ interface CardProps {
   failed?: boolean;
   /** The group Up enters from the card (the shelf's: the hero's buttons). */
   up?: string;
+  /** The row is entered here until another of its cards has had the focus. */
+  first?: boolean;
   /** Installed, or an update ready. */
   owned?: string;
   /** Its job, while it runs: the icon fills with the download and the line says the step. */
@@ -254,6 +260,7 @@ function Card(props: CardProps): VNode {
       id={props.id}
       group={props.group}
       up={props.up}
+      remembered={props.first}
       label={[e.name, what ?? kind].concat(props.owned ?? []).join(", ")}
       column
       class={"hm-card" + (props.far ? " far" : "")}
@@ -329,6 +336,7 @@ export function Shelf(props: {
               id={"home-card-" + e.id}
               group="home-cards"
               up="home-actions"
+              first={i === 0}
               failed={notInstalled(props.failed?.[e.id])}
               owned={props.owned?.[e.id]}
               job={props.jobs?.[e.id]}
