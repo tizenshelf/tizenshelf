@@ -247,6 +247,11 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   await sees("Loads code from the internet");
   await until(() => kept["tizenshelf.testingSeen"] === "8", "the visit is remembered");
 
+  // Up before the tile's app was shown: the frame still ends at the app that the focus left
+  focus.set("tg-t-try_7");
+  focus.set("tg-c-all");
+  await until(() => words(root.querySelector(".tg-w")).includes("App 7"), "App 7 is shown");
+
   // its page: Try, the details with the check's own sentence, Next
   await press("tg-t-try_8");
   await posted("/testing/open", { pull: 8 });
