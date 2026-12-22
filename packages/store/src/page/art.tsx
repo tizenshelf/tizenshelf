@@ -787,6 +787,12 @@ interface Job {
 const queue: Job[] = [];
 /** Art drawn ahead (prefetchArt): only once nothing on the screen waits for its own. */
 const ahead: Job[] = [];
+let held = false;
+/** While Home arrives nothing is drawn ahead. */
+export function holdAhead(hold: boolean): void {
+  held = hold;
+  if (!hold && ahead.length > 0) wake();
+}
 let running = false;
 /** Drawing waits while the remote is in use: keys and the motion they start come first. */
 // (longer than the longest move a key starts: a picture never lands in one)
@@ -829,7 +835,8 @@ function next(): void {
   };
   const found = queue.findIndex(inHand);
   const card = found >= 0 ? found : queue.findIndex(isCard);
-  const job = card >= 0 ? queue.splice(card, 1)[0] : (queue.shift() ?? ahead.shift());
+  const job =
+    card >= 0 ? queue.splice(card, 1)[0] : (queue.shift() ?? (held ? undefined : ahead.shift()));
   if (!job) {
     running = false;
     return;
