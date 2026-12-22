@@ -236,7 +236,8 @@ addCss(
     ".ma-l>span,.ma-l>svg{flex:none}.ma-l>svg{margin-right:10px}",
     ".ma-row.x .ma-l{color:" + ev.mutedLit + "}",
     ".ma-bar{position:absolute;left:156px;top:118px;width:" + String(BAR) + "px}",
-    ".ma-l.run{max-width:" + String(BAR) + "px}",
+    // (larger text moves up, off the bar)
+    ".ma-l.run{max-width:" + String(BAR) + "px;margin-bottom:calc(2em - 48px)}",
     ".ma-l em{flex:none;margin-left:auto;padding-left:24px;font-style:normal;font-weight:600;color:" +
       ev.text +
       "}",
