@@ -101,7 +101,7 @@ test("first run asks about Developer mode next while the TV refuses the store", 
     return box;
   };
   try {
-    live.state.health = { ok: false, problems: 2, tv: false };
+    live.state.tv = { takes: false, code: "SDB_CLOSED", restart: false, address: null };
     let answer = () => Promise.reject(new Error("no answer"));
     live.api.health = () => answer();
     router.go("first-run");
@@ -113,7 +113,7 @@ test("first run asks about Developer mode next while the TV refuses the store", 
     preact.render(null, tv);
     await settle();
     // Its address right, the TV still refuses: the restart comes first. Then, by itself, the step ends.
-    live.state.health = { ok: false, problems: 1, tv: false, restart: true };
+    live.state.tv = { takes: false, code: "SDB_CLOSED", restart: true, address: null };
     router.go("first-run");
     mock.timers.enable({ apis: ["setInterval"] });
     const waits = await draw();
@@ -143,7 +143,7 @@ test("first run asks about Developer mode next while the TV refuses the store", 
     mock.timers.tick(15000);
     assert.equal(asked, 1, "nothing asks once the step is gone");
     mock.timers.reset();
-    delete live.state.health.restart;
+    live.state.tv = { ...live.state.tv, restart: false };
     // Not now goes Home too, the TV still refusing
     answer = () => Promise.reject(new Error("no answer"));
     router.go("first-run");
@@ -159,7 +159,7 @@ test("first run asks about Developer mode next while the TV refuses the store", 
   } finally {
     live.api.health = health;
     live.api.setSettings = setSettings;
-    delete live.state.health;
+    delete live.state.tv;
     delete globalThis.document;
     delete globalThis.getComputedStyle;
   }

@@ -310,6 +310,7 @@ test("/ready tries the TV as it is asked, and keeps quiet while a job uses it", 
     refuses = true;
     await s.until(async () => (await ask())[1] === '{"v":1,"tv":false}');
     refuses = false;
+    await s.until(async () => (await ask())[1] === '{"v":1,"tv":true}');
     assert.equal((await s.call("POST", "/catalog/refresh")).status, 200);
     let go;
     hold = new Promise((resolve) => (go = resolve));
@@ -324,6 +325,81 @@ test("/ready tries the TV as it is asked, and keeps quiet while a job uses it", 
     go();
     await s.idle();
     await s.until(async () => (await ask())[0] === 200);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a TV that refuses the store gets no install: said at once, and gone by itself", async () => {
+  let refuses = true;
+  const asked = [];
+  const s = await running({
+    prepare: (_dataDir, _dir, tv) => {
+      const takes = tv.sdbShell;
+      tv.sdbShell = async (command) => {
+        if (refuses) throw Object.assign(new Error("no"), { code: "SDB_CLOSED" });
+        return takes(command);
+      };
+    }
+  });
+  try {
+    // known from the start on, without a question from the page
+    await s.until(async () => (await s.call("GET", "/state")).body.tv?.takes === false);
+    const { body } = await s.call("GET", "/state");
+    assert.equal(body.tv.code, "SDB_CLOSED");
+    assert.equal(body.tv.restart, false);
+    assert.equal((await s.call("POST", "/catalog/refresh")).status, 200);
+    s.store.queue.onChange((event) => asked.push(event.step));
+    const page = new URL(body.phone.url);
+    for (let press = 0; press < 2; press += 1) {
+      const answer = await s.call("POST", "/install", { entryId: "demo-app" });
+      assert.deepEqual([answer.status, answer.body.code], [409, "SDB_CLOSED"]);
+    }
+    assert.deepEqual(asked, [], "no job, no download");
+    assert.equal((await (await fetch(page.origin + "/ready")).json()).tv, false);
+    // the TV takes the store: each way to ask says so, and the install runs
+    refuses = false;
+    await s.until(async () => (await s.call("GET", "/tv")).body.takes === true);
+    assert.deepEqual((await s.call("GET", "/state")).body.tv, { takes: true });
+    assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
+    await s.idle();
+    assert.equal(asked.at(-1), "done");
+    // it refuses again: an update is not started either
+    refuses = true;
+    await s.until(async () => (await s.call("GET", "/tv")).body.takes === false);
+    const update = await s.call("POST", "/update", { entryId: "demo-app" });
+    assert.deepEqual([update.status, update.body.code], [409, "SDB_CLOSED"]);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("an install that the TV refuses puts what was known of it in doubt", async () => {
+  let refuses = false;
+  const s = await running({
+    sdb: {
+      packageCommand: async () => ({
+        ok: false,
+        code: "SDB_CLOSED",
+        line: "",
+        output: "",
+        accepted: false
+      }),
+      sdbShell: async (command) => {
+        if (refuses) throw Object.assign(new Error("no"), { code: "SDB_CLOSED" });
+        return fakeTv().sdbShell(command);
+      }
+    }
+  });
+  try {
+    await s.until(async () => (await s.call("GET", "/state")).body.tv?.takes === true);
+    await s.call("POST", "/catalog/refresh");
+    refuses = true;
+    assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
+    await s.idle();
+    assert.equal(s.store.queue.failures()["demo-app"].code, "SDB_CLOSED");
+    assert.notDeepEqual((await s.call("GET", "/state")).body.tv, { takes: true });
+    await s.until(async () => (await s.call("GET", "/state")).body.tv?.takes === false);
   } finally {
     s.store.stop();
   }
@@ -634,7 +710,7 @@ test("a request of another kind for an app that is busy is refused with 409", as
       if (command.includes("vd_appinstall")) await gate;
       return tv.sdb.packageCommand(command, options);
     },
-    sdbShell: async () => "0 getduid\nABCDEF123456XYZ\n"
+    sdbShell: tv.sdbShell
   };
   const s = await running({ sdb });
   try {
@@ -655,20 +731,20 @@ test("a request of another kind for an app that is busy is refused with 409", as
   }
 });
 
-test("the first sdb session waits for the delay after start", async () => {
-  let shells = 0;
+test("sdb waits for the delay after start, but for whether the TV takes the store", async () => {
+  const shells = [];
   const sdb = {
     packageCommand: async () => ({ ok: true }),
-    sdbShell: async () => {
-      shells += 1;
+    sdbShell: async (command) => {
+      shells.push(command);
       return "0 getduid\nABCDEF123456XYZ\n";
     }
   };
   const s = await running({ sdb, startDelayMs: 200 });
   try {
     await new Promise((resolve) => setTimeout(resolve, 60));
-    assert.equal(shells, 0);
-    await s.until(() => shells > 0);
+    assert.deepEqual(shells, ["0 vd_applist"]);
+    await s.until(() => shells.length > 1);
   } finally {
     s.store.stop();
   }
@@ -695,6 +771,7 @@ test("another program on the store's port is not taken for a twin, is reported, 
       localNow: () => NOW
     },
     sdb: { packageCommand: async () => ({ ok: true }), sdbShell: async () => "" },
+    hasOwnAddress: async () => false,
     runtime: () => runtime,
     stageDir: path.join(dir, "stage"),
     now: () => NOW,
@@ -1180,6 +1257,8 @@ test("a development app installs under TsDev, is marked DEV, is never updated an
       packageCommand: (command, options) => s.tv.sdb.packageCommand(command, options),
       sdbShell: async (command) => {
         shells.push(command);
+        // (asked as the store starts: `s` is not there yet)
+        if (command === "0 vd_applist") return appList("TizenShelf.App");
         if (command.startsWith("0 debug ")) return "debug 1 port: 40352\n";
         if (command.startsWith("0 ")) return s.tv.sdbShell(command);
         return "0 getduid\nABCDEF123456XYZ\n";
@@ -1534,7 +1613,7 @@ test("the store and the app never both ask about a version; an urgent one that f
     },
     sdb: {
       packageCommand: async () => ({ ok: false, code: "INSTALL_FAILED", line: "no", output: "" }),
-      sdbShell: async () => ""
+      sdbShell: async () => appList("TizenShelf.App")
     }
   });
   const demo = async () =>
@@ -1754,7 +1833,7 @@ test("an app found changed outside the store stays flagged in health while the T
         }
         return tv.sdb.packageCommand(command, options);
       },
-      sdbShell: async () => "0 getduid\nABCDEF123456XYZ\n"
+      sdbShell: tv.sdbShell
     },
     tizen: {
       runningApps: async () => [],
@@ -1935,7 +2014,8 @@ test("by default the store refreshes the catalog at once, ticks and writes the n
       checkedAt: s.deps.now().getTime(),
       language: "auto"
     });
-    assert.deepEqual(shells, [], "sdb waits three seconds after the start");
+    // (only the one question that the page's first state needs)
+    assert.deepEqual(shells, ["0 vd_applist"], "sdb waits three seconds after the start");
   } finally {
     s.store.stop();
   }

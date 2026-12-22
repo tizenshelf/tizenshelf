@@ -65,6 +65,8 @@ export interface JobsDeps {
   otherKey: (appId: string) => boolean;
   /** The helper has the store's update: the package this service runs from is about to change. */
   handedOver?: () => void;
+  /** The code with which the TV refuses every install now, or null (ready.ts). */
+  refusal: () => Promise<string | null>;
   log: (event: string, detail?: unknown) => void;
 }
 
@@ -79,7 +81,10 @@ export interface Jobs {
   begin: (job: Job) => void;
   /** Whether the TV's sdbd is in use: a job waits or runs, or the update helper has the store's update. */
   usesTv: () => boolean;
-  /** One job at a time per app: a request for another kind of job on a busy app is refused, not lost. */
+  /**
+   * One job at a time per app: a request for another kind of job on a busy app is refused, not lost.
+   * So is an install or update while the TV takes none, before anything is downloaded.
+   */
   submit: (job: Job) => Promise<void>;
 }
 
@@ -206,7 +211,7 @@ export function createJobs(d: JobsDeps): Jobs {
       });
     });
   };
-  const submit = function (job: Job): Promise<void> {
+  const queueIt = function (job: Job): Promise<void> {
     const active = queue.active(job.entryId);
     if (active && active.kind !== job.kind) {
       return Promise.reject(
@@ -215,6 +220,13 @@ export function createJobs(d: JobsDeps): Jobs {
     }
     begin(job);
     return Promise.resolve();
+  };
+  const submit = function (job: Job): Promise<void> {
+    if (job.kind !== "install" && job.kind !== "update") return queueIt(job);
+    return d.refusal().then(function (code) {
+      if (code !== null) throw codedError(code, "The TV refuses the store's connection");
+      return queueIt(job);
+    });
   };
   const devApps = createDevApps({
     apps: d.apps,

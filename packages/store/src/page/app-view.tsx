@@ -319,7 +319,7 @@ function pressPrimary(p: Primary): void {
     return;
   }
   // the TV refuses the store's connection: the first Install says why instead of failing
-  if ((p.action === "install" || p.action === "update") && p.props.state.health?.tv === false) {
+  if ((p.action === "install" || p.action === "update") && p.props.state.tv?.takes === false) {
     p.setExplain(true);
     return;
   }
