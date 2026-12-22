@@ -22,6 +22,7 @@ import { CertificatePane, certificateAnswer } from "./certificate";
 import { DeveloperPane } from "./developer";
 import { HealthPane, type HealthPhase } from "./health";
 import { LanguagePane, languageName } from "./language";
+import { PhonesPane, phonesAnswer } from "./phones";
 import { RemovePane } from "./remove";
 import { UnreviewedPane } from "./unreviewed";
 import { UpdatesPane } from "./updates";
@@ -39,6 +40,7 @@ const PANES = [
   "health",
   "language",
   "unreviewed",
+  "phones",
   "dev",
   "about",
   "remove"
@@ -50,6 +52,7 @@ const TITLES: Record<PaneId, string> = {
   health: "settings.health",
   language: "settings.language",
   unreviewed: "settings.unreviewed",
+  phones: "settings.phones",
   dev: "settings.dev",
   about: "settings.about",
   remove: "settings.remove"
@@ -78,6 +81,8 @@ function answerOf(id: PaneId, s: StoreState, health: HealthPhase): [string, bool
       return [languageName(s.settings.language), false];
     case "unreviewed":
       return [t(s.settings.unreviewed ? "settings.shown" : "settings.hidden"), false];
+    case "phones":
+      return [phonesAnswer(s), false];
     case "dev":
       return [s.settings.testing ? t("settings.dev.shown") : "", false];
     case "about":
@@ -247,6 +252,7 @@ function SettingsScreen(props: { pane?: PaneId; ask?: boolean }): VNode | null {
                 ) : null}
                 {pane === "language" ? <LanguagePane state={state} api={store.api} /> : null}
                 {pane === "unreviewed" ? <UnreviewedPane state={state} api={store.api} /> : null}
+                {pane === "phones" ? <PhonesPane state={state} api={store.api} /> : null}
                 {pane === "dev" ? <DeveloperPane state={state} api={store.api} /> : null}
                 {pane === "about" ? <AboutPane state={state} /> : null}
                 {pane === "remove" ? (

@@ -246,6 +246,23 @@ test("the invitation comes once, after first run, and gives way to the phone", a
   await until(() => router.current().name === "home", "never again");
 });
 
+test("Settings names the phones and forgets them after a question", async () => {
+  await now({ phone: { ...LINK, known: ["android", "iphone", "android"] } });
+  router.go("settings", { pane: "phones" });
+  await until(() => focus.set("phones-first"), "the page of the phones");
+  assert.match(root.textContent, /Android phone, iPhone/);
+  await key(13);
+  assert.match(root.textContent, /Forget all phones\?/);
+  assert.deepEqual(sent("/phones/forget"), [], "asked first");
+  assert.equal(focus.current(), "phones-first", "and Cancel has the focus");
+  focus.set("phones-yes");
+  state.phone = LINK;
+  await key(13);
+  assert.equal(sent("/phones/forget").length, 1);
+  await until(() => !doc.getElementById("f-phones-first"), "nothing is left to forget");
+  assert.equal(focus.current(), "set-li-phones");
+});
+
 test.after(() => {
   store.stop();
   preact.render(null, root);

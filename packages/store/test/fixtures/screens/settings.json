@@ -508,6 +508,58 @@
       }
     },
     {
+      "name": "phones-none",
+      "params": {
+        "pane": "phones"
+      },
+      "state": {
+        "phone": {
+          "url": "http://192.0.2.10:2792/531904/",
+          "code": "K7QF",
+          "paired": 0,
+          "device": "",
+          "here": [],
+          "known": []
+        }
+      }
+    },
+    {
+      "name": "phones",
+      "params": {
+        "pane": "phones"
+      },
+      "state": {
+        "phone": {
+          "url": "http://192.0.2.10:2792/531904/",
+          "code": "K7QF",
+          "paired": 0,
+          "device": "",
+          "here": [],
+          "known": ["android", "iphone"]
+        }
+      },
+      "keys": ["ArrowEnd"],
+      "focus": "phones-first"
+    },
+    {
+      "name": "phones-ask",
+      "params": {
+        "pane": "phones"
+      },
+      "state": {
+        "phone": {
+          "url": "http://192.0.2.10:2792/531904/",
+          "code": "K7QF",
+          "paired": 0,
+          "device": "",
+          "here": [],
+          "known": ["android", "iphone"]
+        }
+      },
+      "keys": ["ArrowEnd", "Enter"],
+      "focus": "phones-first"
+    },
+    {
       "name": "dev",
       "params": {
         "pane": "dev"
