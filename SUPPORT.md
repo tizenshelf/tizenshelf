@@ -8,7 +8,7 @@
   [Discussions](https://github.com/tizenshelf/tizenshelf/discussions/categories/q-a).
 - **A bug?** Use the
   [bug form](https://github.com/tizenshelf/tizenshelf/issues/new?template=bug.yml).
-- **A problem with an app from the catalog?** Choose **Report this app** on
+- **A problem with an app from the catalog?** Choose **Report a problem** on
   the TV, or use the catalog's
   [report form](https://github.com/tizenshelf/tizenshelf-catalog/issues/new/choose).
 - **A vulnerability?** Report it privately, as [SECURITY.md](SECURITY.md)
