@@ -281,7 +281,8 @@ export function stillAsks(ctx: Context): void {
  * there is what it started with: said at once, without a restart first.
  */
 export function pointBack(ctx: Context): void {
-  if (ctx.state().step !== "there") return;
+  const { step } = ctx.state();
+  if (step !== "there" && step !== "repair") return;
   ctx.secret.boot = { step: "lock", restarted: true };
   ctx.secret.asked = undefined;
   ctx.set({ step: "lock", opening: null, problem: null });

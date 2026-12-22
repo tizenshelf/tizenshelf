@@ -326,5 +326,10 @@
   "no": "いいえ",
   "there_refused": "まだアプリをインストールも更新もできません。テレビが許可していません。",
   "there_finish": "設定を完了する",
-  "lock_open": "テレビでTizenShelfを開いてください"
+  "lock_open": "テレビでTizenShelfを開いてください",
+  "repair_title": "TizenShelfを修復",
+  "repair_keeps": "インストーラーにはまだ証明書があります。設定とアプリは残ります。",
+  "repair_new": "もう一度Samsungにサインインします。その後、古いコピーを削除する前にインストーラーが確認します。",
+  "repair_renew": "証明書を更新",
+  "repair_renew_hint": "TizenShelfが新しい証明書を求めていますか？更新してください。何も削除されません。"
 }

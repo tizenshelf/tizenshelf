@@ -62,6 +62,8 @@ data class EngineState(
     val firstCheck: Boolean = false,
     /** On its page: TizenShelf says that it cannot install, as the TV refuses it (types.ts, refused). */
     val refused: Boolean = false,
+    /** On the page "repair": this phone has the certificate that installed it (types.ts, keeps). */
+    val keeps: Boolean = false,
     /** The last step's answer has held for a while (types.ts, lockLate): unseen, restart, unsaid. */
     val lockLate: String? = null,
     val update: Release? = null,
@@ -129,6 +131,7 @@ data class EngineState(
                 paused = json.optBoolean("paused"),
                 firstCheck = json.optBoolean("firstCheck"),
                 refused = json.optBoolean("refused"),
+                keeps = json.optBoolean("keeps"),
                 lockLate = json.text("lockLate"),
                 restartSeen = json.optBoolean("restartSeen"),
                 update = update?.let { Release(it.optString("version"), it.optString("url")) },
@@ -147,7 +150,8 @@ data class EngineState(
 /** The step a back press returns to in the engine (previousStep in types.ts), or null. */
 fun previousStep(step: String, there: Boolean): String? = when (step) {
     "there" -> "find"
-    "developer-mode" -> if (there) "there" else "find"
+    "repair" -> if (there) "there" else "developer-mode"
+    "developer-mode" -> if (there) "repair" else "find"
     "warning" -> if (there) "there" else "developer-mode"
     "sign-in", "install" -> "developer-mode"
     "lock" -> if (there) "there" else null

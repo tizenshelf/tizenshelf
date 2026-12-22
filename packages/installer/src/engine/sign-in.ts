@@ -7,6 +7,7 @@ import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { parseAccessInfo, readAuthorCsr } from "@tizenshelf/core/dist/samsung-cert";
 import { askCsr, handoff } from "./handoff";
 import { listed } from "./install";
+import { showRepair } from "./repair";
 import { forgetIdentity, fromPlain, isRenewal, loadIdentity, saveIdentity } from "./store";
 import { words, type Context, type Words } from "./types";
 
@@ -80,16 +81,27 @@ function toSignIn(ctx: Context, notices: Words[]): void {
 }
 
 /**
- * Asks for Samsung's sign-in: for a renewal when the store on the TV gave a request for its key, else
- * for a new key. A store that gave none has to be removed for a new key: the person is warned first.
+ * Asks for Samsung's sign-in: for a new key, or for a renewal when the person chose that and the store on
+ * the TV gave a request for its key. A store that gave none has to be removed for a new key: the person
+ * is warned first. A TizenShelf that only the TV's list names is a choice too: the page "repair".
  */
 async function askForSignIn(ctx: Context, host: string): Promise<void> {
+  const { repair } = ctx.state();
   ctx.secret.identity = null;
   ctx.secret.authorCsr = null;
+  if (repair === "install") {
+    toSignIn(ctx, []);
+    return;
+  }
   ctx.set({ busy: words("install_looking") });
   const there = await listed(ctx, host);
   if (there === false) {
     toSignIn(ctx, []);
+    return;
+  }
+  if (repair === null) {
+    if (there) showRepair(ctx);
+    else toSignIn(ctx, [REINSTALL_NOTICE]);
     return;
   }
   const answer = await askCsr(ctx);
@@ -102,16 +114,24 @@ async function askForSignIn(ctx: Context, host: string): Promise<void> {
 
 /** The person read the warning and wants a new certificate. */
 export function signInAnew(ctx: Context): void {
+  ctx.set({ repair: "install" });
   toSignIn(ctx, []);
+}
+
+/** The certificate saved for the TV at this address, while it is valid. */
+export function certificateFor(ctx: Context, ip: string): SigningIdentity | null {
+  const saved = loadIdentity(ctx.deps.dir, ip);
+  const until = saved && validUntil(saved);
+  return until && until.getTime() <= ctx.deps.now().getTime() ? null : saved;
 }
 
 /** Called once the TV answers: picks up the certificate saved for this TV, or asks for Samsung's sign-in. */
 export async function startIdentity(ctx: Context): Promise<void> {
-  const { tv, duid } = ctx.state();
+  const { tv, duid, repair } = ctx.state();
   if (!tv || !duid) return;
-  const saved = loadIdentity(ctx.deps.dir, tv.ip);
-  const savedUntil = saved ? validUntil(saved) : null;
-  if (saved && (!savedUntil || savedUntil.getTime() > ctx.deps.now().getTime())) {
+  const saved = certificateFor(ctx, tv.ip);
+  // A renewed certificate has no key to install with, and one with a key is no renewal.
+  if (saved && (repair === null || isRenewal(saved) === (repair === "renew"))) {
     await useIdentity(ctx, saved);
     return;
   }
@@ -123,6 +143,8 @@ export async function newCertificate(ctx: Context): Promise<void> {
   const { step, tv } = ctx.state();
   if ((step !== "install" && step !== "handoff") || !tv) return;
   forgetIdentity(ctx.deps.dir, tv.ip);
+  // The person is past the choice: a TizenShelf on the TV now is the one to replace.
+  if (!ctx.state().repair) ctx.set({ repair: "install" });
   await askForSignIn(ctx, tv.ip);
 }
 

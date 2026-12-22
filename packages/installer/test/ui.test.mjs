@@ -130,6 +130,28 @@ test("a TV that has TizenShelf opens it there, and the press answers on the page
   assert.deepEqual(parseAction('{"type":"set-up-again"}'), { type: "set-up-again" });
 });
 
+test("the page of a repair installs again; what is left of the set-up, or a renewal, stands beside it", () => {
+  const repair = (patch = {}) => renderView(at("repair", patch), NO_UPDATE);
+  const acts = (html) =>
+    [...html.matchAll(/class="btn (pri|sec)" data-act="\{&quot;type&quot;:&quot;([\w-]+)/g)].map(
+      (found) => found[1] + " " + found[2]
+    );
+  const gone = repair();
+  assert.match(gone, /<h1[^>]*>Repair TizenShelf</);
+  assert.match(gone, /asks you before it removes[^]*<b>Removing it deletes<\/b> TizenShelf/);
+  assert.deepEqual(acts(gone), ["pri set-up-again", "sec renew"]);
+  assert.match(gone, />Install again</);
+  // The certificate that installed it is here: nothing is lost, and there is nothing to renew.
+  const kept = repair({ keeps: true });
+  assert.match(kept, /settings and apps stay/);
+  assert.doesNotMatch(kept, /deletes|Renew/);
+  assert.deepEqual(acts(kept), ["pri set-up-again"]);
+  const refused = repair({ refused: true });
+  assert.match(refused, /cannot install or update apps yet/);
+  assert.deepEqual(acts(refused), ["pri point-back", "sec set-up-again"]);
+  assert.doesNotMatch(gone, /Step \d of 5/);
+});
+
 test("what a new certificate deletes is said before the sign-in, and Back is the main button", () => {
   const warning = renderView(at("warning"), NO_UPDATE);
   assert.match(warning, /<h1[^>]*>Setting it up again deletes its data</);

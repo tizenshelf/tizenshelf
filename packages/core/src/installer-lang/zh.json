@@ -326,5 +326,10 @@
   "no": "否",
   "there_refused": "它還不能安裝或更新應用程式：電視不允許。",
   "there_finish": "完成設定",
-  "lock_open": "在電視上開啟 TizenShelf"
+  "lock_open": "在電視上開啟 TizenShelf",
+  "repair_title": "修復 TizenShelf",
+  "repair_keeps": "安裝程式仍有它的憑證。設定和應用程式會保留。",
+  "repair_new": "你要再次登入 Samsung。之後，安裝程式會先問你，再移除舊副本。",
+  "repair_renew": "續期憑證",
+  "repair_renew_hint": "TizenShelf 要求新憑證嗎？續期即可，不會刪除任何東西。"
 }
