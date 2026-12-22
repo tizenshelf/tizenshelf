@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Navigation chrome: the top bar over every screen (mark, then Home / My apps / Search /
-// Settings); over a scene of its own (first run) only the mark. Its focus ids
-// are "rail-*".
+// Settings); over a scene of its own (what is new) only the mark, and
+// first run has none. Its focus ids are "rail-*".
 
 import { h, type VNode } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";

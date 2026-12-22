@@ -19,7 +19,8 @@ import { Mark } from "./mark";
 import { landing, takeBarKeep, TopBar } from "./rail";
 import { Backdrop, setBackdrop } from "./art";
 import { ResultBox } from "./result-box";
-import { router, screenFor } from "./router";
+import { router, screenFor, type Screen } from "./router";
+import type { StoreState } from "./api";
 import { Splash } from "./splash";
 import { sharedStore, useStore, type Store } from "./state";
 
@@ -103,6 +104,17 @@ class Kept extends Component<{ hidden: boolean; children: ComponentChildren }> {
     return this.props.children;
   }
 }
+
+/** The bar over a screen; a bare one shows the mark itself. */
+const topBar = (screen: Screen | null, state: StoreState): VNode | null =>
+  screen?.bare ? null : (
+    <TopBar
+      selected={screen?.rail}
+      updates={state.apps.some((app) => app.updateVersion !== null)}
+      brandOnly={screen?.scene}
+      staleSince={staleSince(state.catalog)}
+    />
+  );
 
 export function Shell(props: { store?: Store }): VNode {
   const source = props.store ?? sharedStore();
@@ -232,12 +244,7 @@ export function Shell(props: { store?: Store }): VNode {
           ) : store.notice ? (
             <Notice code={store.notice} />
           ) : null}
-          <TopBar
-            selected={screen?.rail}
-            updates={store.state.apps.some((app) => app.updateVersion !== null)}
-            brandOnly={screen?.scene}
-            staleSince={staleSince(store.state.catalog)}
-          />
+          {topBar(screen, store.state)}
           <ResultBox store={source} />
         </div>
       )}
