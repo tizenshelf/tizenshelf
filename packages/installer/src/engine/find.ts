@@ -3,7 +3,8 @@
 
 import { parseDuid } from "@tizenshelf/core/dist/device";
 import { privateLan } from "./lan";
-import { findStore } from "./there";
+import { toLock } from "./lock";
+import { beside, findStore, storeOnTv, storeReady } from "./there";
 import { words, type Context, type Problem } from "./types";
 
 export const NO_ADDRESS: Problem = { code: "NO_HOST_IP", words: words("wifi_body") };
@@ -29,9 +30,10 @@ export async function scan(ctx: Context): Promise<void> {
 
 /**
  * Chooses the TV with this address. One that says it has TizenShelf opens the page for it; any
- * other goes on to Developer Mode.
+ * other goes on to Developer Mode. `linked`: named by a link and not by the person, so nothing goes on by
+ * itself from there, and a TV that refuses its TizenShelf is at the last step at once.
  */
-export async function choose(ctx: Context, ip: string): Promise<void> {
+export async function choose(ctx: Context, ip: string, linked = false): Promise<void> {
   const tv = ctx.state().tvs.find(function (candidate) {
     return candidate.ip === ip;
   });
@@ -51,11 +53,22 @@ export async function choose(ctx: Context, ip: string): Promise<void> {
     problem: null,
     rows: [],
     notices: [],
+    identity: null,
     store: null,
     refused: false,
     repair: null
   });
+  if (linked && (await storeReady(ctx, ip)) === false) {
+    const store = await storeOnTv(ctx, ip);
+    ctx.set({ store: store && beside(ctx, store.version) });
+    toLock(ctx);
+    return;
+  }
   if (await findStore(ctx, ip)) return;
+  if (linked) {
+    ctx.set({ busy: null, step: "developer-mode", paused: true });
+    return;
+  }
   // Still checking: the step shows its steps only once the TV said it does not trust this device.
   ctx.set({ busy: words("dev_checking"), step: "developer-mode", firstCheck: true });
 }
@@ -64,7 +77,7 @@ export async function choose(ctx: Context, ip: string): Promise<void> {
  * A TV typed in by its address, for networks where the scan does not reach it: asked on its own
  * port, then chosen like a TV the scan found.
  */
-export async function chooseAddress(ctx: Context, ip: string): Promise<void> {
+export async function chooseAddress(ctx: Context, ip: string, linked = false): Promise<void> {
   const address = ip.trim();
   ctx.set({ busy: words("address_asking", address), problem: null });
   const tv = /^(\d{1,3}\.){3}\d{1,3}$/.test(address) ? await ctx.deps.probeTv(address) : null;
@@ -77,7 +90,14 @@ export async function chooseAddress(ctx: Context, ip: string): Promise<void> {
   }
   const tvs = ctx.state().tvs.filter((known) => known.ip !== tv.ip);
   ctx.set({ tvs: tvs.concat([tv]) });
-  await choose(ctx, tv.ip);
+  await choose(ctx, tv.ip, linked);
+}
+
+/** The TV that a link names (lan.ts, linkedTv). One that does not answer is looked for as at a start. */
+export async function chooseLinked(ctx: Context, ip: string): Promise<void> {
+  ctx.set({ step: "find", signInUrl: null, notices: [], store: null });
+  await chooseAddress(ctx, ip, true);
+  if (ctx.state().problem?.code === "NO_TV_AT_ADDRESS") await scan(ctx);
 }
 
 /** How long a TV is silent before the search looks for it at another address, and how often after. */

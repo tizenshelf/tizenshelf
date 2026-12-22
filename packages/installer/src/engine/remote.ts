@@ -9,7 +9,7 @@ import { OWN_ADDRESSES } from "./lock";
 import { loadRemoteToken, saveRemoteToken } from "./store";
 import type { Context, InstallerState } from "./types";
 
-const UNDER_WAY: InstallerState["remote"][] = ["connecting", "allow", "sending"];
+export const UNDER_WAY: InstallerState["remote"][] = ["connecting", "allow", "sending"];
 
 /**
  * The page is in front again: a press cut while the TV was out of reach (a phone app in the

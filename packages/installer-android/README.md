@@ -32,6 +32,13 @@ From Android 17, an app can reach devices on the Wi-Fi only with the
 for it when it opens (`android-src/LocalNetwork.kt`). Without it, every
 connection to the TV times out.
 
+The link `tizenshelf://tv/<address>` opens the app at the TV with that
+address. TizenShelf shows it on the TV as a QR code. Any page or app can send
+such a link, so the engine takes only a private IPv4 address from it
+(`linkedTv` in `packages/installer/src/engine/lan.ts`). It opens a page and
+waits for the person there: it sends no keys and installs nothing. While work
+runs, a link does nothing.
+
 Samsung's sign-in opens in a Custom Tab and sends it back to
 `localhost:4794`. The plugin listens there, on 127.0.0.1 and ::1, only while
 the sign-in step waits. It takes the form post with the answer and brings
