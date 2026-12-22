@@ -206,6 +206,12 @@ export function setRoom(next: RoomState): void {
   want = next;
   show();
 }
+/** What the start shows in place of what the screens ask for, until it is over (null). */
+let start: RoomState | null = null;
+export function startRoom(s: RoomState | null): void {
+  start = s;
+  show();
+}
 /** The page over it is scrolled away from its top: so is the picture. */
 let scrolled = false;
 export function scrollRoom(away: boolean): void {
@@ -214,7 +220,7 @@ export function scrollRoom(away: boolean): void {
   show();
 }
 function show(): void {
-  if (paint) paint(scrolled ? { ...want, away: true } : want);
+  if (paint) paint(start ?? (scrolled ? { ...want, away: true } : want));
 }
 
 /** Moves `el` to an opacity over `ms`, from where it stands. */

@@ -19,12 +19,13 @@ import { layoutRect } from "../focusable";
 import { Hero, heldFeatured } from "../home-hero";
 import { AllApps, GRID, lean, Shelf, shelfOf } from "../home-tiles";
 import { addStrings, t } from "../i18n";
-import { Button, Empty, At, iconState, Same } from "../kit";
+import { Button, At, iconState, Same } from "../kit";
 import { notInstalled } from "../install-problem";
 import { RunLine, useShown } from "../loading";
 import { setBarHidden } from "../rail";
 import { registerScreen, router } from "../router";
 import { setRoom, warmTile } from "../room";
+import { Stuck } from "../start-frame";
 import { sharedStore, useStore, type LiveJob, type StoreView } from "../state";
 import { ev, FRAME, move } from "../tokens";
 import { warmOnRest } from "../warm-text";
@@ -33,6 +34,7 @@ addStrings({
   "home.emptyTitle": "No apps to show yet",
   "home.emptyLead":
     "The TV could not reach the list of apps. Check its internet connection, then try again.",
+  "home.noAnswer": "No answer from the internet",
   "home.refreshing": "Downloading the catalog…"
 });
 
@@ -80,6 +82,7 @@ addCss(
     ".back .hm-low{animation:hm-up 300ms " +
     ev.ease +
     " 40ms backwards}" +
+    ".hm-run{margin-right:18px}" +
     ".hm.down .hm-hero,.hm.down .hm-sh{transform:translateX(-1920px)}" +
     // (over the rule that ends every move with the TV's setting for less motion: short fades stay)
     "@media (prefers-reduced-motion:reduce){.back .hm-low{animation:none}.ev .hm-low,.ev .hm-tx,.ev .hm-st,.ev .hm-sh-c{transition-duration:160ms,0s!important;transition-delay:0s!important}}"
@@ -285,18 +288,22 @@ function Home(): VNode | null {
   if (!hero) {
     const status =
       shown === "shown" ? (
-        <div class="os-ld os-empty-st">
-          <RunLine width={120} />
+        <div class="os-ld hm-st">
+          <RunLine width={120} class="hm-run" />
           <span>{t("home.refreshing")}</span>
         </div>
       ) : null;
     return (
-      <Empty title={t("home.emptyTitle")} lead={t("home.emptyLead")} status={status}>
+      <Stuck
+        title={t("home.emptyTitle")}
+        lead={t("home.emptyLead")}
+        status={t("home.noAnswer")}
+        busy={status}
+      >
         <Button
           id="home-retry"
           group="home-actions"
           initial
-          icon="refresh"
           label={t("settings.health.again")}
           onSelect={() => {
             const api = store.api;
@@ -317,7 +324,7 @@ function Home(): VNode | null {
             router.go("settings", { pane: "health" });
           }}
         />
-      </Empty>
+      </Stuck>
     );
   }
   return (

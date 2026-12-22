@@ -131,18 +131,6 @@ const base = [
   // the letter comes down by Overpass's .1 em of extra ascent, onto the tile's centre
   ".os-appicon>span{position:relative;top:.1em}",
   ".os-rail-ic{display:flex}",
-  // a status line under a message's buttons (kit Empty)
-  ".os-empty-st{display:flex;align-items:center;margin-top:40px;font-size:" +
-    type.secondary +
-    "px;color:" +
-    ev.muted +
-    "}.os-empty-st>*+*{margin-left:18px}",
-  // the starting screen: the one centred screen, the mark over its line
-  ".os-start{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 96px;text-align:center}",
-  ".os-start h1{margin:44px 0 16px;font-size:" +
-    type.title +
-    "px;letter-spacing:-.03em;line-height:1.1}",
-  ".os-start p{margin:0;max-width:1100px;line-height:1.4;color:" + ev.muted + "}",
   // a full-screen message (nothing to show, a start that cannot finish): on the grid where a
   // screen's title sits, the sentence under it, the actions under that
   ".os-empty h1{margin:0 0 16px;font-size:" +

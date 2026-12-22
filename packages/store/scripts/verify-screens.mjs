@@ -1446,8 +1446,8 @@ async function show(page, r) {
     await page.goto(pageBase + "/s" + r.scale + "/index.html?r=" + r.id);
     if (r.fx.service) {
       // The start screen: the service never gets ready, so there is no route to go to.
-      // A problem screen shows after the splash, with its one button.
-      await page.waitForSelector(r.fx.service === "starting" ? ".os-start" : ".os-empty .os-acts", {
+      // A problem screen has its one button.
+      await page.waitForSelector(r.fx.service === "starting" ? ".os-start" : ".st-stuck .os-acts", {
         timeout: 15000
       });
       await settle(page);

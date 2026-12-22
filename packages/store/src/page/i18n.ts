@@ -336,8 +336,6 @@ addStrings({
   "rail.search": "Search",
   "rail.myApps": "My apps",
   "rail.settings": "Settings",
-  "start.title": "Starting TizenShelf…",
-  "start.body": "The store is waking up. This takes a moment.",
   "start.impostor.title": "Another app is in TizenShelf's way",
   "start.impostor.body":
     "An app on this TV answered in TizenShelf's place. Restart the TV, or remove the app you installed last.",

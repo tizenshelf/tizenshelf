@@ -349,15 +349,17 @@ test("language choice: tags, saved setting, the TV's locale, document direction"
 test("right to left: the top bar and the start screen mirror, translated", async () => {
   const i18n = await import("../build/page/i18n.js");
   const { TopBar } = await import("../build/page/rail.js");
-  const { StartScreen } = await import("../build/page/shell.js");
-  const html = () => render(h("div", null, [h(TopBar, { selected: "home" }), h(StartScreen)]));
+  const { StartFrame } = await import("../build/page/start-frame.js");
+  const html = () =>
+    render(h("div", null, [h(TopBar, { selected: "home" }), h(StartFrame, { reads: false })]));
   assert.match(html(), /class="os-brand" style="position:absolute;top:58px;left:96px;"/);
   i18n.setLanguage("ar");
   const rtl = html();
   assert.match(rtl, /class="os-brand" style="position:absolute;top:58px;right:96px;"/); // the mark on the right
   assert.match(rtl, /<span>الرئيسية<\/span>/);
   assert.match(rtl, /aria-label="بحث"/);
-  assert.match(rtl, /جارٍ تشغيل TizenShelf…/);
+  assert.ok(rtl.includes(i18n.t("start.starting")));
+  assert.notEqual(i18n.t("start.starting"), "Starting");
   i18n.setLanguage("en");
 });
 
