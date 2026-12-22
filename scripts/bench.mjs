@@ -309,11 +309,11 @@ const TIZEN_STUB = `(function () {
   };
 })();`;
 
-// When the first usable screen is up (the frame, no "Starting" screen), and every focus move's
+// When the first usable screen is up (Home's icons begin to land), and every focus move's
 // latency: key press to the second frame after the focused item's class changes.
 const PROBES = `window.__ready = 0;
 (function poll() {
-  if (document.querySelector(".os-frame") && !document.querySelector(".os-start")) window.__ready = performance.now();
+  if (document.querySelector(".os-scr")) window.__ready = performance.now();
   else requestAnimationFrame(poll);
 })();
 window.__lat = []; window.__keyAt = 0;
