@@ -1362,6 +1362,21 @@ test("an install that was cut off is told at the next start, and the next one st
   }
 });
 
+test("installing another app does not forget the one that was cut off", async () => {
+  const s = await running({
+    prepare: (dataDir) => writeFileSync(path.join(dataDir, "installing.json"), '"other-app"')
+  });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/install", { entryId: "demo-app" });
+    await s.idle();
+    assert.equal(s.store.state().apps[0].status, "installed");
+    assert.equal(readFileSync(path.join(s.dataDir, "installing.json"), "utf8"), '"other-app"');
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("a cut after the TV finished the install says nothing", async () => {
   const packageId = core.packageIdFor("demo-app");
   const record = { entryId: "demo-app", packageId, version: "1.0.0", counter: 1, policy: "ask" };
