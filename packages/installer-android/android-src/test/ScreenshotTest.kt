@@ -222,6 +222,8 @@ val STATES: Map<String, Shot> = linkedMapOf(
 /** The steps with the most words: their last line must never sit under the actions. */
 private val LONGEST = listOf("dev", "dev-no-dialog", "dev-problem", "dev-off", "lock", "warning", "repair", "repair-refused", "repair-no-renewal", "compare", "compare-differs", "handoff-other-cert", "other-cert", "other-cert-tried")
 
+private val SITE = listOf("find-one", "dev-typed", "sending", "done")
+
 /** Robolectric knows only the manifest's activities: the compose rule's empty one joins them. */
 internal object EmptyActivity : TestRule {
     override fun apply(base: Statement, description: Description) = object : Statement() {
@@ -337,4 +339,14 @@ class SmallPhoneScreenshotTest : ScreenshotTest("android11") {
     @Test override fun light() = capture("light", listOf(1.3f), LONGEST, prefix = "small-")
 
     @Test @Config(qualifiers = "+night") override fun dark() = capture("dark", listOf(1.3f), LONGEST, prefix = "small-")
+}
+
+/** The four steps that the website shows, at the pixels of a real phone (docs/screens/product.mjs). */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w393dp-h852dp-xhdpi")
+class SiteScreenshotTest : ScreenshotTest("android15") {
+    @Test override fun light() = capture("light", listOf(1f), SITE, prefix = "site-")
+
+    @Test @Config(qualifiers = "+night") override fun dark() = capture("dark", listOf(1f), SITE, prefix = "site-")
 }
