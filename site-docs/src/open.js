@@ -39,14 +39,14 @@
     e.viewTransition.ready.then(() => {
       for (const move of document.getAnimations()) {
         if (move.effect.pseudoElement !== "::view-transition-group(card)") continue;
-        const end = getComputedStyle(document.documentElement, move.effect.pseudoElement);
-        const first = move.effect.getKeyframes()[0];
-        const size = { width: end.width, height: end.height };
-        const scale = parseFloat(first.width) / parseFloat(end.width);
-        const target = move.effect.getKeyframes().at(-1).transform;
+        const frames = move.effect.getKeyframes();
+        const [first, last] = [frames[0], frames.at(-1)];
+        const scale = parseFloat(first.width) / parseFloat(last.width);
+        if (!scale) continue;
+        const size = { width: last.width, height: last.height };
         move.effect.setKeyframes([
           { ...size, transform: `${first.transform} scale(${scale})` },
-          { ...size, transform: target && target !== "none" ? target : end.transform }
+          { ...size, transform: last.transform }
         ]);
       }
     });
