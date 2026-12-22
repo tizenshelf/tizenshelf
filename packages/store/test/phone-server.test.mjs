@@ -489,6 +489,34 @@ test("a paired phone hears of jobs, of a changed state and of the TV; of nothing
   assert.deepEqual(await stream.ended, ["closed"], "the last word, and nothing more");
 });
 
+test("the TV hears who has the page open, each time that changes", async () => {
+  const ctx = await start();
+  const told = () => ctx.events.filter((e) => e.type === "phone").length;
+  const pairAs = async (agent) => {
+    const body = { code: ctx.phone.code };
+    const headers = { "User-Agent": agent };
+    const reply = await call(ctx, { method: "POST", route: "pair", body, headers });
+    return reply.headers["set-cookie"][0].split(";")[0];
+  };
+  const android = await pairAs("Mozilla/5.0 (Linux; Android 10; K)");
+  const iphone = await pairAs("Mozilla/5.0 (iPhone; CPU iPhone OS 19_0)");
+  assert.deepEqual([ctx.phone.here, told()], [[], 0], "let in, the page not open yet");
+  assert.deepEqual(ctx.phone.known, ["iphone", "android"]);
+  const one = listen(ctx, android);
+  await one.next("alive");
+  assert.deepEqual([ctx.phone.here, told()], [["android"], 1]);
+  const second = listen(ctx, android);
+  await second.next("alive");
+  assert.equal(told(), 1, "a second tab of the same phone is no news");
+  const other = listen(ctx, iphone);
+  await other.next("alive");
+  assert.deepEqual([ctx.phone.here, told()], [["iphone", "android"], 2]);
+  await call(ctx, { method: "POST", route: "leave", cookie: iphone });
+  await other.ended;
+  assert.deepEqual([ctx.phone.here, told()], [["android"], 3]);
+  ctx.phone.close();
+});
+
 test("a phone stays in over a restart, for 30 days without use; the TV keeps only a hash", async () => {
   let now = 1000000;
   const dir = tempDir("os-phones-");

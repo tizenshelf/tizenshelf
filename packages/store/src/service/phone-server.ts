@@ -93,6 +93,10 @@ export interface PhoneServer {
   readonly paired: number;
   /** What kind of device paired last, for the TV's words: "android", "iphone", "ipad" or "". */
   readonly device: string;
+  /** The kinds of the phones that have the page open now. */
+  readonly here: string[];
+  /** The kinds of all phones that were let in. */
+  readonly known: string[];
   readonly port: number;
   /** Resolves true once listening, false when the port could not be taken. */
   ready: Promise<boolean>;
@@ -348,6 +352,30 @@ interface PhoneRun {
   texts: number[];
   paired: number;
   device: string;
+  /** What the TV was last told of the phones that are there. */
+  hereTold: string;
+}
+
+/** The kinds of the phones that have the page open now: "android", "iphone", "ipad" or "phone". */
+function here(run: PhoneRun): string[] {
+  return run.deps.phones
+    .list()
+    .filter(function (phone) {
+      return run.streams.some(function (stream) {
+        return stream.phone === phone.id;
+      });
+    })
+    .map(function (phone) {
+      return phone.name;
+    });
+}
+
+/** The TV shows who is there, and hears when that changes; the other phones do not. */
+function tellHere(run: PhoneRun): void {
+  const now = here(run).join();
+  if (now === run.hereTold) return;
+  run.hereTold = now;
+  run.deps.emit({ type: "phone", data: {} });
 }
 
 /** "/<six digits>/" */
@@ -482,6 +510,7 @@ function openStream(run: PhoneRun, response: http.ServerResponse, phone: Device)
   tell(response, "alive", {});
   const stream = { phone: phone.id, response: response };
   run.streams.push(stream);
+  tellHere(run);
   if (run.streams.length > MAX_STREAMS) run.streams[0].response.end();
   const unsubscribe = run.deps.subscribe(function (event) {
     if (event.type === "queue") tell(response, "queue", event.data);
@@ -498,6 +527,7 @@ function openStream(run: PhoneRun, response: http.ServerResponse, phone: Device)
     unsubscribe();
     const at = run.streams.indexOf(stream);
     if (at >= 0) run.streams.splice(at, 1);
+    tellHere(run);
   };
   response.on("close", release);
   response.on("finish", release);
@@ -728,7 +758,8 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     started: {},
     texts: [],
     paired: 0,
-    device: ""
+    device: "",
+    hereTold: ""
   };
   // "<address>:<port>" while the server listens, else "". Kept as text: a server that was closed has
   // no address, and a connection that is still open can ask it after that.
@@ -813,6 +844,14 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     },
     get device() {
       return run.device;
+    },
+    get here() {
+      return here(run);
+    },
+    get known() {
+      return deps.phones.list().map(function (phone) {
+        return phone.name;
+      });
     },
     get port() {
       return (server.address() as { port: number } | null)?.port ?? 0;

@@ -17,7 +17,8 @@ export interface StoreEvent {
    * "preview": an entry to preview arrived (`open`: from a computer, so the page shows it).
    * "testing": /testing changed; `what` is "list", "answer", "computer" or "adopted" (then `from`
    * and `id` are the app's old and new entry id).
-   * "phone": somebody types on a phone; `search` is all of the text.
+   * "phone": somebody types on a phone (`search` is all of the text), or, without it, a phone
+   * opened or left the page: read the state again.
    */
   type: "queue" | "catalog" | "notice" | "preview" | "testing" | "phone";
   data: unknown;
