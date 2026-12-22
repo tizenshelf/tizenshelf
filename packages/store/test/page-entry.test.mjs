@@ -51,8 +51,8 @@ test("the page waits for the TV language's strings, then draws in it, scaled to 
     let used = 0;
     doc.dispatch("keydown", { keyCode: 40, preventDefault: () => (used += 1) });
     assert.equal(used, 1);
-    // the service hears what the page shows, a quarter of a second after the last key
-    await new Promise((done) => setTimeout(done, 400));
+    // the service hears what the page shows, a second after the last key
+    await new Promise((done) => setTimeout(done, 1100));
     const shown = log.requests.filter((r) => r[1] === "/showing").map((r) => r[3]);
     assert.deepEqual(shown, [{ page: "home", app: "", letters: "" }]);
   } finally {
@@ -60,7 +60,7 @@ test("the page waits for the TV language's strings, then draws in it, scaled to 
     require("preact").render(null, root);
     store.stop();
     // (and what it was about to tell the service: phone-link.ts)
-    await new Promise((done) => setTimeout(done, 300));
+    await new Promise((done) => setTimeout(done, 1100));
     delete globalThis.TIZENSHELF_PAGE;
     delete globalThis.document;
     delete globalThis.window;
