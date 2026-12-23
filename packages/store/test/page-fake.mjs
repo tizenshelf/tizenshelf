@@ -160,6 +160,21 @@ export function fakeDocument(onElement = () => {}) {
     dispatch(type, event = {}) {
       for (const fn of (this.listeners[type] ?? []).slice()) fn({ type, ...event });
     }
+    get id() {
+      return this.attributes.id ?? "";
+    }
+    set id(value) {
+      this.attributes.id = value;
+    }
+    get className() {
+      return this.attributes.class ?? "";
+    }
+    set className(value) {
+      this.attributes.class = value;
+    }
+    get children() {
+      return this.childNodes.filter((c) => c.nodeType === 1);
+    }
     get firstElementChild() {
       return this.childNodes.find((c) => c.nodeType === 1) ?? null;
     }

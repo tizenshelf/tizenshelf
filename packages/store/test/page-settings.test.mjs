@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 
 const require = createRequire(import.meta.url);
-const { h } = require("preact");
+const { h, render: preactRender } = require("preact");
 const { render } = require("preact-render-to-string");
 
 const state = {
@@ -367,4 +367,31 @@ test("the certificate row asks to renew only a certificate there is", () => {
   assert.ok(healthText(row("cert-none")).endsWith(t("settings.cert.getHow")));
   assert.ok(!healthText(row("cert-none")).includes(t("settings.cert.renewHow")));
   assert.ok(healthText(row("cert-expired")).endsWith(t("settings.cert.renewHow")));
+});
+
+test("the plate of a choice comes in its place, and glides only from one option to another", async () => {
+  const { fakeDocument, until } = await import("./page-fake.mjs");
+  const doc = fakeDocument((el) => {
+    // (three options 100 px wide, side by side)
+    Object.defineProperties(el, {
+      offsetLeft: { get: () => 100 * ["f-p-a", "f-p-b", "f-p-c"].indexOf(el.id) },
+      offsetWidth: { value: 100 },
+      offsetHeight: { value: 48 }
+    });
+  });
+  globalThis.document = doc;
+  const root = doc.createElement("div");
+  const { Segmented } = await import("../build/page/components/settings-parts.js");
+  const options = ["a", "b", "c"].map((value) => ({ value, label: value }));
+  const draw = (value) =>
+    preactRender(h(Segmented, { idPrefix: "p-", options, value, onPick: () => undefined }), root);
+  const plate = () => root.querySelector(".pl-s").children[0].style;
+  draw("b");
+  assert.equal(plate().transform, "translateX(100px)");
+  assert.equal(plate().transition, "none");
+  draw("b");
+  assert.equal(plate().transition, "none");
+  draw("c");
+  await until(() => plate().transform === "translateX(200px)", "the plate moves");
+  assert.equal(plate().transition, "");
 });
