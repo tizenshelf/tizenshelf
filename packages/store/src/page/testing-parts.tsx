@@ -353,7 +353,7 @@ export function Tiles(props: {
   useLayoutEffect(() => {
     const tile = box.current?.querySelector<HTMLElement>(".hm-card");
     if (tile && tile.offsetHeight > GRID.h) setPitch(tile.offsetHeight + GRID.rowGap);
-  }, [apps.length > 0]);
+  }, [apps.length > 0 && props.most > 0]);
   useInSight(box, GRID.cols, props.row, Math.max(0, near - KEPT));
   const drawn = (i: number): boolean => {
     const row = Math.floor(i / GRID.cols);
