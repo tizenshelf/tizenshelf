@@ -326,7 +326,13 @@ async function run(
   browser,
   { cold, cpu: target, startOnly, testing, page: appPage, linkOf = link }
 ) {
-  const store = await startStore({ dist, ...artDirs, link: cold ? linkOf : undefined });
+  const store = await startStore({
+    dist,
+    ...artDirs,
+    link: cold ? linkOf : undefined,
+    // (Home with as many apps as Testing has)
+    more: testing ? 72 : 0
+  });
   const context = await storeContext(browser, store);
   const page = await context.newPage();
   await page.addInitScript(tizenApis("en"));

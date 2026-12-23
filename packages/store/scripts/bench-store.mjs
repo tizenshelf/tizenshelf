@@ -44,12 +44,13 @@ const APPS = [
 ];
 
 /**
- * Starts the service and the page's server. `dist` holds the built page. Returns the service's
+ * Starts the service and the page's server. `dist` holds the built page; `more`: so many apps
+ * beyond the nine. Returns the service's
  * port, the page's address, the state (frames.mjs changes its apps and queue), `installing(id)`
  * (an install played over the event stream; `installing("tizenshelf", "update")` the store's own
  * update; `control.refuse` refuses it), `turnTestingOn()` and `close()`.
  */
-export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) {
+export async function startStore({ dist, iconDir, pictureDir, link, cacheDir, more = 0 }) {
   // the pictures by their hash, as the catalog pins them
   const origin = {};
   const pin = (file) => {
@@ -64,8 +65,12 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir }) 
       .filter((name) => name !== id)
       .slice(0, 2)
       .map((name) => path.join(dir, name));
-  const entries = APPS.map(([id, name, category, badge, summary, author]) => {
-    const icon = iconDir ? path.join(iconDir, id + ".png") : "";
+  const extra = Array.from({ length: more }, (_, i) => {
+    const [id, name, category, , ...rest] = APPS[i % APPS.length];
+    return [id + "-" + i, name + " " + (i + 1), category, "community", ...rest];
+  });
+  const entries = APPS.concat(extra).map(([id, name, category, badge, summary, author]) => {
+    const icon = iconDir ? path.join(iconDir, id.split("-")[0] + ".png") : "";
     const picture = pictureDir ? path.join(pictureDir, id) : "";
     return {
       id,
