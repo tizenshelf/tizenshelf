@@ -20,8 +20,18 @@ import type { Choice, TestApp } from "./testing-model";
 import { underName } from "./testing-words";
 import { ev, move } from "./tokens";
 
-/** Where the parts stand. `page`: how far the check's line goes down to be a page's heading. */
-export const AT = { check: 474, choices: 586, tiles: 664, lower: 636, page: 162, top: 61 };
+/**
+ * Where the parts stand. `page`: how far the check's line goes down to be a page's heading. `top`:
+ * the row above the focus; the names of the row before it end at the frame's edge.
+ */
+export const AT = {
+  check: 474,
+  choices: 586,
+  tiles: 664,
+  lower: 636,
+  page: 162,
+  top: GRID.rowGap
+};
 
 const px = (n: number): string => String(n) + "px";
 const fades = "will-change:opacity;transition:" + move("opacity", ev.ms.text, ev.fadeEase);
@@ -247,8 +257,6 @@ function Tile(props: {
   i: number;
   pitch: number;
   first: boolean;
-  /** Off the frame but for its last lines, which are not drawn. */
-  far: boolean;
   job?: LiveJob;
   under: { text: string; sign?: "dot" | "tick" };
   onSelect: () => void;
@@ -265,7 +273,7 @@ function Tile(props: {
       remembered={props.first}
       label={app.name + ", " + words}
       column
-      class={"hm-card" + (props.far ? " far" : "")}
+      class="hm-card"
       style={place(props.i, props.pitch)}
       onSelect={props.onSelect}
     >
@@ -334,18 +342,16 @@ export function Tiles(props: {
         const under = own === undefined ? underName(app) : { text: own };
         const job = props.jobs[app.id] as LiveJob | undefined;
         const first = app.id === props.first;
-        const far = Math.floor(i / GRID.cols) < near - 1;
         return (
           <Same
             key={app.id}
-            k={JSON.stringify([app.name, i, pitch, first, far, job, under, iconState(app.id)])}
+            k={JSON.stringify([app.name, i, pitch, first, job, under, iconState(app.id)])}
           >
             <Tile
               app={app}
               i={i}
               pitch={pitch}
               first={first}
-              far={far}
               job={job}
               under={under}
               onSelect={() => {
