@@ -18,6 +18,7 @@ import { At, iconState, Label, Same } from "./kit";
 import type { LiveJob } from "./state";
 import type { Choice, TestApp } from "./testing-model";
 import { underName } from "./testing-words";
+import { plate, usePlates } from "./plate";
 import { ev, move } from "./tokens";
 
 /**
@@ -91,7 +92,7 @@ addCss(
     ".tg .out,.tg-w.out p{transition-duration:90ms}",
     ".tg-ck.out{transition-duration:340ms,90ms}",
     // the choices: words on the ground; the chosen one white over a short line, the focus a plate
-    ".tg-cs{display:flex;" + fades + "}",
+    ".tg-cs{position:relative;display:flex;" + fades + "}",
     ".tg-cs.gone{opacity:0;transition-duration:120ms}",
     ".tg-cs.dim{opacity:.35}",
     ".tg-c{position:relative;z-index:0;height:52px;padding:0 24px;border-radius:26px;font-weight:600;line-height:57px;white-space:nowrap;color:" +
@@ -107,7 +108,7 @@ addCss(
       "}",
     "html[dir=rtl] .tg-c.on:after{bottom:-6px}",
     ".tg-c.f,.tg-c.f b{color:" + ev.ink + "}",
-    ".tg-c.f{background:" + ev.text + "}.tg-c.f:after{display:none}",
+    ".tg-c.f:after{display:none}",
     // the tiles are Home's, each in its own place: only the rows near the focus are drawn
     ".tg-ts{position:absolute;left:0;top:" + px(AT.tiles) + ";width:1920px;height:0}",
     ".tg-ts .hm-card{position:absolute;margin:0;transition:" + move("transform", 340) + "}",
@@ -229,9 +230,12 @@ export function Choices(props: {
   /** Back from Search: the focus is on its way in. */
   searched: boolean;
 }): VNode {
+  const box = useRef<HTMLDivElement>(null);
+  usePlates(box, props.list.map((c) => c.id + String(c.n)).join("|") + String(!!props.onSearch));
   return (
     <At x={ev.safe.x - 24} y={AT.choices} w={1800}>
-      <div class={"tg-cs" + (props.look ? " " + props.look : "")}>
+      <div ref={box} class={"tg-cs" + (props.look ? " " + props.look : "")}>
+        {plate("pl-f", 52)}
         {props.onSearch ? (
           <Focusable
             id="tg-search"
