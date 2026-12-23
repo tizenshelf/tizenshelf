@@ -671,6 +671,7 @@ function Low(props: {
       <Tiles
         apps={apps}
         near={place.follow.near}
+        row={place.follow.row}
         most={props.most}
         first={place.shown?.id ?? ""}
         jobs={jobsOf(apps, view)}

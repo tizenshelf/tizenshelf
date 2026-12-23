@@ -6,6 +6,7 @@
 // one transition; Home moves the whole page up a row at a time through All apps.
 
 import { h, type VNode } from "preact";
+import { useRef } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { Cover, jobShare, stepLabel, usePace } from "./app-progress";
 import { ArtCanvas } from "./art";
@@ -13,6 +14,7 @@ import { addCss } from "./css";
 import { Focusable } from "./focusable";
 import { addStrings, isRtl, t } from "./i18n";
 import { Icon } from "./icons";
+import { useInSight } from "./in-sight";
 import { notInstalled } from "./install-problem";
 import { iconState, Label, Same } from "./kit";
 import { isPreview } from "./entry-info";
@@ -373,10 +375,12 @@ export function AllApps(props: {
     const r = Math.floor(i / GRID.cols);
     return r < top || r > top + 1;
   };
+  const grid = useRef<HTMLDivElement>(null);
+  useInSight(grid, GRID.cols, Math.max(0, props.row));
   return (
     <div class="hm-row">
       <h4>{t("home.all")}</h4>
-      <div class="hm-grid">
+      <div ref={grid} class="hm-grid">
         {props.entries.map((e, i) => (
           <OneCard
             key={e.id}
