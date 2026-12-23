@@ -34,8 +34,6 @@ addStrings({
   "testing.try": "Try",
   "testing.tryNew": "Try the new build",
   "testing.next": "Next: {name}",
-  "testing.removeNext": "Remove, then next",
-  "testing.openAgain": "Open again",
   "testing.keep": "Keep",
   "testing.checkAgain": "Check again",
   "testing.notYet": "Not approved yet",
