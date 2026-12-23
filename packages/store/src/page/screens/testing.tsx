@@ -383,11 +383,10 @@ function usePlace(
     }, NEXT_MS);
   };
   const removing = useRef("");
-  const remove = (app: TestApp, then: "next" | "stay"): void => {
+  const remove = (app: TestApp): void => {
     gone.current = Math.max(0, apps.indexOf(app));
     quiet(api?.remove(app.id));
-    if (then === "next" && next) goNext();
-    else removing.current = app.id;
+    removing.current = app.id;
   };
   const here = shown !== null && shown.app !== null;
   useLayoutEffect(() => {
@@ -396,6 +395,8 @@ function usePlace(
     if (page === null || removing.current !== page || here || jobOf(view, page)) return;
     removing.current = "";
     if (pick === "here" || pick === "pc") close();
+    // (the next app is what the person most likely wants now)
+    else if (next) focus.set("tg-b-2");
   }, [here, page, view.jobs, view.state]);
   useEffect(() => {
     // it left the list, and is not here: nothing to show
@@ -552,8 +553,8 @@ function Over(props: {
     next: place.next,
     refused: props.refused,
     onNext: place.goNext,
-    onRemove: (then: "next" | "stay") => {
-      place.remove(app, then);
+    onRemove: () => {
+      place.remove(app);
     },
     onDetails: place.showDetails,
     onBack: place.close,

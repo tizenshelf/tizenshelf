@@ -326,7 +326,7 @@ export interface PageProps {
   /** The service could not open it: why. */
   refused: Refusal | null;
   onNext: () => void;
-  onRemove: (then: "next" | "stay") => void;
+  onRemove: () => void;
   onDetails: () => void;
   onBack: () => void;
   onAgain: () => void;
@@ -367,9 +367,7 @@ const openAct = (p: PageProps, label: string): Act => ({
 });
 const removeAct = (p: PageProps): Act => ({
   label: t("common.remove"),
-  press: () => {
-    p.onRemove("stay");
-  }
+  press: p.onRemove
 });
 const installAct = (p: PageProps, label: string): Act => ({
   label: label,
@@ -443,18 +441,8 @@ function triedNow(p: PageProps, mine: AppView): Now {
       why: failed ? [t("fail.title"), failText(failure.code)] : null
     };
   }
-  // just tried: the next one is one press away
-  const fresh = p.next !== null && Date.now() - Date.parse(mine.installedAt) < 15 * 60000;
-  const then: Act = {
-    label: t("testing.removeNext"),
-    press: () => {
-      p.onRemove("next");
-    }
-  };
   return {
-    acts: fresh
-      ? nextAct(p).concat(then, openAct(p, t("testing.openAgain")))
-      : [openAct(p, t("common.open")), removeAct(p)],
+    acts: [openAct(p, t("common.open"))].concat(nextAct(p), removeAct(p)),
     status: status,
     why: null
   };
