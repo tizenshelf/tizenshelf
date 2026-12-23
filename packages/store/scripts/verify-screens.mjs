@@ -1313,7 +1313,7 @@ const ART_IN =
 // (and Testing shows the apps of the choice that has the focus: they come once it rests)
 const STILL =
   "document.getAnimations().every(function (a) { return a.constructor.name !== 'CSSTransition'; })" +
-  " && document.querySelector('.tg-c.f:not([data-open])') === null";
+  " && document.querySelector('.tg-c.f:not(.tg-s):not([data-open])') === null";
 // A whole-page scroll area glides to where it scrolled: measured before it lands, its end is not in
 // view yet.
 const LANDED =
