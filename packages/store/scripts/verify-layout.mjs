@@ -165,6 +165,7 @@ export function measure(cfg) {
       !el.classList.contains("os-btn") &&
       // a tab's pill is a button's plate too (a long label in a long language)
       !el.classList.contains("os-tab") &&
+      !el.parentNode.classList.contains("pl") &&
       !(el instanceof SVGElement) &&
       [null, ":before", ":after"].some(function (pseudo) {
         var st = getComputedStyle(el, pseudo);
@@ -411,6 +412,22 @@ export function measure(cfg) {
       return alpha(st.backgroundColor) >= 0.1 && +st.opacity > 0.05;
     });
   };
+  // the plate that glides from tab to tab (plate.ts) stands right under this one
+  var glided = function (el) {
+    var own = el.getBoundingClientRect();
+    return Array.prototype.some.call(frame.querySelectorAll(".pl-f"), function (plate) {
+      if (plate.getAttribute("data-at") !== el.id) return false;
+      var a = plate.children[0].getBoundingClientRect();
+      var b = plate.children[1].getBoundingClientRect();
+      return (
+        getComputedStyle(plate.children[0]).opacity === "1" &&
+        Math.abs(a.left - own.left) <= 1 &&
+        Math.abs(b.right - own.right) <= 1 &&
+        Math.abs(a.top - own.top) <= 1 &&
+        Math.abs(a.bottom - own.bottom) <= 1
+      );
+    });
+  };
   Array.prototype.forEach.call(frame.querySelectorAll("[data-open]"), function (el) {
     // its siblings at rest (neither open nor focused) have muted words: white is for open
     Array.prototype.forEach.call(el.parentNode.children, function (o) {
@@ -424,9 +441,13 @@ export function measure(cfg) {
     if (!white(getComputedStyle(el).color))
       out.states.push(label(el) + " is open without full-white words");
   });
-  Array.prototype.forEach.call(frame.querySelectorAll(".os-li.f,.os-tab.f,.ma-f.f"), function (el) {
-    if (!plated(el)) out.states.push(label(el) + " has the focus without its plate");
-  });
+  Array.prototype.forEach.call(
+    frame.querySelectorAll(".os-li.f,.os-tab.f,.tg-c.f,.ma-f.f"),
+    function (el) {
+      if (!plated(el) && !glided(el))
+        out.states.push(label(el) + " has the focus without its plate");
+    }
+  );
   return out;
 }
 

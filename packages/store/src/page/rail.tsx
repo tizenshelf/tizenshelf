@@ -13,6 +13,7 @@ import { router, screenFor, type RailItem } from "./router";
 import { At } from "./kit";
 import { Mark } from "./mark";
 import { PhonesHere } from "./phone-in";
+import { plate, usePlates } from "./plate";
 import { addCss } from "./css";
 import { focus, type Dir, type Focus } from "./focus";
 import { colors, ev, move, type } from "./tokens";
@@ -53,11 +54,6 @@ addCss(
     ".os-tab{position:relative;display:flex;align-items:center;height:48px;padding:0 30px;border-radius:24px;font-weight:600;white-space:nowrap;color:" +
     ev.muted +
     ";z-index:0}" +
-    // the pill behind the words: in one frame from the tab the focus leaves to the one it lands on
-    // (fading, it stood white behind words already white again). It never grows past the track
-    ".os-tab:after{content:'';position:absolute;z-index:-1;left:0;top:0;right:0;bottom:0;border-radius:24px;opacity:0;background:" +
-    ev.text +
-    "}" +
     // the open screen's tab while focus is below the bar: full white words and a short line under
     // them, no plate, so it never reads as focus (centred alike both ways: no right-to-left twin)
     ".os-tab:before{content:'';position:absolute;left:0;right:0;bottom:-1px;width:24px;height:3px;margin:auto;border-radius:2px;background:" +
@@ -79,7 +75,6 @@ addCss(
     ".os-tab.f{color:" +
     ev.ink +
     "}" +
-    ".os-tab.f:after{opacity:1}" +
     // an app has an update: a dot in the tab's own room, so the bar keeps its width
     ".os-tab i{position:absolute;right:14px;top:21px;width:8px;height:8px;border-radius:4px;background:" +
     ev.text +
@@ -187,6 +182,7 @@ export function TopBar(props: {
   // focus in the bar: the focused tab is the open one, the only mark
   const [inBar, setInBar] = useState(isBar(focus.current()));
   const nav = useTestingTab(props.testing !== undefined);
+  usePlates(nav, TABS.map((tab) => t(tab.key)).join("|") + String(props.testing !== undefined));
   // (listening before the focus lands, as Back or the first screen puts it)
   useLayoutEffect(
     () =>
@@ -215,7 +211,7 @@ export function TopBar(props: {
       {props.brandOnly ? null : (
         <At x={480} y={48} w={960} class="os-nav-at">
           <div ref={nav} class={"os-nav" + (inBar ? " in" : "")}>
-            <div class="os-track" />
+            <div class="os-track">{plate("pl-f", 48, 12)}</div>
             {TABS.filter((tab) => tab.id !== "testing" || props.testing).map((tab) => (
               <Focusable
                 key={tab.id}
