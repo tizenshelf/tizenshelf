@@ -252,6 +252,21 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   focus.set("tg-c-all");
   await until(() => words(root.querySelector(".tg-w")).includes("App 7"), "App 7 is shown");
 
+  // Search from here: only what is in Testing; Back goes to the app found, its letters, and here
+  await press("tg-search");
+  await until(() => router.current().name === "find", "Search of Testing is open");
+  await press("kb-a");
+  await press("kb-p");
+  await until(() => !focus.set("hit-try_8") && focus.set("hit-try_7"), "App 7 alone is found");
+  await press("hit-try_7");
+  await posted("/testing/open", { pull: 7 });
+  router.back();
+  await until(() => focus.current() === "hit-try_7", "the app found has the focus again");
+  router.back();
+  router.back();
+  await until(() => focus.current() === "tg-search", "the way in has the focus again");
+  await press("tg-c-all");
+
   // its page: Try, the details with the check's own sentence, Next
   await press("tg-t-try_8");
   await posted("/testing/open", { pull: 8 });

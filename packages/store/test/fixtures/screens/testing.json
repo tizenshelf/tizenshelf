@@ -882,6 +882,42 @@
       "keys": ["ArrowEnd", "ArrowDown", "ArrowDown", "ArrowEnd", "ArrowDown"]
     },
     {
+      "name": "way-to-search",
+      "keys": ["ArrowStart"],
+      "focus": "tg-search"
+    },
+    {
+      "name": "back-up",
+      "keys": ["ArrowEnd", "ArrowDown", "ArrowDown", "Escape"],
+      "focus": "tg-c-all"
+    },
+    {
+      "name": "find",
+      "route": "find"
+    },
+    {
+      "name": "find-letter",
+      "route": "find",
+      "params": { "q": "t" }
+    },
+    {
+      "name": "find-none",
+      "route": "find",
+      "params": { "q": "zzzz" }
+    },
+    {
+      "name": "find-focus",
+      "route": "find",
+      "params": { "q": "t" },
+      "keys": ["ArrowDown", "ArrowDown"],
+      "focus": "hit-try_266"
+    },
+    {
+      "name": "search-too",
+      "route": "search",
+      "params": { "q": "s" }
+    },
+    {
       "name": "fine",
       "keys": ["ArrowEnd", "ArrowEnd", "ArrowDown"]
     },

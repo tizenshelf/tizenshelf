@@ -33,6 +33,7 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 const PAGES: Record<string, Showing["page"] | undefined> = {
   home: "home",
   search: "search",
+  find: "search",
   app: "app",
   "my-apps": "apps",
   settings: "settings"
@@ -46,7 +47,8 @@ function shown(): Showing {
   const inSight = page === "home" || page === "search" ? (card?.[1] ?? roomApp()) : "";
   return {
     page: page,
-    app: page === "app" ? params.id : inSight,
+    // (a phone knows the store's apps, not those in Testing)
+    app: page === "app" ? params.id : /^(try_|dev-)/.test(inSight) ? "" : inSight,
     letters: page === "search" ? ((params.q as string | undefined)?.trim() ?? "") : ""
   };
 }
@@ -84,7 +86,7 @@ export function tellShowing(to: ((view: Showing) => Promise<void>) | null): void
 const follows = (): boolean =>
   Date.now() - lastKey >= HANDS_OFF_MS &&
   !document.hidden &&
-  ["home", "search"].includes(router.current().name);
+  ["home", "search", "find"].includes(router.current().name);
 
 /** Search, while it is open, takes the letters itself. */
 let typing: ((text: string) => void) | null = null;
