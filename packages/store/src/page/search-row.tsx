@@ -45,10 +45,13 @@ export interface Row {
   last: number;
   /** The heading: how many were found; null over every app. */
   found: number | null;
+  /** The second line of an app in Testing, by its id. */
+  under: Record<string, string | undefined>;
 }
 
 /** The card's second line: a state, else how the app was checked. */
-function Sub(props: { state: StoreState; entry: CatalogEntry }): VNode {
+function Sub(props: { state: StoreState; entry: CatalogEntry; under?: string }): VNode {
+  if (props.under !== undefined) return <Label class="cat" text={props.under} />;
   const action = actionFor(props.state, props.entry.id);
   if (action === "update") return <Label class="cat warn" text={t("common.updateAvailable")} />;
   return (
@@ -167,7 +170,9 @@ export function ResultRow(props: {
     const id = i < wanted ? ids[i] : undefined;
     const e = id === undefined ? undefined : row.apps.find((x) => x.id === id);
     const leaves = going && next[i] !== id;
-    const said = e ? [actionFor(props.state, e.id), iconState(e.id), language()].join() : "";
+    const said = e
+      ? [actionFor(props.state, e.id), iconState(e.id), language(), row.under[e.id]].join()
+      : "";
     places.push(
       <Same key={i} k={[id, leaves, said, id === "hidden" ? row.hidden : 0].join("|")}>
         <Place
@@ -192,7 +197,7 @@ export function ResultRow(props: {
             e ? (
               <div>
                 <Label text={e.name} isolate />
-                <Sub state={props.state} entry={e} />
+                <Sub state={props.state} entry={e} under={row.under[e.id]} />
               </div>
             ) : (
               <div>{t("settings.unreviewed")}</div>

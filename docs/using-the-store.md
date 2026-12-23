@@ -139,6 +139,9 @@ shows all of it, what the app may do and where it connects.
 2. Press **Back** to return to its page.
 3. Choose **Next** for the next app, or **Remove, then next**.
 
+To find an app by its name, choose the magnifier before **New**. Search in the
+bar finds these apps too, after the store's own.
+
 To approve or refuse an app, scan the code on its page with your phone. It
 opens the pull request.
 

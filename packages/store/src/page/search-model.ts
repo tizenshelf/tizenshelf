@@ -4,6 +4,7 @@
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { SELF_ID } from "./board-model";
+import { isPreview } from "./entry-info";
 
 /** Lower case without accents: "Café" finds "cafe" and the other way round. */
 function fold(text: string): string {
@@ -66,6 +67,9 @@ const unreviewed = (e: CatalogEntry): number => (e.badge === "community" ? 1 : 0
 /** The store itself is in its catalog, for its own updates: nobody looks for it, so it goes last. */
 const self = (e: CatalogEntry): number => (e.id === SELF_ID ? 1 : 0);
 
+/** Apps in Testing come after the store's own, however well they match. */
+const waits = (e: CatalogEntry): number => (isPreview(e) ? 1 : 0);
+
 /**
  * The entries a query finds, best first. An empty query finds every entry: reviewed ones first,
  * then by name. `categoryName` gives a category in the page's language.
@@ -83,6 +87,7 @@ export function searchEntries(
       .sort(
         (a, b) =>
           self(a.e) - self(b.e) ||
+          waits(a.e) - waits(b.e) ||
           a.r - b.r ||
           unreviewed(a.e) - unreviewed(b.e) ||
           byName(a.e, b.e)

@@ -382,7 +382,7 @@ export function ResultBox(props: { store: Store }): VNode {
     if (pairedTold?.of !== props.store)
       pairedTold = { of: props.store, n: store.pairedAtStart ?? pairs };
     // (where its code is large the phone itself is shown)
-    if (pairs > pairedTold.n && !["search", "invite"].includes(route.name)) {
+    if (pairs > pairedTold.n && !["search", "find", "invite"].includes(route.name)) {
       const device = state.phone?.device ?? "";
       boxes.push({
         ids: [],

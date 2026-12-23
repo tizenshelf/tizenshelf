@@ -113,6 +113,14 @@ test("search finds words by their start, the best match first", () => {
   assert.deepEqual(ids(searchEntries(all, "  ")), ["b", "z", "c"]);
 });
 
+test("an app in Testing comes after the store's own, however well it matches", () => {
+  const entries = [
+    entry("try_1", "Pod", "audio", "", { badge: "community", preview: true }),
+    entry("c", "Gamma", "video", "Pod player", { tags: ["pod"] })
+  ];
+  assert.deepEqual(ids(searchEntries(entries, "pod")), ["c", "try_1"]);
+});
+
 test("the first match completes what was typed", () => {
   for (const [name, query, parts] of [
     ["TizenTube", "ti", ["Ti", "zenTube"]],

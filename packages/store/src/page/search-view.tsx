@@ -11,7 +11,7 @@ import type { PhoneLink, StoreState } from "./api";
 import { prefetchArt } from "./art";
 import { addCss } from "./css";
 import { communityNote } from "./community";
-import { communityOf, listed, textsOf, unlisted } from "./entry-info";
+import { communityOf, isPreview, listed, textsOf, unlisted } from "./entry-info";
 import { focus } from "./focus";
 import { focusAt, registerDrawn } from "./focusable";
 import { addStrings, language, t } from "./i18n";
@@ -28,6 +28,8 @@ import { applyKey, KB, Keyboard } from "./search-keyboard";
 import { completed, keepSearched, lastSearched, searchEntries } from "./search-model";
 import { phoneText } from "./search-qr";
 import { placesOf, ResultRow, RowPlaces, type Row } from "./search-row";
+import type { TestApp } from "./testing-model";
+import { underName } from "./testing-words";
 import { ev, TOP, type as typeScale } from "./tokens";
 
 addStrings({
@@ -99,26 +101,49 @@ export function Query(props: { text: string }): VNode {
   );
 }
 
-const appsOf = (state: StoreState): CatalogEntry[] => listed(state).concat(communityOf(state));
+/** Where Search looks: the store, with the apps in Testing after its own; or Testing `only`. */
+interface Where {
+  state: StoreState;
+  tests: TestApp[];
+  only: boolean;
+}
+const appsOf = ({ state, tests, only }: Where): CatalogEntry[] =>
+  (only ? [] : listed(state).concat(communityOf(state))).concat(tests.map((a) => a.entry));
 const categoryName = (category: string): string => t("common." + category);
-const find = (state: StoreState, query: string): CatalogEntry[] =>
-  searchEntries(appsOf(state), query, categoryName);
+/** (Nothing typed lists what the place has: an app in Testing is not one of the store's.) */
+const find = (where: Where, query: string): CatalogEntry[] =>
+  searchEntries(
+    appsOf(query.trim() === "" && !where.only ? { ...where, tests: [] } : where),
+    query,
+    categoryName
+  );
 /** How many apps a query would find among those the switch in Settings hides. */
-function hiddenFor(state: StoreState, query: string): number {
-  if (query.trim() === "") return 0;
+function hiddenFor({ state, only }: Where, query: string): number {
+  if (only || query.trim() === "") return 0;
   const hidden = unlisted(state).concat(state.catalog?.hidden ?? []);
   return searchEntries(hidden, query, categoryName).length;
 }
 
 /** The row for a query; `last`: the ids of the apps opened from Search last. */
-function rowOf(state: StoreState, query: string, last: string[]): Row {
+function rowOf(where: Where, query: string, last: string[]): Row {
   const typed = query.trim() !== "";
-  const found = find(state, query);
-  const hidden = hiddenFor(state, query);
+  const found = find(where, query);
+  const hidden = hiddenFor(where, query);
+  const under: Row["under"] = {};
+  where.tests.forEach((a) => {
+    under[a.id] = where.only ? underName(a).text : t("rail.testing");
+  });
   if (typed && found.length > 0)
-    return { apps: found, hidden: hidden, hiddenFirst: false, last: 0, found: found.length };
+    return {
+      apps: found,
+      hidden: hidden,
+      hiddenFirst: false,
+      last: 0,
+      found: found.length,
+      under: under
+    };
   // nothing typed, or nothing found: every app
-  const every = typed ? find(state, "") : found;
+  const every = typed ? find(where, "") : found;
   const first = last
     .map((id) => every.find((e) => e.id === id))
     .filter((e): e is CatalogEntry => e !== undefined);
@@ -127,7 +152,8 @@ function rowOf(state: StoreState, query: string, last: string[]): Row {
     hidden: hidden,
     hiddenFirst: true,
     last: typed ? 0 : first.length,
-    found: null
+    found: null,
+    under: under
   };
 }
 
@@ -139,6 +165,8 @@ const rowKey = (state: StoreState, row: Row, query: string, col: number): string
     row.apps.map((e) => e.id),
     row.hidden,
     row.last,
+    row.under,
+    row.apps.map((e) => (isPreview(e) ? iconState(e.id) : "")),
     state.icons,
     state.apps.map((a) => [a.entryId, a.status, a.updateVersion]),
     state.queue.map((j) => j.entryId),
@@ -146,16 +174,17 @@ const rowKey = (state: StoreState, row: Row, query: string, col: number): string
   ]);
 
 /** The line under the query while no app is in large. */
-function lineOf(state: StoreState, query: string): string {
-  if (state.catalog === null)
+function lineOf(where: Where, query: string): string {
+  const { state, only } = where;
+  if (!only && state.catalog === null)
     return t(state.catalogLoading === true ? "search.reading" : "home.emptyTitle");
   if (query.trim() === "") return t("search.try");
-  const hidden = hiddenFor(state, query);
+  const hidden = hiddenFor(where, query);
   return hidden > 0 ? t("search.hidden", { n: hidden }) : t("search.none");
 }
 
-const emptyPicture = (state: StoreState, query: string): Picture =>
-  query.trim() !== "" || state.catalog === null ? "none" : "store";
+const emptyPicture = ({ state, only }: Where, query: string): Picture =>
+  query.trim() !== "" || (!only && state.catalog === null) ? "none" : "store";
 
 /**
  * Two places for one thing that changes, both drawn for good: a new one goes into the place not
@@ -254,7 +283,7 @@ function Meta(props: { app: CatalogEntry; play: boolean; phone: boolean }): VNod
         {app.badge === "community" ? null : (
           <Icon name={app.badge === "verified" ? "shieldok" : "shield"} size={26} />
         )}
-        {t("common." + app.badge)}
+        {t(isPreview(app) ? "rail.testing" : "common." + app.badge)}
       </span>
       <i class="os-sep" />
       <span>{t("common." + app.category)}</span>
@@ -432,24 +461,31 @@ export function SearchView(props: {
   state: StoreState;
   /** The query and the app to start on: kept on the route for the way back. */
   start?: { query?: string; at?: string; phone?: boolean };
+  /** The apps in Testing, while it is on; `only`: nothing else is looked for. */
+  tests?: TestApp[];
+  only?: boolean;
 }): VNode {
-  const state = props.state;
+  const { state, tests, only } = props;
+  const where = useMemo<Where>(
+    () => ({ state: state, tests: tests ?? [], only: only === true }),
+    [state, tests, only]
+  );
   const s = props.start ?? {};
   const [query, setQuery] = useState(s.query ?? "");
   const { rowQuery, keys, rows, tab } = useParts(query);
   const [last] = useState(lastSearched);
 
   // (worked out once for a query: a key along the row or a letter draws this screen again)
-  const row = useMemo(() => rowOf(state, rowQuery, last), [state, rowQuery]);
+  const row = useMemo(() => rowOf(where, rowQuery, last), [where, rowQuery]);
   const [over, col, setCol] = useRowFocus(row, s.at ?? "");
 
   const typed = query.trim() !== "";
-  const found = useMemo(() => (typed ? find(state, query) : []), [state, query]);
+  const found = useMemo(() => (typed ? find(where, query) : []), [where, query]);
   const first = found[0] as CatalogEntry | undefined;
-  const overApp = over ? appsOf(state).find((e) => e.id === over) : undefined;
+  const overApp = over ? appsOf(where).find((e) => e.id === over) : undefined;
   const app = overApp ?? first;
-  const loading = state.catalog === null && state.catalogLoading === true;
-  const line = app ? (communityNote(app) ?? textsOf(app).summary) : lineOf(state, query);
+  const loading = !only && state.catalog === null && state.catalogLoading === true;
+  const line = app ? (communityNote(app) ?? textsOf(app).summary) : lineOf(where, query);
   const id = app ? app.id : line;
 
   // the query stays on the route: back from an app's page it is as it was. This route's own
@@ -459,6 +495,10 @@ export function SearchView(props: {
   const open = (id: string): void => {
     // (opened with Play, the focus comes back to the key)
     params.at = focus.current()?.startsWith("hit-") ? id : "";
+    if (where.tests.some((a) => a.id === id)) {
+      router.push("testing", { id: id });
+      return;
+    }
     keepSearched(id, typed);
     router.push("app", { id: id });
   };
@@ -506,7 +546,7 @@ export function SearchView(props: {
     prefetchArt(listed(state), "tile");
   }, [allKey, state.icons]);
 
-  const picture = app ?? emptyPicture(state, query);
+  const picture = app ?? emptyPicture(where, query);
   const code = usePicture(state, picture);
 
   // a new query starts its row at the first place

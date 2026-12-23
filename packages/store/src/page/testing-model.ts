@@ -57,17 +57,24 @@ export function letters(name: string): string {
 export const shortName = (name: string): string =>
   name.length > 16 ? name.slice(0, 15).trim() + "…" : name;
 
-/** An entry for the tile alone: the list has only what a tile and a page say. */
-function tileEntry(id: string, seed: string, name: string, category: string): TestEntry {
+/** An entry for the tile and for Search: the list has only what a tile and a page say. */
+function tileEntry(
+  id: string,
+  seed: string,
+  name: string,
+  category: string,
+  summary = "",
+  maker = ""
+): TestEntry {
   return {
     id: id,
     name: name,
-    summary: "",
+    summary: summary,
     category: category as Category,
     kind: "wgt",
     source: { type: "npm", package: "", version: "", maintainers: [] },
     artifact: { url: "", sha256: "", size: 0 },
-    author: { name: "", confirmed: false },
+    author: { name: maker, confirmed: false },
     badge: "community",
     privileges: [],
     hosts: [],
@@ -129,12 +136,15 @@ export function listsOf(
     testing?.apps.some((a) => a.entryId === id && a.update) === true;
   const waiting = (testing?.rows ?? []).map((row): TestApp => {
     const name = row.app?.name ?? fromTitle(row.title);
+    const summary = row.app && row.app.summary !== name ? row.app.summary : "";
+    const maker = row.app?.author ?? row.author;
+    const seed = row.app?.id ?? name;
     return {
       id: row.entryId,
       name: name,
-      summary: row.app && row.app.summary !== name ? row.app.summary : "",
-      maker: row.app?.author ?? row.author,
-      entry: tileEntry(row.entryId, row.app?.id ?? name, name, row.app?.category ?? "tools"),
+      summary: summary,
+      maker: maker,
+      entry: tileEntry(row.entryId, seed, name, row.app?.category ?? "tools", summary, maker),
       row: row,
       app: appOf(row.entryId),
       update: updates(row.entryId),
@@ -149,12 +159,14 @@ export function listsOf(
     const listed = state.catalog?.entries.find((e) => e.id === a.entryId);
     const name = a.name ?? preview?.name ?? listed?.name ?? a.entryId;
     const seed = a.trial?.id ?? a.entryId.replace(/^dev-(wgt-)?/, "");
+    const summary = computer ? a.packageId : ((preview ?? listed)?.summary ?? "");
+    const maker = computer ? "" : ((preview ?? listed)?.author.name ?? a.trial?.author ?? "");
     return {
       id: a.entryId,
       name: name,
-      summary: computer ? a.packageId : ((preview ?? listed)?.summary ?? ""),
-      maker: computer ? "" : ((preview ?? listed)?.author.name ?? a.trial?.author ?? ""),
-      entry: tileEntry(a.entryId, seed, name, "tools"),
+      summary: summary,
+      maker: maker,
+      entry: tileEntry(a.entryId, seed, name, "tools", summary, maker),
       row: null,
       app: a,
       update: false,
@@ -189,6 +201,13 @@ export const appsOf = (lists: Lists, choice: Choice): TestApp[] =>
       : lists.waiting.filter((a) =>
           choice === "new" ? a.fresh : choice === "fine" ? a.fine : true
         );
+
+/** What Search finds of Testing: each app once, without those that are the store's own by now. */
+export const searchable = (lists: Lists): TestApp[] =>
+  lists.waiting.concat(
+    lists.here.filter((a) => a.row === null && a.adopted === undefined),
+    lists.mine
+  );
 
 /** The choices in the row: one that would be empty, or that nobody can answer, is not there. */
 export function choicesOf(lists: Lists, testing: TestingState | null): Choice[] {
