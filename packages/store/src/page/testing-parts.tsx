@@ -100,6 +100,7 @@ addCss(
     ".tg-c b{display:inline-block;margin-left:14px;font-weight:500;line-height:44px;color:" +
       ev.muted +
       "}",
+    ".tg-s{display:flex;align-items:center}",
     ".tg-c.on{color:" + ev.text + "}",
     ".tg-c.on:after{content:'';position:absolute;left:50%;bottom:-3px;width:24px;height:3px;margin:0 -12px;border-radius:2px;background:" +
       ev.text +
@@ -214,7 +215,7 @@ export function TestCheck(props: {
   );
 }
 
-/** One line of choices, each with how many apps it has. */
+/** The way to Search, then one line of choices, each with how many apps it has. */
 export function Choices(props: {
   list: { id: Choice; n: number | null }[];
   chosen: Choice;
@@ -223,10 +224,26 @@ export function Choices(props: {
   /** "gone" under a page, "dim" under a question. */
   look?: "gone" | "dim";
   onSelect: () => void;
+  /** None while there is nothing to search. */
+  onSearch?: () => void;
+  /** Back from Search: the focus is on its way in. */
+  searched: boolean;
 }): VNode {
   return (
     <At x={ev.safe.x - 24} y={AT.choices} w={1800}>
       <div class={"tg-cs" + (props.look ? " " + props.look : "")}>
+        {props.onSearch ? (
+          <Focusable
+            id="tg-search"
+            group="tg-choices"
+            class="tg-c tg-s"
+            label={t("rail.search")}
+            initial={props.searched}
+            onSelect={props.onSearch}
+          >
+            <Icon name="search" size={28} />
+          </Focusable>
+        ) : null}
         {props.list.map((c) => (
           <Focusable
             key={c.id}
@@ -235,7 +252,7 @@ export function Choices(props: {
             class={"tg-c" + (c.id === props.chosen ? " on" : "")}
             open={c.id === props.chosen}
             remembered={c.id === props.chosen}
-            initial={props.enters && c.id === props.chosen}
+            initial={props.enters && !props.searched && c.id === props.chosen}
             onSelect={props.onSelect}
           >
             {t("testing." + c.id)}

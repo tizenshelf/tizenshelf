@@ -41,6 +41,7 @@ import {
   choicesOf,
   nextOf,
   type Choice,
+  searchable,
   type Lists,
   type TestApp
 } from "../testing-model";
@@ -76,7 +77,11 @@ const COMPUTER_MS = 5 * 60000;
 const ALLOWED_MS = 30000;
 
 /** What Testing showed last, for when it comes back (to the same store). */
-const memo: { of?: object; pick: Choice | null; app: string } = { pick: null, app: "" };
+const memo: { of?: object; pick: Choice | null; app: string; searched: boolean } = {
+  pick: null,
+  app: "",
+  searched: false
+};
 
 const isBuild = (id: string): boolean => id.startsWith("dev-");
 const quiet = (call: Promise<unknown> | undefined): void => {
@@ -432,6 +437,8 @@ function usePlace(
       close();
     } else if (asks) keep();
     else if (question) respond(false);
+    // (from far down the list, the choices and Search are one press away)
+    else if (follow.row > 0 && focus.current()?.startsWith("tg-")) focus.set("tg-c-" + pick);
     else return false;
     return true;
   };
@@ -592,6 +599,8 @@ function Head(props: {
   refused: Refusal | null;
   about: boolean;
   enters: boolean;
+  /** It is back from its Search. */
+  searched: boolean;
   most: number;
 }): VNode {
   const { place, view, testing, about } = props;
@@ -623,6 +632,16 @@ function Head(props: {
           enters={props.enters}
           look={place.page ? "gone" : covered ? "dim" : undefined}
           onSelect={follow.enter}
+          searched={props.searched}
+          onSearch={
+            searchable(props.lists).length > 0
+              ? () => {
+                  follow.stop();
+                  memo.searched = true;
+                  router.push("find");
+                }
+              : undefined
+          }
         />
       )}
     </div>
@@ -712,7 +731,11 @@ function Testing(props: { id?: string }): VNode | null {
   const [refused, again] = usePinned(place.page ? (shown?.id ?? null) : null, shown, view);
   const most = useRows(reading, pick, Math.floor(apps.length / GRID.cols) + 1, follow.near);
   // (its tab in the bar keeps the focus that opened it, also when the list comes later)
-  const [enters] = useState(() => focusAt() !== "rail-testing");
+  const [enters] = useState(() => focusAt() !== "rail-testing" && props.id === undefined);
+  const [searched] = useState(() => memo.searched && enters);
+  useEffect(() => {
+    if (searched) memo.searched = false;
+  }, []);
   // the frame is about a computer, not an app
   const about = aboutComputer(place);
   const down = !place.page && follow.row > 0 && !asks;
@@ -745,6 +768,7 @@ function Testing(props: { id?: string }): VNode | null {
           refused={refused}
           about={about}
           enters={enters}
+          searched={searched}
           most={most}
         />
       </div>
