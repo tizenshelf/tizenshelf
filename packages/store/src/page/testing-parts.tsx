@@ -14,6 +14,7 @@ import { GRID } from "./home-tiles";
 import { LINES, type StatusPart } from "./home-hero";
 import { isRtl, t } from "./i18n";
 import { Icon } from "./icons";
+import { useInSight } from "./in-sight";
 import { At, iconState, Label, Same } from "./kit";
 import type { LiveJob } from "./state";
 import type { Choice, TestApp } from "./testing-model";
@@ -332,6 +333,8 @@ const KEPT = 16;
 export function Tiles(props: {
   apps: TestApp[];
   near: number;
+  /** The row with the focus. */
+  row: number;
   /** Rows to draw at most, from the first one (the first frame of a screen draws one). */
   most: number;
   first: string;
@@ -351,6 +354,7 @@ export function Tiles(props: {
     const tile = box.current?.querySelector<HTMLElement>(".hm-card");
     if (tile && tile.offsetHeight > GRID.h) setPitch(tile.offsetHeight + GRID.rowGap);
   }, [apps.length > 0]);
+  useInSight(box, GRID.cols, props.row, Math.max(0, near - KEPT));
   const drawn = (i: number): boolean => {
     const row = Math.floor(i / GRID.cols);
     return row < props.most && row >= near - KEPT && row <= near + KEPT;

@@ -184,6 +184,15 @@ export const TESTING = [
     name: "testing-page",
     setup: [step("down", 1500)],
     keys: [step("ok", 2500), step("back", 2000)]
+  },
+  // Home with 81 apps: Down held through its rows and Up held back (the first Up of the way there
+  // is Back's place in the list, the next the choices, then the bar)
+  {
+    name: "home-rows",
+    setup: times(4, "up", 800).concat(times(2, "start", 1500), times(3, "down", 900)),
+    keys: times(12, "down", HELD).concat([step(null, 900)], times(12, "up", HELD), [
+      step(null, 1500)
+    ])
   }
 ];
 
