@@ -572,6 +572,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       wasAsked: asks.wasAsked,
       enqueue: queue.enqueue,
       refusal: ready.refusal,
+      refreshCatalog: refresher.refresh,
       writeNotice: function (list) {
         const written = writeNoticeFile(list, deps.noticeFile, {
           checkedAt: refresher.checkedAt(),
@@ -586,9 +587,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       runtime: runtime,
       intervalMs: deps.tickMs ?? TICK_MS
     });
-    tellApps = function () {
-      scheduler.notice();
-    };
+    tellApps = scheduler.notice;
     timers.push(setTimeout(afterStartDelay, deps.startDelayMs ?? START_DELAY_MS));
     const checkMs = deps.checkMs ?? CHECK_MS;
     if (checkMs > 0) {

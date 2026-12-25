@@ -19,6 +19,8 @@ export interface SchedulerDeps {
   enqueue(job: Job): Promise<JobResult>;
   /** The code with which the TV refuses every install now: the updates wait, and none counts as failed. */
   refusal?: () => Promise<string | null>;
+  /** Downloads the catalog again; a download that fails changes nothing. */
+  refreshCatalog?: () => Promise<void>;
   /** The TV's own local time (`tizen.time`); the service's clock when left out. */
   localNow?: () => Date;
   /** Whether the person was asked about this version, here or in the app (see asks.ts). */
@@ -35,13 +37,24 @@ export interface SchedulerDeps {
 export interface Scheduler {
   tick(now: Date): Promise<void>;
   /** Tells the apps what is waiting for them now, if that changed. */
-  notice(): void;
+  notice: () => void;
   stop(): void;
 }
 
 export const TICK_MS = 5 * 60 * 1000;
 // An update that failed is not tried again for this long (the next night), unless another comes.
 const RETRY_AFTER_MS = 12 * 60 * 60 * 1000;
+// But a fault that passes by itself (the network is not back yet, the catalog is old, the app is
+// open) is tried again after these waits, the last one again and again.
+const SHORT_FAULTS = [
+  "FETCH_FAILED",
+  "FETCH_TIMEOUT",
+  "SERVER_ERROR",
+  "CATALOG_EXPIRED",
+  "CATALOG_LATE",
+  "BUSY_APP_RUNNING"
+];
+const SHORT_WAITS_MS = [TICK_MS, 2 * TICK_MS, 4 * TICK_MS, 8 * TICK_MS];
 // An app packed again and not opened since holds back the next one for three nights at most.
 const UNOPENED_MS = 3 * 24 * 60 * 60 * 1000;
 // A clock before this is not set yet (the TV before its first time sync): no updates then.
@@ -117,6 +130,19 @@ function before(a: AppRecord, b: AppRecord): boolean {
   return failed(a) === failed(b) ? used(a) > used(b) : failed(b);
 }
 
+interface Failed {
+  version: string;
+  at: number;
+  /** Tries in a row that met a short fault; 0 for another failure. */
+  short: number;
+}
+
+/** How long after `last` the update is tried again. The timer may be a little early. */
+function waitAfter(last: Failed): number {
+  if (last.short === 0) return RETRY_AFTER_MS;
+  return SHORT_WAITS_MS[Math.min(last.short, SHORT_WAITS_MS.length) - 1] - TICK_MS / 2;
+}
+
 /** A job of the quiet hours. */
 interface Due {
   entry: CatalogEntry;
@@ -135,7 +161,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   let lastNotice = "";
   // The version of each app whose update failed in the quiet hours, and when: a failure that lasts
   // (no certificate, a package the TV refuses) must not download it again every tick.
-  const failed: Record<string, { version: string; at: number } | undefined> = {};
+  const failed: Record<string, Failed | undefined> = {};
   const waitingNow = function (): { record: AppRecord; entry: CatalogEntry }[] {
     const waiting: { record: AppRecord; entry: CatalogEntry }[] = [];
     deps.apps.list().forEach(function (record) {
@@ -166,8 +192,22 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   const retryDue = function (entryId: string, version: string, now: Date): boolean {
     const last = failed[entryId];
     return (
-      !last || !sameVersion(last.version, version) || now.getTime() - last.at >= RETRY_AFTER_MS
+      !last || !sameVersion(last.version, version) || now.getTime() - last.at >= waitAfter(last)
     );
+  };
+  const noteFailed = function (entry: CatalogEntry, code: string | undefined, now: Date): void {
+    const version = entryVersion(entry);
+    const last = failed[entry.id];
+    const again =
+      last && sameVersion(last.version, version) && now.getTime() - last.at < RETRY_AFTER_MS;
+    const short = SHORT_FAULTS.some(function (fault) {
+      return fault === code;
+    });
+    failed[entry.id] = {
+      version: version,
+      at: now.getTime(),
+      short: short ? (again ? last.short : 0) + 1 : 0
+    };
   };
   // One app at a time: a runtime that does not work must not reach every app in one night. After a
   // repack the others wait until that app was opened; after one that failed, until the next night.
@@ -217,13 +257,8 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     });
     return due;
   };
-  const tick = function (now: Date): Promise<void> {
-    if (ticking) return Promise.resolve();
-    ticking = true;
-    const settings = deps.settings();
-    notice();
-    const waiting = waitingNow();
-    const updates = waiting
+  const dueNow = function (now: Date): Due[] {
+    const updates = waitingNow()
       .filter(function (item) {
         const retry = retryDue(item.record.entryId, entryVersion(item.entry), now);
         // An app found on the TV (no known version) waits for the person's first update, and one
@@ -247,7 +282,14 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     const apps = updates.filter(function (item) {
       return !isStore(item);
     });
-    const due = lostToRepack(now).concat(apps, nextRepack(now), own);
+    return lostToRepack(now).concat(apps, nextRepack(now), own);
+  };
+  const tick = function (now: Date): Promise<void> {
+    if (ticking) return Promise.resolve();
+    ticking = true;
+    const settings = deps.settings();
+    notice();
+    const due = dueNow(now);
     const finish = function (): void {
       ticking = false;
     };
@@ -288,8 +330,19 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
         });
       });
     };
-    return due
-      .reduce(function (chain: Promise<boolean>, item) {
+    // An old catalog would refuse each of them: it is downloaded first, and may offer others.
+    const upToDate = function (): Promise<Due[]> {
+      const refresh = deps.refreshCatalog;
+      if (!refresh || deps.catalog.usable()) return Promise.resolve(due);
+      return mayRun().then(function (allowed) {
+        if (!allowed) return [];
+        return refresh().then(function () {
+          return dueNow(now);
+        });
+      });
+    };
+    const run = function (jobs: Due[]): Promise<boolean> {
+      return jobs.reduce(function (chain: Promise<boolean>, item) {
         return chain.then(function (go) {
           if (!go) return false;
           return mayRun()
@@ -309,21 +362,15 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
                   const missed = result.code === "JOB_RUNNING";
                   if (item.upkeep && !missed) noteRepack(entryId, result.ok, now);
                   if (result.ok || missed) failed[entryId] = undefined;
-                  else failed[entryId] = { version: entryVersion(item.entry), at: now.getTime() };
+                  else noteFailed(item.entry, result.code, now);
                   return true;
                 });
             });
         });
-      }, Promise.resolve(true))
-      .then(
-        function () {
-          finish();
-        },
-        function () {
-          // The running apps could not be listed: do nothing more this time, try at the next tick.
-          finish();
-        }
-      );
+      }, Promise.resolve(true));
+    };
+    // The running apps could not be listed: do nothing more this time, try at the next tick.
+    return upToDate().then(run).then(finish, finish);
   };
   let timer: ReturnType<typeof setInterval> | null = null;
   if (deps.intervalMs > 0) {
