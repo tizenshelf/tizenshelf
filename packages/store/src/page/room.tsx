@@ -434,9 +434,12 @@ function painter(
     if (lightTimer !== undefined) clearTimeout(lightTimer);
     lightTimer = undefined;
     if (hidden(now) || p === null) {
-      fade(light, 0, 0);
+      // (it is behind everything: it goes out as the next screen comes)
+      if (level > 0) {
+        fade(light, 0, MS.light);
+        outBy = performance.now() + (lessMotion() ? 0 : MS.light);
+      }
       level = 0;
-      outBy = 0;
       return;
     }
     const key = keyOf(p);
@@ -575,11 +578,12 @@ function painter(
     now = next;
     const share = next.cover ?? null;
     if (hidden(next)) {
-      // gone in one frame; what changes meanwhile changes unseen
+      // gone at once under another picture's screen, where it changes unseen; else it fades
+      const ms = next.picture === null ? MS.out : 0;
       until = 0;
-      fade(slots[0], 0, 0);
-      fade(slots[1], 0, 0);
-      fade(cover, 0, 0);
+      fade(slots[1 - on], 0, 0);
+      fade(slots[on], 0, ms);
+      fade(cover, 0, ms);
       covered = false;
       coming = null;
       shine(0);
