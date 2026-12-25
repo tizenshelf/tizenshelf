@@ -89,16 +89,22 @@ export function usePace(share: number | null): number {
 
 /** For so long the line says "Installed" before the button takes its place. */
 const LANDED = 420;
-/** The job of `id` ended a moment ago, and the app is `there`. */
-export function useLanded(id: string, busy: boolean, there: boolean): boolean {
-  const last = useRef({ id: id, busy: busy, until: 0 });
+/**
+ * A job of `id` put the app on the TV a moment ago: it ended, and the TV has another copy than
+ * before it (`counter`, which each install raises). Not after one that was refused or stopped.
+ */
+export function useLanded(id: string, busy: boolean, app: { counter: number } | null): boolean {
+  const counter = app?.counter;
+  const last = useRef({ id: id, busy: busy, before: counter, until: 0 });
   const [, again] = useState(0);
   const now = Date.now();
-  const ended = last.current.id === id && last.current.busy && !busy && there;
+  const was = last.current.id === id ? last.current : null;
+  const ended = was?.busy === true && !busy && counter !== undefined && counter !== was.before;
   last.current = {
     id: id,
     busy: busy,
-    until: ended ? now + LANDED : last.current.id === id && !busy ? last.current.until : 0
+    before: busy && was ? was.before : counter,
+    until: ended ? now + LANDED : was && !busy ? was.until : 0
   };
   const landed = now < last.current.until;
   useEffect(() => {

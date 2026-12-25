@@ -2,7 +2,12 @@
 // Install progress: which job a screen shows, and the button's words for it.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { jobOf, stepLabel } from "../build/page/app-progress.js";
+import { createRequire } from "node:module";
+import { jobOf, stepLabel, useLanded } from "../build/page/app-progress.js";
+import { fakeDocument } from "./page-fake.mjs";
+
+const preact = createRequire(import.meta.url)("preact");
+const doc = fakeDocument();
 
 test("the live step wins over the last state, a queued job waits in line", () => {
   const queue = [
@@ -175,4 +180,26 @@ test("every code a failed job can carry has words, or is named here as one with 
       code + (words ? " has words, and is named as one with none" : " has no words")
     );
   }
+});
+
+test("an app has landed when the TV has another copy than before the job", () => {
+  globalThis.document = doc;
+  const root = doc.createElement("div");
+  let landed;
+  const One = (p) => {
+    landed = useLanded("a", p.busy, p.counter === undefined ? null : p);
+    return null;
+  };
+  const after = (...steps) => {
+    preact.render(null, root);
+    for (const [busy, counter] of steps) preact.render(preact.h(One, { busy, counter }), root);
+    return landed;
+  };
+  assert.equal(after([false, undefined], [true, undefined], [true, 0], [false, 1]), true);
+  assert.equal(after([false, 3], [true, 3], [false, 4]), true);
+  // its page opened while the job ran
+  assert.equal(after([true, 3], [false, 4]), true);
+  // refused, stopped, or a removal that the TV did not do
+  assert.equal(after([false, 3], [true, 3], [false, 3]), false);
+  assert.equal(after([false, 3], [true, 3], [false, undefined]), false);
 });
