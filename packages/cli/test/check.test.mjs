@@ -64,7 +64,7 @@ test("missing pictures are hints, not failures", async () => {
 });
 
 test("a new host against the current catalog entry is listed as added", async () => {
-  const dir = moduleDir({ "app.js": 'fetch("https://tracker.example/x")' });
+  const dir = moduleDir({ "app.js": 'fetch("https://tracker.example.com/x")' });
   const previous = path.join(tempDir(), "previous.json");
   writeFileSync(
     previous,
@@ -87,8 +87,8 @@ test("a new host against the current catalog entry is listed as added", async ()
   );
   const { code, text } = await run(["check", dir, "--previous", previous]);
   assert.equal(code, 0);
-  assert.match(text, /## Hosts\n\n- Added: `tracker\.example`/);
-  assert.match(text, /It talks to new domains: `tracker\.example`/);
+  assert.match(text, /## Hosts\n\n- Added: `tracker\.example\.com`/);
+  assert.match(text, /It talks to new domains: `tracker\.example\.com`/);
 });
 
 test("not an app and a bad command", async () => {

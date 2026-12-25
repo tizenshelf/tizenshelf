@@ -10,6 +10,14 @@ const LOOPBACK = /^(?:localhost|127\.\d+\.\d+\.\d+|\[?::1\]?)$/;
 const HOME_NETWORK =
   /^(?:10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|169\.254\.\d+\.\d+|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+|0\.0\.0\.0|\[?f[cd][0-9a-f]{2}:[0-9a-f:]*\]?|\[?fe80:[0-9a-f:]*\]?|[a-z0-9-]+|.+\.(?:local|lan|home\.arpa|internal))$/i;
 
+// Kept free for examples and tests (RFC 2606): nobody can register a name under these.
+const RESERVED = /\.(?:example|invalid|test)$/i;
+
+/** A name that cannot exist on the internet, so nobody can receive what is sent to it. */
+export function isReservedName(host: string): boolean {
+  return RESERVED.test(host);
+}
+
 /** The TV itself. */
 export function isLoopback(host: string): boolean {
   return LOOPBACK.test(host);
