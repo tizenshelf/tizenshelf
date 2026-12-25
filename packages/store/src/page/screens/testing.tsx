@@ -54,7 +54,8 @@ import {
   shiftFor,
   TestCheck,
   TestWords,
-  Tiles
+  Tiles,
+  Veil
 } from "../testing-parts";
 import { buildText, refusalOf, verdictOf } from "../testing-words";
 import { ev } from "../tokens";
@@ -343,7 +344,7 @@ function usePlace(
       setAt("");
       setAllowed(false);
     },
-    firstOf: (choice) => (appsOf(lists, choice)[0] as TestApp | undefined)?.id,
+    appsOf: (choice) => appsOf(lists, choice),
     onApp: setAt
   });
   const layer = details ? "details" : page !== null ? "page" : question || asks ? "ask" : "";
@@ -761,7 +762,10 @@ function Testing(props: { id?: string }): VNode | null {
     <div>
       <div class={"tg" + (down ? " down" : "")} style={moved(follow, down)}>
         <Low place={place} view={view} most={most} about={about} host={host} list={answer.list} />
-        <i class={"tg-v" + (covered || follow.veil ? " on" : asks ? " dim" : "")} />
+        <Veil
+          look={covered || follow.veil !== null ? "on" : asks ? "dim" : ""}
+          from={covered ? 0 : (follow.veil ?? 0)}
+        />
         <Head
           place={place}
           view={view}

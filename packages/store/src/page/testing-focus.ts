@@ -11,7 +11,7 @@ import type { Choice, TestApp } from "./testing-model";
 import { ev } from "./tokens";
 
 /** How long the focus rests on a choice before its apps show, and how long the field covers. */
-const CHOOSE = { rest: 120, cover: 80 };
+const CHOOSE = { rest: 120, cover: 130 };
 /** The rows near the focus are drawn again once a move has ended. */
 const SETTLE_MS = 460;
 
@@ -19,8 +19,8 @@ export interface Follow {
   /** The words of the app before go out. */
   out: boolean;
   setOut: (on: boolean) => void;
-  /** The field covers the tiles while they change. */
-  veil: boolean;
+  /** The field covers the tiles from this one on while they change (null: it does not). */
+  veil: number | null;
   /** The row that has the focus, and the one the drawn rows are around. */
   row: number;
   near: number;
@@ -36,6 +36,13 @@ export interface Follow {
 
 const rowOf = (i: number): number => Math.floor(Math.max(0, i) / GRID.cols);
 
+/** How many tiles stay where they are as `next` takes the place of `now`. */
+export function sameStart(now: { id: string }[], next: { id: string }[]): number {
+  let n = 0;
+  while (n < now.length && n < next.length && now[n].id === next[n].id) n += 1;
+  return n;
+}
+
 export function useFollow(now: {
   pick: Choice;
   apps: TestApp[];
@@ -44,11 +51,11 @@ export function useFollow(now: {
   /** Its page is open: the focus is not the list's. */
   page: boolean;
   onPick: (choice: Choice) => void;
-  firstOf: (choice: Choice) => string | undefined;
+  appsOf: (choice: Choice) => TestApp[];
   onApp: (id: string) => void;
 }): Follow {
   const [out, setOut] = useState(false);
-  const [veil, setVeil] = useState(false);
+  const [veil, setVeil] = useState<number | null>(null);
   const [row, setRow] = useState(0);
   const [near, setNear] = useState(0);
   const last = useRef({ ...now, near });
@@ -67,7 +74,7 @@ export function useFollow(now: {
   const stop = (): void => {
     clear();
     coming.current = null;
-    setVeil(false);
+    setVeil(null);
     setOut(false);
   };
   const toFirst = (): void => {
@@ -96,6 +103,7 @@ export function useFollow(now: {
     let was: string | null = null;
     let settle: ReturnType<typeof setTimeout> | undefined;
     const onChoice = (to: Choice): void => {
+      const { appsOf, apps } = last.current;
       setRow(0);
       setNear(0);
       if (to === last.current.pick) {
@@ -106,9 +114,9 @@ export function useFollow(now: {
       clear();
       coming.current = to;
       // (the words stay where the same app comes first)
-      setOut(last.current.firstOf(to) !== last.current.at);
+      setOut((appsOf(to)[0] as TestApp | undefined)?.id !== last.current.at);
       later(() => {
-        setVeil(true);
+        setVeil(sameStart(apps, appsOf(to)));
       }, CHOOSE.rest);
       later(() => {
         stop();
@@ -132,7 +140,7 @@ export function useFollow(now: {
         return;
       }
       clear();
-      setVeil(false);
+      setVeil(null);
       setOut(true);
       warmTile(next.entry);
       later(() => {
