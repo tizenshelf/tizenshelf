@@ -166,9 +166,28 @@ const ROWS = 40;
 /**
  * The light without a colour: how strong it is at each pixel, dithered so that it shows no steps.
  * It is made while the store starts, a few rows at a time, so that no frame and no answer of the
- * service waits for it; `then` once it is there. Returns its cancel.
+ * service waits for it; `then` once it is there. Returns its cancel, which holds none of the pixels.
  */
 function shape(el: HTMLCanvasElement, then: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout>;
+  const next = (task: () => void): void => {
+    timer = setTimeout(task, 0);
+  };
+  next(() => {
+    if (fall.length === 0)
+      for (let n = 0; n <= FALL; n += 1)
+        fall.push(255 * 0.58 * smooth(1 - Math.sqrt((n + 0.5) / FALL)));
+    shapeRows(el, next, then);
+  });
+  return () => {
+    clearTimeout(timer);
+  };
+}
+function shapeRows(
+  el: HTMLCanvasElement,
+  next: (task: () => void) => void,
+  then: () => void
+): void {
   const { x, y, w, h: hh, k } = LIGHT;
   const c = contextOf(el);
   const data = c.createImageData(w, hh);
@@ -176,7 +195,6 @@ function shape(el: HTMLCanvasElement, then: () => void): () => void {
   const across: number[] = [];
   for (let i = 0; i < w; i += 1) across.push(farX(x + (i + 0.5) * k) * FALL);
   const step = isRtl() ? -4 : 4;
-  let timer: ReturnType<typeof setTimeout>;
   const rows = (from: number): void => {
     const to = Math.min(hh, from + ROWS);
     for (let j = from; j < to; j += 1) {
@@ -191,24 +209,16 @@ function shape(el: HTMLCanvasElement, then: () => void): () => void {
         at -= step;
       }
     }
-    timer = setTimeout(() => {
+    next(() => {
       if (to < hh) {
         rows(to);
         return;
       }
       c.putImageData(data, 0, 0);
       then();
-    }, 0);
+    });
   };
-  timer = setTimeout(() => {
-    if (fall.length === 0)
-      for (let n = 0; n <= FALL; n += 1)
-        fall.push(255 * 0.58 * smooth(1 - Math.sqrt((n + 0.5) / FALL)));
-    rows(0);
-  }, 0);
-  return () => {
-    clearTimeout(timer);
-  };
+  rows(0);
 }
 
 /** Gives the light its colour; its shape stays. */
