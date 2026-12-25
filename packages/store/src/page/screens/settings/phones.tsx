@@ -13,6 +13,7 @@ import { PhoneIn, phoneNames, useJoined } from "../../phone-in";
 import { phoneText, Qr } from "../../search-qr";
 import { listed } from "../../entry-info";
 import { ev } from "../../tokens";
+import { Moves } from "../../row-moves";
 import { Address, addressOf, phoneOf } from "../../search-view";
 
 addStrings({
@@ -72,7 +73,7 @@ export function PhonesPane(props: { state: StoreState; api: Api | null }): VNode
       />
       {ask ? null : <Pair state={props.state} />}
       {known.length === 0 ? null : (
-        <div class="os-sacts">
+        <Moves class="os-sacts" drawn={String(ask)}>
           <Button
             id="phones-first"
             group="set-pane"
@@ -96,7 +97,7 @@ export function PhonesPane(props: { state: StoreState; api: Api | null }): VNode
               }}
             />
           ) : null}
-        </div>
+        </Moves>
       )}
     </div>
   );

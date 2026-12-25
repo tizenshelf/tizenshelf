@@ -4,6 +4,7 @@
 // the app's actions. The whole screen scrolls with focus, as the app page does.
 
 import { h, type VNode } from "preact";
+import { GLIDE_MS, Moves, START_MS } from "./row-moves";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Api, Policy, StoreState } from "./api";
 import { boardCounts, boardRows, inFilter, type BoardRow, type Filter } from "./board-model";
@@ -159,12 +160,16 @@ export function Board(props: {
     <div>
       <At x={0} y={FRAME.safeY} w={1920}>
         <ScrollArea max={ev.safe.bottom - FRAME.safeY} page>
-          <div class="ma">
+          <Moves
+            class="ma"
+            drawn={groups.map(([key, list]) => key + list.map((r) => r.id).join()).join("|")}
+            of={filter}
+          >
             <h1 class="ma-h" data-trunc="1">
               {t("myApps.title")}
             </h1>
             {/* a filter with nothing in it is left out (the chosen one stays) */}
-            <div class="ma-fs">
+            <Moves class="ma-fs" drawn={FILTERS.filter((f) => counts[f] > 0).join()} of={filter}>
               {FILTERS.filter((f) => counts[f] > 0 || f === filter).map((f, i) => (
                 <Focusable
                   key={f}
@@ -186,7 +191,7 @@ export function Board(props: {
                   </span>
                 </Focusable>
               ))}
-            </div>
+            </Moves>
             {rows.length === 0 ? <p class="ma-empty">{t("myApps.empty." + filter)}</p> : null}
             <Plate at={opened} />
             {/* (one list, so a row that goes to another group is moved, not made again) */}
@@ -194,14 +199,14 @@ export function Board(props: {
               ...groups.map(([key, list]) =>
                 list.length > 0
                   ? [
-                      <h2 key={key} class="ma-g">
+                      <h2 key={key} data-k={key} class="ma-g">
                         {t(key)}
                       </h2>
                     ].concat(list.map(row))
                   : []
               )
             )}
-          </div>
+          </Moves>
         </ScrollArea>
       </At>
       {sheet && sheetRow ? (
@@ -241,12 +246,19 @@ function Plate(props: { at: string | undefined }): VNode {
     const at = (y: number): string => "translateY(" + String(y) + "px)";
     const y = last.current.y;
     el.style.transform = at(y);
-    if (was.id === undefined || was.id === props.at || typeof el.animate !== "function") return;
+    // (the open row itself went to another place: the plate goes along)
+    const along = was.id === props.at;
+    if (was.id === undefined || (along && was.y === y) || typeof el.animate !== "function") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    el.animate([{ transform: at(y + (y > was.y ? -6 : 6)) }, { transform: at(y) }], {
-      duration: ev.ms.text,
-      easing: ev.ease
-    });
+    el.animate(
+      [{ transform: at(along ? was.y : y + (y > was.y ? -6 : 6)) }, { transform: at(y) }],
+      {
+        duration: along ? GLIDE_MS : ev.ms.text,
+        delay: along ? START_MS : 0,
+        easing: ev.ease,
+        fill: "backwards"
+      }
+    );
   });
   return <div ref={ref} class="ma-plate" />;
 }

@@ -69,6 +69,7 @@ import {
 import { FailureReport } from "./report-failure";
 import { failHelp, HelpCode, tvHelp } from "./help-link";
 import { FRAME, ev, move, type as typeScale } from "./tokens";
+import { Moves } from "./row-moves";
 import { liveRegions } from "./tv-settings";
 
 addStrings({
@@ -172,7 +173,13 @@ addCss(
     ev.text2 +
     "}" +
     ".ap-why li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:36px;text-align:center;font-weight:700}" +
-    ".ap-end{margin-top:72px}"
+    ".ap-end{margin-top:72px}" +
+    // a view over the page and the page after it come as a screen does
+    ".ap-v{position:absolute;left:0;top:0;width:1920px;height:1080px;animation:os-in " +
+    String(ev.ms.enter) +
+    "ms " +
+    ev.ease +
+    " backwards}@media (prefers-reduced-motion:reduce){.ap-v{animation:none}}"
 );
 
 /** A part comes in by `at` ms after the page: its fade and its way up. */
@@ -223,13 +230,17 @@ function useViews(first: View): {
   view: View;
   open: (next: View) => void;
   back: (to?: string) => void;
+  /** The class of the page's box, if a view took its place before: it comes as a screen does. */
+  shell: string | undefined;
   /** Where the page was scrolled to when a view opened. */
   off: { current: number };
 } {
   const [view, setView] = useState<View>(first);
   const from = useRef<string | null>(null);
   const off = useRef(0);
+  const over = useRef(false);
   const open = (next: View): void => {
+    over.current = next !== "shot";
     from.current = focus.current();
     off.current = scrolled();
     // the page under it may have scrolled the top bar away; the view starts at the top
@@ -254,7 +265,7 @@ function useViews(first: View): {
     if (view === "main" || view === "shot") return;
     return router.pushBack(() => (back(), true));
   }, [view]);
-  return { view: view, open: open, back: back, off: off };
+  return { view: view, open: open, back: back, off: off, shell: over.current ? "ap-v" : undefined };
 }
 
 /** The question the app's Install or Update asks before it runs; the page itself without one. */
@@ -605,8 +616,10 @@ function appActions(p: {
   onPhone: (() => void) | null;
 }): VNode {
   const { installed, control, open } = p;
+  const words = p.busy ? control.label : p.label;
+  const rest = p.busy ? "job" : [installed !== null, !!p.failed, !!p.onPhone].join();
   return (
-    <div class="ap-acts">
+    <Moves class="ap-acts" drawn={[words, control.stop ? "stop" : "", rest].join("|")}>
       {p.busy ? (
         <JobLine key="line" job={p.job} asks={control.stop !== null} ms={p.ms} landed={p.landed} />
       ) : null}
@@ -618,7 +631,7 @@ function appActions(p: {
         class={"os-btn pri" + (p.busy ? "" : " ap-pri")}
         onSelect={p.onPrimary}
       >
-        <Label text={p.busy ? control.label : p.label} />
+        <Label text={words} />
       </Focusable>
       {control.stop ? (
         <Button
@@ -662,7 +675,7 @@ function appActions(p: {
           }}
         />
       )}
-    </div>
+    </Moves>
   );
 }
 
@@ -699,8 +712,8 @@ function useJobWords(
 /** The large picture beside a view: some have a picture of their own. */
 function roomOf(view: View, e: CatalogEntry, room: Partial<RoomState>): RoomState {
   if (!["main", "confirm", "replace", "remove"].includes(view)) return { picture: null };
-  // (a question may scroll: it stands on the plain ground, beside the picture)
-  const plain = view === "main" ? {} : { light: 0, ms: 120 };
+  // (a question may scroll: it stands on the plain ground, beside the picture; Remove's is short)
+  const plain = view === "main" || view === "remove" ? {} : { light: 0, ms: 360 };
   return { picture: e, back: 260, ...room, ...plain };
 }
 
@@ -787,7 +800,11 @@ export function AppParts(props: {
   const other = otherView(views, e, props.store, installed, { list: shots, at: shot }, failed);
   if (other) {
     stay();
-    return other;
+    return (
+      <div key="over" class={views.shell}>
+        {other}
+      </div>
+    );
   }
   const open = views.open;
   // (what went wrong stands where the screenshots are)
@@ -812,7 +829,7 @@ export function AppParts(props: {
     open("shot");
   };
   return (
-    <div>
+    <div key="page" class={views.shell}>
       <At x={0} y={PAGE_TOP} w={1920}>
         <ScrollArea
           max={ev.safe.bottom - PAGE_TOP}
@@ -843,9 +860,9 @@ export function AppParts(props: {
               preview: isPreview(e),
               onPhone: code.press
             })}
-            <div class="ap-st">
+            <Moves class="ap-st" drawn={busy ? "job" : ""}>
               {busy ? <Stages job={job} /> : <Status parts={statusOf(e, installed, line)} />}
-            </div>
+            </Moves>
             {why ? (
               <Reason
                 name={e.name}

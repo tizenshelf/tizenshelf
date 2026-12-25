@@ -45,6 +45,7 @@ import {
   verdictOf,
   whenText
 } from "./testing-words";
+import { Moves } from "./row-moves";
 import { ev } from "./tokens";
 
 export const PULLS = "https://github.com/tizenshelf/tizenshelf-catalog/pull/";
@@ -510,22 +511,35 @@ export function useSecond(key: string): boolean {
 }
 
 /** Buttons in one row, the first one wide; their ids stay as their words change. */
-export function Acts(props: { acts: Act[]; wide?: boolean; lead?: VNode; from?: number }): VNode {
+export function Acts(props: {
+  acts: Act[];
+  wide?: boolean;
+  lead?: VNode;
+  from?: number;
+  /** The app they are about: those of another app are there at once. */
+  of?: string;
+}): VNode {
   return (
-    <At x={ev.safe.x} y={LINES.buttons} w={1300} class="os-acts">
-      {props.lead}
-      {props.acts.map((a, i) => (
-        <Button
-          key={"b" + String(i)}
-          id={"tg-b-" + String(i + 1)}
-          group="tg-acts"
-          kind={i === 0 ? "primary" : "secondary"}
-          initial={i === (props.from ?? 0)}
-          class={i === 0 && props.wide !== false && !props.lead ? " tg-pri" : ""}
-          label={a.label}
-          onSelect={a.press}
-        />
-      ))}
+    <At x={ev.safe.x} y={LINES.buttons} w={1300}>
+      <Moves
+        class="os-acts"
+        drawn={[props.lead ? "job" : ""].concat(props.acts.map((a) => a.label)).join("|")}
+        of={props.of}
+      >
+        {props.lead}
+        {props.acts.map((a, i) => (
+          <Button
+            key={"b" + String(i)}
+            id={"tg-b-" + String(i + 1)}
+            group="tg-acts"
+            kind={i === 0 ? "primary" : "secondary"}
+            initial={i === (props.from ?? 0)}
+            class={i === 0 && props.wide !== false && !props.lead ? " tg-pri" : ""}
+            label={a.label}
+            onSelect={a.press}
+          />
+        ))}
+      </Moves>
     </At>
   );
 }
@@ -617,7 +631,7 @@ function Upper(props: {
   const { id, busy } = props;
   return (
     <div>
-      <Acts acts={busy ? busy.acts : props.acts} lead={busy?.line} />
+      <Acts acts={busy ? busy.acts : props.acts} lead={busy?.line} of={id} />
       <i key={"f-" + id} class="tg-f" />
       <At key={busy ? "stages" : "st-" + id} x={ev.safe.x} y={LINES.status} w={1300}>
         {busy ? busy.stages : <Status parts={props.status} />}
