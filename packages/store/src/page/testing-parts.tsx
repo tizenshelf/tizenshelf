@@ -30,6 +30,7 @@ export const AT = {
   check: 474,
   choices: 586,
   tiles: 664,
+  veil: 640,
   lower: 636,
   page: 162,
   top: GRID.rowGap
@@ -121,12 +122,17 @@ addCss(
       ";box-shadow:inset 0 0 0 2px rgba(255,255,255,.2);color:rgba(245,245,247,.8)}",
     ".tg-end{position:absolute;left:" + px(ev.safe.x) + ";font-size:24px;color:" + ev.muted + "}",
     // the field over the tiles
-    ".tg-v{position:absolute;left:0;top:640px;width:1920px;height:440px;background:" +
+    ".tg-v{position:absolute;left:0;top:" +
+      px(AT.veil) +
+      ";width:1920px;height:440px;background:" +
       ev.ground +
-      ";opacity:0;will-change:opacity;transition:" +
-      move("opacity", 180, ev.fadeEase) +
+      ";overflow:hidden;opacity:0;will-change:opacity;transition:" +
+      move("opacity", 260, ev.fadeEase) +
       "}",
-    ".tg-v.on{opacity:1;transition-duration:80ms}.tg-v.dim{opacity:.65}",
+    ".tg-v.on{opacity:1;transition-duration:130ms}.tg-v.dim{opacity:.65}",
+    ".tg-v.some{background:none}.tg-v>b{position:absolute;left:0;right:0;height:100%;background:" +
+      ev.ground +
+      "}",
     // the page is open: what is under it stays drawn, off the frame once the field has covered it
     ".tg-low.off{transform:translateX(-1920px);transition:transform 0s linear 130ms}",
     ".tg-low{position:absolute;left:0;top:0;width:1920px;height:1080px;will-change:transform}",
@@ -145,6 +151,28 @@ addCss(
     "@media (prefers-reduced-motion:reduce){.ev .tg-w h2,.ev .tg-w p,.ev .tg-m,.ev .tg-ck,.ev .tg-fl,.ev .tg-cs,.ev .tg-v,.ev .tg-pc{transition:opacity 160ms!important}}"
   ].join("\n")
 );
+
+/** The field over the tiles; `from`: the tiles before this one stay in sight. */
+export function Veil(props: { look: "on" | "dim" | ""; from: number }): VNode {
+  // (as it leaves it is the one that came)
+  const from = useRef(0);
+  const pitch = useRef(GRID.pitch);
+  if (props.look !== "" && from.current !== props.from) {
+    from.current = props.from;
+    pitch.current =
+      Number(document.querySelector(".tg-ts")?.getAttribute("data-pitch")) || GRID.pitch;
+  }
+  const n = from.current;
+  const col = n % GRID.cols;
+  const top = AT.tiles - AT.veil - GRID.rowGap / 2 + Math.floor(n / GRID.cols) * pitch.current;
+  const near = ev.safe.x + col * (GRID.w + GRID.gap) - GRID.gap / 2;
+  return (
+    <i class={"tg-v" + (props.look && " " + props.look) + (n > 0 ? " some" : "")}>
+      {n > 0 ? <b style={{ top: top, [isRtl() ? "right" : "left"]: near }} /> : null}
+      {n > 0 && col > 0 ? <b style={{ top: top + pitch.current }} /> : null}
+    </i>
+  );
+}
 
 /** The name and the summary; `up`: on its page, with the maker between them. */
 export function TestWords(props: {
