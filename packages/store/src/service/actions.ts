@@ -38,6 +38,8 @@ export interface ActionsDeps {
   phones: () => Pick<PhoneWindow, "showing" | "forget">;
   /** Tells the installed apps what the store knows now (the notice file). */
   tellApps: () => void;
+  /** An app was opened. */
+  opened: (packageId: string) => void;
   refreshCatalog: () => Promise<void>;
   health: Pick<StoreHealth, "check" | "checkTampered">;
   ready: Pick<Ready, "look">;
@@ -243,7 +245,9 @@ export function createActions(d: ActionsDeps): Actions {
         function (record) {
           // A site mod too: its page opens the site itself, and hands over to DevTools only
           // when it cannot.
-          return d.tizen.launch(appIdOf(record));
+          return d.tizen.launch(appIdOf(record)).then(function () {
+            d.opened(record.packageId);
+          });
         }
       );
     },

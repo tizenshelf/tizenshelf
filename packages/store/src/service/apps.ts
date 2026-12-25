@@ -15,6 +15,16 @@ export interface PreviousVersion {
   expires: string;
 }
 
+/** What the store goes by to pack its apps again one at a time (scheduler.ts); ms, the TV's local time. */
+export interface Upkeep {
+  /** The app was last opened. */
+  openedAt?: number;
+  /** The app was last packed again. */
+  packedAt?: number;
+  /** The last try to pack it again failed. */
+  failedAt?: number;
+}
+
 export interface AppRecord {
   entryId: string;
   packageId: string;
@@ -45,6 +55,7 @@ export interface AppRecord {
    * store brings the app back by itself.
    */
   cut?: "update" | "repack";
+  upkeep?: Upkeep;
   /** The version the person undid: not offered again until the catalog offers another. */
   skip?: string;
   /** The store's version that did not start and was put back: quiet hours do not try it again. */
@@ -74,6 +85,14 @@ export interface AppsStore {
 /** The id the TV knows the app by: the one recorded at install, else the store's usual one. */
 export function appIdOf(record: Pick<AppRecord, "packageId" | "appId">): string {
   return record.appId ?? record.packageId + ".App";
+}
+
+/** The app with that package id was opened; nothing for one that the store does not know. */
+export function noteOpened(apps: AppsStore, packageId: string, at: number): void {
+  const record = apps.list().find(function (item) {
+    return item.packageId === packageId;
+  });
+  if (record) apps.put({ ...record, upkeep: { ...record.upkeep, openedAt: at } });
 }
 
 export function createAppsStore(file: string, saveFailed?: (error: unknown) => void): AppsStore {
