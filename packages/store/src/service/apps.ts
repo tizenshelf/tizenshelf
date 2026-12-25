@@ -39,6 +39,12 @@ export interface AppRecord {
   /** Set while an install runs: the version and counter being installed. */
   next?: { version: string; counter: number; low?: true };
   previous?: PreviousVersion;
+  /**
+   * An install over the app was cut off and the TV has the app no more: it is shown as not
+   * installed, and the next install starts clean. "repack": the store's own upkeep did it, so the
+   * store brings the app back by itself.
+   */
+  cut?: "update" | "repack";
   /** The version the person undid: not offered again until the catalog offers another. */
   skip?: string;
   /** The store's version that did not start and was put back: quiet hours do not try it again. */

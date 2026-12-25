@@ -80,6 +80,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - The installer ends only when the TV has restarted. Before, some TVs let it say that all was ready
   while the store could not install an app yet
 - The store goes on by itself when the TV has restarted, and says when only the restart is missing
+- When the TV loses power in the middle of an update and the app is gone after it, the store says so
+  and **Install** brings the app back. Before, the app left My apps without a word
 
 ## [0.10.1] - 2026-12-16
 
