@@ -41,6 +41,21 @@ test("a failed action shows a notice, the day follows the language", async () =>
   store.stop();
 });
 
+test("a notice without words of its own takes those of the failed install", async () => {
+  const { Shell } = await import("../build/page/shell.js");
+  const fake = fakeIo();
+  const store = createStore(fake.io);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  const noticed = (code) => render(h(Shell, { store: { ...store, view: () => viewWith(code) } }));
+  const viewWith = (code) => ({ ...store.view(), notice: code });
+  assert.match(noticed("BUSY_APP_RUNNING"), /The app is open on the TV/);
+  assert.match(noticed("FETCH_FAILED"), /The download did not finish/);
+  assert.match(noticed("UNDO_EXPIRED"), /too late to undo/);
+  assert.match(noticed("NO_SUCH_CODE"), /That did not work/);
+  store.stop();
+});
+
 test("a version that is a build date reads as the date, in the page's language", async () => {
   const { versionText } = await import("../build/page/entry-info.js");
   const i18n = await import("../build/page/i18n.js");

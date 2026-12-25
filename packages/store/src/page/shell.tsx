@@ -14,7 +14,7 @@ import { applyLanguage, stringsPending, t } from "./i18n";
 import { Icon } from "./icons";
 import { colors, radius, type } from "./tokens";
 import { At, Button } from "./kit";
-import { refusedBy } from "./install-problem";
+import { failText, refusedBy } from "./install-problem";
 import { landing, takeBarKeep, TopBar } from "./rail";
 import { ResultBox } from "./result-box";
 import { Room, scrollRoom, setRoom } from "./room";
@@ -25,7 +25,7 @@ import { sharedStore, useStore, type Store } from "./state";
 import { newWaits, useTestingAhead } from "./testing-data";
 
 addCss(
-  ".os-notice{display:flex;align-items:center;padding:0 28px;border-radius:" +
+  ".os-notice{display:flex;align-items:center;padding:16px 28px;border-radius:" +
     String(radius.m) +
     "px;background:" +
     colors.warnPlate +
@@ -33,7 +33,7 @@ addCss(
     colors.warn +
     ";font-size:" +
     String(type.body) +
-    "px;font-weight:700}.os-notice svg{margin-right:16px}" +
+    "px;font-weight:700}.os-notice svg{flex-shrink:0;margin-right:16px}" +
     // the service restarting is no failure: a quiet plate, no warning colour
     ".os-notice.os-away{background:" +
     colors.raised +
@@ -44,11 +44,13 @@ addCss(
 
 function Notice(props: { code: string }): VNode {
   const key = "notice." + props.code;
-  const text = t(key) === key ? t("notice.failed") : t(key);
+  const text = t(key) === key ? failText(props.code) : t(key);
+  // The words of a failed install can take three lines: the box grows upwards from its place.
+  const place = { top: "auto", bottom: 24, minHeight: 72 };
   return (
-    <At x={96} y={984} w={1200} h={72} class="os-notice" layer>
+    <At x={96} y={984} w={1200} class="os-notice" style={place} layer>
       <Icon name="warn" size={30} />
-      {text}
+      <span>{text}</span>
     </At>
   );
 }
