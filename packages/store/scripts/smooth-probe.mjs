@@ -209,6 +209,18 @@ export const PAGE = [
       step("ok", 2500)
     ),
     keys: times(7, "down", 450).concat(times(7, "up", 450), [step(null, 700)])
+  },
+  // an install from the app's page to its end: the buttons, the line and the steps change places
+  {
+    name: "install",
+    setup: [step("back", 1500), step("ok", 2500)],
+    keys: [step("ok", 3600)]
+  },
+  // the same with My apps opened on the way: the row goes to its new group
+  {
+    name: "install-list",
+    setup: [step("back", 1500), step("end", 1500), step("ok", 2500)],
+    keys: [step("ok", 1700), step("ok", 2400)]
   }
 ];
 
