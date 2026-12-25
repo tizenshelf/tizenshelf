@@ -92,6 +92,13 @@ export function repackDue(
   return sameVersion(entryVersion(entry), record.version) ? entry : null;
 }
 
+/** A job of the quiet hours. */
+interface Due {
+  entry: CatalogEntry;
+  kind: Job["kind"];
+  reason: Job["reason"];
+}
+
 export function createScheduler(deps: SchedulerDeps): Scheduler {
   let ticking = false;
   let lastNotice = "";
@@ -134,11 +141,22 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
   const repacksDue = function (now: Date) {
     const runtime = deps.runtime;
     if (runtime === undefined) return [];
-    const due: { record: AppRecord; entry: CatalogEntry; reason: Job["reason"] }[] = [];
+    const due: Due[] = [];
     deps.apps.list().forEach(function (record) {
       const entry = repackDue(record, deps.catalog, runtime);
       if (entry && retryDue(record.entryId, record.version, now)) {
-        due.push({ record: record, entry: entry, reason: "repack" });
+        due.push({ entry: entry, kind: "update", reason: "repack" });
+      }
+    });
+    return due;
+  };
+  // An app that a cut repack took: nobody asked for that repack, so the store brings the app back.
+  const lostToRepack = function (now: Date): Due[] {
+    const due: Due[] = [];
+    deps.apps.list().forEach(function (record) {
+      const entry = record.cut === "repack" ? deps.catalog.entry(record.entryId) : null;
+      if (entry && retryDue(record.entryId, entryVersion(entry), now)) {
+        due.push({ entry: entry, kind: "install", reason: "quiet-hours" });
       }
     });
     return due;
@@ -149,7 +167,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     const settings = deps.settings();
     notice();
     const waiting = waitingNow();
-    const due = waiting
+    const updates = waiting
       .filter(function (item) {
         const retry = retryDue(item.record.entryId, entryVersion(item.entry), now);
         // An app found on the TV (no known version) waits for the person's first update, and one
@@ -165,10 +183,10 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
           !failedToStart
         );
       })
-      .map(function (item): { record: AppRecord; entry: CatalogEntry; reason: Job["reason"] } {
-        return { ...item, reason: "quiet-hours" };
-      })
-      .concat(repacksDue(now));
+      .map(function (item): Due {
+        return { entry: item.entry, kind: "update", reason: "quiet-hours" };
+      });
+    const due = lostToRepack(now).concat(updates, repacksDue(now));
     const finish = function (): void {
       ticking = false;
     };
@@ -222,9 +240,9 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
             })
             .then(function (allowed) {
               if (!allowed) return false;
-              const entryId = item.record.entryId;
+              const entryId = item.entry.id;
               return deps
-                .enqueue({ kind: "update", entryId: entryId, reason: item.reason })
+                .enqueue({ kind: item.kind, entryId: entryId, reason: item.reason })
                 .then(function (result) {
                   // Another job for the app was queued: that is no failure of this update.
                   if (result.ok || result.code === "JOB_RUNNING") failed[entryId] = undefined;

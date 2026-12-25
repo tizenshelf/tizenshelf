@@ -16,7 +16,7 @@ import type { CatalogSync } from "./catalog-sync";
 import { createDevApps, type DevApps } from "./dev-apps";
 import type { IconCache } from "./icons";
 import { createInstaller, type Installer, type Job, type JobResult } from "./installer";
-import { createQueue, type Queue } from "./queue";
+import { createQueue, type Queue, type QueueDeps } from "./queue";
 import { createSelfUpdate, STORE_ENTRY_ID, type SelfUpdate } from "./self-update";
 import type { SettingsStore } from "./settings";
 import { readJson, writeJsonAtomic } from "./state";
@@ -72,7 +72,7 @@ export interface JobsDeps {
 }
 
 export interface Jobs {
-  /** Says that the last install was cut off, unless the TV has the app: after installer.reconcile(). */
+  /** Says which installs were cut off, unless the TV has the app: after installer.reconcile(). */
   tellCutOff: () => void;
   queue: Queue;
   installer: Installer;
@@ -134,8 +134,8 @@ export function createJobs(d: JobsDeps): Jobs {
       return d.settings.get().defaultPolicy;
     }
   });
-  // The app a person installs, on disk while that runs: a store that finds it at its start was cut
-  // off (the TV went off), and says so until that app is installed.
+  // The app that is installed, updated or put back, on disk while that runs: a store that finds it
+  // at its start was cut off (the TV went off), and says so until that app is installed.
   const installingFile = d.dataDir + "/installing.json";
   let cutOff = readJson<string | null>(installingFile, null);
   const noteInstalling = function (entryId: string | null): void {
@@ -203,22 +203,34 @@ export function createJobs(d: JobsDeps): Jobs {
     },
     log: d.log
   });
+  const runInstall: QueueDeps["run"] = function (job, report, cancel) {
+    if (job.kind === "undo") return undo.run(job, report);
+    return job.kind === "install" && devApps.owns(job.entryId)
+      ? devApps.run(job, report)
+      : installer.run(job, report, cancel);
+  };
   const queue = createQueue({
     run: function (job, report, cancel) {
       if (job.kind === "update" && job.reason !== "repack") d.asks.trying(job.entryId);
-      if (job.kind === "undo") return undo.run(job, report);
-      if (job.entryId === STORE_ENTRY_ID) return selfUpdate.run(job, report, cancel);
-      if (job.kind !== "install") return installer.run(job, report, cancel);
+      if (job.entryId === STORE_ENTRY_ID && job.kind !== "undo") {
+        return selfUpdate.run(job, report, cancel);
+      }
+      if (job.kind === "remove") return installer.run(job, report, cancel);
       noteInstalling(job.entryId);
-      const running = devApps.owns(job.entryId)
-        ? devApps.run(job, report)
-        : installer.run(job, report, cancel);
-      return running.then(function (result) {
+      return runInstall(job, report, cancel).then(function (result) {
         if (result.ok && job.entryId === cutOff) cutOff = null;
         noteInstalling(cutOff);
         return result;
       });
     }
+  });
+  const sayCutOff = function (entryId: string): void {
+    queue.fail({ kind: "install", entryId: entryId, reason: "user" }, "CUT_OFF");
+  };
+  queue.onChange(function (event) {
+    // Nobody saw the repack, so its own failure is not shown; that the app is gone is.
+    if (event.step !== "failed" || event.reason !== "repack") return;
+    if (d.apps.get(event.entryId)?.cut) sayCutOff(event.entryId);
   });
   const undo = createUndo({
     apps: d.apps,
@@ -286,13 +298,22 @@ export function createJobs(d: JobsDeps): Jobs {
     },
     submit: submit,
     tellCutOff: function () {
-      if (cutOff === null) return;
-      if (d.apps.get(cutOff)?.status !== "installed") {
-        queue.fail({ kind: "install", entryId: cutOff, reason: "user" }, "CUT_OFF");
-        return;
+      if (cutOff !== null && d.apps.get(cutOff)?.status === "installed") {
+        cutOff = null;
+        noteInstalling(null);
       }
-      cutOff = null;
-      noteInstalling(null);
+      d.apps
+        .list()
+        .filter(function (record) {
+          return record.cut;
+        })
+        .map(function (record) {
+          return record.entryId;
+        })
+        .concat(cutOff ?? [])
+        .forEach(function (entryId) {
+          if (!queue.active(entryId) && !(entryId in queue.failures())) sayCutOff(entryId);
+        });
     }
   };
 }

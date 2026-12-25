@@ -298,6 +298,7 @@ function installingRecord(d: InstallerDeps, input: SignedInstall, before: AppRec
     if (before.sha256 !== undefined) record.sha256 = before.sha256;
     if (before.previous) record.previous = before.previous;
     if (before.otherKey) record.otherKey = true;
+    if (before.cut) record.cut = before.cut;
   }
   return record;
 }
@@ -417,7 +418,11 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
     // Whatever the TV says, its own record decides what is installed now.
     const rethrow = function (): never {
       const record = d.apps.get(input.entryId);
-      if (record && (error as Partial<CodedError>).code === "INSTALL_REFUSED_AUTHOR") {
+      if (
+        record &&
+        !record.cut &&
+        (error as Partial<CodedError>).code === "INSTALL_REFUSED_AUTHOR"
+      ) {
         d.apps.put({ ...record, otherKey: true });
       }
       throw error;
@@ -433,11 +438,13 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
       if (input.replace !== true) return undefined;
       // The new package is ready: only now does the old copy go. It may have been opened meanwhile.
       report({ step: "remove" });
-      return notRunning(d, appIdOf(started), "Close the app first, then update it").then(
-        function () {
+      return notRunning(d, appIdOf(started), "Close the app first, then update it")
+        .then(function () {
           return uninstall(d, input.packageId);
-        }
-      );
+        })
+        .then(function () {
+          d.apps.put({ ...started, counter: 0 });
+        });
     })
     .then(function () {
       return checkName(d, input, before);
@@ -446,7 +453,7 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
     .then(function () {
       // The TV keeps the empty files of an install that was cut off, also under the next one. Only
       // an uninstall deletes them, and it needs an installed app.
-      if (before || !d.cutOff?.(input.entryId)) return undefined;
+      if (before ? !before.cut : !d.cutOff?.(input.entryId)) return undefined;
       return uninstall(d, input.packageId).then(put);
     })
     .then(function () {
@@ -689,7 +696,7 @@ function checkInstall(
   if (job.kind === "update" && !before) {
     throw codedError("NOT_INSTALLED", "That app is not installed");
   }
-  if (job.kind === "install" && before) {
+  if (job.kind === "install" && before && !before.cut) {
     throw codedError("JOB_RUNNING", "That app is already installed");
   }
   if (!trialOf(entry)) checkHolder(d, entry.id, packageIdFor(entry.id));

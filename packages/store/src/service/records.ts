@@ -5,6 +5,7 @@
 import * as fs from "fs";
 import { widgetVersionFor } from "@tizenshelf/core/dist/package-id";
 import { appIdOf, type AppRecord, type AppsStore } from "./apps";
+import { sameVersion } from "./catalog-sync";
 
 export interface RecordsDeps {
   apps: AppsStore;
@@ -60,6 +61,16 @@ export function forget(d: RecordsDeps, record: AppRecord): void {
   unlinkQuietly(keptFile(d, record.packageId));
 }
 
+/** The record of an app that a cut install took from the TV: the person's rule for it stays. */
+function cutRecord(record: AppRecord): AppRecord {
+  const own = record.next !== undefined && sameVersion(record.next.version, record.version);
+  const cut: AppRecord = { ...record, cut: own ? "repack" : "update" };
+  delete cut.sha256;
+  delete cut.previous;
+  delete cut.otherKey;
+  return cut;
+}
+
 /**
  * The state of one app after an install that may or may not have happened. It looks at the
  * record again when the TV has answered, and leaves it alone when something else changed it
@@ -74,8 +85,11 @@ export function reconcileOne(d: RecordsDeps, snapshot: AppRecord): Promise<void>
     const landed = next !== undefined && info?.version === widgetVersionFor(next.counter, next.low);
     // What the TV has after a first install that did not land is not what the store sent.
     if (!info || (record.counter === 0 && !landed)) {
-      d.apps.remove(record.entryId);
+      if (record.cut) return;
+      if (record.counter === 0 || record.dev) d.apps.remove(record.entryId);
+      else d.apps.put(cutRecord(record));
       unlinkQuietly(currentFile(d, record.packageId));
+      unlinkQuietly(keptFile(d, record.packageId));
       return;
     }
     const settled: AppRecord = { ...record, status: "installed" };
@@ -91,6 +105,7 @@ export function reconcileOne(d: RecordsDeps, snapshot: AppRecord): Promise<void>
       unlinkQuietly(keptFile(d, record.packageId));
     }
     delete settled.next;
+    delete settled.cut;
     d.apps.put(settled);
   });
 }
