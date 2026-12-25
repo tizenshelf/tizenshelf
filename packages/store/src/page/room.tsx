@@ -12,7 +12,7 @@
 import { h, render, type VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { requestArt, copyOf, dither, keysRest } from "./art";
+import { requestArt, copyOf, dither, keysRest, madeName } from "./art";
 import { addCss } from "./css";
 import { artColor } from "./entry-info";
 import { lightOf } from "./field";
@@ -227,7 +227,25 @@ const keyOf = (p: Picture): string => (typeof p === "string" ? p : p.id + ":" + 
 
 /** The colour of each picture's light, read once from the tile as drawn. */
 const colours: Record<string, number[] | undefined> = {};
+/**
+ * localStorage: the same by the name of the tile's drawing (madeName), newest first (JSON), so the
+ * next start reads no pixels. The name goes with `lightOf`: another way to choose a colour, another name.
+ */
+const KEPT = "tizenshelf.lights-1";
+const KEPT_MAX = 40;
+type Kept = [name: string, rgb: number[]][];
+function keptColours(): Kept {
+  try {
+    return JSON.parse(localStorage.getItem(KEPT) ?? "[]") as Kept;
+  } catch {
+    return [];
+  }
+}
 function colourOf(p: CatalogEntry, el: HTMLImageElement | HTMLCanvasElement): number[] {
+  const name = madeName("tile", p);
+  const kept = name ? keptColours() : [];
+  const known = kept.find((k) => k[0] === name);
+  if (known) return known[1];
   const n = 48;
   const fallback = artColor(p).split(",").map(Number);
   try {
@@ -235,10 +253,19 @@ function colourOf(p: CatalogEntry, el: HTMLImageElement | HTMLCanvasElement): nu
     small.width = small.height = n;
     const c = contextOf(small);
     c.drawImage(el, 0, 0, n, n);
-    return lightOf(c.getImageData(0, 0, n, n).data, n, fallback);
+    const rgb = lightOf(c.getImageData(0, 0, n, n).data, n, fallback);
+    if (name) keepColour([[name, rgb] as Kept[0]].concat(kept).slice(0, KEPT_MAX));
+    return rgb;
   } catch {
     // served without CORS: it cannot be read
     return fallback;
+  }
+}
+function keepColour(kept: Kept): void {
+  try {
+    localStorage.setItem(KEPT, JSON.stringify(kept));
+  } catch {
+    // no storage (a full disk): the next start reads it again
   }
 }
 
