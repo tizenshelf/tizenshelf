@@ -499,8 +499,8 @@ test("scanner results, new privileges, hosts and findings, and a changed manifes
     /1 new privilege\(s\): `tv\.inputdevice`/
   );
   one(
-    input({ scan: { ...scan, hosts: [...scan.hosts, "evil.invalid"] } }),
-    /new domains: `evil\.invalid`/
+    input({ scan: { ...scan, hosts: [...scan.hosts, "evil.example.net"] } }),
+    /new domains: `evil\.example\.net`/
   );
   one(
     input({
@@ -628,8 +628,8 @@ test("a new host of a known domain is a note; a new domain, even under a shared 
   assert.deepEqual(same.notes, ["New hosts of domains it already used: `cdn.example.invalid`."]);
   // An update that starts to fetch from a domain of its own waits.
   one(
-    input({ scan: withHosts([...scan.hosts, "collect.invalid"]) }),
-    /new domains: `collect\.invalid`/
+    input({ scan: withHosts([...scan.hosts, "collect.example.net"]) }),
+    /new domains: `collect\.example\.net`/
   );
   // Anyone can register under github.io: a.github.io says nothing about b.github.io.
   one(
@@ -653,6 +653,20 @@ test("a new host of a known domain is a note; a new domain, even under a shared 
   );
   assert.equal(links.auto, true);
   assert.match(links.notes.join(), /only in links or documents: `docs\.github\.com`/);
+});
+
+test("a name that nobody can register is a note; example.com and look-alikes wait", () => {
+  // Nuvio 1.6.2 shows indexer.example as the hint of a text field.
+  const reserved = ["indexer.example", "a.b.test", "x.invalid"];
+  const decision = decideMerge(input({ scan: { ...scan, hosts: [...scan.hosts, ...reserved] } }));
+  assert.equal(decision.auto, true);
+  assert.deepEqual(decision.notes, [
+    "Names that do not exist: `indexer.example`, `a.b.test`, `x.invalid`."
+  ]);
+  for (const host of ["hydra.example.com", "example.org", "a.example.co", "mytest", "a.contest"]) {
+    const waits = decideMerge(input({ scan: { ...scan, hosts: [...scan.hosts, host] } }));
+    assert.deepEqual(waits.reasons, [`It talks to new domains: \`${host}\`.`]);
+  }
 });
 
 test("an update that starts reaching the home network waits, unless its page says so", () => {
@@ -755,9 +769,9 @@ test("without an earlier scan, the previous entry's lists are the baseline", () 
   one(
     input({
       previousScan: undefined,
-      scan: { ...scan, hosts: ["api.example.invalid", "new.invalid"] }
+      scan: { ...scan, hosts: ["api.example.invalid", "new.example.net"] }
     }),
-    /new domains: `new\.invalid`/
+    /new domains: `new\.example\.net`/
   );
 });
 

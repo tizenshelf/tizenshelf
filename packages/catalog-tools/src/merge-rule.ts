@@ -15,7 +15,7 @@ import {
   type RevocationList
 } from "@tizenshelf/core";
 import { CLOCK_DAYS, homeNetworkOf, unshownHosts, type DynamicResult } from "./dynamic-run.js";
-import { domainOf } from "./hosts.js";
+import { domainOf, isReservedName } from "./hosts.js";
 import type { RebuildResult } from "./rebuild.js";
 import type { ResolvedFacts } from "./resolve.js";
 import type { Effect, Finding, ScanResult } from "./scan.js";
@@ -568,13 +568,21 @@ function knownHosts({ previousScan }: MergeInput, previous: CatalogEntry): strin
   return [...(previousScan?.hosts ?? []), ...previous.hosts, ...(previous.observedHosts ?? [])];
 }
 
-// A new host of a domain the app already used belongs to the same owner: a note. A new domain is
-// someone new the app talks to.
-function newHosts(input: MergeInput, previous: CatalogEntry): string[] {
+/** The hosts the approved version did not have, by who is behind them. */
+function sortHosts(input: MergeInput, previous: CatalogEntry) {
   const known = knownHosts(input, previous);
   const fresh = added(input.scan.hosts, known);
-  const other = added(fresh, sameOwner(fresh, known));
-  return reasonIf(other.length > 0, `It talks to new domains: ${list(other)}.`);
+  const same = sameOwner(fresh, known);
+  const other = added(fresh, same);
+  const reserved = other.filter(isReservedName);
+  return { same, reserved, unknown: added(other, reserved) };
+}
+
+// A new host of a domain the app already used belongs to the same owner, and a name that cannot
+// exist to nobody: notes. A new domain is someone new the app talks to.
+function newHosts(input: MergeInput, previous: CatalogEntry): string[] {
+  const { unknown } = sortHosts(input, previous);
+  return reasonIf(unknown.length > 0, `It talks to new domains: ${list(unknown)}.`);
 }
 
 // A rule that fired in the approved version was seen by a person there: a rebuilt bundle quotes
@@ -694,14 +702,15 @@ export function decideMerge(input: MergeInput): MergeDecision {
   return { auto: reasons.length === 0, reasons, notes };
 }
 
-/** New hosts that do not stop a merge: same-owner hosts, and hosts named only in links. */
+/** New hosts that do not stop a merge: nobody new is behind them, or only a link names them. */
 function notesOf(input: MergeInput): string[] {
   const { scan, previousScan, previous, dynamic, entry } = input;
   const notes: string[] = [];
   if (previous) {
     const known = knownHosts(input, previous);
-    const same = sameOwner(added(scan.hosts, known), known);
+    const { same, reserved } = sortHosts(input, previous);
     if (same.length) notes.push(`New hosts of domains it already used: ${list(same)}.`);
+    if (reserved.length) notes.push(`Names that do not exist: ${list(reserved)}.`);
     const links = added(scan.linkHosts, [...known, ...(previousScan?.linkHosts ?? [])]);
     if (links.length) notes.push(`New hosts named only in links or documents: ${list(links)}.`);
     notes.push(...newFindingsBy(input, true));
