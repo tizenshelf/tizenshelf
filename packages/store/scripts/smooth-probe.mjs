@@ -46,7 +46,8 @@ export const PROBE = `(function () {
       sm.tile = name;
     }
     if (has(el, "os-art") && has(el, "on")) {
-      var card = el.parentNode && el.parentNode.parentNode && el.parentNode.parentNode.parentNode;
+      var card = el.parentNode;
+      while (card && card.nodeType === 1 && !has(card, "hm-card")) card = card.parentNode;
       if (card && card.id) (sm.art[card.id] = sm.art[card.id] || []).push(t);
     }
   };
