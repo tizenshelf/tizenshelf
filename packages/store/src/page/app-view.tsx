@@ -780,7 +780,7 @@ export function AppParts(props: {
   const busy = action === "busy";
   const { failed, problem, refused, line } = problemOf(props.store, e.id, action);
   const ms = usePace(jobShare(job));
-  const landed = useLanded(e.id, busy, installed !== null);
+  const landed = useLanded(e.id, busy, installed);
   const control = useJobControl(e.id, job, props.store.api?.cancel);
   const code = usePhoneCode(phoneFor(props.state, e), e);
   const dark = problem !== undefined && !refused && !installed;

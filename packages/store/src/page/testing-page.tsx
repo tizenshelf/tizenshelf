@@ -551,7 +551,7 @@ function useBusy(
 ): { line: VNode; acts: Act[]; stages: VNode; words: string } | null {
   const { app, view } = p;
   const job = jobOf(view, app.id);
-  const landed = useLanded(app.id, job !== undefined, app.app !== null);
+  const landed = useLanded(app.id, job !== undefined, app.app);
   const control = useJobControl(app.id, job, view.api?.cancel);
   const ms = usePace(jobShare(job));
   // the app opens by itself when nobody left its page: the TV shows it as the job ends
