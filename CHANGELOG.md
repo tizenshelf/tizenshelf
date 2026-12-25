@@ -84,6 +84,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   and **Install** brings the app back. Before, the app left My apps without a word
 - In the quiet hours TizenShelf updates itself last, and an app that you install or update meanwhile
   waits until that is done. Before, the update of the store could cut the next one off
+- An update in the quiet hours that meets a short fault, such as a network that is not back yet, is
+  tried again in the same night. Before, it waited until the next night
 
 ## [0.10.1] - 2026-12-16
 
