@@ -665,7 +665,7 @@ function iconHash(entry: CatalogEntry): string | null {
   return m ? m[1] : letterHash(entry);
 }
 /** The start of a drawing's name, or null for one that is never kept. */
-function madeName(kind: ArtKind, entry: CatalogEntry, shot?: string): string | null {
+export function madeName(kind: ArtKind, entry: CatalogEntry, shot?: string): string | null {
   // (the tile of an app that only waits is not kept: tomorrow it can be another one)
   if ("tile" in entry) return null;
   const base = strip(kind) ? shot : iconHash(entry);
