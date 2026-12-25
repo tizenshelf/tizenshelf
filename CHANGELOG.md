@@ -14,22 +14,26 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 
 ### New
 
+- 🎁 The store moves as one piece. The icon stands still while you open an app, the light takes its
+  colours, and buttons, tabs and lists glide to their new place
+- ⭐ An install fills the app's icon as it downloads. You see the step and the percent, and **Cancel**
+  is beside them
+- 🔔 Search opens with its keyboard over the apps it finds and needs about a third fewer presses. Or
+  type on your phone: scan the code in Search
+- In Search, the first match shows in large while you type, and Play on the remote opens it. The apps
+  you searched for last come first
+- **Cancel** asks before it stops a download, and Home shows a running install too
 - Install, Update and Remove show at once that your press counted
 - My apps has a dot when an update waits, in place of a number
 - In Settings, the mark of a choice glides to the new one, the hours roll, and Testing comes into the
   bar at the top and leaves it in one motion
 - An app that an earlier TizenShelf installed can be updated: the store asks first, because the TV
   removes the app and its data, then installs the new version
-- Search needs about a third fewer presses. The keyboard is over the apps it finds, the first match
-  shows in large while you type, and Play on the remote opens it. The apps you searched for last come
-  first
 - Settings answers first: each page starts with its answer in large words, and the list shows the
   answers of all pages. Settings opens on the page that needs you
 - The certificate page has a code that opens the installer on your phone, to renew the certificate
 - Home and the page of an app are one place: the large icon stands still while you open an app and
   go back, and the light of its colours fills the corner. A key pressed on the way takes over at once
-- An install shows its step, its percent and a thin line on Home and on the app's page, and the icon
-  fills with the download. **Cancel** is beside it and asks before it stops the download
 - My apps shows a running update under the words of its row. An update that ends while you look
   keeps its row, with the date until which you can undo it
 - The store starts in Home's own place: the icons land one after the other, then the first app comes
@@ -48,9 +52,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - **Settings** > **Phones** > **Forget phones** ends the connection of every phone
 - `tizenshelf dev` finds the TV by itself, asks one time, runs a `.wgt` file too, and prints what the
   app logs. When the TV cannot install the app, the command says why
-
-### Changed
-
+- Testing has its own search
+- In My apps, a row glides to its new group when its update or install ends
 - Quiet hours change by one hour per press, in place of 30 minutes
 - The copy of the certificate that TizenBrew Installer keeps is not counted as a problem in the
   health check. **Settings** > **Certificate** shows it and can remove it
