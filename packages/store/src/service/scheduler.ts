@@ -126,6 +126,10 @@ interface Due {
   upkeep: boolean;
 }
 
+function isStore(item: Due): boolean {
+  return item.entry.id === STORE_ENTRY_ID;
+}
+
 export function createScheduler(deps: SchedulerDeps): Scheduler {
   let ticking = false;
   let lastNotice = "";
@@ -238,7 +242,12 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       .map(function (item): Due {
         return { entry: item.entry, kind: "update", reason: "quiet-hours", upkeep: false };
       });
-    const due = lostToRepack(now).concat(updates, nextRepack(now));
+    // The store last: its update ends this service.
+    const own = updates.filter(isStore);
+    const apps = updates.filter(function (item) {
+      return !isStore(item);
+    });
+    const due = lostToRepack(now).concat(apps, nextRepack(now), own);
     const finish = function (): void {
       ticking = false;
     };

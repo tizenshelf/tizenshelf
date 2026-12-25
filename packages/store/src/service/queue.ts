@@ -35,6 +35,8 @@ export interface JobFailure {
 export interface QueueDeps {
   /** Runs a job; a download stops and rejects with CANCELLED once `cancel` resolves. */
   run(job: Job, report: (event: StepEvent) => void, cancel: Promise<void>): Promise<JobResult>;
+  /** Resolves when the next job may start; until then it waits in the queue. */
+  free?: () => Promise<void>;
 }
 
 export interface Queue {
@@ -189,6 +191,7 @@ export function createQueue(deps: QueueDeps): Queue {
       forget(job.entryId);
       tell({ entryId: job.entryId, kind: job.kind, reason: job.reason, step: "queued" });
       tail = tail
+        .then(deps.free)
         .then(function () {
           return item.start();
         })
