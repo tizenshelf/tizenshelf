@@ -43,7 +43,7 @@ export const isApproved = (a: TestApp): boolean =>
 export function letters(name: string): string {
   const words = name
     .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .split(/[\s\-_.,:;!?/\\|()[\]{}+&'"’]+/)
+    .split(/[\s\-_.,:;!?/\\|()[\]{}+&'"\u2019]+/)
     .filter((w) => w !== "");
   // (a letter outside the first plane is two characters)
   const first = (w: string): string =>

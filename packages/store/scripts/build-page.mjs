@@ -117,7 +117,12 @@ export async function bundlePage(entry, outfile, names = false) {
     minifyIdentifiers: !names,
     metafile: true
   });
-  parse(readFileSync(outfile, "utf8"), { ecmaVersion: 5 });
+  const text = readFileSync(outfile, "utf8");
+  parse(text, { ecmaVersion: 5 });
+  // One character past U+00FF and the engine keeps the whole script in two bytes a character.
+  // esbuild writes such characters as escapes, but not those in a regular expression.
+  const wide = /[^\0-\xff]/.exec(text)?.[0];
+  if (wide) throw new Error("page.js holds " + wide + ": write it as an escape (\\uXXXX)");
   return Object.keys(metafile.inputs).map((f) => path.resolve(f));
 }
 
