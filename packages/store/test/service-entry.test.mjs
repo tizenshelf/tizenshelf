@@ -290,6 +290,7 @@ test("a service an app's check started ends itself; a request that still comes s
   found = () => dir;
   const service = load();
   let cmd = "check";
+  let caller = "Abc123defg.App";
   let exits = 0;
   globalThis.tizen = {
     application: {
@@ -298,14 +299,18 @@ test("a service an app's check started ends itself; a request that still comes s
           exits += 1;
           if (exits > 1) throw new Error("not now");
         },
-        getRequestedAppControl: () => ({ appControl: { data: [{ key: "cmd", value: [cmd] }] } })
+        getRequestedAppControl: () => ({
+          appControl: { data: [{ key: "cmd", value: [cmd] }] },
+          callerAppId: caller
+        })
       })
     }
   };
   t.after(() => delete globalThis.tizen);
   const begin = async () => {
     for (let i = 0; i < 3; i += 1) await turn();
-    const store = { ...fakeStore(), looks: 0, look: () => (store.looks += 1) };
+    const store = { ...fakeStore(), looks: 0, look: () => (store.looks += 1), callers: [] };
+    store.opened = (packageId) => store.callers.push(packageId);
     store.stop = () => (store.stops += 1);
     store.pageSeen = () => false;
     store.busy = () => false;
@@ -316,7 +321,10 @@ test("a service an app's check started ends itself; a request that still comes s
   service.onStart();
   service.onRequest();
   const first = await begin();
+  assert.deepEqual(first.callers, ["Abc123defg"], "the app that started the service was opened");
+  caller = undefined;
   service.onRequest();
+  assert.equal(first.callers.length, 1, "a TV that does not name the app says nothing");
   assert.equal(first.looks, 1, "a check while it runs looks at the catalog");
   wait();
   assert.deepEqual([first.stops, exits], [1, 1]);
@@ -330,6 +338,7 @@ test("a service an app's check started ends itself; a request that still comes s
   cmd = "start";
   service.onRequest();
   const page = await begin();
+  assert.deepEqual(page.callers, []);
   cmd = "check";
   service.onRequest();
   wait();

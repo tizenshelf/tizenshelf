@@ -116,6 +116,7 @@ function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): v
         return;
       }
       store = running;
+      tellOpened();
       sink.log("service-start", { node: process.version, owner: running !== null });
     },
     function (error: unknown) {
@@ -148,14 +149,23 @@ function watchVersion(): void {
   });
 }
 
-function requestedCommand(): string | undefined {
+function requested(): { command?: string; caller?: string } {
   try {
-    if (typeof tizen === "undefined") return undefined;
-    const data = tizen.application.getCurrentApplication().getRequestedAppControl().appControl.data;
-    return data.find((item) => item.key === "cmd")?.value[0];
+    if (typeof tizen === "undefined") return {};
+    const request = tizen.application.getCurrentApplication().getRequestedAppControl();
+    const command = request.appControl.data.find((item) => item.key === "cmd")?.value[0];
+    return { command: command, caller: request.callerAppId };
   } catch {
-    return undefined;
+    return {};
   }
+}
+
+// The package of an app that asked as it opened, until the store that it started runs.
+let opened: string | undefined;
+function tellOpened(): void {
+  if (!store || !opened) return;
+  store.opened(opened);
+  opened = undefined;
 }
 
 // Ends the service an app's check started; a TV that keeps it all the same starts it again on request.
@@ -185,13 +195,15 @@ let check = newCheck();
 
 export function onRequest(): void {
   // The page starts the service by app control, and an app its check for updates.
-  const command = requestedCommand();
+  const { command, caller } = requested();
   sink.log("request", command === "check" ? command : undefined);
   if (ended) {
     ended = false;
     onStart();
   }
   check.request(command);
+  if (command === "check" && caller) opened = caller.split(".")[0];
+  tellOpened();
   // A retry of the installer reopens the page: the look for its handoff starts again.
   if (store) store.checkHandoff();
 }

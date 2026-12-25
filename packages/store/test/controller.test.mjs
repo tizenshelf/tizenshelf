@@ -448,6 +448,10 @@ test("a store started with a new runtime packs a manual app again unseen, and un
   try {
     const demo = async () => again.state().apps.find((app) => app.entryId === "demo-app");
     await s.until(async () => (await demo()).counter === 3);
+    const { upkeep } = JSON.parse(readFileSync(path.join(s.dataDir, "apps.json"), "utf8")).apps[
+      "demo-app"
+    ];
+    assert.equal(upkeep.packedAt, new Date(2026, 11, 1, 2, 0).getTime());
     assert.deepEqual(shimOf(s.tv.staged.at(-1)), shim);
     const repacked = await demo();
     assert.equal(repacked.updateVersion, null);
@@ -852,6 +856,15 @@ test("open launches a site mod as the TV's app list does", async () => {
     await s.call("POST", "/catalog/refresh");
     assert.equal((await s.call("POST", "/open", { entryId: "demo-app" })).status, 200);
     assert.deepEqual(s.launched, [packageId + ".App"]);
+    const kept = () =>
+      JSON.parse(readFileSync(path.join(s.dataDir, "apps.json"), "utf8")).apps["demo-app"];
+    const openedAt = NOW.getTime();
+    assert.deepEqual(kept().upkeep, { openedAt }, "the store knows that the app was opened");
+    s.store.opened("NoSuchApp1");
+    // An update keeps it, and the page is not told of it.
+    await s.call("POST", "/policy", { entryId: "demo-app", policy: "manual" });
+    assert.deepEqual(kept().upkeep, { openedAt });
+    assert.equal("upkeep" in s.store.state().apps.find((a) => a.entryId === "demo-app"), false);
   } finally {
     s.store.stop();
   }
