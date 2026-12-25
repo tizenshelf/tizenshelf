@@ -34,6 +34,7 @@ globalThis.document = doc;
 globalThis.window ??= {};
 const { Room, setRoom, scrollRoom } = require("../build/page/room.js");
 const { setIconSources } = require("../build/page/kit.js");
+const { setMade } = require("../build/page/art.js");
 setIconSources({ a: "http://x/a.png", b: "http://x/b.png", c: "http://x/c.png" });
 const entry = (id) => ({
   id,
@@ -98,4 +99,50 @@ test("a download pushes the dark up by its share; a share that falls does not ru
   assert.equal(clip.style.transition, "none");
   setRoom({ picture: entry("c"), light: 1, cover: null });
   assert.equal(cover.style.opacity, "0");
+});
+
+test("the colour of a kept tile is read once, and not again at the next start", async () => {
+  const storage = {};
+  globalThis.localStorage = {
+    getItem: (key) => storage[key] ?? null,
+    setItem: (key, value) => {
+      storage[key] = value;
+    }
+  };
+  let reads = 0;
+  const create = doc.createElement;
+  doc.createElement = (name) => {
+    const el = create.call(doc, name);
+    if (name !== "canvas") return el;
+    const context = el.getContext;
+    el.getContext = () => {
+      const c = context();
+      const read = c.getImageData;
+      c.getImageData = (...box) => {
+        reads += 1;
+        return read(...box);
+      };
+      return c;
+    };
+    return el;
+  };
+  const kept = () => JSON.parse(storage["tizenshelf.lights-1"] ?? "[]");
+  const hash = "d".repeat(64);
+  setIconSources({ d: "http://x/icon/" + hash });
+  // (the store has the drawing: making it reads pixels too)
+  setMade([hash + ".tile1.png"]);
+  const start = () => {
+    const path = require.resolve("../build/page/room.js");
+    delete require.cache[path];
+    return require(path);
+  };
+  start().warmTile(entry("d"));
+  await until(() => kept().length === 1, "the colour is kept");
+  assert.ok(kept()[0][0].startsWith(hash));
+  assert.equal(reads, 1);
+  start().warmTile(entry("d"));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(reads, 1);
+  doc.createElement = create;
+  delete globalThis.localStorage;
 });
