@@ -575,6 +575,8 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     if (checkMs > 0) {
       timers.push(
         setInterval(function () {
+          // The TV may not name an app while it installs over it.
+          if (jobs.running()) return;
           installer.reconcile().then(health.checkTampered, reconcileFailed);
         }, checkMs)
       );

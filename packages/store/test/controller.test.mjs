@@ -1396,6 +1396,30 @@ test("a cut after the TV finished the install says nothing", async () => {
   }
 });
 
+test("the timed look at the TV's apps stands back while a job runs", async () => {
+  const appId = core.packageIdFor("demo-app") + ".App";
+  const s = await running({ checkMs: 20 });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/install", { entryId: "demo-app" });
+    await s.idle();
+    // The TV does not name the app while it installs over it, then refuses the update.
+    s.deps.sdb.packageCommand = async () => {
+      const there = s.tv.installed.get(appId);
+      s.tv.installed.delete(appId);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      s.tv.installed.set(appId, there);
+      return { ok: false, code: "INSTALL_FAILED", line: "refused", output: "", accepted: true };
+    };
+    await s.call("POST", "/update", { entryId: "demo-app" });
+    await s.idle();
+    const demo = s.store.state().apps.find((app) => app.entryId === "demo-app");
+    assert.deepEqual([demo?.status, demo?.version], ["installed", "1.0.0"]);
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("a computer sends apps only with the TV's yes, from its own address", async () => {
   const s = await running();
   try {
