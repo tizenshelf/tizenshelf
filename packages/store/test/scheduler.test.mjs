@@ -489,6 +489,65 @@ test("an update that failed is not downloaded again every tick, only the next ni
   assert.equal(results.length, 3);
 });
 
+test("a short fault is tried again after 5, 10, 20 and then each 40 minutes", async () => {
+  for (const code of ["FETCH_FAILED", "FETCH_TIMEOUT", "CATALOG_EXPIRED", "BUSY_APP_RUNNING"]) {
+    const s = setup({ offer: ["auto-app"] });
+    const tried = [];
+    let minute = 0;
+    const scheduler = createScheduler({
+      apps: s.apps,
+      catalog: s.catalog,
+      settings: () => DEFAULT_SETTINGS,
+      runningApps: async () => [],
+      enqueue: async (job) => {
+        tried.push(minute);
+        return { entryId: job.entryId, kind: job.kind, ok: false, code };
+      },
+      wasAsked: () => false,
+      writeNotice: () => {},
+      intervalMs: 0
+    });
+    // (the timer is a little early or late)
+    for (; minute < 160; minute += 5)
+      await scheduler.tick(new Date(2026, 11, 1, 1, minute, 0, minute % 2 ? 900 : 100));
+    assert.deepEqual(tried, [0, 5, 15, 35, 75, 115, 155], code);
+  }
+});
+
+test("a catalog that is too old is refreshed before the first try, but not over a film", async () => {
+  const s = setup({ offer: ["auto-app"], running: ["111299001912.YouTube"] });
+  s.catalog.expired = true;
+  let refreshed = 0;
+  const versions = [];
+  const scheduler = createScheduler({
+    apps: s.apps,
+    catalog: s.catalog,
+    settings: () => DEFAULT_SETTINGS,
+    runningApps: async () => s.state.running,
+    refreshCatalog: async () => {
+      refreshed += 1;
+      s.catalog.expired = false;
+      s.catalog.publish(moduleArtifact("auto-two", "1.1.0"));
+    },
+    enqueue: async (job) => {
+      versions.push([job.entryId, s.catalog.usable()]);
+      return { entryId: job.entryId, kind: job.kind, ok: true };
+    },
+    wasAsked: () => false,
+    writeNotice: () => {},
+    intervalMs: 0
+  });
+  await scheduler.tick(at(1, 0));
+  assert.equal(refreshed, 0);
+  s.state.running = [];
+  await scheduler.tick(at(1, 5));
+  assert.equal(refreshed, 1);
+  assert.deepEqual(versions, [
+    ["auto-app", true],
+    ["auto-two", true]
+  ]);
+});
+
 test("a quiet-hours update that met another job of the app is tried again at the next tick", async () => {
   const s = setup({ offer: ["auto-app"] });
   let code = "JOB_RUNNING";
