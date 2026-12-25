@@ -5,6 +5,7 @@
 // moves and the new app's come once it rests.
 
 import { h, type ComponentChildren, type VNode } from "preact";
+import { useRef } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "./api";
 import { SELF_ID } from "./board-model";
@@ -17,6 +18,7 @@ import { notInstalled, refusal } from "./install-problem";
 import { router } from "./router";
 import { ev, move } from "./tokens";
 import type { StoreView } from "./state";
+import { Moves } from "./row-moves";
 import {
   JobLine,
   jobOf,
@@ -49,7 +51,7 @@ addCss(
     ".hm-tx h2.l{font-size:68px}" +
     ".hm-tx h2.l~p{-webkit-line-clamp:1}" +
     // two lines at most (the app page has the rest), ending in an ellipsis
-    ".hm-tx p.ln{position:relative;visibility:hidden}.hm-ln{visibility:visible;position:absolute;left:0;right:0;top:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+    ".hm-tx p.ln{position:relative;visibility:hidden}.hm-ln,.hm-tx p.bk>bdi{animation:mv-in 220ms ease-out backwards}.hm-ln{visibility:visible;position:absolute;left:0;right:0;top:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
     ".hm-tx p{margin:12px 0 0;max-width:29em;line-height:1.35;-webkit-line-clamp:2;color:" +
     ev.text2 +
     "}" +
@@ -115,13 +117,16 @@ export function Words(props: {
   children?: ComponentChildren;
 }): VNode {
   const e = props.entry;
+  // (the summary comes back after a line stood in its place)
+  const had = useRef(false);
+  if (props.line) had.current = true;
   return (
     <div class={"hm-tx" + (props.out ? " out" : "")} data-app={e.id}>
       <h2 class={"os-clamp" + (e.name.length > LONG_NAME ? " l" : "")} data-trunc="1">
         <bdi>{e.name}</bdi>
       </h2>
       {props.children}
-      <p class={"os-clamp" + (props.line ? " ln" : "")} data-trunc="1">
+      <p class={"os-clamp" + (props.line ? " ln" : had.current ? " bk" : "")} data-trunc="1">
         <bdi>{textsOf(e).summary}</bdi>
         {props.line ? <span class="hm-ln">{props.line}</span> : null}
       </p>
@@ -205,6 +210,9 @@ export function Hero(props: {
     else if (api && action === "install") void api.install(entry.id);
     else if (api && action === "update") void api.update(entry.id);
   };
+  const label = busy
+    ? control.label
+    : t(toStep ? "tv.allow" : failed ? "start.retry" : "common." + action);
   const fromPhone =
     busy && props.state.queue.some((j) => j.entryId === entry.id && j.reason === "phone");
   const state: StatusPart = refused
@@ -219,60 +227,59 @@ export function Hero(props: {
       <At x={ev.safe.x} y={0} w={1100} h={LINES.words}>
         <Words entry={entry} out={props.out} />
       </At>
-      <At x={ev.safe.x} y={LINES.buttons} w={1200} class="os-acts">
-        {busy ? (
-          <JobLine key="line" job={job} asks={control.stop !== null} ms={ms} landed={landed} />
-        ) : null}
-        <Button
-          key="go"
-          id="home-primary"
-          group="home-actions"
-          initial
-          label={
-            busy
-              ? control.label
-              : toStep
-                ? t("tv.allow")
-                : failed
-                  ? t("start.retry")
-                  : t("common." + action)
-          }
-          onSelect={toStep ? allow : primary}
-        />
-        <Button
-          key="more"
-          id="home-details"
-          group="home-actions"
-          kind="secondary"
-          label={control.stop ? t("app.stop") : t("common.details")}
-          onSelect={
-            control.stop ??
-            (() => {
-              router.push("app", { id: entry.id });
-            })
-          }
-        />
-        {refused && !toStep ? (
+      <At x={ev.safe.x} y={LINES.buttons} w={1200}>
+        <Moves
+          class="os-acts"
+          drawn={[String(busy), label, control.stop ? "stop" : "", String(refused)].join("|")}
+        >
+          {busy ? (
+            <JobLine key="line" job={job} asks={control.stop !== null} ms={ms} landed={landed} />
+          ) : null}
           <Button
-            key="tv"
-            id="home-tv"
+            key="go"
+            id="home-primary"
+            group="home-actions"
+            initial
+            label={label}
+            onSelect={toStep ? allow : primary}
+          />
+          <Button
+            key="more"
+            id="home-details"
             group="home-actions"
             kind="secondary"
-            label={t("tv.allow")}
-            onSelect={allow}
+            label={control.stop ? t("app.stop") : t("common.details")}
+            onSelect={
+              control.stop ??
+              (() => {
+                router.push("app", { id: entry.id });
+              })
+            }
           />
-        ) : null}
-        <Spoken text={busy ? stepWords(job) : ""} />
+          {refused && !toStep ? (
+            <Button
+              key="tv"
+              id="home-tv"
+              group="home-actions"
+              kind="secondary"
+              label={t("tv.allow")}
+              onSelect={allow}
+            />
+          ) : null}
+          <Spoken text={busy ? stepWords(job) : ""} />
+        </Moves>
       </At>
       <At x={ev.safe.x} y={LINES.status} w={1300}>
-        <Status
-          parts={
-            fromPhone
-              ? [{ icon: "phone", text: t("box.fromPhone") }]
-              : [state, { text: t("common." + entry.category) }]
-          }
-          out={props.out}
-        />
+        <Moves class="" drawn={String(fromPhone) + state.text} of={entry.id}>
+          <Status
+            parts={
+              fromPhone
+                ? [{ icon: "phone", text: t("box.fromPhone") }]
+                : [state, { text: t("common." + entry.category) }]
+            }
+            out={props.out}
+          />
+        </Moves>
       </At>
     </div>
   );
