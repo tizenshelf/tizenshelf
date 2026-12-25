@@ -9,7 +9,7 @@ import { parseCertificate } from "@tizenshelf/core/dist/x509";
 import { fromString } from "@tizenshelf/core/dist/buffers";
 import { createActions } from "./actions";
 import { startApi, API_PORT, type RunningApi, type StoreEvent } from "./api";
-import { createAppsStore } from "./apps";
+import { createAppsStore, noteOpened } from "./apps";
 import { createAsks } from "./asks";
 import { createCatalogRefresh, REFRESH_MS, REFRESH_RETRY_MS } from "./catalog-refresh";
 import { createCatalogSync, MIRRORS, type CatalogSync } from "./catalog-sync";
@@ -18,7 +18,7 @@ import { createAppFinder, type AppFinder } from "./found-apps";
 import { createHandoffWatch, watchPointer, type HandoffDeps } from "./handoff";
 import { createIconCache, type IconCache } from "./icons";
 import { createIdentityStore, type IdentityStore } from "./identity-store";
-import { createJobs, readWidgetVersion, type Sdb } from "./jobs";
+import { createJobs, readWidgetVersion, type Jobs, type Sdb } from "./jobs";
 import { writeNoticeFile } from "./notice-file";
 import { settleOwnVersion } from "./own-version";
 import { createPhoneWindow, PHONE_IDLE_MS } from "./phone-window";
@@ -97,6 +97,8 @@ export interface RunningStore {
   checkHandoff(): void;
   /** An app asks whether there are updates: refreshes a catalog older than a quarter of an hour. */
   look(): void;
+  /** An app was opened: it asked for the look. */
+  opened(packageId: string): void;
   /** Whether the store's own page was open since the start. */
   pageSeen(): boolean;
   /** Whether a job waits or runs. */
@@ -228,6 +230,19 @@ function jobWatch(d: JobWatchDeps, tellApps: () => void): (event: JobEvent) => v
     }
     // What a refused install met on the TV.
     if (event.step === "failed") d.finder.look();
+  };
+}
+
+/** Brings the store's list of apps in line with the TV's. */
+function compareWithTv(
+  jobs: Jobs,
+  health: StoreHealth,
+  failed: (error: unknown) => void
+): () => void {
+  return function () {
+    // The TV may not name an app while it installs over it.
+    if (jobs.running()) return;
+    jobs.installer.reconcile().then(jobs.tellCutOff).then(health.checkTampered, failed);
   };
 }
 
@@ -395,6 +410,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     retryMs: deps.refreshRetryMs ?? REFRESH_RETRY_MS
   });
 
+  const opened = function (packageId: string): void {
+    noteOpened(apps, packageId, deps.tizen.localNow().getTime());
+  };
   const actions = createActions({
     catalog: catalog,
     apps: apps,
@@ -411,6 +429,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     tellApps: function () {
       tellApps();
     },
+    opened: opened,
     refreshCatalog: function () {
       return catalog.refresh().then(refresher.tell);
     },
@@ -573,13 +592,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     timers.push(setTimeout(afterStartDelay, deps.startDelayMs ?? START_DELAY_MS));
     const checkMs = deps.checkMs ?? CHECK_MS;
     if (checkMs > 0) {
-      timers.push(
-        setInterval(function () {
-          // The TV may not name an app while it installs over it.
-          if (jobs.running()) return;
-          installer.reconcile().then(jobs.tellCutOff).then(health.checkTampered, reconcileFailed);
-        }, checkMs)
-      );
+      timers.push(setInterval(compareWithTv(jobs, health, reconcileFailed), checkMs));
     }
     return {
       api: api,
@@ -591,6 +604,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       state: state,
       checkHandoff: lookForHandoff,
       look: refresher.refreshOld,
+      opened: opened,
       pageSeen: function () {
         return pageSeen;
       },

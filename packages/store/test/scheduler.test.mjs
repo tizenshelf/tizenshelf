@@ -14,7 +14,7 @@ import { fakeCatalog, moduleArtifact, NOW, tempDir } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const core = require("@tizenshelf/core");
-const { createAppsStore } = require("../build/service/apps.js");
+const { createAppsStore, noteOpened } = require("../build/service/apps.js");
 const { writeNoticeFile } = require("../build/service/notice-file.js");
 const { createScheduler, inQuietHours, offeredUpdate } = require("../build/service/scheduler.js");
 const { laterVersion } = require("../build/service/catalog-sync.js");
@@ -120,10 +120,79 @@ test("an app packed with another runtime is packed again in the quiet hours, wha
   await scheduler.tick(at(23, 45));
   assert.deepEqual(s.enqueued, [
     { kind: "update", entryId: "auto-app", reason: "quiet-hours" },
-    { kind: "update", entryId: "ask-app", reason: "repack" },
-    { kind: "update", entryId: "manual-app", reason: "repack" }
+    { kind: "update", entryId: "ask-app", reason: "repack" }
   ]);
   assert.equal(offeredUpdate(s.apps.get("manual-app"), s.catalog), null, "never shown");
+});
+
+// Three apps of another runtime. `night(n, minute)` ticks in night n and gives what it packed.
+function repacks() {
+  const ids = ["ask-app", "auto-app", "manual-app"];
+  const s = setup({ offer: ids });
+  ids.forEach((id) => s.apps.put(record(id, "ask", "1.1.0")));
+  const results = {};
+  let clock;
+  const scheduler = createScheduler({
+    apps: s.apps,
+    catalog: s.catalog,
+    settings: () => DEFAULT_SETTINGS,
+    runningApps: async () => [],
+    enqueue: async (job) => {
+      s.enqueued.push(job.entryId);
+      const code = results[job.entryId];
+      if (code) return { entryId: job.entryId, kind: job.kind, ok: false, code };
+      s.apps.put({ ...s.apps.get(job.entryId), runtime: "new" });
+      return { entryId: job.entryId, kind: job.kind, ok: true };
+    },
+    wasAsked: () => false,
+    writeNotice: () => {},
+    localNow: () => clock,
+    runtime: "new",
+    intervalMs: 0
+  });
+  const night = async (n, minute = 0) => {
+    clock = new Date(2026, 11, n, 1, minute);
+    s.enqueued.length = 0;
+    await scheduler.tick(clock);
+    return [...s.enqueued];
+  };
+  const open = (id, n) =>
+    noteOpened(s.apps, core.packageIdFor(id), new Date(2026, 11, n, 20, 0).getTime());
+  return { ...s, night, open, results };
+}
+
+test("one app is packed again, the one opened last; the next one only once that one was opened", async () => {
+  const s = repacks();
+  s.open("auto-app", 1);
+  s.open("manual-app", 2);
+  assert.deepEqual(await s.night(3), ["manual-app"]);
+  assert.deepEqual(await s.night(3, 5), []);
+  assert.deepEqual(await s.night(4), [], "it was not opened since");
+  s.open("manual-app", 4);
+  assert.deepEqual(await s.night(5), ["auto-app"]);
+  assert.deepEqual(await s.night(7), []);
+  assert.deepEqual(await s.night(8), ["ask-app"], "three nights are enough");
+});
+
+test("an app that a repack took holds the others back, unless the catalog has it no more", async () => {
+  const s = repacks();
+  const lost = { ...record("auto-app", "ask"), status: "installing", cut: "repack" };
+  s.apps.put(lost);
+  s.results["auto-app"] = "INSTALL_FAILED";
+  assert.deepEqual(await s.night(3), ["auto-app"]);
+  assert.deepEqual(await s.night(3, 5), []);
+  s.catalog.byId.delete("auto-app");
+  assert.equal((await s.night(3, 10)).length, 1);
+});
+
+test("a repack that fails stops the others until the next night, and then goes last", async () => {
+  const s = repacks();
+  s.open("auto-app", 2);
+  s.results["auto-app"] = "INSTALL_FAILED";
+  assert.deepEqual(await s.night(3), ["auto-app"]);
+  assert.deepEqual(await s.night(3, 5), []);
+  const [next, ...more] = await s.night(4);
+  assert.deepEqual([["ask-app", "manual-app"].includes(next), more], [true, []]);
 });
 
 test("while the TV refuses installs the updates wait, and none counts as failed", async () => {

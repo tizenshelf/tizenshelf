@@ -299,6 +299,7 @@ function installingRecord(d: InstallerDeps, input: SignedInstall, before: AppRec
     if (before.previous) record.previous = before.previous;
     if (before.otherKey) record.otherKey = true;
     if (before.cut) record.cut = before.cut;
+    if (before.upkeep) record.upkeep = before.upkeep;
   }
   return record;
 }
@@ -531,6 +532,7 @@ function commit(
   markDev(record, input.dev);
   if (input.dev?.trial) record.low = true;
   if (input.runtime !== undefined) record.runtime = input.runtime;
+  if (before?.upkeep) record.upkeep = before.upkeep;
   // An undone version is not offered again (and not re-applied in quiet hours) until another comes.
   if (input.mode === "undo" && before) record.skip = before.version;
   const current = currentFile(d, input.packageId);

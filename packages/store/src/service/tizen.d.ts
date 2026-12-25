@@ -39,7 +39,11 @@ interface TizenApi {
     getAppCerts(appId: string): { type: string; value: string }[];
     getCurrentApplication(): {
       exit(): void;
-      getRequestedAppControl(): { appControl: { data: TizenAppControlData[] } };
+      getRequestedAppControl(): {
+        appControl: { data: TizenAppControlData[] };
+        /** The app that asks; not on every TV. */
+        callerAppId?: string;
+      };
     };
     launch(appId: string, onSuccess?: () => void, onError?: (error: Error) => void): void;
   };

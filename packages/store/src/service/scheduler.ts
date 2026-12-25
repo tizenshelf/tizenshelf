@@ -3,7 +3,7 @@
 // and nothing that must not be interrupted is running.
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { appIdOf, type AppRecord, type AppsStore } from "./apps";
+import { appIdOf, type AppRecord, type AppsStore, type Upkeep } from "./apps";
 import { entryVersion, laterVersion, sameVersion, type CatalogSync } from "./catalog-sync";
 import type { Job, JobResult } from "./installer";
 import type { NoticeApp } from "./notice-file";
@@ -42,6 +42,8 @@ export interface Scheduler {
 export const TICK_MS = 5 * 60 * 1000;
 // An update that failed is not tried again for this long (the next night), unless another comes.
 const RETRY_AFTER_MS = 12 * 60 * 60 * 1000;
+// An app packed again and not opened since holds back the next one for three nights at most.
+const UNOPENED_MS = 3 * 24 * 60 * 60 * 1000;
 // A clock before this is not set yet (the TV before its first time sync): no updates then.
 const EARLIEST_PLAUSIBLE = Date.UTC(2026, 10, 1);
 // App id prefixes of the video apps whose ids are known (YouTube, Netflix, Prime Video, Disney+):
@@ -92,11 +94,36 @@ export function repackDue(
   return sameVersion(entryVersion(entry), record.version) ? entry : null;
 }
 
+/** Whether `at` is less than `ms` ago; not when the clock has gone back behind it. */
+function within(at: number | undefined, now: Date, ms: number): boolean {
+  const age = now.getTime() - (at ?? NaN);
+  return age >= 0 && age < ms;
+}
+
+/** Whether the app was packed again with `runtime`, and nobody knows yet that it starts. */
+function unproven(record: AppRecord, runtime: string, now: Date): boolean {
+  const { packedAt = 0, openedAt = 0 } = record.upkeep ?? {};
+  return record.runtime === runtime && openedAt < packedAt && within(packedAt, now, UNOPENED_MS);
+}
+
+/** The app to pack again before the others: not one that failed, then the one opened last. */
+function before(a: AppRecord, b: AppRecord): boolean {
+  const failed = function (record: AppRecord): boolean {
+    return record.upkeep?.failedAt !== undefined;
+  };
+  const used = function (record: AppRecord): number {
+    return record.upkeep?.openedAt ?? (Date.parse(record.installedAt) || 0);
+  };
+  return failed(a) === failed(b) ? used(a) > used(b) : failed(b);
+}
+
 /** A job of the quiet hours. */
 interface Due {
   entry: CatalogEntry;
   kind: Job["kind"];
   reason: Job["reason"];
+  /** The store's own upkeep: a repack, or the return of an app that one took. */
+  upkeep: boolean;
 }
 
 export function createScheduler(deps: SchedulerDeps): Scheduler {
@@ -138,17 +165,42 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
       !last || !sameVersion(last.version, version) || now.getTime() - last.at >= RETRY_AFTER_MS
     );
   };
-  const repacksDue = function (now: Date) {
+  // One app at a time: a runtime that does not work must not reach every app in one night. After a
+  // repack the others wait until that app was opened; after one that failed, until the next night.
+  const nextRepack = function (now: Date): Due[] {
     const runtime = deps.runtime;
     if (runtime === undefined) return [];
-    const due: Due[] = [];
-    deps.apps.list().forEach(function (record) {
-      const entry = repackDue(record, deps.catalog, runtime);
-      if (entry && retryDue(record.entryId, record.version, now)) {
-        due.push({ entry: entry, kind: "update", reason: "repack" });
-      }
+    const records = deps.apps.list();
+    const waits = records.some(function (record) {
+      const lost = record.cut === "repack" && deps.catalog.entry(record.entryId) !== null;
+      return lost || unproven(record, runtime, now);
     });
-    return due;
+    if (waits) return [];
+    const old = records.filter(function (record) {
+      return repackDue(record, deps.catalog, runtime) !== null;
+    });
+    if (!old.length) return [];
+    const failedNow = old.find(function (record) {
+      return within(record.upkeep?.failedAt, now, RETRY_AFTER_MS);
+    });
+    const next =
+      failedNow ??
+      old.reduce(function (first, record) {
+        return before(record, first) ? record : first;
+      });
+    const entry = deps.catalog.entry(next.entryId);
+    if (!entry || !retryDue(next.entryId, next.version, now)) return [];
+    return [{ entry: entry, kind: "update", reason: "repack", upkeep: true }];
+  };
+  const noteRepack = function (entryId: string, ok: boolean, now: Date): void {
+    const record = deps.apps.get(entryId);
+    if (!record) return;
+    const upkeep: Upkeep = { ...record.upkeep };
+    if (ok) {
+      upkeep.packedAt = now.getTime();
+      delete upkeep.failedAt;
+    } else upkeep.failedAt = now.getTime();
+    deps.apps.put({ ...record, upkeep: upkeep });
   };
   // An app that a cut repack took: nobody asked for that repack, so the store brings the app back.
   const lostToRepack = function (now: Date): Due[] {
@@ -156,7 +208,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     deps.apps.list().forEach(function (record) {
       const entry = record.cut === "repack" ? deps.catalog.entry(record.entryId) : null;
       if (entry && retryDue(record.entryId, entryVersion(entry), now)) {
-        due.push({ entry: entry, kind: "install", reason: "quiet-hours" });
+        due.push({ entry: entry, kind: "install", reason: "quiet-hours", upkeep: true });
       }
     });
     return due;
@@ -184,9 +236,9 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
         );
       })
       .map(function (item): Due {
-        return { entry: item.entry, kind: "update", reason: "quiet-hours" };
+        return { entry: item.entry, kind: "update", reason: "quiet-hours", upkeep: false };
       });
-    const due = lostToRepack(now).concat(updates, repacksDue(now));
+    const due = lostToRepack(now).concat(updates, nextRepack(now));
     const finish = function (): void {
       ticking = false;
     };
@@ -245,7 +297,9 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
                 .enqueue({ kind: item.kind, entryId: entryId, reason: item.reason })
                 .then(function (result) {
                   // Another job for the app was queued: that is no failure of this update.
-                  if (result.ok || result.code === "JOB_RUNNING") failed[entryId] = undefined;
+                  const missed = result.code === "JOB_RUNNING";
+                  if (item.upkeep && !missed) noteRepack(entryId, result.ok, now);
+                  if (result.ok || missed) failed[entryId] = undefined;
                   else failed[entryId] = { version: entryVersion(item.entry), at: now.getTime() };
                   return true;
                 });
