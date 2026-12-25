@@ -93,6 +93,10 @@ export function createActions(d: ActionsDeps): Actions {
     if (!record) throw codedError("NOT_INSTALLED", "That app is not installed");
     return record;
   };
+  const notInstalled = function (entryId: string): void {
+    const record = d.apps.get(entryId);
+    if (record && !record.cut) throw codedError("JOB_RUNNING", "That app is already installed");
+  };
   const notRunning = function (record: AppRecord): Promise<void> {
     // (the store ends a development app itself, installer.ts)
     if (record.dev === true) return Promise.resolve();
@@ -126,7 +130,7 @@ export function createActions(d: ActionsDeps): Actions {
         function () {
           const entry = phoneEntry(entryId);
           if (!entry) throw codedError("UNKNOWN_ENTRY", "The catalog has no such app");
-          if (d.apps.get(entryId)) throw codedError("JOB_RUNNING", "That app is already installed");
+          notInstalled(entryId);
           if (asksFirst(entry) && !agreed) {
             throw codedError("NOT_AGREED", "This app is installed only after a yes");
           }
@@ -152,7 +156,7 @@ export function createActions(d: ActionsDeps): Actions {
         function () {
           // (on the TV the page warns before a listed community app is installed)
           known(entryId, true);
-          if (d.apps.get(entryId)) throw codedError("JOB_RUNNING", "That app is already installed");
+          notInstalled(entryId);
         },
         function () {
           return d.submit(userJob("install", entryId));

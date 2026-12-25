@@ -1396,6 +1396,125 @@ test("a cut after the TV finished the install says nothing", async () => {
   }
 });
 
+// What an earlier store leaves on disk when the TV goes off in the middle of an update.
+const cutUpdate = (nextVersion) => (dataDir) => {
+  const record = {
+    ...installed("demo-app", "1.0.0"),
+    status: "installing",
+    counter: 4,
+    policy: "manual",
+    sha256: "a".repeat(64),
+    previous: { version: "0.9.0", counter: 3, sha256: "b".repeat(64), expires: "2026-12-08" },
+    next: { version: nextVersion, counter: 5 }
+  };
+  writeFileSync(path.join(dataDir, "apps.json"), JSON.stringify({ apps: { "demo-app": record } }));
+};
+const ALWAYS_QUIET = { quietStart: "00:00", quietEnd: "23:59" };
+const CUT_OFF = { "demo-app": { kind: "install", reason: "user", code: "CUT_OFF" } };
+
+test("an update that was cut off and took the app is told, and Install brings the app back", async () => {
+  const s = await running({ prepare: cutUpdate("0.9.5") });
+  const demo = async () =>
+    (await s.call("GET", "/state")).body.apps.find((app) => app.entryId === "demo-app");
+  try {
+    assert.deepEqual((await s.call("GET", "/state")).body.failures, CUT_OFF);
+    assert.equal(await demo(), undefined);
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/settings", ALWAYS_QUIET);
+    await s.store.scheduler.tick(NOW);
+    assert.equal(await demo(), undefined, "the person decides about an update that was cut off");
+
+    assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
+    await s.idle();
+    const back = await demo();
+    assert.deepEqual([back.status, back.version, back.counter], ["installed", "1.0.0", 5]);
+    assert.equal(back.policy, "manual", "the person's rule for the app is kept");
+    assert.equal(back.previous, undefined);
+    const packageId = core.packageIdFor("demo-app");
+    assert.deepEqual(
+      s.tv.commands
+        .map((command) => command.split(" "))
+        .filter((words) => words[2] === packageId)
+        .map((words) => words[1]),
+      ["vd_appinstall", "vd_appuninstall", "vd_appinstall"]
+    );
+    assert.deepEqual((await s.call("GET", "/state")).body.failures, {});
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("an app that a cut repack took comes back in the quiet hours, whatever its policy", async () => {
+  const s = await running({ prepare: cutUpdate("1.0.0") });
+  try {
+    assert.deepEqual(s.store.state().failures, CUT_OFF);
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/settings", ALWAYS_QUIET);
+    await s.store.scheduler.tick(NOW);
+    const { apps, failures } = s.store.state();
+    const demo = apps.find((app) => app.entryId === "demo-app");
+    assert.deepEqual([demo.status, demo.policy, failures], ["installed", "manual", {}]);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a repack that the TV refuses and that takes the app is told", async () => {
+  const s = await running();
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/install", { entryId: "demo-app" });
+    await s.idle();
+    s.tv.installed.clear();
+    s.tv.failNext = "INSTALL_FAILED";
+    await s.store.queue.enqueue({ kind: "update", entryId: "demo-app", reason: "repack" });
+    assert.deepEqual(s.store.state().failures, CUT_OFF);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("every kind of install is on disk while it runs, and a cut one is told once the TV answers", async () => {
+  const seen = [];
+  let answers = false;
+  const s = await running({
+    checkMs: 20,
+    prepare: (dataDir, _dir, tv) => {
+      cutUpdate("0.9.5")(dataDir);
+      const ask = tv.appInfo;
+      tv.appInfo = async (appId) => {
+        if (!answers) throw new Error("the TV is busy");
+        return ask(appId);
+      };
+      const send = tv.sdb.packageCommand;
+      tv.sdb.packageCommand = (command, options) => {
+        if (command.includes(core.packageIdFor("demo-app")))
+          seen.push(readFileSync(path.join(dataDir, "installing.json"), "utf8"));
+        return send(command, options);
+      };
+    }
+  });
+  try {
+    assert.deepEqual(s.store.state().failures, {});
+    answers = true;
+    await s.until(() => s.store.state().failures["demo-app"]);
+    await s.call("POST", "/catalog/refresh");
+    for (const [route, commands] of [
+      ["/install", 3],
+      ["/update", 1],
+      ["/undo", 1]
+    ]) {
+      seen.length = 0;
+      await s.call("POST", route, { entryId: "demo-app" });
+      await s.idle();
+      assert.deepEqual(seen, Array(commands).fill('"demo-app"'), route);
+    }
+    assert.equal(readFileSync(path.join(s.dataDir, "installing.json"), "utf8"), "null");
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("the timed look at the TV's apps stands back while a job runs", async () => {
   const appId = core.packageIdFor("demo-app") + ".App";
   const s = await running({ checkMs: 20 });

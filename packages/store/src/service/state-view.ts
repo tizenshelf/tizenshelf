@@ -85,8 +85,10 @@ export function createStateView(d: StateDeps): () => StoreState {
   };
   const appView = function (record: AppRecord, view: CatalogView | null): AppView {
     const next = offeredUpdate(record, d.catalog);
+    const shown: AppRecord = { ...record };
+    delete shown.cut;
     return {
-      ...record,
+      ...shown,
       updateVersion: next ? entryVersion(next) : null,
       // Set when the page is to ask about it: not while the TV refuses every update.
       ask:
@@ -106,9 +108,15 @@ export function createStateView(d: StateDeps): () => StoreState {
       // The page keeps its start instead of showing "no apps" before the first catalog arrives.
       catalogLoading: !view && d.loading(),
       phone: phoneView(d.phone()),
-      apps: d.apps.list().map(function (record) {
-        return appView(record, view);
-      }),
+      // (one that a cut install took is not on the TV, until its next install runs)
+      apps: d.apps
+        .list()
+        .filter(function (record) {
+          return !record.cut || d.queue.active(record.entryId);
+        })
+        .map(function (record) {
+          return appView(record, view);
+        }),
       // a repack is the store's own upkeep: the page never shows it
       queue: d.queue.list().filter(function (job) {
         return job.reason !== "repack";
