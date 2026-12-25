@@ -12,7 +12,7 @@ import { focusComing, registerDrawn, registerShown } from "./focusable";
 import { addCss } from "./css";
 import { applyLanguage, stringsPending, t } from "./i18n";
 import { Icon } from "./icons";
-import { colors, radius, type } from "./tokens";
+import { colors, ev, radius, type } from "./tokens";
 import { At, Button } from "./kit";
 import { failText, refusedBy } from "./install-problem";
 import { landing, takeBarKeep, TopBar } from "./rail";
@@ -42,13 +42,22 @@ addCss(
     ";font-weight:600}"
 );
 
+/**
+ * A notice's place, its lower edge the safe area's. The words of a failed install can take three
+ * lines: the box grows upwards.
+ */
+const NOTICE = {
+  x: ev.safe.x,
+  y: 0,
+  w: 1200,
+  style: { top: "auto", bottom: 1080 - ev.safe.bottom, minHeight: 72 }
+};
+
 function Notice(props: { code: string }): VNode {
   const key = "notice." + props.code;
   const text = t(key) === key ? failText(props.code) : t(key);
-  // The words of a failed install can take three lines: the box grows upwards from its place.
-  const place = { top: "auto", bottom: 24, minHeight: 72 };
   return (
-    <At x={96} y={984} w={1200} class="os-notice" style={place} layer>
+    <At {...NOTICE} class="os-notice" layer>
       <Icon name="warn" size={30} />
       <span>{text}</span>
     </At>
@@ -282,11 +291,11 @@ export function Shell(props: { store?: Store }): VNode {
         <div key="screens">
           <Screens home={home} route={route} opened={opened} gone={gone} />
           {store.away ? (
-            <At x={96} y={984} w={1200} h={72} class="os-notice os-away" layer>
+            <At {...NOTICE} class="os-notice os-away" layer>
               {t("notice.away")}
             </At>
           ) : store.restart ? (
-            <At x={96} y={984} w={1200} h={72} class="os-notice" layer>
+            <At {...NOTICE} class="os-notice" layer>
               {t("notice.restart")}
             </At>
           ) : store.notice && !refusedBy(store.notice) ? (

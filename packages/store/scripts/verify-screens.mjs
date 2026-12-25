@@ -41,7 +41,7 @@
 //   the top bar),
 //   "kept": "img.os-art" (opened again until it shows this: pictures drawn before and kept),
 //   "pending": ["/health"] (routes that never answer: the loading state), "fail": ["/health"] (routes
-//   that answer 500), "service": "starting" | "impostor" | "port" (the start screen: /state never
+//   that answer 500, with "code": "BUSY_APP_RUNNING" when it is given), "service": "starting" | "impostor" | "port" (the start screen: /state never
 //   answers, /whoami fails its proof, or the service's port note says another program holds its port) } ] }
 //
 // --contrast renders with the TV's high contrast on (each render's name ends in "hc"): the focus
@@ -778,7 +778,9 @@ const service = createServer((req, res) => {
   if (render.fx.pending?.includes(url.pathname)) return void render.hanging.push(res);
   if (render.fx.fail?.includes(url.pathname)) {
     res.writeHead(500, { ...cors, "Content-Type": "application/json" });
-    return res.end(JSON.stringify({ code: "INTERNAL", message: "verify: failed on purpose" }));
+    return res.end(
+      JSON.stringify({ code: render.fx.code ?? "INTERNAL", message: "verify: failed on purpose" })
+    );
   }
   if (url.pathname === "/state") return json(snapshot(render, url.searchParams.get("doc")));
   if (url.pathname === "/health") return json(render.fx.health ?? HEALTH);
@@ -1310,10 +1312,11 @@ const ART_IN =
   "Array.prototype.every.call(document.querySelectorAll('.os-art-w'), function (w) {" +
   " var c = w.firstElementChild; return c !== null && /\\bon\\b/.test(c.className); })";
 /** Nothing glides or fades: no CSS transition runs (a page scroll, a strip sliding, a crossfade). */
-// (and Testing shows the apps of the choice that has the focus: they come once it rests)
+// (and Testing shows the apps of the choice that has the focus: they come once it rests; and what
+// leaves a row is gone: row-moves.ts)
 const STILL =
   "document.getAnimations().every(function (a) { return a.constructor.name !== 'CSSTransition'; })" +
-  " && document.querySelector('.tg-c.f:not(.tg-s):not([data-open])') === null";
+  " && document.querySelector('.tg-c.f:not(.tg-s):not([data-open]),.mv-out,.mv-plate') === null";
 // A whole-page scroll area glides to where it scrolled: measured before it lands, its end is not in
 // view yet.
 const LANDED =
@@ -1376,7 +1379,7 @@ async function spokenWalk(page) {
       bad.push(id + ": named " + JSON.stringify(names[0]));
   }
   const live = await page.evaluate(
-    "document.querySelector('.os-scr:not([data-held]) .ap-line') ? Array.prototype.map.call(document.querySelectorAll('[aria-live=polite]'), function (e) { return e.textContent; }).join('').trim() : null"
+    "document.querySelector('.os-scr:not([data-held]) .ap-line:not(.mv-out)') ? Array.prototype.map.call(document.querySelectorAll('[aria-live=polite]'), function (e) { return e.textContent; }).join('').trim() : null"
   );
   await cdp.detach();
   return { walked, bad, live };
