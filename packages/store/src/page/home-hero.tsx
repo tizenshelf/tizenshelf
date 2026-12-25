@@ -184,11 +184,7 @@ export function Hero(props: {
   // its install or update failed: as on the app page, the button tries again and the status says so
   const failed =
     (action === "install" || action === "update") && notInstalled(props.store.failed?.[entry.id]);
-  const landed = useLanded(
-    entry.id,
-    action === "busy",
-    installedApp(props.state, entry.id) !== null
-  );
+  const landed = useLanded(entry.id, action === "busy", installedApp(props.state, entry.id));
   const busy = action === "busy" || landed;
   const control = useJobControl(entry.id, job, api?.cancel);
   const ms = usePace(jobShare(job));
