@@ -93,6 +93,11 @@ export interface SelfUpdate {
    */
   collectResult(): UpdateResult | null;
   /**
+   * Whether the helper has a plan of this store and has not said that it failed. An hour after its
+   * start a plan counts as abandoned. (One that went well ends this service.)
+   */
+  underWay(): boolean;
+  /**
    * Once no update is under way: deletes what an abandoned plan staged, and installs the helper
    * when it is missing or was built from another store or certificate, so an update need not.
    */
@@ -610,6 +615,20 @@ function removeStore(deps: SelfUpdateDeps, helper: Helper, shared: SharedFiles):
     );
 }
 
+/** Whether the pending plan started less than an hour ago. */
+function recent(deps: SelfUpdateDeps, pending: Pending): boolean {
+  const started = Number(String(pending.planId).split("-")[0]);
+  return deps.now().getTime() - started < ABANDONED_MS;
+}
+
+function underWay(deps: SelfUpdateDeps, resultFile: string): boolean {
+  const pending = readPending(deps);
+  if (!pending || !recent(deps, pending)) return false;
+  const raw = readUntrusted(resultFile, 4096);
+  const result = raw && parseResult(deps, raw);
+  return !(result && wellFormed(result) && ofPendingPlan(result, pending) && !result.ok);
+}
+
 export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
   const resultFile = deps.resultFile ?? RESULT_FILE;
   // The plan and its signature are beside the result, in the helper's shared folder.
@@ -647,12 +666,14 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
     collectResult: function () {
       return collectResult(deps, shared.result);
     },
+    underWay: function () {
+      return underWay(deps, shared.result);
+    },
     prepare: function () {
       const pending = readPending(deps);
       if (pending) {
-        const started = Number(String(pending.planId).split("-")[0]);
         // A plan without a result may still be running: the helper is left alone for now.
-        if (deps.now().getTime() - started < ABANDONED_MS) return Promise.resolve();
+        if (recent(deps, pending)) return Promise.resolve();
         unstagePlan(deps, pending);
         forgetPending(deps);
       }

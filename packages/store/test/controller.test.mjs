@@ -1825,6 +1825,51 @@ test("the store updates itself through its helper, not held back by its own runn
   }
 });
 
+test("no job starts while the updater has the store's update, for an hour at most", async () => {
+  const release = storeRelease("0.0.2");
+  let clock = NOW.getTime();
+  const s = await running({
+    now: () => new Date(clock),
+    entries: { tizenshelf: release.fields },
+    serve: { [release.url]: release.data }
+  });
+  const demo = () => s.store.state().queue.find((job) => job.entryId === "demo-app");
+  const handOver = async () => {
+    await s.call("POST", "/update", { entryId: "tizenshelf" });
+    await s.until(() => s.store.queue.list().length === 0);
+  };
+  const waits = async (route) => {
+    await s.call("POST", route, { entryId: "demo-app" });
+    // longer than the time between two looks for the updater's answer
+    await new Promise((resolve) => setTimeout(resolve, 1300));
+    assert.equal(demo().state, "queued");
+  };
+  const answer = (ok) => {
+    const { planId, version } = JSON.parse(
+      readFileSync(path.join(s.dataDir, "self-update-pending.json"), "utf8")
+    );
+    const code = ok ? null : "INSTALL_FAILED";
+    writeFileSync(s.deps.resultFile, JSON.stringify({ planId, version, ok, code }));
+  };
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => s.store.identity.status().present);
+    await handOver();
+    // the update is in place: this service is about to end, and starts nothing
+    answer(true);
+    await waits("/install");
+    answer(false);
+    await s.until(() => !demo());
+    await handOver();
+    await waits("/update");
+    clock += 60 * 60 * 1000;
+    await s.until(() => !demo());
+    assert.equal(s.store.state().apps.find((app) => app.entryId === "demo-app").counter, 2);
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("the store and the app never both ask about a version; an urgent one that fails does not loop", async () => {
   const id = core.packageIdFor("demo-app");
   let today = NOW;

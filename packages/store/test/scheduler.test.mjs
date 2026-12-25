@@ -273,6 +273,19 @@ test("inside the quiet hours only auto apps with an offered update are queued", 
   assert.equal(s.notices.length, 1);
 });
 
+test("the store updates itself after every other app", async () => {
+  const s = setup({ offer: ["tizenshelf", "auto-app", "auto-two"] });
+  const own = { ...record("tizenshelf", "auto"), packageId: "TizenShelf" };
+  const others = s.apps.list();
+  others.forEach((app) => s.apps.remove(app.entryId));
+  [own, ...others].forEach((app) => s.apps.put(app));
+  await s.scheduler.tick(at(1, 0));
+  assert.deepEqual(
+    s.enqueued.map((job) => job.entryId),
+    ["auto-app", "auto-two", "tizenshelf"]
+  );
+});
+
 test("a version that was rolled back is not tried again in the quiet hours", async () => {
   const s = setup();
   s.apps.put({ ...record("auto-app", "auto"), rolledBack: "1.1.0" });

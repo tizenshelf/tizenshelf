@@ -97,6 +97,8 @@ const SDB_MS = 10000;
 /** How often and how many times to ask whether an app has ended. */
 const END_MS = 500;
 const END_TRIES = 6;
+/** How often a job that waits for the update helper looks whether it is done. */
+const HELPER_MS = 1000;
 
 export function createJobs(d: JobsDeps): Jobs {
   const isRunning = function (appId: string): Promise<boolean> {
@@ -203,6 +205,17 @@ export function createJobs(d: JobsDeps): Jobs {
     },
     log: d.log
   });
+  // The helper replaces the store's package: a job that starts meanwhile would be cut off.
+  const helperBusy = function (): boolean {
+    handedOver = handedOver && selfUpdate.underWay();
+    return handedOver;
+  };
+  const free = function (): Promise<void> {
+    if (!helperBusy()) return Promise.resolve();
+    return new Promise<void>(function (resolve) {
+      setTimeout(resolve, HELPER_MS).unref();
+    }).then(free);
+  };
   const runInstall: QueueDeps["run"] = function (job, report, cancel) {
     if (job.kind === "undo") return undo.run(job, report);
     return job.kind === "install" && devApps.owns(job.entryId)
@@ -210,6 +223,7 @@ export function createJobs(d: JobsDeps): Jobs {
       : installer.run(job, report, cancel);
   };
   const queue = createQueue({
+    free: free,
     run: function (job, report, cancel) {
       if (job.kind === "update" && job.reason !== "repack") d.asks.trying(job.entryId);
       if (job.entryId === STORE_ENTRY_ID && job.kind !== "undo") {
@@ -289,7 +303,7 @@ export function createJobs(d: JobsDeps): Jobs {
     trials: trials,
     begin: begin,
     usesTv: function () {
-      return handedOver || queue.list().length > 0;
+      return helperBusy() || queue.list().length > 0;
     },
     running: function () {
       return queue.list().some(function (job) {
