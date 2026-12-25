@@ -9,6 +9,7 @@ const {
   decideMerge,
   renderCard,
   renderReport,
+  readAcceptedHosts,
   scanPackage,
   liveResolver
 } = require("../dist/index.js");
@@ -667,6 +668,29 @@ test("a name that nobody can register is a note; example.com and look-alikes wai
     const waits = decideMerge(input({ scan: { ...scan, hosts: [...scan.hosts, host] } }));
     assert.deepEqual(waits.reasons, [`It talks to new domains: \`${host}\`.`]);
   }
+});
+
+test("a host the owner accepted for every app is a note; the names beside it wait", () => {
+  const acceptedHosts = ["i.ytimg.com"];
+  const withHost = (host) => ({ ...scan, hosts: [...scan.hosts, host] });
+  const decision = decideMerge(input({ acceptedHosts, scan: withHost("i.ytimg.com") }));
+  assert.equal(decision.auto, true);
+  assert.deepEqual(decision.notes, ["Hosts accepted for every app: `i.ytimg.com`."]);
+  one(input({ scan: withHost("i.ytimg.com") }), /new domains: `i\.ytimg\.com`/);
+  for (const host of ["s.ytimg.com", "ytimg.com", "x.i.ytimg.com"])
+    assert.deepEqual(decideMerge(input({ acceptedHosts, scan: withHost(host) })).reasons, [
+      `It talks to new domains: \`${host}\`.`
+    ]);
+});
+
+test("the list of accepted hosts holds exact names, each with its reason", () => {
+  const item = { host: "i.ytimg.com", gives: "pictures", why: "It takes nothing." };
+  const read = (...items) => readAcceptedHosts(JSON.stringify(items));
+  assert.deepEqual(read(item), ["i.ytimg.com"]);
+  for (const host of ["*", "*.ytimg.com", "ytimg", "https://i.ytimg.com", "I.ytimg.com", 7])
+    assert.throws(() => read(item, { ...item, host }), /not one exact host name/);
+  assert.throws(() => read({ ...item, why: "" }), /needs "gives" and "why"/);
+  assert.throws(() => readAcceptedHosts("{}"), /not a list/);
 });
 
 test("an update that starts reaching the home network waits, unless its page says so", () => {

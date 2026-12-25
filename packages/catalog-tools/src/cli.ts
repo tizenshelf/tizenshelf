@@ -37,6 +37,7 @@ import {
 import { triageCommand } from "./triage.js";
 import { bumpEntry, refreshEntry, type Download, type RefreshDeps } from "./bump.js";
 import { dynamicRun, validateDynamicResult, type DynamicResult } from "./dynamic-run.js";
+import { readAcceptedHosts } from "./hosts.js";
 import { decideMerge, type YaraResult } from "./merge-rule.js";
 import { dockerRunner, rebuild, type BuildRunner, type RebuildResult } from "./rebuild.js";
 import { renderCard } from "./report.js";
@@ -67,6 +68,7 @@ const USAGE = `Usage: tizenshelf-catalog <command> [options]
                --report FILE --decision FILE [--artifact FILE] [--pr-author LOGIN --bot LOGIN]
                [--previous ENTRY.json --previous-dir DIR]
                [--revocations FILE --dynamic FILE --rebuild FILE --yara FILE --yara-previous FILE --scanned-sha SHA]
+               [--accepted-hosts FILE]   the hosts the owner accepted for every app
                asks GitHub and npm about the entry's source, scans, applies the merge
                rule, writes the Markdown report and
                {"label":"auto-merge|needs-review","wouldMerge":bool,"scannedSha":SHA}
@@ -431,6 +433,9 @@ async function reviewCommand(flags: Flags, { out, deps }: Run): Promise<number> 
   const revocations = flags.has("revocations")
     ? readRevocations(readFileSync(one(flags, "revocations")))
     : null;
+  const acceptedHosts = flags.has("accepted-hosts")
+    ? readAcceptedHosts(readFileSync(one(flags, "accepted-hosts"), "utf8"))
+    : [];
   const storeRelease = await (deps.storeRelease ?? isSignedStoreRelease)(entry);
   const decision = decideMerge({
     entry,
@@ -447,6 +452,7 @@ async function reviewCommand(flags: Flags, { out, deps }: Run): Promise<number> 
     yara,
     rebuild: rebuilt,
     revocations,
+    acceptedHosts,
     scannedSha,
     storeRelease
   });

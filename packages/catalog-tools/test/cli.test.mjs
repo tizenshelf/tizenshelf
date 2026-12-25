@@ -290,6 +290,18 @@ test("review writes the report and the rule's decision, with every check it need
     readFileSync(report, "utf8"),
     /- Dynamic run: clean\n {2}- \+0 days: 1 host\(s\) `a\.test`, 5 ms CPU/
   );
+  // A new host merges only when the list that the caller gives has it.
+  const reaching = path.join(dir, "reaching");
+  mkdirSync(reaching);
+  writeFileSync(path.join(reaching, "app.js"), 'var ok = "https://i.ytimg.com/vi/a.jpg";');
+  const reach = base.map((value) => (value === pkg ? reaching : value));
+  const scanners = ["--clamav", "clean", "--osv", "clean"];
+  const accepted = { host: "i.ytimg.com", gives: "Pictures.", why: "It takes nothing." };
+  const list = ["--accepted-hosts", write("accepted-hosts.json", [accepted])];
+  result = await runWith({ resolver }, ...reach, ...bot, ...checks, ...scanners, ...list);
+  assert.deepEqual(result.lines, ["auto-merge"]);
+  result = await runWith({ resolver }, ...reach, ...bot, ...checks, ...scanners);
+  assert.deepEqual(result.lines, ["needs-review"]);
   // Without the dynamic run, YARA and the scanned commit, the same change needs a person.
   await runWith({ resolver }, ...base, ...bot, "--clamav", "clean", "--osv", "clean");
   assert.deepEqual(JSON.parse(readFileSync(decision, "utf8")), {

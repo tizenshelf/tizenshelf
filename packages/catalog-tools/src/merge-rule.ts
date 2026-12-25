@@ -53,6 +53,8 @@ export interface MergeInput {
   rebuild?: RebuildResult | null;
   /** The catalog's signed revocations.json; absent when it was not read. A version on it never merges. */
   revocations?: RevocationList | null;
+  /** The hosts the owner accepted for every app (readAcceptedHosts); none when absent. */
+  acceptedHosts?: string[];
   /** The commit the scan ran on (the pull request's head then); the merge step compares it with the head at merge time. */
   scannedSha?: string;
   /** The store's own release, signed by its release workflow (isSignedStoreRelease). */
@@ -575,11 +577,13 @@ function sortHosts(input: MergeInput, previous: CatalogEntry) {
   const same = sameOwner(fresh, known);
   const other = added(fresh, same);
   const reserved = other.filter(isReservedName);
-  return { same, reserved, unknown: added(other, reserved) };
+  const accepted = other.filter((host) => input.acceptedHosts?.includes(host));
+  return { same, reserved, accepted, unknown: added(other, [...reserved, ...accepted]) };
 }
 
-// A new host of a domain the app already used belongs to the same owner, and a name that cannot
-// exist to nobody: notes. A new domain is someone new the app talks to.
+// A new host of a domain the app already used belongs to the same owner, a name that cannot exist
+// to nobody, and an accepted host to someone the owner knows: notes. A new domain is someone new
+// the app talks to.
 function newHosts(input: MergeInput, previous: CatalogEntry): string[] {
   const { unknown } = sortHosts(input, previous);
   return reasonIf(unknown.length > 0, `It talks to new domains: ${list(unknown)}.`);
@@ -708,9 +712,10 @@ function notesOf(input: MergeInput): string[] {
   const notes: string[] = [];
   if (previous) {
     const known = knownHosts(input, previous);
-    const { same, reserved } = sortHosts(input, previous);
+    const { same, reserved, accepted } = sortHosts(input, previous);
     if (same.length) notes.push(`New hosts of domains it already used: ${list(same)}.`);
     if (reserved.length) notes.push(`Names that do not exist: ${list(reserved)}.`);
+    if (accepted.length) notes.push(`Hosts accepted for every app: ${list(accepted)}.`);
     const links = added(scan.linkHosts, [...known, ...(previousScan?.linkHosts ?? [])]);
     if (links.length) notes.push(`New hosts named only in links or documents: ${list(links)}.`);
     notes.push(...newFindingsBy(input, true));
