@@ -657,6 +657,14 @@
       "lands": true
     },
     {
+      "name": "remove-refused",
+      "params": { "id": "jellyfin" },
+      "keys": ["ArrowEnd", "Enter", "ArrowEnd", "Enter"],
+      "fail": ["/remove"],
+      "code": "BUSY_APP_RUNNING",
+      "shows": ".os-notice"
+    },
+    {
       "name": "shot-back",
       "langs": ["en"],
       "params": { "id": "tizentube" },
