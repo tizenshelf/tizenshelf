@@ -14,6 +14,7 @@ import { RunLine } from "./loading";
 import type { RoomState } from "./room";
 import { router } from "./router";
 import type { LiveJob, StoreView } from "./state";
+import { Moves } from "./row-moves";
 import { ev } from "./tokens";
 
 addStrings({
@@ -207,18 +208,29 @@ export function Cover(props: { share: number; size: number; radius: number; ms: 
 /** The thin bar; it runs while nobody knows how long the step takes (`share` null). */
 export function Bar(props: { share: number | null; ms: number; width: number }): VNode {
   const { share, width } = props;
-  return share === null ? (
-    <RunLine width={width} class="job-b" />
-  ) : (
+  // (one line for all steps: the fill and the light that runs fade into each other on it)
+  const ran = useRef({ now: false, times: 0 });
+  const last = useRef(0);
+  const runs = share === null;
+  if (runs && !ran.current.now) ran.current.times += 1;
+  ran.current.now = runs;
+  if (!runs) last.current = share;
+  const at = last.current;
+  return (
     <span class="job-b" style={{ width: width }}>
       {/* (a layer of its own from the first percent on, not from the key that asked) */}
       <i
-        class={share > 0 && share < 1 ? "go" : ""}
+        class={(at > 0 && at < 1 ? "go" : "") + (runs ? " no" : "")}
         style={{
-          transform: "scaleX(" + String(share) + ")",
-          transitionDuration: String(props.ms) + "ms"
+          transform: "scaleX(" + String(at) + ")",
+          transitionDuration: String(props.ms) + "ms,240ms"
         }}
       />
+      {ran.current.times > 0 ? (
+        <b key={String(ran.current.times)} class={runs ? "" : "no"}>
+          <RunLine width={width} />
+        </b>
+      ) : null}
     </span>
   );
 }
@@ -233,14 +245,13 @@ export function JobLine(props: {
 }): VNode {
   const share = props.landed ? 1 : jobShare(props.job);
   const words = props.landed ? t("common.installed") : stepWords(props.job);
+  const counts = share !== null && props.job?.step === "download" && !props.asks;
   return (
-    <div class="ap-line">
-      <div class="w">
+    <div class="ap-line" data-own="1">
+      <Moves class="w" drawn={[props.asks ? "ask" : words, String(counts)].join("|")}>
         <Label text={props.asks ? t("app.stopAsk") : words} />
-        {share !== null && props.job?.step === "download" && !props.asks ? (
-          <b>{String(Math.round(share * 100)) + " %"}</b>
-        ) : null}
-      </div>
+        {counts ? <b data-k="percent">{String(Math.round(share * 100)) + " %"}</b> : null}
+      </Moves>
       <Bar share={share} ms={props.ms} width={LINE} />
     </div>
   );
@@ -269,15 +280,19 @@ export function Stages(props: { job: LiveJob | undefined }): VNode {
     t("app.step.install")
   ];
   return (
-    <div class="ap-stages">
+    <Moves class="ap-stages" drawn={words.join("|") + String(now)}>
       {words.map((label, i) => (
-        <span key={String(i)} class={i < now ? "d" : i === now ? "n" : ""}>
+        <span key={String(i)} data-k={"s" + String(i)} class={i < now ? "d" : i === now ? "n" : ""}>
           {i < now ? <Icon name="check" size={26} /> : null}
-          {label}
+          <span>{label}</span>
         </span>
       ))}
-      {now === 2 ? <span class="n">{t("app.canLeave")}</span> : null}
-    </div>
+      {now === 2 ? (
+        <span data-k="leave" class="n">
+          <span>{t("app.canLeave")}</span>
+        </span>
+      ) : null}
+    </Moves>
   );
 }
 
@@ -293,14 +308,22 @@ addCss(
     ".job-b{position:relative;display:block;height:4px;border-radius:2px;overflow:hidden;background:" +
       ev.sep +
       "}",
-    ".job-b>i{position:absolute;left:0;top:0}",
-    "span.job-b:not(.os-run)>i{width:100%;height:100%;background:" +
+    ".job-b>i,.job-b>b{position:absolute;left:0;top:0;width:100%;height:100%}",
+    ".job-b>i{background:" +
       ev.text +
-      ";transform-origin:0 0;transition:transform 200ms linear}",
+      ";transform-origin:0 0;transition:transform 200ms linear,opacity 240ms " +
+      ev.fadeEase +
+      "}",
+    ".job-b>b{animation:mv-in 240ms " +
+      ev.fadeEase +
+      ";transition:opacity 240ms " +
+      ev.fadeEase +
+      "}",
+    ".job-b>.no{opacity:0}.job-b>.no i{animation-play-state:paused}.job-b .os-run{height:100%;border-radius:0;background:none}",
     ".job-b>i.go{will-change:transform}",
-    "html[dir=rtl] .job-b:not(.os-run)>i{transform-origin:100% 0}",
+    "html[dir=rtl] .job-b>i{transform-origin:100% 0}",
     // (less motion: the fill still moves, it is what is told)
-    "@media (prefers-reduced-motion:reduce){.ev .job-b:not(.os-run)>i{transition:transform 200ms linear!important}}",
+    "@media (prefers-reduced-motion:reduce){.ev .job-b>i{transition:transform 200ms linear!important}}",
     ".job-c,.job-c>i,.job-c b{position:absolute;left:0;top:0;width:100%;height:100%}",
     ".job-c>i{overflow:hidden}.job-c>i,.job-c b{transition:transform 200ms linear}",
     // (layers of their own from the first percent on, not from the key that asked)
