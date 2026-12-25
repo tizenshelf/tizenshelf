@@ -84,6 +84,8 @@ export interface Jobs {
   begin: (job: Job) => void;
   /** Whether the TV's sdbd is in use: a job waits or runs, or the update helper has the store's update. */
   usesTv: () => boolean;
+  /** Whether a job runs now. */
+  running: () => boolean;
   /**
    * One job at a time per app: a request for another kind of job on a busy app is refused, not lost.
    * So is an install or update while the TV takes none, before anything is downloaded.
@@ -276,6 +278,11 @@ export function createJobs(d: JobsDeps): Jobs {
     begin: begin,
     usesTv: function () {
       return handedOver || queue.list().length > 0;
+    },
+    running: function () {
+      return queue.list().some(function (job) {
+        return job.state === "running";
+      });
     },
     submit: submit,
     tellCutOff: function () {
