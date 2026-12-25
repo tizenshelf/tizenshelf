@@ -177,6 +177,8 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir, mo
   // (`refuse`: the store's own update is refused after its download, as a TV that will not take it)
   const refused = [["download", 0], ["download", 100], ["failed"]];
   const installing = (entryId, kind = "install") => {
+    // (in the queue at once, as the service has it)
+    state.queue = [{ entryId, kind, reason: "user", state: "running" }];
     (kind === "install" ? steps : control.refuse ? refused : selfSteps).forEach(
       ([step, percent], i) =>
         setTimeout(
@@ -187,6 +189,7 @@ export async function startStore({ dist, iconDir, pictureDir, link, cacheDir, mo
               : [{ entryId, kind, reason: "user", state: "running", step, percent }];
             if (done && kind === "install")
               state.apps = [
+                ...state.apps.filter((a) => a.entryId !== entryId),
                 {
                   entryId,
                   packageId: entryId + "pkg",
