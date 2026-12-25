@@ -18,6 +18,23 @@ export function isReservedName(host: string): boolean {
   return RESERVED.test(host);
 }
 
+/**
+ * The hosts the owner accepted for every app, from the catalog's accepted-hosts.json:
+ * [{ "host", "gives", "why" }]. Each is one exact name; a wrong file is refused, not read in part.
+ */
+export function readAcceptedHosts(text: string): string[] {
+  const list: unknown = JSON.parse(text);
+  if (!Array.isArray(list)) throw new Error("accepted-hosts.json is not a list");
+  return list.map((item: unknown) => {
+    const { host, gives, why } = (item ?? {}) as Record<string, unknown>;
+    if (typeof host !== "string" || !/^(?:[a-z0-9-]+\.)+[a-z]+$/.test(host))
+      throw new Error(`accepted-hosts.json: ${JSON.stringify(host)} is not one exact host name`);
+    if (typeof gives !== "string" || !gives || typeof why !== "string" || !why)
+      throw new Error(`accepted-hosts.json: ${host} needs "gives" and "why"`);
+    return host;
+  });
+}
+
 /** The TV itself. */
 export function isLoopback(host: string): boolean {
   return LOOPBACK.test(host);

@@ -3,6 +3,7 @@ export * from "./artifact.js";
 export * from "./metadata.js";
 export * from "./signer.js";
 export * from "./local-sigstore.js";
+export { readAcceptedHosts } from "./hosts.js";
 export * from "./merge-rule.js";
 export * from "./report.js";
 export * from "./resolve.js";
