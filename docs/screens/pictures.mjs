@@ -20,7 +20,6 @@
 // few pixels (text and scaled pictures land a fraction of a pixel apart), so --check compares pixels, not bytes. The home-all
 // state ends on a key the store ignores: the screen checker then waits out Home's fade.
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -34,6 +33,7 @@ import os from "node:os";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { downloadIcons } from "./icons.mjs";
 import { withoutColourProfile } from "./jpeg.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -55,7 +55,7 @@ if (flag("--refresh-catalog")) await refreshCatalog();
 // would otherwise draw the pictures from code that is not the one committed
 execFileSync("npm", ["run", "build"], { cwd: repo, stdio: ["ignore", "ignore", "inherit"] });
 const showcase = JSON.parse(readFileSync(fixture, "utf8"));
-const icons = await fetchIcons(showcase.state.catalog.entries);
+const icons = await downloadIcons(showcase.state.catalog.entries);
 const shots = render(icons);
 const { ev } = require(path.join(repo, "packages/store/build/page/tokens.js"));
 
@@ -330,22 +330,6 @@ async function check(browser, fresh) {
     console.error("pictures are stale: run node docs/screens/pictures.mjs and commit the result");
     process.exitCode = 2;
   }
-}
-
-/** Each app's icon, downloaded once and checked against the sha256 its entry pins. */
-async function fetchIcons(entries) {
-  const dir = path.join(repo, "node_modules/.cache/tizenshelf/icons");
-  mkdirSync(dir, { recursive: true });
-  for (const { id, icon } of entries) {
-    const file = path.join(dir, icon.sha256);
-    if (existsSync(file)) continue;
-    const res = await fetch(icon.url);
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (createHash("sha256").update(buf).digest("hex") !== icon.sha256)
-      throw new Error(`${id}: icon does not match its sha256 (${icon.url})`);
-    writeFileSync(file, buf);
-  }
-  return dir;
 }
 
 /** The showcase states, rendered by the screen checker; returns the folder of PNGs. */
