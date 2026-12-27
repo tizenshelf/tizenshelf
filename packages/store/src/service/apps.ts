@@ -78,7 +78,8 @@ export interface AppRecord {
 export interface AppsStore {
   list(): AppRecord[];
   get(entryId: string): AppRecord | null;
-  put(record: AppRecord): void;
+  /** Null, or what stopped the save: the record then holds until the service ends. */
+  put(record: AppRecord): Error | null;
   remove(entryId: string): void;
 }
 
@@ -100,12 +101,14 @@ export function createAppsStore(file: string, saveFailed?: (error: unknown) => v
   // The records in memory are what the store goes by. A save that fails (a full disk) does not
   // throw into the install, update or check that asked for it: the next save writes every record,
   // and after a restart the store reconciles what the file kept with what the TV has.
-  const save = function (): void {
+  const save = function (): Error | null {
     try {
       writeJsonAtomic(file, { apps: apps });
+      return null;
     } catch (error) {
       // Kept in memory; written by the next save that works.
       if (saveFailed) saveFailed(error);
+      return error as Error;
     }
   };
   return {
@@ -119,7 +122,7 @@ export function createAppsStore(file: string, saveFailed?: (error: unknown) => v
     },
     put: function (record) {
       apps[record.entryId] = record;
-      save();
+      return save();
     },
     remove: function (entryId) {
       const rest: Record<string, AppRecord> = {};

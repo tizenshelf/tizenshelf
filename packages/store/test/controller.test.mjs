@@ -199,6 +199,35 @@ const fullDisk = (t, dir) => {
   });
 };
 
+test("a rule or a setting that a full disk did not save is refused, and the one before stays", async (t) => {
+  const s = await running();
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/install", { entryId: "demo-app" });
+    await s.idle();
+    const rules = async () => {
+      const { apps, settings } = (await s.call("GET", "/state")).body;
+      return [apps.find((app) => app.entryId === "demo-app").policy, settings.defaultPolicy];
+    };
+    const before = await rules();
+    const full = fullDisk(t, s.dataDir);
+    for (const [route, body] of [
+      ["/policy", { entryId: "demo-app", policy: "manual" }],
+      ["/settings", { defaultPolicy: "manual" }]
+    ]) {
+      const answer = await s.call("POST", route, body);
+      assert.deepEqual([route, answer.status, answer.body.code], [route, 500, "ENOSPC"]);
+    }
+    assert.deepEqual(await rules(), before);
+    full.mock.restore();
+    await s.call("POST", "/policy", { entryId: "demo-app", policy: "manual" });
+    await s.call("POST", "/settings", { defaultPolicy: "manual" });
+    assert.deepEqual(await rules(), ["manual", "manual"]);
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("the store starts on a full disk, with the token of the start before", async (t) => {
   const token = "ab".repeat(32);
   const s = await running({

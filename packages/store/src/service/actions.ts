@@ -216,7 +216,12 @@ export function createActions(d: ActionsDeps): Actions {
     },
     setPolicy: function (entryId: string, policy: Policy) {
       return checked(function () {
-        d.apps.put({ ...installed(entryId), policy: policy });
+        const record = installed(entryId);
+        const failed = d.apps.put({ ...record, policy: policy });
+        if (!failed) return;
+        // A rule that is gone after the next start is no rule: the one before stays.
+        d.apps.put(record);
+        throw failed;
       }, resolved);
     },
     setSettings: function (patch) {
