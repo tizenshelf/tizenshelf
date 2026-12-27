@@ -87,6 +87,27 @@ test("a refusal from Samsung is shown in its words", async () => {
   assert.equal(engine.state().problem.code, "CERT_REFUSED");
 });
 
+test("a full disk does not stop the install, and only a restart needs a new sign-in", async (t) => {
+  const { engine, deps } = await atSignIn({ requestIdentity: () => Promise.resolve(identityFile) });
+  // One of an earlier sign-in is on the disk already.
+  const { fromPlain, loadIdentity, saveIdentity } = require("../build/engine/store.js");
+  saveIdentity(deps.dir, engine.state().tv.ip, fromPlain(identityFile));
+  t.mock.method(fs, "writeFileSync", () => {
+    throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+  });
+  await engine.act({ type: "answer", text: '{"access_token":"x","userId":"u"}' });
+  assert.equal(engine.state().step, "install");
+  assert.equal(engine.state().problem, null);
+  assert.ok(loadIdentity(deps.dir, engine.state().tv.ip) === null, "the old one is not used later");
+  // The way back to Developer Mode and on does not ask Samsung again.
+  await engine.act({ type: "back" });
+  assert.equal(engine.state().step, "developer-mode");
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().step, "install");
+  await engine.act({ type: "install" });
+  assert.equal(engine.state().step, "handoff");
+});
+
 test("a request that did not reach Samsung is not called Samsung's refusal", async () => {
   for (const code of ["EHOSTUNREACH", "ENOTFOUND", "CERT_REQUEST_FAILED"]) {
     const { engine } = await atSignIn({
