@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import test, { mock } from "node:test";
+import test from "node:test";
+import { fakeClock } from "./helpers.mjs";
 import { isDeepStrictEqual } from "node:util";
 import { until } from "./page-fake.mjs";
 
@@ -69,7 +70,7 @@ test("first run asks when apps may update, tells the service, then opens Home", 
   }
 });
 
-test("first run asks about Developer mode next while the TV refuses the store", async () => {
+test("first run asks about Developer mode next while the TV refuses the store", async (context) => {
   const { fakeDocument } = await import("./page-fake.mjs");
   const { sharedStore } = require("../build/page/state.js");
   const { focus } = require("../build/page/focus.js");
@@ -115,12 +116,12 @@ test("first run asks about Developer mode next while the TV refuses the store", 
     // Its address right, the TV still refuses: the restart comes first. Then, by itself, the step ends.
     live.state.health = { ok: false, problems: 1, tv: false, restart: true };
     router.go("first-run");
-    mock.timers.enable({ apis: ["setInterval"] });
+    const clock = fakeClock(context, ["setInterval"]);
     const waits = await draw();
     await press("fr-ask");
     await sees(waits, new RegExp(t("tv.again").replace("?", "\\?")));
     assert.ok(waits.textContent.indexOf(t("tv.step4")) < waits.textContent.indexOf(t("tv.step1")));
-    mock.timers.tick(5000); // no answer: the step stays
+    clock.tick(5000); // no answer: the step stays
     await settle();
     await sees(waits, new RegExp(t("tv.title")));
     let asked = 0;
@@ -129,7 +130,7 @@ test("first run asks about Developer mode next while the TV refuses the store", 
       asked += 1;
       return new Promise((resolve) => (settleAsk = resolve));
     };
-    mock.timers.tick(15000);
+    clock.tick(15000);
     assert.equal(asked, 1, "one question at a time");
     settleAsk([
       { id: "developer-mode", ok: true, code: "dev-on" },
@@ -140,9 +141,8 @@ test("first run asks about Developer mode next while the TV refuses the store", 
     await until(() => router.current().name === "home", "the router is on home");
     preact.render(null, waits);
     await settle();
-    mock.timers.tick(15000);
+    clock.tick(15000);
     assert.equal(asked, 1, "nothing asks once the step is gone");
-    mock.timers.reset();
     delete live.state.health.restart;
     // Not now goes Home too, the TV still refusing
     answer = () => Promise.reject(new Error("no answer"));
