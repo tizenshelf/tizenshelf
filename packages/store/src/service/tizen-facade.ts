@@ -145,7 +145,7 @@ export function createTizenFacade(api: TizenApi | undefined): TizenFacade {
     platformVersion: function () {
       try {
         const version = api?.systeminfo.getCapability("http://tizen.org/feature/platform.version");
-        return typeof version === "string" ? version : null;
+        return typeof version === "string" && /^\d/.test(version) ? version : null;
       } catch {
         return null;
       }

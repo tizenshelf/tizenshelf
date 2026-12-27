@@ -15,7 +15,7 @@ import type { Fetch } from "@tizenshelf/core/dist/tuf-verify";
 import type { Refusal, TestingState, WaitingRow } from "../page/state-types";
 import type { StoreEvent } from "./api";
 import type { AppsStore } from "./apps";
-import { entryVersion, type CatalogSync } from "./catalog-sync";
+import { entryVersion, versionBelow, type CatalogSync } from "./catalog-sync";
 import { createComputers, type Computers } from "./computers";
 import { createGithubPulls } from "./github-pulls";
 import { apartFrom, trialEntry, type TrialEntry, type Trials } from "./trials";
@@ -73,12 +73,6 @@ export interface Testing {
 }
 
 type Card = Pick<NonNullable<WaitingRow["card"]>, "clamav" | "virustotal">;
-
-function versionBelow(have: string, needs: string): boolean {
-  const a = have.split(".").map(Number);
-  const b = needs.split(".").map(Number);
-  return a[0] !== b[0] ? a[0] < b[0] : (a[1] || 0) < (b[1] || 0);
-}
 
 export function createTesting(d: TestingDeps): Testing {
   const list = createWaitingList({

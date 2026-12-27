@@ -288,6 +288,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     earlyGroup: function () {
       return settings.get().earlyGroup;
     },
+    platformVersion: deps.tizen.platformVersion,
     root: deps.root
   });
   const icons = createIconCache({ dir: dir + "/icons", fetch: deps.fetch });

@@ -827,6 +827,9 @@ var checks = [
         usable: function () {
           return true;
         },
+        refuses: function () {
+          return null;
+        },
         fresh: function () {
           return true;
         },
@@ -983,6 +986,9 @@ var checks = [
         catalog: {
           entry: function () {
             return entry;
+          },
+          refuses: function () {
+            return null;
           }
         },
         settings: function () {
