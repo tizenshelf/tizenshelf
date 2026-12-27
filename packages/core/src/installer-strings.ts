@@ -198,6 +198,8 @@ export const INSTALLER_STRINGS = {
   sign_in_no_answer_body:
     "If you finished signing in, paste the address of the last page. If not, sign in again.",
   sign_in_refused_title: "Samsung did not give a certificate",
+  sign_in_unreachable_title: "Samsung cannot be reached",
+  sign_in_unreachable_body: "Check the internet connection, then try again.",
   sign_in_refused_body: "Your progress is kept. Try again in a few minutes.",
   sign_in_port_title: "Paste Samsung's answer after you sign in",
   sign_in_port_body:

@@ -87,6 +87,18 @@ test("a refusal from Samsung is shown in its words", async () => {
   assert.equal(engine.state().problem.code, "CERT_REFUSED");
 });
 
+test("a request that did not reach Samsung is not called Samsung's refusal", async () => {
+  for (const code of ["EHOSTUNREACH", "ENOTFOUND", "CERT_REQUEST_FAILED"]) {
+    const { engine } = await atSignIn({
+      requestIdentity: () => Promise.reject(Object.assign(new Error("offline"), { code }))
+    });
+    await engine.act({ type: "answer", text: '{"access_token":"x","userId":"u"}' });
+    assert.equal(engine.state().step, "sign-in");
+    assert.equal(engine.state().problem.code, "SAMSUNG_UNREACHABLE");
+    assert.equal(engine.state().problem.words.key, "sign_in_unreachable_title");
+  }
+});
+
 test("a new certificate can be asked for instead of the saved one", async () => {
   const { engine } = await atSignIn({ requestIdentity: () => Promise.resolve(identityFile) });
   await engine.act({ type: "answer", text: '{"access_token":"t","userId":"u"}' });

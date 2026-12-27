@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "Η απάντηση της Samsung δεν έφτασε",
   "sign_in_no_answer_body": "Αν ολοκληρώσατε τη σύνδεση, επικολλήστε τη διεύθυνση της τελευταίας σελίδας. Αν όχι, συνδεθείτε ξανά.",
   "sign_in_refused_title": "Η Samsung δεν έδωσε πιστοποιητικό",
+  "sign_in_unreachable_title": "Δεν είναι δυνατή η σύνδεση με τη Samsung",
+  "sign_in_unreachable_body": "Ελέγξτε τη σύνδεση στο internet και δοκιμάστε ξανά.",
   "sign_in_refused_body": "Η πρόοδός σας διατηρείται. Δοκιμάστε ξανά σε λίγα λεπτά.",
   "sign_in_port_title": "Επικολλήστε την απάντηση της Samsung μετά τη σύνδεση",
   "sign_in_port_body": {

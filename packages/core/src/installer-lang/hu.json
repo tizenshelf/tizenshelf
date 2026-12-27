@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "A Samsung válasza nem érkezett meg",
   "sign_in_no_answer_body": "Ha befejezted a bejelentkezést, illeszd be az utolsó oldal címét. Ha nem, jelentkezz be újra.",
   "sign_in_refused_title": "A Samsung nem adott tanúsítványt",
+  "sign_in_unreachable_title": "A Samsung nem érhető el",
+  "sign_in_unreachable_body": "Ellenőrizd az internetkapcsolatot, majd próbáld újra.",
   "sign_in_refused_body": "Az eddigi lépések megmaradtak. Próbáld újra néhány perc múlva.",
   "sign_in_port_title": "Bejelentkezés után illeszd be a Samsung válaszát",
   "sign_in_port_body": {

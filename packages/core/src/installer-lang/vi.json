@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "Chưa nhận được phản hồi của Samsung",
   "sign_in_no_answer_body": "Nếu bạn đã đăng nhập xong, hãy dán địa chỉ của trang cuối cùng. Nếu chưa, hãy đăng nhập lại.",
   "sign_in_refused_title": "Samsung không cấp chứng chỉ",
+  "sign_in_unreachable_title": "Không thể kết nối với Samsung",
+  "sign_in_unreachable_body": "Hãy kiểm tra kết nối internet rồi thử lại.",
   "sign_in_refused_body": "Tiến trình của bạn vẫn được giữ. Hãy thử lại sau vài phút.",
   "sign_in_port_title": "Hãy dán phản hồi của Samsung sau khi đăng nhập",
   "sign_in_port_body": {

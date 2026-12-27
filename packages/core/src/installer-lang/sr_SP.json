@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "Одговор компаније Samsung није стигао",
   "sign_in_no_answer_body": "Ако сте завршили пријаву, налепите адресу последње странице. Ако нисте, пријавите се поново.",
   "sign_in_refused_title": "Samsung није издао сертификат",
+  "sign_in_unreachable_title": "Samsung није доступан",
+  "sign_in_unreachable_body": "Проверите интернет везу, па покушајте поново.",
   "sign_in_refused_body": "Ваш напредак је сачуван. Покушајте поново за неколико минута.",
   "sign_in_port_title": "Након пријаве налепите одговор компаније Samsung",
   "sign_in_port_body": {

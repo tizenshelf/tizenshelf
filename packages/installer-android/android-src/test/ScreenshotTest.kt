@@ -121,8 +121,12 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "signin-refused" to Shot(
         state("sign-in") {
             atTv().put("duid", "D").put("signInUrl", SIGN_IN)
-                .problem("CERT_REQUEST_FAILED")
+                .problem("CERT_REFUSED")
         },
+        tap = listOf("Continue"),
+    ),
+    "signin-offline" to Shot(
+        state("sign-in") { atTv().put("duid", "D").put("signInUrl", SIGN_IN).problem("SAMSUNG_UNREACHABLE") },
         tap = listOf("Continue"),
     ),
     "signin-contested" to Shot(

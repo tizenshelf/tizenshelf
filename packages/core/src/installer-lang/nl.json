@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "Het antwoord van Samsung is niet aangekomen",
   "sign_in_no_answer_body": "Ben je klaar met inloggen, plak dan het adres van de laatste pagina. Zo niet, log dan opnieuw in.",
   "sign_in_refused_title": "Samsung heeft geen certificaat afgegeven",
+  "sign_in_unreachable_title": "Samsung is niet bereikbaar",
+  "sign_in_unreachable_body": "Controleer de internetverbinding en probeer het opnieuw.",
   "sign_in_refused_body": "Je voortgang blijft bewaard. Probeer het over een paar minuten opnieuw.",
   "sign_in_port_title": "Plak het antwoord van Samsung na het inloggen",
   "sign_in_port_body": {
