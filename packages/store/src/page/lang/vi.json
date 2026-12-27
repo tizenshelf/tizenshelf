@@ -143,6 +143,7 @@
   "fail.INSTALL_REFUSED_PLATFORM": "Phần mềm của TV này không chấp nhận ứng dụng. Cần TV mới hơn.",
   "fail.INSTALL_STAGING_FAILED": "TV không nhận được tệp. Hãy giải phóng dung lượng trên TV rồi thử lại.",
   "fail.INSTALL_UNCONFIRMED": "TV đã nhận ứng dụng nhưng không xác nhận cài đặt. Hãy kiểm tra Apps trên TV hoặc thử lại.",
+  "fail.JOB_RUNNING": "TV vẫn đang bận với ứng dụng này. Hãy thử lại khi xong.",
   "fail.NEEDS_TIZEN": "Cần TV mới hơn TV này.",
   "fail.NO_IDENTITY": "TizenShelf chưa có chứng chỉ trên TV này. Hãy chạy lại trình cài đặt trên điện thoại.",
   "fail.PACKAGE_NAME_TAKEN": "Ứng dụng khác trên TV này có cùng tên nên chưa cài gì cả.",

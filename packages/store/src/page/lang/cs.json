@@ -143,6 +143,7 @@
   "fail.INSTALL_REFUSED_PLATFORM": "Software tohoto televizoru aplikaci nepřijímá. Potřebuje novější televizor.",
   "fail.INSTALL_STAGING_FAILED": "Televizor nemohl soubor převzít. Uvolněte v televizoru místo a zkuste to znovu.",
   "fail.INSTALL_UNCONFIRMED": "Televize aplikaci přijala, ale instalaci nepotvrdila. Zkontrolujte Apps v televizi nebo to zkuste znovu.",
+  "fail.JOB_RUNNING": "Televizor s touto aplikací ještě pracuje. Zkuste to znovu, až skončí.",
   "fail.NEEDS_TIZEN": "Potřebuje novější televizor, než je tento.",
   "fail.NO_IDENTITY": "TizenShelf zatím nemá v tomto televizoru certifikát. Spusťte znovu instalátor v telefonu.",
   "fail.PACKAGE_NAME_TAKEN": "Jiná aplikace v této televizi má její název, takže se nic nenainstalovalo.",

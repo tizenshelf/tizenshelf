@@ -143,6 +143,7 @@
   "fail.INSTALL_REFUSED_PLATFORM": "這台電視的軟體不接受這個 App。需要更新的電視。",
   "fail.INSTALL_STAGING_FAILED": "電視無法接收檔案。請釋出電視的空間後再試一次。",
   "fail.INSTALL_UNCONFIRMED": "电视已收到该应用，但没有确认安装。请在电视的 Apps 中查看，或重试。",
+  "fail.JOB_RUNNING": "電視仍在處理這個 App。請等處理完成後再試一次。",
   "fail.NEEDS_TIZEN": "需要比這台更新的電視。",
   "fail.NO_IDENTITY": "TizenShelf 在這台電視上還沒有憑證。請在手機上再次執行安裝程式。",
   "fail.PACKAGE_NAME_TAKEN": "這台電視上有另一個應用程式使用相同名稱，因此未安裝任何內容。",

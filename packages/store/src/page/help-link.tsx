@@ -46,6 +46,7 @@ export const FAIL_HELP: Record<string, string | undefined> = {
   CATALOG_EXPIRED: "catalog",
   CATALOG_LATE: "catalog",
   BUSY_APP_RUNNING: "close-the-app",
+  JOB_RUNNING: "close-the-app",
   INSTALL_UNCONFIRMED: "not-confirmed",
   CUT_OFF: "cut-off",
   VERSION_EXHAUSTED: "updated-too-often",

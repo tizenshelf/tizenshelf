@@ -54,6 +54,7 @@ addStrings({
   "fail.CATALOG_EXPIRED":
     "The catalog is out of date. Connect the TV to the internet, then try again.",
   "fail.CATALOG_LATE": "The app list is out of date. TizenShelf tries again by itself.",
+  "fail.JOB_RUNNING": "The TV is still busy with this app. Try again when it is done.",
   "fail.BUSY_APP_RUNNING": "The app is open on the TV. Close it, then try again.",
   "fail.INSTALL_UNCONFIRMED":
     "The TV took the app but did not confirm it. Check Apps on the TV, or try again.",

@@ -320,6 +320,9 @@ again by itself.
 **"The app is open on the TV."** The store does not update, undo or remove an
 app while it runs. Close the app, then try again.
 
+**"The TV is still busy with this app."** The TV installs, updates or removes
+it now, or that job waits. Try again when it is done.
+
 ### Not confirmed
 
 **"The TV took the app but did not confirm it."** The TV took the package,
