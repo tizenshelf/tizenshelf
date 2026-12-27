@@ -140,7 +140,7 @@
   "fail.DEVTOOLS_FAILED": "A TV não abriu o DevTools. Feche o app e tente de novo.",
   "fail.INSTALL_REFUSED_AUTHOR": "A TV já tem este app assinado com outro certificado. Apague-o na TV (Apps, segure OK sobre ele) e depois instale-o aqui.",
   "fail.INSTALL_REFUSED_CERT": "A TV recusou o certificado do TizenShelf. Execute de novo o instalador no celular ou no computador.",
-  "fail.INSTALL_REFUSED_PLATFORM": "O software desta TV não aceita o app. Atualize a TV e tente de novo.",
+  "fail.INSTALL_REFUSED_PLATFORM": "O software desta TV não aceita o app. Ele precisa de uma TV mais nova.",
   "fail.INSTALL_STAGING_FAILED": "A TV não conseguiu receber o arquivo. Libere espaço na TV e tente de novo.",
   "fail.INSTALL_UNCONFIRMED": "A TV recebeu o app, mas não confirmou a instalação. Confira Apps na TV ou tente de novo.",
   "fail.NO_IDENTITY": "O TizenShelf ainda não tem um certificado nesta TV. Execute o instalador no seu celular de novo.",

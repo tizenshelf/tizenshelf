@@ -140,7 +140,7 @@
   "fail.DEVTOOLS_FAILED": "Televisio ei avannut DevToolsia. Sulje sovellus ja yritä uudelleen.",
   "fail.INSTALL_REFUSED_AUTHOR": "Televisiossa on jo tämä sovellus toisella varmenteella allekirjoitettuna. Poista se televisiosta (Apps, pidä OK painettuna sen kohdalla) ja asenna se sitten täältä.",
   "fail.INSTALL_REFUSED_CERT": "Televisio hylkäsi TizenShelfin varmenteen. Suorita asennusohjelma uudelleen puhelimessa tai tietokoneessa.",
-  "fail.INSTALL_REFUSED_PLATFORM": "Tämän television ohjelmisto ei hyväksy sovellusta. Päivitä televisio ja yritä uudelleen.",
+  "fail.INSTALL_REFUSED_PLATFORM": "Tämän television ohjelmisto ei hyväksy sovellusta. Se vaatii uudemman television.",
   "fail.INSTALL_STAGING_FAILED": "Televisio ei pystynyt vastaanottamaan tiedostoa. Vapauta tilaa televisiosta ja yritä uudelleen.",
   "fail.INSTALL_UNCONFIRMED": "Televisio otti sovelluksen vastaan mutta ei vahvistanut sitä. Tarkista Apps televisiosta tai yritä uudelleen.",
   "fail.NO_IDENTITY": "TizenShelfillä ei vielä ole varmennetta tässä televisiossa. Suorita puhelimesi asennusohjelma uudelleen.",

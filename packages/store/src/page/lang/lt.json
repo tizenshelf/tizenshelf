@@ -140,7 +140,7 @@
   "fail.DEVTOOLS_FAILED": "Televizorius neatvėrė „DevTools“. Uždarykite programą ir bandykite dar kartą.",
   "fail.INSTALL_REFUSED_AUTHOR": "Televizoriuje jau yra ši programėlė, pasirašyta kitu sertifikatu. Ištrinkite ją televizoriuje (Apps, laikykite ant jos nuspaudę OK), tada įdiekite čia.",
   "fail.INSTALL_REFUSED_CERT": "Televizorius atmetė TizenShelf sertifikatą. Dar kartą paleiskite diegimo programą telefone ar kompiuteryje.",
-  "fail.INSTALL_REFUSED_PLATFORM": "Šio televizoriaus programinė įranga nepriima programėlės. Atnaujinkite televizorių ir bandykite dar kartą.",
+  "fail.INSTALL_REFUSED_PLATFORM": "Šio televizoriaus programinė įranga nepriima programėlės. Reikia naujesnio televizoriaus.",
   "fail.INSTALL_STAGING_FAILED": "Televizorius negalėjo priimti failo. Atlaisvinkite vietos televizoriuje ir bandykite dar kartą.",
   "fail.INSTALL_UNCONFIRMED": "Televizorius priėmė programėlę, bet jos nepatvirtino. Patikrinkite Apps televizoriuje arba bandykite dar kartą.",
   "fail.NO_IDENTITY": "TizenShelf šiame televizoriuje dar neturi sertifikato. Dar kartą paleiskite diegimo programą telefone.",

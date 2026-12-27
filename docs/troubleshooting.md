@@ -277,10 +277,8 @@ file after the check. Try again later. If it fails again, report it in the
 ### TV software
 
 **"This TV's software does not accept the app."** The app needs a newer TV
-software, or a permission that this TV does not give. Update the TV's
-software: on the TV, open **Settings** > **Support** > **Software Update**.
-Then try again. If the TV has the newest software, the app does not work on
-this TV.
+than this one, or a permission that this TV does not give. The app does not
+work on this TV.
 
 ### Free space
 

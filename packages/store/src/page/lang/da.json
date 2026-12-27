@@ -140,7 +140,7 @@
   "fail.DEVTOOLS_FAILED": "Tv'et åbnede ikke DevTools. Luk appen, og prøv igen.",
   "fail.INSTALL_REFUSED_AUTHOR": "Tv'et har allerede denne app signeret med et andet certifikat. Slet den på tv'et (Apps, hold OK nede på den), og installer den så her.",
   "fail.INSTALL_REFUSED_CERT": "Tv'et afviste TizenShelfs certifikat. Kør installationsprogrammet igen på din telefon eller computer.",
-  "fail.INSTALL_REFUSED_PLATFORM": "Dette tv's software accepterer ikke appen. Opdater tv'et, og prøv igen.",
+  "fail.INSTALL_REFUSED_PLATFORM": "Dette tv's software accepterer ikke appen. Den kræver et nyere tv.",
   "fail.INSTALL_STAGING_FAILED": "Tv'et kunne ikke modtage filen. Frigør plads på tv'et, og prøv igen.",
   "fail.INSTALL_UNCONFIRMED": "Tv'et modtog appen, men bekræftede den ikke. Tjek Apps på tv'et, eller prøv igen.",
   "fail.NO_IDENTITY": "TizenShelf har endnu ikke et certifikat på dette tv. Kør installationsprogrammet på din telefon igen.",

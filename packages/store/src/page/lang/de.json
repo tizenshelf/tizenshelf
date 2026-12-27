@@ -140,7 +140,7 @@
   "fail.DEVTOOLS_FAILED": "Der Fernseher hat keine DevTools geöffnet. Schließe die App und versuche es noch einmal.",
   "fail.INSTALL_REFUSED_AUTHOR": "Der Fernseher hat diese App schon, mit einem anderen Zertifikat signiert. Lösche sie auf dem Fernseher (Apps, OK darauf gedrückt halten) und installiere sie dann hier.",
   "fail.INSTALL_REFUSED_CERT": "Der Fernseher hat das Zertifikat von TizenShelf abgelehnt. Führe das Installationsprogramm auf deinem Telefon oder Computer noch einmal aus.",
-  "fail.INSTALL_REFUSED_PLATFORM": "Die Software dieses Fernsehers nimmt die App nicht an. Aktualisiere den Fernseher und versuche es erneut.",
+  "fail.INSTALL_REFUSED_PLATFORM": "Die Software dieses Fernsehers nimmt die App nicht an. Sie braucht einen neueren Fernseher.",
   "fail.INSTALL_STAGING_FAILED": "Der Fernseher konnte die Datei nicht annehmen. Schaffe Platz auf dem Fernseher und versuche es erneut.",
   "fail.INSTALL_UNCONFIRMED": "Der Fernseher hat die App angenommen, aber nicht bestätigt. Sieh unter Apps auf dem Fernseher nach oder versuche es erneut.",
   "fail.NO_IDENTITY": "TizenShelf hat auf diesem Fernseher noch kein Zertifikat. Führe das Installationsprogramm auf deinem Handy erneut aus.",
