@@ -280,6 +280,14 @@ file after the check. Try again later. If it fails again, report it in the
 than this one, or a permission that this TV does not give. The app does not
 work on this TV.
 
+**"It needs a newer TV than this one."** The app's maker built it for a newer
+TV. The app does not work on this TV.
+
+### TV clock
+
+**"The TV's clock is wrong."** Set the date and time in the TV's settings,
+then try again.
+
 ### Free space
 
 **"The TV could not take the file."** The TV has too little free space for
