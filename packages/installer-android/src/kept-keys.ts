@@ -9,7 +9,7 @@ import type { Keys } from "@tizenshelf/installer/build/engine/types";
 const KeyLock = registerPlugin<{
   /** Rejects on a phone without a screen lock. */
   seal(options: { text: string }): Promise<{ sealed: string }>;
-  /** Shows the phone's lock prompt; rejects when the person cancels it or the key is gone. */
+  /** Shows the phone's lock prompt; rejects when it is not passed, with the code "ended" when Android ended the key. */
   open(options: { sealed: string[] }): Promise<{ texts: string[] }>;
 }>("KeyLock");
 
@@ -53,7 +53,7 @@ export const keptKeys: Keys = {
     await inFront();
     return KeyLock.open({ sealed }).then(
       ({ texts }) => texts,
-      () => []
+      (error: unknown) => ((error as { code?: unknown }).code === "ended" ? "gone" : "locked")
     );
   },
   forget: (duid) => {

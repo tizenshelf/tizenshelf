@@ -526,13 +526,15 @@ The Android installer keeps the certificate of each TV that it set up, so the
 next setup keeps your apps and their data. It asks for the phone's screen lock,
 then says that it has a certificate for this TV.
 
-**You cancelled the lock, or you use another phone.** The installer makes a new
-certificate. Apps from the setup before keep working, but their next update
-deletes their data. If you cancelled by mistake, go **Back** to Developer Mode before you
-sign in: the installer asks again.
+**You cancelled the lock.** The installer waits. Choose **Try again** to unlock, or
+**New certificate** to go on without the old one.
+
+**You use another phone, or you took the screen lock away.** The installer makes a
+new certificate. Apps from the setup before keep working, but their next update
+deletes their data.
 
 **You think that somebody has the certificate**, for example after a bad app.
-Choose **New certificate**. The installer forgets the old one. Then remove every
+Choose **New certificate** and finish the setup. The installer forgets the old one. Then remove every
 app that the old TizenShelf installed, and install it again.
 
 ## The phone page

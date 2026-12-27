@@ -72,6 +72,7 @@ async function useIdentity(ctx: Context, identity: SigningIdentity): Promise<voi
   ctx.set({
     identity: { validUntil: until ? until.toISOString() : null, renewal },
     signInUrl: null,
+    locked: false,
     problem: null,
     rows,
     step: renewal ? "handoff" : "install"
@@ -95,6 +96,7 @@ function toSignIn(
     identity: null,
     keeps: there && !!ctx.secret.keptKey,
     forKept: !!ctx.secret.keptKey,
+    locked: false,
     signInUrl: signInUrl(crypto.randomBytes(16).toString("hex")),
     notices,
     problem
@@ -138,7 +140,9 @@ async function askForSignIn(ctx: Context, host: string, lost = false): Promise<v
       ctx.secret.noCsr = true;
     }
     // Before a new key: the one that this device kept for the TV.
-    if (await useKeptKey(ctx, host)) return;
+    const kept = await useKeptKey(ctx, host);
+    if (kept === "used") return;
+    lost ||= kept === "lost";
     if (there) {
       ctx.set({ step: "warning", busy: null, identity: null, problem: null });
       return;
@@ -165,7 +169,15 @@ export function certificateLost(ctx: Context, problem: Problem): void {
   if (problem.code === "HANDOFF_CONTESTED") forgetKey(ctx);
   ctx.secret.identity = null;
   if (identity?.renewal && !ctx.secret.authorCsr) {
-    ctx.set({ step: "sign-in", busy: null, identity: null, signInUrl: null, notices: [], problem });
+    ctx.set({
+      step: "sign-in",
+      busy: null,
+      identity: null,
+      signInUrl: null,
+      notices: [],
+      locked: false,
+      problem
+    });
   } else toSignIn(ctx, [], problem);
 }
 
@@ -187,12 +199,12 @@ export function certificateFor(ctx: Context, ip: string): SigningIdentity | null
 
 /**
  * Asks the person to unlock the key kept for this TV, and goes on with it: to the install while its
- * certificate is valid, else to a sign-in for a new one, on a new key where the TV compares the
- * certificate itself. False when there is none, or it stays locked.
+ * certificate is valid, else to a sign-in for a new one. A key that stays locked stops the set-up
+ * there: a new key is only the person's choice. "lost": there was one, and it is of no more use.
  */
-async function useKeptKey(ctx: Context, ip: string): Promise<boolean> {
+async function useKeptKey(ctx: Context, ip: string): Promise<"used" | "none" | "lost"> {
   const { step } = ctx.state();
-  let kept: SigningIdentity | null;
+  let kept: Awaited<ReturnType<typeof keptKey>>;
   ctx.secret.unlocking = true;
   try {
     kept = await keptKey(ctx);
@@ -200,22 +212,41 @@ async function useKeptKey(ctx: Context, ip: string): Promise<boolean> {
     ctx.secret.unlocking = false;
   }
   // The person went elsewhere meanwhile.
-  if (ctx.state().step !== step || ctx.state().tv?.ip !== ip) return true;
-  if (!kept) return false;
+  if (ctx.state().step !== step || ctx.state().tv?.ip !== ip) return "used";
+  if (!kept) return "none";
+  if (kept === "gone") {
+    forgetKey(ctx);
+    return "lost";
+  }
   // It installs, also where the person asked for a renewal that the store could not give.
   if (ctx.state().repair) ctx.set({ repair: "install" });
+  if (kept === "locked") {
+    ctx.set({
+      step: "sign-in",
+      busy: null,
+      identity: null,
+      keeps: false,
+      forKept: false,
+      locked: true,
+      signInUrl: null,
+      notices: [],
+      problem: null
+    });
+    return "used";
+  }
   const until = validUntil(kept);
   if (until && until.getTime() > ctx.deps.now().getTime()) {
     // It installed the TizenShelf that may be there. It stays out of the temp folder, which has no lock.
     markInstalled(ctx.deps.dir, ip);
     ctx.secret.onKept = kept;
     await useIdentity(ctx, kept);
-    return true;
+    return "used";
   }
-  const lost = !comparesKey(ctx);
-  if (!lost) ctx.secret.keptKey = keyPair(kept);
-  await askForSignIn(ctx, ip, lost);
-  return true;
+  // A TV that compares the certificate itself takes no new one for the key.
+  if (!comparesKey(ctx)) return "lost";
+  ctx.secret.keptKey = keyPair(kept);
+  await askForSignIn(ctx, ip);
+  return "used";
 }
 
 function keyPair(identity: SigningIdentity): KeyPair {
@@ -250,38 +281,44 @@ export async function startIdentity(ctx: Context): Promise<void> {
   ctx.secret.keptKey = null;
   ctx.secret.noCsr = false;
   // A renewal is for the key that the store on the TV has.
-  if (repair !== "renew" && (await useKeptKey(ctx, tv.ip))) return;
-  await askForSignIn(ctx, tv.ip);
+  const kept = repair === "renew" ? "none" : await useKeptKey(ctx, tv.ip);
+  if (kept !== "used") await askForSignIn(ctx, tv.ip, kept === "lost");
 }
 
 /**
  * The person wants a new certificate instead of the one in hand, or a new key instead of the kept one.
- * Where the TV refused the certificate on the kept key, that key gets a new one first; only when that is
- * refused too, a new key, and what it costs is said before.
+ * Where the TV refused the certificate on the kept key, that key gets a new one first. A new key costs
+ * the data of what the kept one installed: said first, and the kept one goes with the yes on the page
+ * "warning", or when the TV took the new one.
  */
 export async function newCertificate(ctx: Context): Promise<void> {
-  const { step, tv, problem } = ctx.state();
-  const { identity } = ctx.secret;
-  const wanted =
-    step === "install" || step === "handoff" || (step === "sign-in" && ctx.secret.keptKey);
-  if (!wanted || !tv) return;
+  const { step, tv, problem, locked } = ctx.state();
+  const { identity, keptKey: renewed } = ctx.secret;
+  const waits = step === "sign-in" && (!!renewed || locked);
+  if ((step !== "install" && step !== "handoff" && !waits) || !tv) return;
+  const onKept = onKeptKey(ctx);
   forgetIdentity(ctx.deps.dir, tv.ip);
-  const kept = onKeptKey(ctx);
   // The person is past the choice: a TizenShelf on the TV now is the one to replace.
   if (!ctx.state().repair) ctx.set({ repair: "install" });
-  let lost = false;
-  if (!kept || !identity || problem?.code !== "INSTALL_REFUSED_CERT") {
-    lost = kept || !!ctx.secret.keptKey;
-    if (lost) forgetKey(ctx);
-  } else if (!ctx.secret.keptKey && comparesKey(ctx)) {
+  const refused = problem?.code === "INSTALL_REFUSED_CERT";
+  if (refused && onKept && identity && !renewed && comparesKey(ctx)) {
     ctx.secret.keptKey = keyPair(identity);
-  } else {
-    lost = true;
-    ctx.secret.keptKey = null;
-    if ((await listed(ctx, tv.ip)) !== false) {
-      ctx.set({ step: "warning", busy: null, identity: null, problem: null });
-      return;
-    }
+    await askForSignIn(ctx, tv.ip);
+    return;
+  }
+  const lost = onKept || waits;
+  ctx.secret.keptKey = null;
+  if (lost && (await listed(ctx, tv.ip)) !== false) {
+    ctx.set({
+      step: "warning",
+      busy: null,
+      identity: null,
+      keeps: false,
+      forKept: false,
+      locked: false,
+      problem: null
+    });
+    return;
   }
   await askForSignIn(ctx, tv.ip, lost);
 }
@@ -293,7 +330,7 @@ export async function newCertificate(ctx: Context): Promise<void> {
  */
 export function signInBlocked(ctx: Context): void {
   // A problem already shown (Samsung's refusal, say) says more than this one.
-  if (ctx.state().step !== "sign-in" || ctx.state().problem) return;
+  if (ctx.state().step !== "sign-in" || ctx.state().locked || ctx.state().problem) return;
   ctx.set({ problem: { code: "CALLBACK_PORT_BUSY", words: words("sign_in_port_body") } });
 }
 
@@ -303,7 +340,7 @@ const UNREACHED = ["EHOSTUNREACH", "ENOTFOUND", "CERT_REQUEST_FAILED"];
 /** Samsung's answer, pasted or caught on the sign-in callback: makes the certificate for this TV. */
 export async function submitAnswer(ctx: Context, text: string): Promise<void> {
   const { tv, duid } = ctx.state();
-  if (ctx.state().step !== "sign-in" || !tv || !duid) return;
+  if (ctx.state().step !== "sign-in" || ctx.state().locked || !tv || !duid) return;
   const info = parseAccessInfo(text);
   if (!info) {
     ctx.set({ problem: { code: "BAD_ANSWER", words: words("paste_wrong") } });

@@ -184,7 +184,10 @@ that lost TizenShelf gets it back with the same author
    keeps it by the TV's duid. After a renewal it keeps the new certificate
    beside the key that it has: the renewal itself has no author key.
 2. At the next set-up, when the TV gives that duid over sdb, the phone asks for
-   its screen lock. Cancelled, or nothing kept: a first set-up.
+   its screen lock. Nothing kept: a first set-up. Cancelled: the set-up stops, and
+   the person unlocks the key or chooses a new one. When Android has ended the key
+   (the screen lock was taken away), the installer drops it, says what is lost and
+   goes on as at a first set-up.
 3. While the certificate is valid, the installer signs the store with it. Samsung
    is not asked.
 4. When it has run out, the installer makes a certificate request on the kept key
@@ -198,11 +201,13 @@ and makes a new key.
 
 The kept certificate is forgotten when the TV says that its store has another
 author than the kept key, when the handoff ends with "Someone else may have taken
-the certificate", and when the person chooses a new one. When the TV refuses a
+the certificate", and when the person chooses a new one. The installer first says
+what a new one costs. With TizenShelf on the TV, the kept one goes with the yes on
+that page. Without it, the kept one goes when the TV has installed the store with
+the new one. When the TV refuses a
 certificate that is not on the kept key, the kept one stays. When the TV refuses
 the kept certificate for another reason, the installer first makes a new one on
-the same key. Only when the TV refuses that too, it offers a new key, and says
-first what is lost. The installer on a computer keeps none.
+the same key. Only when the TV refuses that too, it offers a new key. The installer on a computer keeps none.
 
 ## A newer store
 

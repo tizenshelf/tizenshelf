@@ -109,6 +109,8 @@ export interface InstallerState {
   keeps: boolean;
   /** On the sign-in step: the new certificate is for the key kept for this TV. A new key is a choice. */
   forKept: boolean;
+  /** On the sign-in step: the key kept for this TV stayed locked. The set-up waits for the lock, or for a new key. */
+  locked: boolean;
   /**
    * The TizenShelf on the TV may take a new certificate for the key that it has: the way that deletes
    * nothing, offered before its removal. False once it gave no request, and on a TV that cannot.
@@ -193,8 +195,11 @@ export interface Keys {
   save(duid: string, text: string): Promise<void>;
   /** Keeps `text` beside the key that is there, in the place of an earlier renewal; without a key it does nothing. */
   renew(duid: string, text: string): Promise<void>;
-  /** The key's text, then the renewal's, once the person unlocked them; empty when none are kept or they stay locked. */
-  load(duid: string): Promise<string[]>;
+  /**
+   * The key's text, then the renewal's, once the person unlocked them; empty when none are kept.
+   * "locked": the person did not pass the lock. "gone": what is kept can never be opened again.
+   */
+  load(duid: string): Promise<string[] | "locked" | "gone">;
   forget(duid: string): void;
 }
 
@@ -352,6 +357,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     repair: null,
     keeps: false,
     forKept: false,
+    locked: false,
     renews: false,
     notices: [],
     paused: false,

@@ -295,14 +295,16 @@ export async function keepKey(ctx: Context, identity: SigningIdentity): Promise<
   );
 }
 
-/** The certificate kept for this TV, with its latest renewal; null when there is none or it stays locked. */
-export async function keptKey(ctx: Context): Promise<SigningIdentity | null> {
+/** The certificate kept for this TV, with its latest renewal; null when there is none, or why it cannot be used. */
+export async function keptKey(ctx: Context): Promise<SigningIdentity | "locked" | "gone" | null> {
   const { duid } = ctx.secret;
   if (!ctx.deps.keys || !duid) return null;
   try {
-    const [kept, renewal] = (await ctx.deps.keys.load(duid)).map((text) =>
-      fromPlain(JSON.parse(text) as PlainIdentity)
-    ) as (SigningIdentity | undefined)[];
+    const texts = await ctx.deps.keys.load(duid);
+    if (typeof texts === "string") return texts;
+    const [kept, renewal] = texts.map((text) => fromPlain(JSON.parse(text) as PlainIdentity)) as (
+      SigningIdentity | undefined
+    )[];
     if (!kept) return null;
     const named = certificateDeviceIds(kept.distributor.chain[0]);
     if (named.length && !named.includes(duid)) return null;
