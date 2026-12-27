@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "لم يصل ردّ Samsung",
   "sign_in_no_answer_body": "إذا أكملت تسجيل الدخول، فالصق عنوان الصفحة الأخيرة. وإلا فسجّل الدخول مرة أخرى.",
   "sign_in_refused_title": "لم تمنح Samsung شهادة",
+  "sign_in_unreachable_title": "يتعذر الوصول إلى Samsung",
+  "sign_in_unreachable_body": "تحقق من الاتصال بالإنترنت ثم حاول مرة أخرى.",
   "sign_in_refused_body": "تقدّمك محفوظ. حاول مرة أخرى بعد بضع دقائق.",
   "sign_in_port_title": "الصق ردّ Samsung بعد تسجيل الدخول",
   "sign_in_port_body": {

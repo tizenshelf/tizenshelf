@@ -1849,6 +1849,8 @@ private fun SignInPage(state: EngineState, memory: Memory, open: (String) -> Uni
                     "BAD_ANSWER" -> ErrorCard(stringResource(R.string.paste_title), say(state.problem?.words))
                     "HANDOFF_CONTESTED" -> ErrorCard(stringResource(R.string.fail_contested_title), stringResource(R.string.fail_contested_body))
                     "RENEWAL_REFUSED" -> ErrorCard(stringResource(R.string.renew_refused_title), stringResource(R.string.renew_refused_body))
+                    "SAMSUNG_UNREACHABLE" ->
+                        ErrorCard(stringResource(R.string.sign_in_unreachable_title), stringResource(R.string.sign_in_unreachable_body))
                     // What Samsung did, without its status codes; the line under it says what is kept.
                     else -> ErrorCard(stringResource(R.string.sign_in_refused_title), stringResource(R.string.sign_in_refused_body))
                 }

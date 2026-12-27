@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "沒有收到 Samsung 的回應",
   "sign_in_no_answer_body": "如果已完成登入，請貼上最後一頁的網址。如果還沒，請重新登入。",
   "sign_in_refused_title": "Samsung 沒有核發憑證",
+  "sign_in_unreachable_title": "無法連線到 Samsung",
+  "sign_in_unreachable_body": "請檢查網路連線後再試一次。",
   "sign_in_refused_body": "你的進度已保留。請幾分鐘後再試。",
   "sign_in_port_title": "登入後，請貼上 Samsung 的回應",
   "sign_in_port_body": {

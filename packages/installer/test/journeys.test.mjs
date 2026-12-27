@@ -101,7 +101,7 @@ function fakeTv(pollMs) {
       return { ok: true, code: null, line: "" };
     },
     requestIdentity: () =>
-      tv.samsung === "ok" ? pause(150).then(() => identityFile) : fail("CERT_REQUEST_FAILED"),
+      tv.samsung === "ok" ? pause(150).then(() => identityFile) : fail("CERT_REFUSED"),
     serveHandoff: () => {
       const never = new Promise(() => {});
       const acked = tv.handoff === "ack" ? pause(200) : never;

@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "La risposta di Samsung non è arrivata",
   "sign_in_no_answer_body": "Se hai completato l'accesso, incolla l'indirizzo dell'ultima pagina. Altrimenti accedi di nuovo.",
   "sign_in_refused_title": "Samsung non ha rilasciato il certificato",
+  "sign_in_unreachable_title": "Samsung non è raggiungibile",
+  "sign_in_unreachable_body": "Controlla la connessione a internet, poi riprova.",
   "sign_in_refused_body": "I tuoi progressi sono salvati. Riprova tra qualche minuto.",
   "sign_in_port_title": "Incolla la risposta di Samsung dopo l'accesso",
   "sign_in_port_body": {

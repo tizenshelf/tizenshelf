@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "Samsung atsakymas nepasiekė",
   "sign_in_no_answer_body": "Jei baigėte prisijungti, įklijuokite paskutinio puslapio adresą. Jei ne, prisijunkite dar kartą.",
   "sign_in_refused_title": "Samsung neišdavė sertifikato",
+  "sign_in_unreachable_title": "Nepavyksta pasiekti Samsung",
+  "sign_in_unreachable_body": "Patikrinkite interneto ryšį ir bandykite dar kartą.",
   "sign_in_refused_body": "Jūsų pažanga išsaugota. Pabandykite po kelių minučių.",
   "sign_in_port_title": "Prisijungę įklijuokite Samsung atsakymą",
   "sign_in_port_body": {

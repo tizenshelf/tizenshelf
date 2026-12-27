@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "Die Antwort von Samsung ist nicht angekommen",
   "sign_in_no_answer_body": "Wenn du die Anmeldung abgeschlossen hast, füge die Adresse der letzten Seite ein. Wenn nicht, melde dich noch einmal an.",
   "sign_in_refused_title": "Samsung hat kein Zertifikat ausgestellt",
+  "sign_in_unreachable_title": "Samsung ist nicht erreichbar",
+  "sign_in_unreachable_body": "Prüfe die Internetverbindung und versuche es erneut.",
   "sign_in_refused_body": "Dein Fortschritt bleibt erhalten. Versuche es in ein paar Minuten erneut.",
   "sign_in_port_title": "Füge die Antwort von Samsung nach der Anmeldung ein",
   "sign_in_port_body": {

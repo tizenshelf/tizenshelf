@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "Samsung'un yanıtı gelmedi",
   "sign_in_no_answer_body": "Oturum açmayı bitirdiyseniz son sayfanın adresini yapıştırın. Bitirmediyseniz yeniden oturum açın.",
   "sign_in_refused_title": "Samsung sertifika vermedi",
+  "sign_in_unreachable_title": "Samsung'a ulaşılamıyor",
+  "sign_in_unreachable_body": "İnternet bağlantısını kontrol edin ve yeniden deneyin.",
   "sign_in_refused_body": "Buraya kadar yaptıklarınız korundu. Birkaç dakika sonra yeniden deneyin.",
   "sign_in_port_title": "Oturum açtıktan sonra Samsung'un yanıtını yapıştırın",
   "sign_in_port_body": {

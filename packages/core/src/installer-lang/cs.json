@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "Odpověď Samsungu nedorazila",
   "sign_in_no_answer_body": "Pokud jste přihlášení dokončili, vložte adresu poslední stránky. Pokud ne, přihlaste se znovu.",
   "sign_in_refused_title": "Samsung nevydal certifikát",
+  "sign_in_unreachable_title": "Samsung není dostupný",
+  "sign_in_unreachable_body": "Zkontrolujte připojení k internetu a zkuste to znovu.",
   "sign_in_refused_body": "Váš postup zůstal uložen. Zkuste to znovu za pár minut.",
   "sign_in_port_title": "Po přihlášení vložte odpověď Samsungu",
   "sign_in_port_body": {

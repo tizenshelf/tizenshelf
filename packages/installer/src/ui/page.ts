@@ -641,6 +641,10 @@ const SAMSUNG_REFUSED: [InstallerString, InstallerString] = [
   "sign_in_refused_title",
   "sign_in_refused_body"
 ];
+const SAMSUNG_UNREACHABLE: [InstallerString, InstallerString] = [
+  "sign_in_unreachable_title",
+  "sign_in_unreachable_body"
+];
 /** Why the certificate of the last sign-in is gone. */
 const SIGN_IN_FAILURES: Partial<Record<string, [InstallerString, InstallerString]>> = {
   HANDOFF_CONTESTED: ["fail_contested_title", "fail_contested_body"],
@@ -672,7 +676,9 @@ function signInLines(state: InstallerState, code: string | null): string {
       // The note's title already says to paste; its line says only why.
       content += note(say(state, "sign_in_port_title"), say(state, "sign_in_port_body"));
     } else if (code !== "BAD_ANSWER") {
-      const [title, text] = SIGN_IN_FAILURES[code] ?? SAMSUNG_REFUSED;
+      const [title, text] =
+        SIGN_IN_FAILURES[code] ??
+        (code === "SAMSUNG_UNREACHABLE" ? SAMSUNG_UNREACHABLE : SAMSUNG_REFUSED);
       content += failure(say(state, text), say(state, title));
     }
   }

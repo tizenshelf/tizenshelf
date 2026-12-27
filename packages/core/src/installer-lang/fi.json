@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "Samsungin vastaus ei tullut perille",
   "sign_in_no_answer_body": "Jos kirjauduit loppuun, liitä viimeisen sivun osoite. Muuten kirjaudu uudelleen.",
   "sign_in_refused_title": "Samsung ei antanut varmennetta",
+  "sign_in_unreachable_title": "Samsungiin ei saada yhteyttä",
+  "sign_in_unreachable_body": "Tarkista internetyhteys ja yritä uudelleen.",
   "sign_in_refused_body": "Tähän asti tehty on tallessa. Yritä uudelleen muutaman minuutin kuluttua.",
   "sign_in_port_title": "Liitä Samsungin vastaus kirjautumisen jälkeen",
   "sign_in_port_body": {

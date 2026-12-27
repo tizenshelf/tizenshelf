@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "Samsungov odgovor nije stigao",
   "sign_in_no_answer_body": "Ako ste završili prijavu, zalijepite adresu posljednje stranice. Ako niste, prijavite se ponovno.",
   "sign_in_refused_title": "Samsung nije dao certifikat",
+  "sign_in_unreachable_title": "Samsung nije dostupan",
+  "sign_in_unreachable_body": "Provjerite internetsku vezu i pokušajte ponovno.",
   "sign_in_refused_body": "Vaš napredak je sačuvan. Pokušajte ponovno za nekoliko minuta.",
   "sign_in_port_title": "Nakon prijave zalijepite Samsungov odgovor",
   "sign_in_port_body": {

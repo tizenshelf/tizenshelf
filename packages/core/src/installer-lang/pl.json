@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "Odpowiedź Samsunga nie dotarła",
   "sign_in_no_answer_body": "Jeśli logowanie się zakończyło, wklej adres ostatniej strony. Jeśli nie, zaloguj się ponownie.",
   "sign_in_refused_title": "Samsung nie wystawił certyfikatu",
+  "sign_in_unreachable_title": "Nie można połączyć się z Samsungiem",
+  "sign_in_unreachable_body": "Sprawdź połączenie z internetem i spróbuj ponownie.",
   "sign_in_refused_body": "Postęp został zachowany. Spróbuj ponownie za kilka minut.",
   "sign_in_port_title": "Po zalogowaniu wklej odpowiedź Samsunga",
   "sign_in_port_body": {
