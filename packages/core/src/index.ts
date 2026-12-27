@@ -6,6 +6,7 @@ import * as der from "./der";
 import * as devPack from "./dev-pack";
 import * as device from "./device";
 import * as errors from "./errors";
+import * as handoffExchange from "./handoff-exchange";
 import * as hash from "./hash";
 import * as image from "./image";
 import * as moduleSource from "./module-source";
@@ -96,6 +97,7 @@ export {
   devPack,
   device,
   errors,
+  handoffExchange,
   hash,
   image,
   moduleSource,

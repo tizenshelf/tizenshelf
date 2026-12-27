@@ -229,6 +229,8 @@ export interface PhoneLink {
   known?: string[];
 }
 export interface StoreState {
+  /** Six digits for the person to compare with the installer's, while a handoff waits for that. */
+  compare?: string | null;
   /** The phone page's address and pairing code; null while it is off. */
   phone?: PhoneLink | null;
   apps: AppView[];

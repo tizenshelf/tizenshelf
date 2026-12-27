@@ -20,8 +20,9 @@ export interface StoreEvent {
    * "phone": somebody types on a phone (`search` is all of the text), or, without it, a phone
    * opened or left the page: read the state again.
    * "tv": the TV takes the store's own connection, or not any more; `data` is `tv` of the state.
+   * "handoff": `compare` of the state changed.
    */
-  type: "queue" | "catalog" | "notice" | "preview" | "testing" | "phone" | "tv";
+  type: "queue" | "catalog" | "notice" | "preview" | "testing" | "phone" | "tv" | "handoff";
   data: unknown;
 }
 
