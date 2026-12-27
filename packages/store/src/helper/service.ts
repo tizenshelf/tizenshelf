@@ -323,6 +323,8 @@ export interface Updater {
   run(): void;
   /** Ends the service after a minute without a question (once started, it keeps watching). */
   watchIdle(): void;
+  /** Removes the locks of a service that ended during its install. */
+  dropOldLocks(): void;
   state(): UpdaterState;
 }
 
@@ -642,6 +644,22 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       else finish(plan);
     });
   };
+  // For the instance that has just got the port, before it answers: a lock that is there then is of
+  // one that ended during its install (a crash, a power cut), and the update can go on now.
+  const dropOldLocks = function (): void {
+    if (running) return;
+    try {
+      fs.readdirSync(deps.paths.dir)
+        .filter(function (name) {
+          return /^run-.*\.lock$/.test(name);
+        })
+        .forEach(function (name) {
+          removeFile(path.join(deps.paths.dir, name));
+        });
+    } catch {
+      // No folder yet.
+    }
+  };
   // Ends the service once nobody asked anything for a minute and nothing is being installed.
   const watchIdle = function (): void {
     deps.setTimeout(function () {
@@ -692,6 +710,7 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       }
     },
     run: run,
+    dropOldLocks: dropOldLocks,
     watchIdle: watchIdle,
     state: function () {
       return state;
@@ -709,7 +728,7 @@ let server: http.Server | null = null;
  * same time.
  */
 export function start(options?: {
-  updater?: Pick<Updater, "run" | "handle"> & Partial<Pick<Updater, "watchIdle">>;
+  updater?: Pick<Updater, "run" | "handle"> & Partial<Pick<Updater, "watchIdle" | "dropOldLocks">>;
   port?: number;
 }): void {
   const settings = options ?? {};
@@ -735,6 +754,7 @@ export function start(options?: {
     settings.port === undefined ? HELPER_PORT : settings.port,
     "127.0.0.1",
     function () {
+      if (active.dropOldLocks) active.dropOldLocks();
       active.run();
     }
   );
