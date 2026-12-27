@@ -57,12 +57,13 @@ function Invite(): VNode | null {
         />
       </At>
       {phone && joined === "" ? (
-        <At x={X - 200} y={TOP} w={CODE + 200} class="iv-c">
+        <At x={X} y={TOP} w={CODE} class="iv-c">
           <Qr text={phoneText(phone)} size={CODE} radius={40} />
           <p>
             <Address address={addressOf(phone.url)} />
-            <em>{t("invite.code")}</em>
-            <b dir="ltr">{phone.code}</b>
+            <span>
+              {t("invite.code")} <b dir="ltr">{phone.code}</b>
+            </span>
           </p>
         </At>
       ) : null}
@@ -93,14 +94,11 @@ addCss(
     ".iv h1{margin:0;font-size:96px;font-weight:700;letter-spacing:-.035em;line-height:1.06}",
     ".iv>p{max-width:860px;margin:28px 0 40px;line-height:1.4;color:" + ev.text2 + "}",
     ".iv .os-btn{display:inline-flex;min-width:340px}",
-    // (in the middle under the code; a longer line grows away from the frame's edge)
-    ".iv-c svg{margin-left:auto}",
-    ".iv-c p{display:table;min-width:" +
-      String(CODE) +
-      "px;margin-top:28px;margin-bottom:0;margin-left:auto;line-height:1.2;text-align:center;white-space:nowrap;color:" +
+    // (the code goes under the address where the two do not fit beside each other)
+    ".iv-c p{margin-top:28px;margin-bottom:0;line-height:1.2;text-align:center;color:" +
       ev.muted +
       "}",
-    ".iv-c em{margin-left:28px;margin-right:12px;font-style:normal}",
+    ".iv-c p>span{display:inline-block;margin:0 14px}",
     ".iv-c b{letter-spacing:.06em;color:" + ev.text + "}"
   ].join("\n") + "\n"
 );
