@@ -7,9 +7,10 @@ mod tcp;
 mod update;
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{Emitter, Manager, State, Url, WebviewUrl, WebviewWindowBuilder};
 use tcp::{Failure, Interface, Payload, Tcp};
@@ -213,14 +214,24 @@ fn update_package() -> String {
     update::package()
 }
 
-/// Downloads this system's package of `tag`, checks its hash against `sha256` from the signed
-/// list, and hands it to what installs it. On Windows and macOS the app ends for it.
+/// The package that update_download checked, for update_install: the page never names a file.
+type Package = Mutex<Option<PathBuf>>;
+
+/// Downloads this system's package of `tag` and checks its hash against `sha256` from the signed
+/// list.
 #[tauri::command]
-async fn update_install(app: tauri::AppHandle, tag: String, sha256: String) -> Result<(), String> {
-    let restart =
-        off_window(move || update::download(&tag, &sha256).and_then(|file| update::install(&file)))
-            .await?;
-    if restart {
+async fn update_download(app: tauri::AppHandle, tag: String, sha256: String) -> Result<(), String> {
+    let file = off_window(move || update::download(&tag, &sha256)).await?;
+    *app.state::<Package>().lock().unwrap() = Some(file);
+    Ok(())
+}
+
+/// Hands the downloaded package to what installs it. On Windows and macOS the app ends for it.
+#[tauri::command]
+async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
+    let package = app.state::<Package>().lock().unwrap().take();
+    let file = package.ok_or("No package was downloaded")?;
+    if off_window(move || update::install(&file)).await? {
         app.exit(0);
     }
     Ok(())
@@ -301,6 +312,7 @@ fn main() {
                 });
             }
             app.manage(Arc::new(Tcp::new(emit)));
+            app.manage(Package::default());
             WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("TizenShelf Installer")
                 .inner_size(960.0, 680.0)
@@ -337,6 +349,7 @@ fn main() {
             update_latest,
             update_checks,
             update_package,
+            update_download,
             update_install
         ])
         .run(tauri::generate_context!())

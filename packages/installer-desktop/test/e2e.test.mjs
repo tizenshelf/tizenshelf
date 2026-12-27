@@ -150,7 +150,10 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
     repository: release,
     ref: "refs/tags/v99.0.0"
   });
-  let installed = null;
+  let downloaded = null;
+  let installs = 0;
+  // The test holds a download, or an install, by a promise here.
+  const hold = { download: null, install: null };
 
   // The certificate a sign-in would have left, in the files the page keeps in localStorage.
   const identity = {
@@ -272,8 +275,13 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
       return file === "SHA256SUMS" ? sums : JSON.stringify(signed);
     },
     update_package: () => PACKAGE,
-    update_install: ({ tag, sha256 }) => {
-      installed = { tag, sha256 };
+    update_download: async ({ tag, sha256 }) => {
+      downloaded = { tag, sha256 };
+      await hold.download;
+    },
+    update_install: async () => {
+      installs += 1;
+      await hold.install;
     },
     page_ready: () => undefined
   };
@@ -300,41 +308,47 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
   };
   const widget = fs.readFileSync(path.join(fixtures, "signer", "unsigned-widget.bin"));
   // Only what a web view has: no require, no process, no Buffer.
-  const context = vm.createContext({
-    __TAURI_INTERNALS__: internals,
-    __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => undefined },
-    location: { href: "tauri://localhost/" },
-    navigator: { userAgent: "Mozilla/5.0 (X11; Linux x86_64)" },
-    URL,
-    Response,
-    setTimeout,
-    clearTimeout,
-    setInterval,
-    clearInterval,
-    console,
-    TextDecoder,
-    TextEncoder,
-    Uint8Array,
-    Promise,
-    crypto: globalThis.crypto,
-    fetch: (url) => {
-      assert.equal(url, "widget.bin");
-      return Promise.resolve({ arrayBuffer: () => Promise.resolve(new Uint8Array(widget).buffer) });
-    },
-    localStorage: {
-      getItem: (key) => storage.get(key) ?? null,
-      setItem: (key, value) => storage.set(key, String(value))
-    }
-  });
-  context.window = context;
-  context.Date = class extends Date {
-    constructor(...args) {
-      super(...(args.length ? args : [Date.now() + clockMs]));
-    }
+  const open = (system) => {
+    const context = vm.createContext({
+      __TAURI_INTERNALS__: internals,
+      __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => undefined },
+      location: { href: "tauri://localhost/" },
+      navigator: { userAgent: "Mozilla/5.0 (" + system + ")" },
+      URL,
+      Response,
+      setTimeout,
+      clearTimeout,
+      setInterval,
+      clearInterval,
+      console,
+      TextDecoder,
+      TextEncoder,
+      Uint8Array,
+      Promise,
+      crypto: globalThis.crypto,
+      fetch: (url) => {
+        assert.equal(url, "widget.bin");
+        return Promise.resolve({
+          arrayBuffer: () => Promise.resolve(new Uint8Array(widget).buffer)
+        });
+      },
+      localStorage: {
+        getItem: (key) => storage.get(key) ?? null,
+        setItem: (key, value) => storage.set(key, String(value))
+      }
+    });
+    context.window = context;
+    context.Date = class extends Date {
+      constructor(...args) {
+        super(...(args.length ? args : [Date.now() + clockMs]));
+      }
+    };
+    context.dispatchEvent = () => true;
+    context.Event = class {};
+    vm.runInContext(fs.readFileSync(out, "utf8"), context);
+    return context;
   };
-  context.dispatchEvent = () => true;
-  context.Event = class {};
-  vm.runInContext(fs.readFileSync(out, "utf8"), context);
+  let context = open("X11; Linux x86_64");
 
   // As the page's script does: the view by "view", the person's actions by "act".
   const view = () => context.fetch("view").then((answer) => answer.text());
@@ -357,16 +371,28 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
   // A newer release: the app checks its signed list and installs its own package of it.
   await until((html) => html.includes("Update to v99.0.0"), "the update offered");
   assert.equal((await context.fetch("update", { method: "POST" })).status, 202);
-  await until(() => installed !== null, "the package handed over");
-  assert.deepEqual(installed, { tag: "v99.0.0", sha256: "cd".repeat(32) });
+  await until(() => installs === 1, "the package handed over");
+  assert.deepEqual(downloaded, { tag: "v99.0.0", sha256: "cd".repeat(32) });
+  // On Linux the app runs on beside the software app, and the update can be asked for again.
+  const ready = (html) => /<button class="btn sec" data-update>/.test(html);
+  await until(ready, "the update offered again");
   // The computer joins the TV's network: the find step searches by itself.
   online = true;
   send("network", { id: 0 });
   await until((html) => html.includes("Living room"), "the TV in the list");
+  // An update that is downloaded once a TV was chosen ends nothing.
+  let arrive;
+  hold.download = new Promise((resolve) => (arrive = resolve));
+  downloaded = null;
+  assert.equal((await context.fetch("update", { method: "POST" })).status, 202);
+  await until(() => downloaded !== null, "the download");
   await act({ type: "choose", ip: TV_IP });
   // The TV trusts this computer already, and the certificate kept from the sign-in is used: the
   // steps of Developer Mode and the sign-in are not shown.
   await until(step("install"), "the install step");
+  arrive();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(installs, 1, "nothing is installed while the person works");
   await act({ type: "install" });
   await until(step("lock"), "the step back to 127.0.0.1");
   // The TV takes 127.0.0.1 at once and refuses this computer, while its REST answer still gives
@@ -380,6 +406,24 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
     void act({ type: "check" });
     return step("done")(html);
   }, "done");
+  await until(ready, "the update offered at the end");
+
+  // On Windows and macOS the app ends for the update: a press meanwhile waits, and counts should
+  // the update fail.
+  context = open("Macintosh; Intel Mac OS X 10_15_7");
+  hold.download = null;
+  let fail;
+  hold.install = new Promise((_, reject) => (fail = reject));
+  await act({ type: "scan" });
+  await until((html) => ready(html) && html.includes("Living room"), "the first page again");
+  assert.equal((await context.fetch("update", { method: "POST" })).status, 202);
+  await until(() => installs === 2, "the package handed over");
+  const pressed = act({ type: "choose", ip: TV_IP });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.ok(step("find")(await view()), "no work starts in an app that ends");
+  fail(new Error("the disk image did not open"));
+  await pressed;
+  await until((html) => !step("find")(html), "the press after a failed update");
 
   const install = tv.seen.find((command) => command.startsWith("0 vd_appinstall TizenShelf "));
   assert.ok(install, "the TV was asked to install");
