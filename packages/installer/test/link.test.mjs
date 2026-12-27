@@ -90,7 +90,7 @@ test("a link to a TV that does not answer looks for the TVs", async () => {
 });
 
 test("a bad link does nothing", async () => {
-  const { engine, seen } = installer({ ready: NO });
+  const { engine, seen } = installer({ ready: YES });
   await engine.act(LINK);
   seen.asked.length = 0;
   const before = JSON.stringify(engine.state());
@@ -149,6 +149,24 @@ test("a link while work runs changes nothing, during it or after it", async () =
     []
   );
   assert.equal(engine.state().step, "sign-in");
+  engine.stop();
+});
+
+test("a link on a step of an install changes nothing", async () => {
+  const { deps, engine, seen } = installer({ store: null });
+  await engine.act(LINK);
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().step, "sign-in");
+  const other = { type: "link", link: "tizenshelf://tv/10.0.2.99" };
+  await engine.act(other);
+  assert.equal(engine.state().step, "sign-in");
+  assert.equal(engine.state().tv.ip, HOME.ip);
+  saveIdentity(deps.dir, HOME.ip, fromPlain(identityFile));
+  await engine.act({ type: "check" });
+  await engine.act({ type: "back" });
+  await engine.act(other);
+  assert.equal(engine.state().step, "developer-mode");
+  assert.ok(!seen.asked.includes("10.0.2.99"));
   engine.stop();
 });
 
