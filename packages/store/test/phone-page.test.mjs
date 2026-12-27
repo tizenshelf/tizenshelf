@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
 import { buildWidget } from "../scripts/build-widget.mjs";
-import { tempDir } from "./helpers.mjs";
+import { fakeClock, tempDir } from "./helpers.mjs";
 import { fakeDocument, until } from "./page-fake.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -213,6 +213,8 @@ test("a phone locked again as its wait ends waits again", async (t) => {
     removeEventListener: () => undefined,
     fetch: async () => ({ ok: false, status: 429, json: async () => ({ seconds: waits.shift() }) })
   };
+  // (Node 18 has no navigator)
+  if (!globalThis.navigator) env.navigator = { language: "en-GB" };
   const before = Object.fromEntries(Object.keys(env).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, env);
   t.after(() => {
@@ -357,7 +359,7 @@ test("a stream that falls silent, ends or forgets the phone says so once", async
   const { listen } = await import("../build/phone/net.js");
   const heard = [];
   let stream;
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const clock = fakeClock(t, ["setTimeout"]);
   globalThis.window = globalThis;
   globalThis.document = { hidden: false, addEventListener: none, removeEventListener: none };
   globalThis.EventSource = class {
@@ -384,20 +386,20 @@ test("a stream that falls silent, ends or forgets the phone says so once", async
     stream.on.alive({ data: "" });
     stream.on.queue({ data: '{"entryId":"demo-app"}' });
     stream.on.tv({ data: '{"page":"home"}' });
-    t.mock.timers.tick(2000);
+    clock.tick(2000);
     stream.on.alive({ data: "" });
-    t.mock.timers.tick(2400);
+    clock.tick(2400);
     assert.deepEqual(
       heard,
       ["state", "demo-app", "home"],
       "read again once, at the first sign of life"
     );
-    t.mock.timers.tick(200);
+    clock.tick(200);
     assert.deepEqual(heard.splice(0), ["state", "demo-app", "home", "shut", "silent"]);
     for (const how of ["closed", "forgotten"]) {
       start();
       stream.on[how]({ data: "" });
-      t.mock.timers.tick(9000);
+      clock.tick(9000);
       assert.deepEqual(heard.splice(0), ["shut", how]);
     }
   } finally {

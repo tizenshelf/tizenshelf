@@ -152,7 +152,7 @@ test("the colour of a kept tile is read once, and not again at the next start", 
   delete globalThis.localStorage;
 });
 
-test("the letter that stands in for a lost icon gives way to it, and its colour is not kept", async () => {
+test("the letter that stands in for a lost icon gives way to it, and its colour is not kept", async (t) => {
   const storage = {};
   globalThis.localStorage = {
     getItem: (key) => storage[key] ?? null,
@@ -161,21 +161,20 @@ test("the letter that stands in for a lost icon gives way to it, and its colour 
     }
   };
   setIconSources({ g: "http://x/icon/" + "a".repeat(64) });
-  const real = performance.now;
   away = true;
   try {
     setRoom({ picture: entry("g"), light: 1 });
     const place = () => shown().map((el) => el.firstChild?.localName);
     await until(() => String(place()) === "canvas", "the letter");
     assert.deepEqual(storage, {});
-    performance.now = () => real.call(performance) + 6000;
+    const later = performance.now() + 6000;
+    t.mock.method(performance, "now", () => later);
     away = false;
     setMade([]);
     await until(() => Object.keys(storage).length === 1, "the icon's own colour is kept");
     await until(() => pictures().some((src) => src?.startsWith("blob:")) || place()[0], "the icon");
   } finally {
     away = false;
-    performance.now = real;
     delete globalThis.localStorage;
   }
 });

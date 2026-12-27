@@ -4,6 +4,7 @@ import test, { afterEach } from "node:test";
 import { connect } from "../build/page/api.js";
 import { router } from "../build/page/router.js";
 import { createStore } from "../build/page/state.js";
+import { fakeClock } from "./helpers.mjs";
 import { fakeIo, until } from "./page-fake.mjs";
 
 const require = createRequire(import.meta.url);
@@ -317,10 +318,10 @@ test("a service gone for a minute is told as not answering, until it answers aga
   store.start();
   await until(() => store.view().status === "ready", "the store is ready");
   router.push("app", { id: "x" });
-  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const clock = fakeClock(context, ["setTimeout"]);
   const pass = async (ms) => {
     for (let at = 0; at < ms; at += 1000) {
-      context.mock.timers.tick(1000);
+      clock.tick(1000);
       await flush();
     }
   };
@@ -350,17 +351,17 @@ test("a page that was held back asks the service before it says anything", async
   await until(() => store.view().status === "ready", "the store is ready");
   const seen = [];
   store.subscribe(() => seen.push(store.view().status));
-  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const clock = fakeClock(context, ["setTimeout"]);
   svc.up = false;
   fake.events().onError();
-  context.mock.timers.tick(1000);
+  clock.tick(1000);
   await flush();
   // behind another app for ten minutes: one long step, not one question
-  context.mock.timers.tick(600000);
+  clock.tick(600000);
   svc.up = true;
   for (let i = 0; i < 3; i += 1) {
     await flush();
-    context.mock.timers.tick(1000);
+    clock.tick(1000);
   }
   await flush();
   assert.equal(store.view().away, false);

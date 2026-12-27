@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import test, { mock } from "node:test";
+import test from "node:test";
+import { fakeClock } from "./helpers.mjs";
 import { until } from "./page-fake.mjs";
 
 const require = createRequire(import.meta.url);
@@ -68,7 +69,7 @@ test("first run asks when apps may update, tells the service, then opens Home", 
 
 const no = { takes: false, code: "SDB_CLOSED", restart: false, address: null };
 
-test("first run asks about Developer mode next while the TV refuses the store", async () => {
+test("first run asks about Developer mode next while the TV refuses the store", async (context) => {
   const { fakeDocument, fakeIo } = await import("./page-fake.mjs");
   const { createStore, replaceShared } = require("../build/page/state.js");
   const { focus } = require("../build/page/focus.js");
@@ -97,7 +98,7 @@ test("first run asks about Developer mode next while the TV refuses the store", 
   };
   const saved = () => fake.log.requests.filter((r) => r[1] === "/settings").map((r) => r[3]);
   const done = () => saved().some((patch) => patch.firstRunDone);
-  mock.timers.enable({ apis: ["setInterval"] });
+  const clock = fakeClock(context, ["setInterval"]);
   const store = createStore(fake.io);
   replaceShared(store);
   globalThis.document = fakeDocument();
@@ -122,14 +123,14 @@ test("first run asks about Developer mode next while the TV refuses the store", 
     fake.events().handler({ type: "tv", data: fake.state.tv });
     await sees(tv, new RegExp(t("tv.again").replace("?", "\\?")));
     assert.ok(tv.textContent.indexOf(t("tv.step4")) < tv.textContent.indexOf(t("tv.step1")));
-    mock.timers.tick(5000); // no answer: the step stays
+    clock.tick(5000); // no answer: the step stays
     await settle();
     await sees(tv, new RegExp(t("tv.title")));
     // Then, by itself, the step ends.
     asked = 0;
     let settleAsk;
     answer = () => new Promise((resolve) => (settleAsk = resolve));
-    mock.timers.tick(15000);
+    clock.tick(15000);
     await settle();
     assert.equal(asked, 1, "one question at a time");
     fake.state.tv = { takes: true };
@@ -138,7 +139,7 @@ test("first run asks about Developer mode next while the TV refuses the store", 
     await until(done, "first run is done");
     await until(() => router.current().name === "home", "the router is on home");
     preact.render(null, tv);
-    mock.timers.tick(15000);
+    clock.tick(15000);
     await settle();
     assert.equal(asked, 1, "nothing asks a TV that takes the store");
     // Not now goes Home too, the TV still refusing
@@ -156,7 +157,6 @@ test("first run asks about Developer mode next while the TV refuses the store", 
     await settle();
   } finally {
     store.stop();
-    mock.timers.reset();
     delete globalThis.document;
     delete globalThis.getComputedStyle;
   }
