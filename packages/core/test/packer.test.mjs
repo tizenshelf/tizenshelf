@@ -448,28 +448,35 @@ test("a start page that only sends the TV on gets no shim; the page it sends it 
   }
 });
 
-test("a widget made to hold the packer up is packed in a moment", () => {
+test("a widget made to hold the packer up costs no more than its size", () => {
   const entry = entryFor("demo-wgt", "wgt", { hosts: [], privileges: [] });
-  const pages = {
-    "a redirect without an end": "<meta http-equiv=refresh ".repeat(1000),
-    "a charset without an end": "<head>" + "<meta charset ".repeat(1800),
-    "a head without an end": "<head ".repeat(40000),
-    "many body ends": "</body>".repeat(40000)
-  };
-  const took = (files) => {
-    const start = performance.now();
-    repackWgt({ entry, files, counter: 1, runtime });
-    return performance.now() - start;
-  };
-  for (const [name, page] of Object.entries(pages)) {
-    const files = wgtFiles();
-    files.set("web/index.html", Buffer.from(page));
-    assert.ok(took(files) < 1500, name);
-  }
   const privilege = '<tizen:privilege name="http://tizen.org/privilege/internet"/>';
-  const files = wgtFiles();
-  files.set("config.xml", Buffer.from(wgtConfig.replace(privilege, privilege.repeat(10000))));
-  assert.ok(took(files) < 1500, "many privileges");
+  const page = (html) => ["web/index.html", html];
+  const made = {
+    "a redirect without an end": (n) => page("<meta http-equiv=refresh ".repeat(n * 250)),
+    "a charset without an end": (n) => page("<head>" + "<meta charset ".repeat(n * 450)),
+    "a head without an end": (n) => page("<head ".repeat(n * 10000)),
+    "many body ends": (n) => page("</body>".repeat(n * 10000)),
+    "many privileges": (n) => [
+      "config.xml",
+      wgtConfig.replace(privilege, privilege.repeat(n * 2500))
+    ]
+  };
+  // Processor time: the clock also counts how long a busy machine lets this program wait.
+  const cost = ([name, text]) => {
+    const files = wgtFiles();
+    files.set(name, Buffer.from(text));
+    const before = process.cpuUsage();
+    repackWgt({ entry, files, counter: 1, runtime });
+    const { user, system } = process.cpuUsage(before);
+    return (user + system) / 1000;
+  };
+  // Four times the text is four times the work, and sixteen times for a packer that reads the
+  // text again from each tag. Below 20 ms the work is too small to compare.
+  for (const [name, make] of Object.entries(made)) {
+    const [one, four] = [cost(make(1)), cost(make(4))];
+    assert.ok(four < 8 * Math.max(one, 20), `${name}: ${one} ms, and ${four} ms for four times it`);
+  }
 });
 
 test("a catalog widget loses boot start, restarts, app-control hooks and prelaunch", () => {
