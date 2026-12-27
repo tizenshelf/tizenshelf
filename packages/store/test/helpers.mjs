@@ -265,3 +265,43 @@ export function installerDeps(overrides = {}) {
     }
   };
 }
+
+/**
+ * A clock of the test's own in place of the timers that `names` names (CI also runs these tests on
+ * Node 18, whose test runner has none): `tick` moves it on and runs what is due, in its order.
+ */
+export function fakeClock(t, names) {
+  let now = 0;
+  let timers = [];
+  const set = (repeats) => (fn, ms) => {
+    const timer = { fn, at: now + ms, every: repeats ? ms : 0, unref() {} };
+    timers.push(timer);
+    return timer;
+  };
+  const clear = (timer) => (timers = timers.filter((other) => other !== timer));
+  const fakes = {
+    setTimeout: set(false),
+    clearTimeout: clear,
+    setInterval: set(true),
+    clearInterval: clear
+  };
+  for (const name of names) {
+    t.mock.method(globalThis, name, fakes[name]);
+    const clearName = name.replace("set", "clear");
+    t.mock.method(globalThis, clearName, fakes[clearName]);
+  }
+  return {
+    tick(ms) {
+      const end = now + ms;
+      for (;;) {
+        const next = timers.filter((timer) => timer.at <= end).sort((a, b) => a.at - b.at)[0];
+        if (!next) break;
+        now = next.at;
+        if (next.every) next.at += next.every;
+        else clear(next);
+        next.fn();
+      }
+      now = end;
+    }
+  };
+}
