@@ -140,7 +140,8 @@ export function certificateLost(ctx: Context, problem: Problem): void {
  * address: once this one gave its id, a certificate that names only others is not for it.
  */
 export function certificateFor(ctx: Context, ip: string): SigningIdentity | null {
-  const saved = loadIdentity(ctx.deps.dir, ip);
+  // The one in hand, where the disk did not take it.
+  const saved = loadIdentity(ctx.deps.dir, ip) ?? ctx.secret.identity;
   const { duid } = ctx.state();
   const named = saved?.distributor.chain.length
     ? certificateDeviceIds(saved.distributor.chain[0])
