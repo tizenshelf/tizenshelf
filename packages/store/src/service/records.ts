@@ -14,12 +14,22 @@ export interface RecordsDeps {
   /** The TV's own record of an installed app, or null when it is not installed. */
   appInfo: (appId: string) => Promise<{ version?: string } | null>;
   now: () => Date;
+  sleep?: (ms: number) => Promise<void>;
 }
 
 export interface Tampered {
   entryId: string;
   expected: string;
   found: string;
+}
+
+// Short: until then an app that is gone still stands in the list of a store just opened.
+const ASK_AGAIN_MS = 2000;
+
+export function sleepFor(ms: number): Promise<void> {
+  return new Promise<void>(function (resolve) {
+    setTimeout(resolve, ms);
+  });
 }
 
 export function unlinkQuietly(file: string): void {
@@ -123,40 +133,57 @@ export function reconcile(d: RecordsDeps): Promise<void> {
     }, Promise.resolve());
 }
 
-/** Whether the TV still has the app at the recorded version; forgets an app uninstalled outside the store. */
-function checkInstalled(d: RecordsDeps, record: AppRecord, found: Tampered[]): Promise<void> {
-  return d.appInfo(appIdOf(record)).then(
-    function (info) {
-      const expected = widgetVersionFor(record.counter, record.low);
-      if (info === null) {
-        // Uninstalled outside the store: forget it, so no update brings it back.
-        forget(d, record);
-        return;
-      }
-      if (lowerOrUnknown(info.version ?? "", expected)) {
-        found.push({ entryId: record.entryId, expected: expected, found: info.version ?? "" });
-      }
-    },
-    function () {
-      // The TV did not answer: nothing is claimed about this app.
-    }
-  );
-}
-
-export function findTampered(d: RecordsDeps): Promise<Tampered[]> {
-  const found: Tampered[] = [];
-  return d.apps
-    .list()
-    .filter(function (record) {
-      // The store's own record has no counter of its own; apps that are being installed are reconcile's.
-      return record.status === "installed" && record.counter > 0;
-    })
+/** The apps that the TV says it does not have; `found` gets those at an older version. */
+function missing(d: RecordsDeps, records: AppRecord[], found: Tampered[]): Promise<AppRecord[]> {
+  const gone: AppRecord[] = [];
+  return records
     .reduce(function (chain: Promise<void>, record) {
-      return chain.then(function () {
-        return checkInstalled(d, record, found);
-      });
+      return chain
+        .then(function () {
+          return d.appInfo(appIdOf(record));
+        })
+        .then(
+          function (info) {
+            const expected = widgetVersionFor(record.counter, record.low);
+            if (info === null) gone.push(record);
+            else if (lowerOrUnknown(info.version ?? "", expected)) {
+              const version = info.version ?? "";
+              found.push({ entryId: record.entryId, expected: expected, found: version });
+            }
+          },
+          function () {
+            // The TV did not answer: nothing is claimed about this app.
+          }
+        );
     }, Promise.resolve())
     .then(function () {
+      return gone;
+    });
+}
+
+/**
+ * The apps whose copy on the TV is older than the recorded one. An app that was uninstalled
+ * outside the store is forgotten, so that no update brings it back. The TV is asked twice: a wrong
+ * answer would take the person's rule for the app and the copies kept for an undo.
+ */
+export function findTampered(d: RecordsDeps): Promise<Tampered[]> {
+  const found: Tampered[] = [];
+  const installed = d.apps.list().filter(function (record) {
+    // The store's own record has no counter of its own; apps that are being installed are reconcile's.
+    return record.status === "installed" && record.counter > 0;
+  });
+  return missing(d, installed, found)
+    .then(function (gone) {
+      if (!gone.length) return gone;
+      return (d.sleep ?? sleepFor)(ASK_AGAIN_MS).then(function () {
+        return missing(d, gone, found);
+      });
+    })
+    .then(function (gone) {
+      gone.forEach(function (record) {
+        // (a job may have changed it meanwhile)
+        if (d.apps.get(record.entryId) === record) forget(d, record);
+      });
       return found;
     });
 }
