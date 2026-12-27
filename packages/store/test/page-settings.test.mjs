@@ -367,6 +367,10 @@ test("the certificate row asks to renew only a certificate there is", () => {
   assert.ok(healthText(row("cert-none")).endsWith(t("settings.cert.getHow")));
   assert.ok(!healthText(row("cert-none")).includes(t("settings.cert.renewHow")));
   assert.ok(healthText(row("cert-expired")).endsWith(t("settings.cert.renewHow")));
+  assert.equal(
+    healthText({ id: "catalog", ok: false, code: "clock-wrong" }),
+    t("fail.CLOCK_WRONG")
+  );
 });
 
 test("the plate of a choice comes in its place, and glides only from one option to another", async () => {
