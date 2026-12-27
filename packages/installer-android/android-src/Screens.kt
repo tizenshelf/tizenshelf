@@ -1796,9 +1796,11 @@ private fun SignInPage(state: EngineState, memory: Memory, open: (String) -> Uni
                         send(pasted)
                     })
                 }
+                // No sign-in is open: the check asks TizenShelf on the TV again, then opens one.
+                state.signInUrl == null -> Primary(stringResource(R.string.try_again), { Engine.act("check") })
                 noAnswer -> {
                     Primary(stringResource(R.string.sign_in_paste), { memory.pasteOpen = true })
-                    Secondary(stringResource(R.string.sign_in_again), { signIn() }, enabled = state.signInUrl != null)
+                    Secondary(stringResource(R.string.sign_in_again), { signIn() })
                 }
                 waiting -> {
                     Primary(stringResource(R.string.sign_in_waiting), {}, held = true)
@@ -1806,9 +1808,14 @@ private fun SignInPage(state: EngineState, memory: Memory, open: (String) -> Uni
                 }
                 else -> {
                     Primary(
-                        stringResource(if (code != null && code != "CALLBACK_PORT_BUSY" && code != "BAD_ANSWER") R.string.try_again else R.string.sign_in_go),
+                        stringResource(
+                            when (code) {
+                                null, "CALLBACK_PORT_BUSY", "BAD_ANSWER" -> R.string.sign_in_go
+                                "HANDOFF_CONTESTED", "RENEWAL_REFUSED" -> R.string.sign_in_again
+                                else -> R.string.try_again
+                            },
+                        ),
                         { signIn() },
-                        enabled = state.signInUrl != null,
                         trailing = Icons.external,
                         trailingLabel = stringResource(R.string.sign_in_opens),
                     )
@@ -1840,6 +1847,7 @@ private fun SignInPage(state: EngineState, memory: Memory, open: (String) -> Uni
                     null -> Body(stringResource(R.string.sign_in_body))
                     "CALLBACK_PORT_BUSY" -> Note(stringResource(R.string.sign_in_port_title), stringResource(R.string.sign_in_port_body))
                     "BAD_ANSWER" -> ErrorCard(stringResource(R.string.paste_title), say(state.problem?.words))
+                    "HANDOFF_CONTESTED" -> ErrorCard(stringResource(R.string.fail_contested_title), stringResource(R.string.fail_contested_body))
                     "RENEWAL_REFUSED" -> ErrorCard(stringResource(R.string.renew_refused_title), stringResource(R.string.renew_refused_body))
                     // What Samsung did, without its status codes; the line under it says what is kept.
                     else -> ErrorCard(stringResource(R.string.sign_in_refused_title), stringResource(R.string.sign_in_refused_body))
@@ -1863,7 +1871,7 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
         actions = {
             if (failed) {
                 when (code) {
-                    "INSTALL_REFUSED_CERT", "HANDOFF_CONTESTED" -> Primary(stringResource(R.string.new_certificate), { Engine.act("new-certificate") })
+                    "INSTALL_REFUSED_CERT" -> Primary(stringResource(R.string.new_certificate), { Engine.act("new-certificate") })
                     // The one yes: the engine removes the old copy and goes on with the install.
                     "INSTALL_REFUSED_AUTHOR" -> Primary(stringResource(R.string.replace_action), { Engine.act("replace") })
                     "REMOVE_FAILED" -> Primary(stringResource(R.string.try_again), { Engine.act("replace") })
@@ -1907,7 +1915,6 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                         "INSTALL_REFUSED_AUTHOR" -> R.string.fail_other_cert_title to R.string.fail_other_cert_body
                         "INSTALL_REFUSED_CERT" -> R.string.fail_cert_title to R.string.fail_cert_body
                         "INSTALL_REFUSED_PLATFORM" -> R.string.fail_platform_title to R.string.fail_platform_body
-                        "HANDOFF_CONTESTED" -> R.string.fail_contested_title to R.string.fail_contested_body
                         "REMOVE_FAILED" -> R.string.fail_remove_title to R.string.fail_remove_body
                         "INSTALL_CANCELLED" -> R.string.fail_cancelled_title to R.string.fail_cancelled_body
                         "HANDOFF_FAILED" -> R.string.fail_handoff_title to R.string.fail_handoff_body
