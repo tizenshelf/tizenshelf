@@ -48,15 +48,14 @@ async function open({
   answers = [["ask", "1.2.0", "en"]],
   width = 1920,
   locale = "en-US",
-  clock = false
+  stopped = false
 } = {}) {
   const page = await browser.newPage({ viewport: { width, height: (width * 9) / 16 }, locale });
-  // (a page's own clock, stopped: its time goes on only as the test says, not with a busy machine)
-  if (clock) {
-    const time = Date.now();
-    await page.clock.install({ time });
-    await page.clock.pauseAt(time + 1000);
-  }
+  // The page's own clock, so that runFor() stands for a wait. `stopped`: its time goes on only as
+  // the test says, not with a busy machine either.
+  const time = Date.now();
+  await page.clock.install({ time });
+  if (stopped) await page.clock.pauseAt(time + 60000);
   await page.addInitScript("if (window === top) {" + TIZEN(answers) + "}");
   await page.route("http://app.test/**", (route) => {
     const name = new URL(route.request().url()).pathname;
@@ -74,9 +73,19 @@ async function open({
 }
 const shown = (page) => page.waitForSelector(".ts-plate.on");
 const gone = (page) => page.waitForSelector(".ts-offer", { state: "detached" });
+// The card and its icon are in, and no key has come for half a second of the page's time.
 const rested = async (page) => {
   await shown(page);
-  await page.waitForTimeout(700);
+  // (its slide is the browser's own, not on the page's clock)
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState === "finished")
+  );
+  await page.waitForFunction(() => document.querySelector(".ts-icon").complete);
+  await page.clock.runFor(700);
+};
+// A stopped page: its time goes on until the card is there.
+const comes = async (page) => {
+  while (!(await page.$(".ts-plate.on"))) await page.clock.runFor(50);
 };
 const seen = (page) => page.evaluate(() => window.seen.join(" "));
 const sent = (page) => page.evaluate(() => window.sent);
@@ -124,9 +133,9 @@ test("Update now opens the store and leaves; a refusal keeps the app", { skip },
 });
 
 test("a key held or hammered while it opens answers nothing", { skip }, async () => {
-  const page = await open({ clock: true });
+  const page = await open({ stopped: true });
   // the keys come within the card's rest, however slow the machine
-  for (let i = 0; i < 200 && !(await page.$(".ts-plate.on")); i += 1) await page.clock.runFor(50);
+  await comes(page);
   for (const key of ["ArrowLeft", "Enter"]) {
     for (let i = 0; i < 10; i += 1) {
       await page.keyboard.down(key);
@@ -145,9 +154,9 @@ test("a key held or hammered while it opens answers nothing", { skip }, async ()
 });
 
 test("after a key was pressed it says so for six seconds and takes no key", { skip }, async () => {
-  const page = await open({ answers: [["stale"], ["ask", "1.2.0", "de"]] });
+  const page = await open({ answers: [["stale"], ["ask", "1.2.0", "de"]], stopped: true });
   await page.keyboard.press("ArrowDown");
-  await shown(page);
+  await comes(page);
   assert.equal(await page.textContent(".ts-title"), "Demo 1.2.0 ist bereit");
   assert.deepEqual(await page.$$(".ts-button"), []);
   // nothing happens by itself: it says how to get the update, not that the app closes
@@ -157,8 +166,10 @@ test("after a key was pressed it says so for six seconds and takes no key", { sk
   );
   await page.keyboard.press("Enter");
   assert.equal(await seen(page), "keydown40 keyup40 keydown13 keyup13");
-  await page.waitForTimeout(4000);
+  await page.clock.runFor(4000);
   assert.ok(await page.$(".ts-plate.on"));
+  // past the six seconds, and the card's way out
+  await page.clock.runFor(2500);
   await gone(page);
   await page.close();
 });
