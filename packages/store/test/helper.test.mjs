@@ -765,6 +765,28 @@ test("a lock left behind by a crash is taken over after a quarter of an hour", (
     assert.equal(sdb.commands.length, 2);
   }));
 
+test("a service that starts after one that died in its install installs at once", () =>
+  withPlan(basePlan, async (paths) => {
+    mkdirSync(paths.dir);
+    writeFileSync(path.join(paths.dir, "run-" + basePlan.planId + ".lock"), "");
+    // (the module as a new service loads it: it keeps the updater of its first start)
+    const file = require.resolve("../build/helper/service.js");
+    const loaded = require.cache[file];
+    delete require.cache[file];
+    const service = require(file);
+    require.cache[file] = loaded;
+    const sdb = fakeSdb();
+    const updater = makeUpdater({ sdb, paths, setTimeout: () => {} });
+    try {
+      service.start({ updater, port: 0 });
+      await settle(updater, "done");
+      assert.equal(updater.state().errorCode, null);
+      assert.equal(sdb.commands.length, 2);
+    } finally {
+      service.onStop();
+    }
+  }));
+
 // Runs the helper page's script with a fake TV: `version` is what tizen.systeminfo reports;
 // the service never answers unless `answer` is set; `plan` is the plan's file, null when the page
 // cannot read it.
