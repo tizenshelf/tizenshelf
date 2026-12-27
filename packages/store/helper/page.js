@@ -19,22 +19,27 @@
   // A question on the TV's own loopback: asked often, so each step shows as soon as it begins.
   var POLL_MS = 250;
   // While the service does not answer, the next way to start it is tried this often (a started
-  // service answers within 2 s on the TV), and the page gives up after the last one.
+  // service answers within 2 s on the TV), and the page gives up after so long without an answer.
   var START_RETRY_MS = 2500;
-  var START_GIVE_UP_MS = 30000;
+  var SILENT_GIVE_UP_MS = 30000;
+  var TICK_MS = 500;
   // Longer than the install's own limit: a service that says nothing more by then never will.
   var STUCK_MS = 240000;
   var tag = LANGUAGE === "auto" ? navigator.language : LANGUAGE;
   var words = window.__osUpdater.words(tag);
   var screen = null;
   var failed = false;
+  // The failure on screen is only that the service says nothing: its next answer takes it away.
+  var gaveUp = false;
   var opened = false;
   // "update" or "remove"; "" while it is not known: then the screen has no words.
   var kind = plannedKind();
-  var startedAt = Date.now();
   // For the store's log: when this script began, and each start of the service ("method.time"),
   // sent with every state question until the service has kept them.
-  var times = "page=" + startedAt + "&tried=";
+  var times = "page=" + Date.now() + "&tried=";
+  // How long the service has said nothing, and when in that time it is started again. Counted, not
+  // read from the clock, which a TV may set meanwhile.
+  var silent = 0;
   var nextStartAt = 0;
   var startIndex = 0;
   var serviceAnswered = false;
@@ -74,6 +79,8 @@
   function draw() {
     if (screen) screen.remove();
     failed = false;
+    gaveUp = false;
+    opened = false;
     waited = 0;
     screen = window.__osUpdater.createScreen({
       title: title(),
@@ -207,11 +214,16 @@
     if (times.length < 200) times += (/=$/.test(times) ? "" : ",") + method + "." + Date.now();
     startWith(method);
     startIndex += 1;
-    nextStartAt = Date.now() + START_RETRY_MS;
+    nextStartAt = silent + START_RETRY_MS;
+  }
+
+  function tick() {
+    silent += TICK_MS;
+    setTimeout(tick, TICK_MS);
   }
 
   function restartService() {
-    startedAt = Date.now();
+    silent = 0;
     startIndex = 0;
     nextStartAt = 0;
   }
@@ -240,14 +252,20 @@
       serviceAnswered = Boolean(state);
       waited += POLL_MS;
       if (state) {
+        silent = 0;
+        nextStartAt = 0;
+        if (gaveUp) draw();
         render(
           state.step !== "failed" && waited > STUCK_MS
             ? { step: "failed", errorCode: "SERVICE_UNAVAILABLE" }
             : state
         );
-      } else if (Date.now() - startedAt > START_GIVE_UP_MS) {
-        render({ step: "failed", errorCode: "SERVICE_UNAVAILABLE" });
-      } else if (Date.now() >= nextStartAt) {
+      } else if (silent > SILENT_GIVE_UP_MS) {
+        if (!failed) {
+          render({ step: "failed", errorCode: "SERVICE_UNAVAILABLE" });
+          gaveUp = true;
+        }
+      } else if (silent >= nextStartAt) {
         startNext();
       }
       setTimeout(poll, POLL_MS);
@@ -283,5 +301,6 @@
   // The service is started at once: a first question to a service that is not there yet can take
   // seconds to fail on a TV.
   startNext();
+  setTimeout(tick, TICK_MS);
   poll();
 })();
