@@ -5,6 +5,7 @@
 // on the TV's ports, and Samsung's certificate service over https.
 package io.github.tizenshelf.tizenshelf.installer
 
+import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
@@ -47,6 +48,8 @@ import javax.crypto.spec.SecretKeySpec
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
+import org.json.JSONException
+import org.json.JSONObject
 
 private const val CONNECT_TIMEOUT_MS = 5000
 private const val READ_TIMEOUT_MS = 60000
@@ -64,6 +67,7 @@ private const val MAX_TV_ANSWER = 64 * 1024
 
 /** The apps the TV's REST port may be asked about: TizenShelf (packages/core/src/tv-discovery.ts) and Samsung's Apps. */
 private val TV_APPS = setOf("TizenShelf.App", "com.samsung.tv.store", "org.volt.apps")
+private const val SIGN_IN_PATH = "/signin/callback"
 private val ACK_MAC = Regex("\"mac\"\\s*:\\s*\"([0-9a-f]{64})\"")
 
 private fun decode(text: String): ByteArray = Base64.decode(text, Base64.NO_WRAP)
@@ -143,6 +147,163 @@ private class Conn(val socket: Socket) {
     }
 }
 
+/**
+ * Whether the engine can read this as Samsung's answer: JSON, or an address with it in its query
+ * (parseAccessInfo in packages/core/src/samsung-cert.ts).
+ */
+internal fun isAnswer(text: String): Boolean {
+    fun named(field: (String) -> String?): Boolean =
+        listOf(listOf("access_token", "accessToken"), listOf("userId", "user_id")).all { names -> names.any { !field(it).isNullOrEmpty() } }
+
+    fun inJson(json: String): Boolean? = try {
+        JSONObject(json).let { data -> named { name -> data.opt(name)?.takeIf { it is String || it is Number }?.toString() } }
+    } catch (notJson: JSONException) {
+        null
+    }
+    inJson(text)?.let { return it }
+    val fields = text.trim().substringAfter('?').split("&").associate {
+        URLDecoder.decode(it.substringBefore('='), "UTF-8") to URLDecoder.decode(it.substringAfter('=', ""), "UTF-8")
+    }
+    val code = fields["code"]
+    return if (code.isNullOrEmpty()) named(fields::get) else inJson(code) == true
+}
+
+/**
+ * Samsung's sign-in comes back to http://localhost:4794/signin/callback as a form post with the answer
+ * in `code` (or as an address with the answer in its query). Listens on the loopback only, until one
+ * answer came; any other text is refused, and the wait goes on.
+ */
+internal class SignInListener(private val context: () -> Context, private val onAnswer: (String) -> Unit) {
+    private val workers: ExecutorService = Executors.newCachedThreadPool()
+    private val sockets = CopyOnWriteArrayList<ServerSocket>()
+    private val loops = CopyOnWriteArrayList<Future<*>>()
+
+    /** A string of the installer's table, safe inside the callback's page. */
+    private fun say(id: Int): String = TextUtils.htmlEncode(context().getString(id))
+
+    fun close() {
+        sockets.forEach(::closeQuietly)
+        // The port is free only once the accept() blocked on it has returned, a moment after the
+        // close: wait for it, or a listen that follows at once finds the port taken.
+        for (loop in loops) {
+            try {
+                loop.get(1, TimeUnit.SECONDS)
+            } catch (ignored: Exception) {
+            }
+        }
+        sockets.clear()
+        loops.clear()
+    }
+
+    fun shutdown() {
+        close()
+        workers.shutdownNow()
+    }
+
+    /** False when another app holds the port. */
+    fun listen(port: Int): Boolean {
+        close()
+        for (host in arrayOf("127.0.0.1", "::1")) {
+            val socket = try {
+                ServerSocket(port, 5, InetAddress.getByName(host))
+            } catch (busy: Exception) {
+                // A phone without ::1 is fine. A port another app holds is not: it would get Samsung's
+                // redirect with the access token, so the sign-in is refused instead.
+                val reason = busy.message.toString()
+                if (host == "127.0.0.1" || reason.contains("EADDRINUSE") || reason.contains("in use")) {
+                    close()
+                    return false
+                }
+                continue
+            }
+            sockets.add(socket)
+            loops.add(
+                workers.submit(
+                    Runnable {
+                        while (!socket.isClosed) {
+                            try {
+                                val client = socket.accept()
+                                workers.execute { answer(client, port) }
+                            } catch (closed: Exception) {
+                                return@Runnable
+                            }
+                        }
+                    },
+                ),
+            )
+        }
+        return true
+    }
+
+    private fun pastePage(text: Int): String =
+        "<!doctype html><meta charset=utf-8><title>${say(R.string.paste_title)}</title><p>${say(text)}</p>" +
+            "<form method=post><textarea name=code rows=6 cols=40></textarea><p><button>${say(R.string.paste_send)}</button></p></form>"
+
+    private fun answer(client: Socket, port: Int) {
+        try {
+            client.soTimeout = CLIENT_TIMEOUT_MS
+            val input = client.getInputStream()
+            val request = boundedLine(input).split(" ")
+            var length = 0
+            var host = ""
+            for (i in 0 until MAX_HEADERS) {
+                val header = boundedLine(input)
+                if (header.isEmpty()) break
+                val lower = header.lowercase()
+                if (lower.startsWith("content-length:")) length = header.substring(15).trim().toInt()
+                if (lower.startsWith("host:")) host = header.substring(5).trim()
+            }
+            val method = request.getOrElse(0) { "" }
+            val target = request.getOrElse(1) { "" }
+            val own = host == "localhost:$port" || host == "127.0.0.1:$port" || host == "[::1]:$port"
+            var answer: String? = null
+            var status = 404
+            var page = "not found"
+            if (own && target.substringBefore('?') == SIGN_IN_PATH) {
+                if (method == "GET" && '?' in target) {
+                    answer = "http://localhost:$port$target"
+                } else if (method == "GET") {
+                    status = 200
+                    page = pastePage(R.string.callback_paste)
+                } else if (method == "POST" && length > 0 && length <= 8192) {
+                    for (field in readBody(input, length).split("&")) {
+                        if (field.startsWith("code=")) answer = URLDecoder.decode(field.substring(5), "UTF-8")
+                    }
+                    if (answer == null) {
+                        status = 400
+                        page = "bad request"
+                    }
+                } else {
+                    status = 400
+                    page = "bad request"
+                }
+                // Any page can send the browser here: another text must not end the wait for the answer.
+                if (answer != null && !isAnswer(answer)) {
+                    answer = null
+                    status = 400
+                    page = pastePage(R.string.paste_wrong)
+                }
+                if (answer != null) {
+                    status = 200
+                    // The app comes back over the sign-in tab by itself; should Android keep it behind, a
+                    // link takes the person back to it.
+                    page = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>${say(R.string.callback_done_title)}</title>" +
+                        "<p>${say(R.string.callback_return)} <a href=\"intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=" +
+                        context().packageName + ";end\">${say(R.string.callback_return_link)}</a></p>"
+                }
+            }
+            respond(client, status, "text/html; charset=utf-8", page.toByteArray())
+            if (answer != null) {
+                close()
+                onAnswer(answer)
+            }
+        } catch (ignored: Exception) {
+        } finally {
+            closeQuietly(client)
+        }
+    }
+}
+
 @CapacitorPlugin(name = "Tcp")
 class TcpSocketPlugin : Plugin() {
     private val ids = AtomicInteger(1)
@@ -181,12 +342,9 @@ class TcpSocketPlugin : Plugin() {
         sockets.clear()
         servers.values.forEach(Serve::stop)
         servers.clear()
-        closeSignIn()
+        signIn.shutdown()
         workers.shutdownNow()
     }
-
-    /** A string of the installer's table, safe inside the callback's page. */
-    private fun say(id: Int): String = TextUtils.htmlEncode(context.getString(id))
 
     // Connects to the TV's sdbd, or to its remote control (TLS on 8002, trusting the root `ca` given
     // by the page only), and starts reading; every piece that arrives is sent to the page as "data".
@@ -483,23 +641,9 @@ class TcpSocketPlugin : Plugin() {
         call.resolve()
     }
 
-    // Samsung's sign-in comes back to http://localhost:4794/<path> as a form post with the answer in `code`
-    // (or as an address with the answer in its query). One answer, on the path with the nonce, on the loopback only.
-    private val signIn = CopyOnWriteArrayList<ServerSocket>()
-    private val signInLoops = CopyOnWriteArrayList<Future<*>>()
-
-    private fun closeSignIn() {
-        signIn.forEach(::closeQuietly)
-        // The port is free only once the accept() blocked on it has returned, a moment after the
-        // close: wait for it, or a listen that follows at once finds the port taken.
-        for (loop in signInLoops) {
-            try {
-                loop.get(1, TimeUnit.SECONDS)
-            } catch (ignored: Exception) {
-            }
-        }
-        signIn.clear()
-        signInLoops.clear()
+    private val signIn = SignInListener({ context }) { answer ->
+        emit("signin", 0, "data", answer)
+        MainActivity.bringToFront(context)
     }
 
     @PluginMethod
@@ -507,108 +651,17 @@ class TcpSocketPlugin : Plugin() {
         val path = call.getString("path", "")
         val port = call.getInt("port", 4794)!!
         // Samsung sends the browser back to its registered address only (sign-in.ts CALLBACK_PATH).
-        if (path != "/signin/callback") {
+        if (path != SIGN_IN_PATH) {
             call.reject("bad path")
             return
         }
-        closeSignIn()
-        for (host in arrayOf("127.0.0.1", "::1")) {
-            val socket = try {
-                ServerSocket(port, 5, InetAddress.getByName(host))
-            } catch (busy: Exception) {
-                // A phone without ::1 is fine. A port another app holds is not: it would get Samsung's
-                // redirect with the access token, so the sign-in is refused instead.
-                val reason = busy.message.toString()
-                if (host == "127.0.0.1" || reason.contains("EADDRINUSE") || reason.contains("in use")) {
-                    closeSignIn()
-                    call.reject("port $port is taken by another app")
-                    return
-                }
-                continue
-            }
-            signIn.add(socket)
-            signInLoops.add(
-                workers.submit(
-                    Runnable {
-                        while (!socket.isClosed) {
-                            try {
-                                val client = socket.accept()
-                                workers.execute { answerSignIn(client, path, port) }
-                            } catch (closed: Exception) {
-                                return@Runnable
-                            }
-                        }
-                    },
-                ),
-            )
-        }
-        call.resolve()
+        if (signIn.listen(port)) call.resolve() else call.reject("port $port is taken by another app")
     }
 
     @PluginMethod
     fun stopSignIn(call: PluginCall) {
-        closeSignIn()
+        signIn.close()
         call.resolve()
-    }
-
-    private fun answerSignIn(client: Socket, path: String, port: Int) {
-        try {
-            client.soTimeout = CLIENT_TIMEOUT_MS
-            val input = client.getInputStream()
-            val request = boundedLine(input).split(" ")
-            var length = 0
-            var host = ""
-            for (i in 0 until MAX_HEADERS) {
-                val header = boundedLine(input)
-                if (header.isEmpty()) break
-                val lower = header.lowercase()
-                if (lower.startsWith("content-length:")) length = header.substring(15).trim().toInt()
-                if (lower.startsWith("host:")) host = header.substring(5).trim()
-            }
-            val method = request.getOrElse(0) { "" }
-            val target = request.getOrElse(1) { "" }
-            val own = host == "localhost:$port" || host == "127.0.0.1:$port" || host == "[::1]:$port"
-            var answer: String? = null
-            var status = 404
-            var page = "not found"
-            if (own && target.substringBefore('?') == path) {
-                if (method == "GET" && '?' in target) {
-                    answer = "http://localhost:$port$target"
-                } else if (method == "GET") {
-                    status = 200
-                    page = "<!doctype html><meta charset=utf-8><title>${say(R.string.paste_title)}</title><p>${say(R.string.callback_paste)}</p>" +
-                        "<form method=post><textarea name=code rows=6 cols=40></textarea><p><button>${say(R.string.paste_send)}</button></p></form>"
-                } else if (method == "POST" && length > 0 && length <= 8192) {
-                    for (field in readBody(input, length).split("&")) {
-                        if (field.startsWith("code=")) answer = URLDecoder.decode(field.substring(5), "UTF-8")
-                    }
-                    if (answer == null) {
-                        status = 400
-                        page = "bad request"
-                    }
-                } else {
-                    status = 400
-                    page = "bad request"
-                }
-                if (answer != null) {
-                    status = 200
-                    // The app comes back over the sign-in tab by itself; should Android keep it behind, a
-                    // link takes the person back to it.
-                    page = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>${say(R.string.callback_done_title)}</title>" +
-                        "<p>${say(R.string.callback_return)} <a href=\"intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=" +
-                        context.packageName + ";end\">${say(R.string.callback_return_link)}</a></p>"
-                }
-            }
-            respond(client, status, "text/html; charset=utf-8", page.toByteArray())
-            if (answer != null) {
-                closeSignIn()
-                emit("signin", 0, "data", answer)
-                MainActivity.bringToFront(context)
-            }
-        } catch (ignored: Exception) {
-        } finally {
-            closeQuietly(client)
-        }
     }
 
     // The TV's REST answer, or what TizenShelf on it says of itself (docs/handoff.md, "Ready"): plain HTTP to a
