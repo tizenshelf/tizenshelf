@@ -113,6 +113,8 @@ interface Pending {
   entryVersion?: unknown;
   stagedPath?: unknown;
   previousPath?: unknown;
+  /** This version of the store took the update's good result. */
+  taken?: unknown;
 }
 
 function scriptLiteral(value: string): string {
@@ -143,6 +145,12 @@ interface SharedFiles {
 
 function readPending(deps: SelfUpdateDeps): Pending | null {
   return readJson<Pending | null>(deps.pendingFile, null);
+}
+
+/** The plan that is still on its way; null for one that ended well. */
+function openPlan(deps: SelfUpdateDeps): Pending | null {
+  const pending = readPending(deps);
+  return pending?.taken === true ? null : pending;
 }
 
 function forgetPending(deps: SelfUpdateDeps): void {
@@ -549,7 +557,10 @@ function collectResult(deps: SelfUpdateDeps, resultFile: string): UpdateResult |
   if (raw === null) return null;
   const parsed = parseResult(deps, raw);
   if (parsed === null) return null;
-  if (!wellFormed(parsed) || !ofPendingPlan(parsed, pending)) {
+  // (a plan that ended well has one more thing to say, to the store that was put back)
+  const over =
+    pending?.taken === true && (parsed.ok === true || pending.version === deps.ownVersion);
+  if (!wellFormed(parsed) || !ofPendingPlan(parsed, pending) || over) {
     deps.log?.("self-update-result-ignored", "not the result of this store's update");
     return null;
   }
@@ -564,9 +575,19 @@ function collectResult(deps: SelfUpdateDeps, resultFile: string): UpdateResult |
   if (parsed.installFrom === "private" || parsed.installFrom === "shared") {
     deps.log?.("self-update-from", parsed.installFrom);
   }
-  forgetPending(deps);
   // The helper is done with it either way: a failed update is tried again from the store.
   unstagePlan(deps, pending);
+  forgetPending(deps);
+  if (parsed.ok) {
+    // A store that starts too late is put back all the same, and the one before it must know this
+    // plan by then, or it takes the same version again by itself.
+    const { planId, version, entryVersion } = pending;
+    try {
+      writeJsonAtomic(deps.pendingFile, { planId, version, entryVersion, taken: true });
+    } catch {
+      // A full disk: the store before it then only says that it is older.
+    }
+  }
   return {
     ok: parsed.ok,
     // Shown in the health check: only a plain code like the store's own is kept.
@@ -628,7 +649,7 @@ function recent(deps: SelfUpdateDeps, pending: Pending): boolean {
 }
 
 function underWay(deps: SelfUpdateDeps, resultFile: string): boolean {
-  const pending = readPending(deps);
+  const pending = openPlan(deps);
   if (!pending || !recent(deps, pending)) return false;
   const raw = readUntrusted(resultFile, 4096);
   const result = raw && parseResult(deps, raw);
@@ -676,7 +697,7 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
       return underWay(deps, shared.result);
     },
     prepare: function () {
-      const pending = readPending(deps);
+      const pending = openPlan(deps);
       if (pending) {
         // A plan without a result may still be running: the helper is left alone for now.
         if (recent(deps, pending)) return Promise.resolve();

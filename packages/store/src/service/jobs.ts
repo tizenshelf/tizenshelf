@@ -17,7 +17,12 @@ import { createDevApps, type DevApps } from "./dev-apps";
 import type { IconCache } from "./icons";
 import { createInstaller, type Installer, type Job, type JobResult } from "./installer";
 import { createQueue, isOwn, type Queue, type QueueDeps } from "./queue";
-import { createSelfUpdate, STORE_ENTRY_ID, type SelfUpdate } from "./self-update";
+import {
+  createSelfUpdate,
+  STORE_ENTRY_ID,
+  type SelfUpdate,
+  type UpdateResult
+} from "./self-update";
 import { unlinkQuietly } from "./records";
 import type { SettingsStore } from "./settings";
 import { readJson, writeJsonAtomic } from "./state";
@@ -77,8 +82,13 @@ export interface JobsDeps {
 }
 
 export interface Jobs {
-  /** Says which installs were cut off, unless the TV has the app: after installer.reconcile(). */
-  tellCutOff: () => void;
+  /** What came of the store's own update, at its next start; null for none. */
+  ownResult: () => UpdateResult | null;
+  /**
+   * Says why the store's own update failed, and which installs were cut off, unless the TV has the
+   * app: after installer.reconcile().
+   */
+  tellFailures: () => void;
   queue: Queue;
   installer: Installer;
   selfUpdate: SelfUpdate;
@@ -199,6 +209,7 @@ export function createJobs(d: JobsDeps): Jobs {
       return d.settings.get().defaultPolicy;
     }
   });
+  let own: UpdateResult | null = null;
   let handedOver = false;
   const selfUpdate = createSelfUpdate({
     catalog: d.catalog,
@@ -344,7 +355,16 @@ export function createJobs(d: JobsDeps): Jobs {
       });
     },
     submit: submit,
-    tellCutOff: function () {
+    ownResult: function () {
+      own = selfUpdate.collectResult();
+      return own;
+    },
+    tellFailures: function () {
+      if (own?.ok === false) {
+        const job: Job = { kind: "update", entryId: STORE_ENTRY_ID, reason: "user" };
+        queue.fail(job, own.code ?? "INSTALL_FAILED");
+      }
+      own = null;
       if (cutOff !== null && d.apps.get(cutOff)?.status === "installed") {
         cutOff = null;
         noteInstalling(null);

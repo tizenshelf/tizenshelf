@@ -91,7 +91,7 @@ function setup({
   const helperFile = path.join(dir, "helper.json");
   const installed = new Set();
   const catalog = fakeCatalog(release);
-  const selfUpdate = createSelfUpdate({
+  const deps = {
     catalog,
     identity: () => identity,
     sdb: {
@@ -124,12 +124,14 @@ function setup({
     installed: async (appId) => installed.has(appId),
     storeInFront: () => inFront(),
     log: (event, detail) => logs.push([event, detail])
-  });
+  };
+  const selfUpdate = createSelfUpdate(deps);
   const events = [];
   const run = (kind = "update", reason = "user") =>
     selfUpdate.run({ kind, entryId: "tizenshelf", reason }, (event) => events.push(event.step));
   return {
     dir,
+    deps,
     catalog,
     stageDir,
     commands,
@@ -474,8 +476,26 @@ test("only the result of the update this store launched is believed", async () =
     "2000 -1 6000 1000 1500 2100 launch:1100 ? ?"
   ]);
   assert.equal(existsSync(s.resultFile), false);
-  assert.equal(existsSync(s.pendingFile), false, "the pending record is used up");
-  assert.equal(s.selfUpdate.collectResult(), null);
+  assert.equal(s.selfUpdate.underWay(), false, "the plan is over");
+  writeFileSync(s.resultFile, JSON.stringify(result));
+  assert.equal(s.selfUpdate.collectResult(), null, "its result is used up");
+});
+
+test("a store that started too late and was put back leaves the plan to the one before it", async () => {
+  const s = setup();
+  await s.run();
+  const { planId } = JSON.parse(readFileSync(s.pendingFile, "utf8"));
+  const result = { planId, version: "1.2.3", ok: true, code: null };
+  const newer = createSelfUpdate({ ...s.deps, ownVersion: "1.2.3" });
+  writeFileSync(s.resultFile, JSON.stringify(result));
+  assert.equal(newer.collectResult().ok, true);
+  const back = JSON.stringify({ ...result, ok: false, code: "UPDATE_ROLLED_BACK" });
+  writeFileSync(s.resultFile, back);
+  assert.equal(newer.collectResult(), null, "the new store runs: it was not put back");
+  writeFileSync(s.resultFile, back);
+  const told = s.selfUpdate.collectResult();
+  assert.deepEqual([told.code, told.entryVersion], ["UPDATE_ROLLED_BACK", "v1.2.3"]);
+  assert.equal(existsSync(s.pendingFile), false);
 });
 
 test("a result nobody asked for is ignored, logged and deleted", async () => {
