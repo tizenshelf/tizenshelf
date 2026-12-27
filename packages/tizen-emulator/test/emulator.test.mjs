@@ -44,8 +44,9 @@ var http = require("http");
 module.exports.onStart = function () {
   console.log("service-now " + Date.now());
   http.get("http://service-host.test/ping").on("error", function () {});
-  var end = Date.now() + 200;
-  while (Date.now() < end) {}
+  // 200 ms of the processor's time: on a busy machine the clock runs on without it
+  var began = process.cpuUsage();
+  while (process.cpuUsage(began).user < 200000) {}
 };
 `;
 
@@ -59,13 +60,13 @@ function fixture() {
   return dir;
 }
 
-async function waitFor(check, ms = 8000) {
-  const end = Date.now() + ms;
+async function waitFor(check, said = () => "timed out") {
+  const end = Date.now() + 8000;
   while (Date.now() < end) {
     if (check()) return;
     await new Promise((done) => setTimeout(done, 50));
   }
-  assert.fail("timed out");
+  assert.fail(said());
 }
 
 test("the widget renders, its service starts and every request is recorded", { skip }, async () => {
@@ -119,7 +120,10 @@ test("the widget renders, its service starts and every request is recorded", { s
       !tv.requests().some((r) => r.host === ""),
       JSON.stringify(tv.requests().map((r) => r.url))
     );
-    await waitFor(() => tv.cpuMs() > 100);
+    await waitFor(
+      () => tv.cpuMs() > 100,
+      () => `only ${tv.cpuMs()} ms of processor time counted`
+    );
   } finally {
     await tv.close();
     rmSync(dir, { recursive: true, force: true });
