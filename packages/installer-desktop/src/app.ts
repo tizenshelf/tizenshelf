@@ -10,14 +10,16 @@ import type { InstallerState } from "@tizenshelf/installer/build/engine/types";
 import { renderView, type ViewExtras } from "@tizenshelf/installer/build/ui/page";
 import { checkForUpdate } from "@tizenshelf/installer/build/update-check";
 import { startEngine } from "../../installer-android/src/host";
-import { latestRelease, updateTo } from "./update";
+import { downloadUpdate, latestRelease } from "./update";
 
 /** Work shorter than this shows nothing: the page keeps what it drew before. */
 export const HOLD_MS = 400;
 
+const WINDOWS_OR_MAC = /Windows|Macintosh/.test(navigator.userAgent);
+
 const extras: ViewExtras = {
   update: null,
-  firewall: /Windows|Macintosh/.test(navigator.userAgent),
+  firewall: WINDOWS_OR_MAC,
   quits: true
 };
 
@@ -26,7 +28,46 @@ function changed(): void {
   window.dispatchEvent(new Event("tizenshelf-state"));
 }
 
-async function start(): Promise<{ state(): InstallerState; act(action: Action): void }> {
+/** Settled unless the app is about to end for its update: what the person presses then waits for it. */
+let ending: Promise<unknown> = Promise.resolve();
+/** Settled once the engine has what the person pressed last. */
+let handed: Promise<unknown> = Promise.resolve();
+
+/**
+ * Updates the app. On Windows and macOS it ends and the new one starts; on Linux the software app takes
+ * over. That waits for the person's work: when a TV was chosen during the download, nothing is
+ * installed, and the button is there again on the next page that may offer it. A failed check
+ * leaves the link to the release page.
+ */
+async function update(latest: NonNullable<ViewExtras["update"]>): Promise<void> {
+  const say = (install: typeof latest.install): void => {
+    latest.install = install;
+    changed();
+  };
+  say("busy");
+  try {
+    await downloadUpdate(latest.version);
+    await handed;
+    const { step, busy } = (await engine).now();
+    if ((step === "find" || step === "done") && !busy) {
+      const installed = invoke("update_install");
+      if (WINDOWS_OR_MAC) ending = installed.catch(() => undefined);
+      await installed;
+    }
+    say("ready");
+  } catch (error) {
+    console.error(error);
+    say("failed");
+  }
+}
+
+async function start(): Promise<{
+  /** The state that the page draws. */
+  state(): InstallerState;
+  /** The state of the engine this moment. */
+  now(): InstallerState;
+  act(action: Action): Promise<void>;
+}> {
   const { engine, act } = await startEngine("computer");
   // The state the page draws: work that starts is shown once it has lasted HOLD_MS, so a search
   // that ends sooner changes nothing on the screen.
@@ -56,7 +97,7 @@ async function start(): Promise<{ state(): InstallerState; act(action: Action): 
     extras.update = latest && { ...latest, install: "ready" };
     changed();
   });
-  return { state: () => shown, act };
+  return { state: () => shown, now: () => engine.state(), act };
 }
 
 const engine = start();
@@ -72,24 +113,13 @@ window.fetch = async (input, init) => {
     return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
   }
   if (route === "/act") {
+    await ending;
     // The work runs on; the page asks for the view again.
-    (await engine).act(JSON.parse(init?.body as string) as Action);
+    handed = (await engine).act(JSON.parse(init?.body as string) as Action);
     return new Response("accepted", { status: 202 });
   }
   if (route === "/update" && extras.update?.install === "ready") {
-    const update = extras.update;
-    update.install = "busy";
-    changed();
-    // On Windows and macOS the app ends and the new one starts; on Linux the software app takes
-    // over. A failed check leaves the link to the release page.
-    updateTo(update.version).then(
-      () => undefined,
-      (error: unknown) => {
-        console.error(error);
-        update.install = "failed";
-        changed();
-      }
-    );
+    void update(extras.update);
     return new Response("accepted", { status: 202 });
   }
   if (route === "/quit") {

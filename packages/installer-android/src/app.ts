@@ -20,7 +20,9 @@ async function fetchJson(url: string): Promise<unknown> {
 
 async function start(): Promise<void> {
   const { engine, act } = await startEngine("phone");
-  (window as unknown as { tizenshelfAct: (action: Action) => void }).tizenshelfAct = act;
+  (window as unknown as { tizenshelfAct: (action: Action) => void }).tizenshelfAct = (action) => {
+    void act(action);
+  };
   // A newer installer, from one look at the releases a day: the screens link to its release page.
   let update: Latest | null = null;
   const send = (state: InstallerState): void => {

@@ -37,8 +37,11 @@ export async function latestRelease(): Promise<unknown> {
   return JSON.parse(await invoke<string>("update_latest"));
 }
 
-/** Checks release `tag` and installs this system's package of it. Rejects when a check fails. */
-export async function updateTo(tag: string): Promise<void> {
+/**
+ * Checks release `tag` and downloads this system's package of it, which the host keeps for its command
+ * "update_install". Rejects when a check fails.
+ */
+export async function downloadUpdate(tag: string): Promise<void> {
   const sums = await invoke<string>("update_checks", { tag, file: "SHA256SUMS" });
   const bundle = await invoke<string>("update_checks", { tag, file: "SHA256SUMS.sigstore.json" });
   const root: object =
@@ -49,5 +52,5 @@ export async function updateTo(tag: string): Promise<void> {
   const name = await invoke<string>("update_package");
   const sha256 = hashOf(sums, name);
   if (!sha256) throw new Error(`${name} is not in the release`);
-  await invoke("update_install", { tag, sha256 });
+  await invoke("update_download", { tag, sha256 });
 }
