@@ -64,6 +64,8 @@ data class EngineState(
     val refused: Boolean = false,
     /** This phone has the key that installed it, so its settings and apps stay (types.ts, keeps). */
     val keeps: Boolean = false,
+    /** The sign-in is for the key this phone kept, so a new key is a choice (types.ts, forKept). */
+    val forKept: Boolean = false,
     /** The TizenShelf on the TV may take a renewal, which deletes nothing (types.ts, renews). */
     val renews: Boolean = false,
     /** The last step's answer has held for a while (types.ts, lockLate): unseen, restart, unsaid. */
@@ -140,6 +142,7 @@ data class EngineState(
                 firstCheck = json.optBoolean("firstCheck"),
                 refused = json.optBoolean("refused"),
                 keeps = json.optBoolean("keeps"),
+                forKept = json.optBoolean("forKept"),
                 renews = json.optBoolean("renews"),
                 lockLate = json.text("lockLate"),
                 restartSeen = json.optBoolean("restartSeen"),

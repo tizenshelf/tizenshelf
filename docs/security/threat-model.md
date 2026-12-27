@@ -225,8 +225,9 @@ data that we can lose.
     copies the address, the name and the duid of the TV during a setup gets the
     kept key once the person unlocks it. A device that can do this can also
     read a first setup (see "Your network" below).
-  - The app forgets it when the TV refuses it, when the handoff may have been
-    read by others, and when the person chooses **New certificate**.
+  - The app forgets it when the TV's store has another author, when the handoff
+    may have been read by others, and when the person chooses **New
+    certificate**. After any other refusal it stays.
   - It is in no log, no error and no state of the screens. The working files
     of a setup never hold a key that was unlocked.
 

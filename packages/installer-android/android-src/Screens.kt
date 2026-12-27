@@ -1748,7 +1748,7 @@ private fun ReadyPage(state: EngineState, onAck: () -> Unit) {
     StepFrame(
         actions = {
             Primary(stringResource(R.string.continue_), onAck)
-            if (installNext || state.keeps) Secondary(stringResource(R.string.new_certificate), { Engine.act("new-certificate") })
+            if (installNext || state.forKept) Secondary(stringResource(R.string.new_certificate), { Engine.act("new-certificate") })
         },
     ) {
         Headline(stringResource(R.string.ready_title))

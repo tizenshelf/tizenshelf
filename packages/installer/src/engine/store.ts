@@ -288,6 +288,7 @@ export async function keepKey(ctx: Context, identity: SigningIdentity): Promise<
   const { duid } = ctx.secret;
   if (!keys || !duid) return;
   const text = JSON.stringify(toPlain(identity));
+  if (!isRenewal(identity)) ctx.secret.onKept = identity;
   // What is not kept costs a sign-in and the apps' data at the next set-up, not this one.
   await (isRenewal(identity) ? keys.renew(duid, text) : keys.save(duid, text)).catch(
     () => undefined
@@ -316,9 +317,15 @@ export async function keptKey(ctx: Context): Promise<SigningIdentity | null> {
   }
 }
 
+/** Whether the certificate in hand is on the key kept for this TV: what the TV says of it is about that key. */
+export function onKeptKey(ctx: Context): boolean {
+  return !!ctx.secret.identity && ctx.secret.identity === ctx.secret.onKept;
+}
+
 /** The key of this TV is not to be used again: refused, perhaps known to others, or the person wants a new one. */
 export function forgetKey(ctx: Context): void {
   ctx.secret.keptKey = null;
+  ctx.secret.onKept = null;
   if (ctx.secret.duid) ctx.deps.keys?.forget(ctx.secret.duid);
 }
 

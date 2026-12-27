@@ -10,9 +10,14 @@ import type { Context, InstallerState } from "./types";
 /** The model year of the first TVs with Tizen 4.0: an older one compares the certificate, not its key. */
 const RENEWS_FROM = 2018;
 
+/** Whether this TV takes a new certificate for the author key that it has. */
+export function comparesKey(ctx: Context): boolean {
+  return (ctx.state().tv?.year ?? RENEWS_FROM) >= RENEWS_FROM;
+}
+
 /** Whether to offer a renewal: not where it was tried, or where the TV would refuse what follows it. */
 export function mayRenew(ctx: Context): boolean {
-  return !ctx.secret.noCsr && (ctx.state().tv?.year ?? RENEWS_FROM) >= RENEWS_FROM;
+  return !ctx.secret.noCsr && comparesKey(ctx);
 }
 
 /** The page, with what this device knows: whether the certificate that installed TizenShelf is still here. */
