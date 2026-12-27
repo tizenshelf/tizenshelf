@@ -206,6 +206,68 @@ test("pictures that did not load come once the service answers again", async () 
   }
 });
 
+test("an icon is let go once it is drawn, and loaded again for its next drawing", async () => {
+  const open = new Set();
+  let most = 0;
+  let opened = 0;
+  const list = Array.from({ length: 30 }, (_, i) => entry("many" + i));
+  setIconSources(Object.fromEntries(list.map((e) => [e.id, "http://x/icon/" + e.id])));
+  const create = doc.createElement;
+  // (a browser refuses to draw a bitmap that is closed)
+  doc.createElement = (name) => {
+    const el = create.call(doc, name);
+    if (name !== "canvas") return el;
+    const context = el.getContext;
+    el.getContext = () => {
+      const c = context();
+      const draw = c.drawImage;
+      c.drawImage = (img, ...box) => {
+        if (img.close && !open.has(img)) throw new Error("InvalidStateError");
+        draw(img, ...box);
+      };
+      return c;
+    };
+    return el;
+  };
+  globalThis.fetch = async () => ({ ok: true, blob: async () => ({}) });
+  globalThis.window = {
+    createImageBitmap: async () => {
+      const bitmap = { width: 512, height: 512, close: () => open.delete(bitmap) };
+      open.add(bitmap);
+      opened += 1;
+      most = Math.max(most, open.size);
+      return bitmap;
+    }
+  };
+  const drawn = (kind) => () => list.every((e) => art.artNow(e, kind) !== null);
+  try {
+    art.prefetchArt(list, "card");
+    await until(drawn("card"), "every card is drawn");
+    await new Promise((resolve) => art.afterArt(resolve));
+    assert.equal(opened, 30);
+    assert.equal(open.size, 12);
+    assert.ok(most <= 13, "never more than one above it: " + most);
+    art.prefetchArt(list, "tile");
+    await until(drawn("tile"), "every tile is drawn, also of an icon that was let go");
+    await new Promise((resolve) => art.afterArt(resolve));
+    assert.equal(open.size, 12);
+    // a screen asks for all its cards at once: none is let go before it is drawn
+    const more = list.map((e) => ({ ...e, id: "x" + e.id }));
+    setIconSources(Object.fromEntries(more.map((e) => [e.id, "http://x/icon/" + e.id])));
+    const before = opened;
+    more.forEach((e) => art.requestArt(e, "card", undefined, () => undefined));
+    await until(() => more.every((e) => art.artNow(e, "card") !== null), "every card is drawn");
+    await new Promise((resolve) => art.afterArt(resolve));
+    assert.equal(opened - before, 30, "each was loaded once");
+    assert.equal(open.size, 12);
+  } finally {
+    doc.createElement = create;
+    delete globalThis.fetch;
+    delete globalThis.window;
+    setIconSources(SOURCES);
+  }
+});
+
 test("a clock set back while the page runs holds no picture up", async () => {
   const real = Date.now;
   try {
