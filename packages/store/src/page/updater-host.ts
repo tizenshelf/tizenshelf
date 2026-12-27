@@ -8,10 +8,18 @@ import type { Store } from "./state";
 export interface Host {
   store?: Store;
   router?: Router;
+  /** What /whoami answered boot.js, for page.js's first look at who answers. */
+  hello?: Hello;
   /** A key was pressed on a screen of the store. */
   moved?: boolean;
   /** page.js, once: its store and its router. */
   attach(store: Store, router: Router): void;
+}
+
+export interface Hello {
+  nonce: string;
+  /** The body of the answer. */
+  text: string;
 }
 
 /** The store's own entry in the catalog. */
