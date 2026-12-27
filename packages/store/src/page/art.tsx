@@ -59,7 +59,32 @@ interface Image_ {
   sample?: Pic | HTMLCanvasElement;
 }
 // (one picture loads at a time: the queue below draws one job after another)
-const images: Record<string, Image_> = {};
+const images: Record<string, Image_ | undefined> = {};
+/**
+ * So many pictures stay decoded once all that is drawn from them is drawn (an icon is 1 MB, and
+ * Testing has 90): the last ones used, as an app's tile is often asked for soon after its card.
+ */
+const IMAGES_KEPT = 12;
+/** Those there are, the last one used at the end. */
+let used: string[] = [];
+function use(id: string): void {
+  used = used.filter((x) => x !== id).concat(id);
+}
+/** Lets go of the pictures that nothing waits for. Between two jobs only: a job holds its own. */
+function letGo(): void {
+  if (used.length <= IMAGES_KEPT) return;
+  const wanted: Record<string, boolean> = {};
+  queue.concat(ahead).forEach((job) => {
+    wanted[sourceOf(job.entry, job.kind, job.shot) ?? ""] = true;
+  });
+  const free = used.filter((id) => !wanted[id.split("#")[0]]);
+  free.slice(0, Math.max(0, free.length - IMAGES_KEPT)).forEach((id) => {
+    const img = images[id]?.img;
+    images[id] = undefined;
+    used = used.filter((x) => x !== id);
+    if (img && "close" in img) img.close();
+  });
+}
 
 /** How wide an icon is decoded: the largest it is drawn at (a tile's, with much room around its drawing). */
 const ICON_PX = 512;
@@ -72,8 +97,9 @@ const ICON_PX = 512;
  */
 function loadImage(url: string, done: (loaded: Image_) => void, small?: number): void {
   const id = url + tagOf(small);
-  const known = (images[id] ?? images[url]) as Image_ | undefined;
+  const known = images[id] ?? images[url];
   if (known) {
+    use(images[id] ? id : url);
     done(known);
     return;
   }
@@ -252,9 +278,10 @@ function loadOnce(url: string, done: (loaded: Image_) => void, small?: number): 
       .then(
         (bitmap) => {
           const id = url + tagOf(small);
-          images[id] = { img: bitmap, readable: true };
+          const image = (images[id] = { img: bitmap, readable: true });
+          use(id);
           found(url);
-          done(images[id]);
+          done(image);
         },
         () => {
           loadElement(url, done, small);
@@ -270,9 +297,10 @@ function loadElement(url: string, done: (loaded: Image_) => void, small?: number
     const img = document.createElement("img");
     if (cors) img.crossOrigin = "anonymous";
     img.onload = () => {
-      images[url] = { img: img, readable: cors };
+      const image = (images[url] = { img: img, readable: cors });
+      use(url);
       found(url);
-      done(images[url]);
+      done(image);
     };
     img.onerror = () => {
       if (cors) attempt(false);
@@ -977,6 +1005,7 @@ function next(): void {
   }
   // (one drawn ahead leaves the frame after it to what the screen does)
   start(job, () => {
+    letGo();
     if (asked) setTimeout(next, 0);
     else nextPart(next);
   });
