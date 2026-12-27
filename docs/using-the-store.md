@@ -101,6 +101,10 @@ of these are true:
   The TV's own live TV viewer runs all the time, so the store cannot tell if
   a person watches live TV.
 
+For the update of TizenShelf itself, TizenShelf must also be open on the TV: this
+update opens a screen of its own, which would cover what you watch. If it is
+not open, it asks you the next time you open it.
+
 The store checks these rules again before each update. TizenShelf does not
 turn the TV on to install updates.
 
