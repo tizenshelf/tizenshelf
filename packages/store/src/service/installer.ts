@@ -591,27 +591,21 @@ function firstCounter(d: InstallerDeps, appId: string, trial: boolean): Promise<
 
 /**
  * Fails before the download when the TV has too little room for the package, its staged copy
- * and the kept one. A TV that cannot say (no answer within a few seconds, or 0 for no storage
- * listed) goes on: staging still fails on a full disk, with the same sentence.
+ * and the kept one. A TV that cannot say (no answer, or 0 for no storage listed) goes on: staging
+ * still fails on a full disk, with the same sentence.
  */
 function roomFor(d: InstallerDeps, size: number): Promise<void> {
-  const ask = d.freeSpace;
-  if (!ask) return Promise.resolve();
-  return new Promise<void>(function (resolve, reject) {
-    const timer = setTimeout(resolve, 3000);
-    ask().then(
-      function (free) {
-        clearTimeout(timer);
-        if (free > 0 && free < 3 * size) {
-          reject(codedError("INSTALL_STAGING_FAILED", "The TV has too little free space"));
-        } else resolve();
-      },
-      function () {
-        clearTimeout(timer);
-        resolve();
+  if (!d.freeSpace) return Promise.resolve();
+  return d
+    .freeSpace()
+    .then(undefined, function () {
+      return 0;
+    })
+    .then(function (free) {
+      if (free > 0 && free < 3 * size) {
+        throw codedError("INSTALL_STAGING_FAILED", "The TV has too little free space");
       }
-    );
-  });
+    });
 }
 
 /** The module or widget packed for the TV under the store's package id, with its icon. */

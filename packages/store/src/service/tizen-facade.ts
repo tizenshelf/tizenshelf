@@ -2,8 +2,13 @@
 // The questions the store asks the TV through the Tizen web API.
 
 import { fromString } from "@tizenshelf/core/dist/buffers";
+import { inTime } from "@tizenshelf/core/dist/in-time";
 
-/** What the service needs from the TV's Tizen API. */
+/** The time limits of a question, and of a start: an old TV takes seconds to start an app. */
+const ASK_MS = 5000;
+const START_MS = 20000;
+
+/** What the service needs from the TV's Tizen API: every question ends, in time or as a failure. */
 export interface TizenFacade {
   runningApps: () => Promise<string[]>;
   /** The app's private data folder as Tizen names it (`wgt-private`), or null; creates it on a first start. */
@@ -18,8 +23,6 @@ export interface TizenFacade {
   platformVersion: () => string | null;
   /** Starts an app by its app id. */
   launch: (appId: string) => Promise<void>;
-  /** Sends a command to an app's service ("cmd" app control data), starting the service if needed. */
-  command: (serviceId: string, cmd: string) => Promise<void>;
 }
 
 interface StorageUnit {
@@ -29,14 +32,22 @@ interface StorageUnit {
 
 /** `api` is the `tizen` global of the service; without it every question fails and the TV is asked nothing. */
 export function createTizenFacade(api: TizenApi | undefined): TizenFacade {
+  const ask = function <T>(
+    ms: number,
+    question: (tizen: TizenApi, resolve: (value: T) => void, reject: (error: Error) => void) => void
+  ): Promise<T> {
+    return inTime(
+      ms,
+      new Promise<T>(function (resolve, reject) {
+        if (api) question(api, resolve, reject);
+        else reject(new Error("The Tizen API is not available"));
+      })
+    );
+  };
   return {
     runningApps: function () {
-      return new Promise<string[]>(function (resolve, reject) {
-        if (!api) {
-          reject(new Error("The Tizen API is not available"));
-          return;
-        }
-        api.application.getAppsContext(function (contexts) {
+      return ask<string[]>(ASK_MS, function (tizen, resolve, reject) {
+        tizen.application.getAppsContext(function (contexts) {
           resolve(
             contexts.map(function (context) {
               return context.appId;
@@ -46,15 +57,11 @@ export function createTizenFacade(api: TizenApi | undefined): TizenFacade {
       });
     },
     appInfo: function (appId) {
-      return new Promise<{ version?: string } | null>(function (resolve, reject) {
-        if (!api) {
-          reject(new Error("The Tizen API is not available"));
-          return;
-        }
+      return ask<{ version?: string } | null>(ASK_MS, function (tizen, resolve, reject) {
         // Synchronous on the TV: it returns the record or throws, and never calls back.
         let info: TizenApplicationInformation;
         try {
-          info = api.application.getAppInfo(appId);
+          info = tizen.application.getAppInfo(appId);
         } catch (error) {
           // Only "no such app" means not installed; any other answer is a failure to ask,
           // and the store must not forget an app because the TV stumbled.
@@ -77,51 +84,23 @@ export function createTizenFacade(api: TizenApi | undefined): TizenFacade {
       }
     },
     launch: function (appId) {
-      return new Promise<void>(function (resolve, reject) {
-        if (!api) {
-          reject(new Error("The Tizen API is not available"));
-          return;
-        }
-        api.application.launch(appId, resolve, reject);
-      });
-    },
-    command: function (serviceId, cmd) {
-      return new Promise<void>(function (resolve, reject) {
-        if (!api) {
-          reject(new Error("The Tizen API is not available"));
-          return;
-        }
-        const control = new api.ApplicationControl(
-          "http://tizen.org/appcontrol/operation/service",
-          null,
-          null,
-          null,
-          [new api.ApplicationControlData("cmd", [cmd])]
-        );
-        api.application.launchAppControl(control, serviceId, resolve, reject);
+      return ask(START_MS, function (tizen, resolve, reject) {
+        tizen.application.launch(appId, resolve, reject);
       });
     },
     privateDir: function () {
-      return new Promise<string | null>(function (resolve) {
-        if (!api) {
-          resolve(null);
-          return;
-        }
-        try {
-          api.filesystem.resolve(
-            "wgt-private",
-            function (dir) {
-              const path = decodeURI(dir.toURI()).replace(/^file:\/\//, "");
-              resolve(path.startsWith("/") ? path : null);
-            },
-            function () {
-              resolve(null);
-            },
-            "rw"
-          );
-        } catch {
-          resolve(null);
-        }
+      return ask<string | null>(START_MS, function (tizen, resolve, reject) {
+        tizen.filesystem.resolve(
+          "wgt-private",
+          function (dir) {
+            const path = decodeURI(dir.toURI()).replace(/^file:\/\//, "");
+            resolve(path.startsWith("/") ? path : null);
+          },
+          reject,
+          "rw"
+        );
+      }).then(undefined, function () {
+        return null;
       });
     },
     localNow: function () {
@@ -151,12 +130,8 @@ export function createTizenFacade(api: TizenApi | undefined): TizenFacade {
       }
     },
     freeSpace: function () {
-      return new Promise<number>(function (resolve, reject) {
-        if (!api) {
-          reject(new Error("The Tizen API is not available"));
-          return;
-        }
-        api.systeminfo.getPropertyValue(
+      return ask<number>(ASK_MS, function (tizen, resolve, reject) {
+        tizen.systeminfo.getPropertyValue(
           "STORAGE",
           function (value) {
             const units = (value as { units?: StorageUnit[] }).units ?? [];
