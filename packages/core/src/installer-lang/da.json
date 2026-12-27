@@ -233,7 +233,7 @@
   "fail_space_title": "Der er ikke plads på tv'et",
   "fail_space_body": "Slet en app på tv'et, som du ikke bruger mere, og prøv igen.",
   "fail_other_cert_title": "TizenShelf er allerede på tv'et",
-  "fail_other_cert_body": "Den har et andet certifikat. Fjern den først, så passer det nye.",
+  "fail_other_cert_body": "Installationsprogrammet fjerner den kun, hvis tv'et afviser at installere oven i den.",
   "replace_lost_body": "<b>Når den fjernes, slettes</b> TizenShelfs indstillinger og opdateringskopierne. Apps bliver, men deres næste opdatering sletter deres data.",
   "replace_action": "Fjern og installer",
   "fail_remove_title": "Tv'et beholdt det gamle TizenShelf",

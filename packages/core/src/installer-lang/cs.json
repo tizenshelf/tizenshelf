@@ -233,7 +233,7 @@
   "fail_space_title": "V televizoru není místo",
   "fail_space_body": "Odstraňte z televizoru aplikaci, kterou už nepoužíváte, a zkuste to znovu.",
   "fail_other_cert_title": "TizenShelf už v televizoru je",
-  "fail_other_cert_body": "Má jiný certifikát. Nejdřív ho odeberte, pak nový sedí.",
+  "fail_other_cert_body": "Instalátor ho odebere, jen když televizor odmítne instalaci přes něj.",
   "replace_lost_body": "<b>Odebráním se smažou</b> nastavení TizenShelfu a kopie aktualizací. Aplikace zůstanou, ale jejich další aktualizace smaže jejich data.",
   "replace_action": "Odebrat a nainstalovat",
   "fail_remove_title": "Televizor si starý TizenShelf ponechal",

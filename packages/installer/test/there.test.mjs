@@ -201,10 +201,15 @@ function answering(tv) {
 
 test("install again installs, though TizenShelf on the TV would take a renewed certificate", async () => {
   const tv = storeTv(CLOSED);
-  const { sdbShell, ...deps } = answering(tv);
+  const { sdbShell, packageCommand, ...deps } = answering(tv);
   let keys = null;
   const { engine } = await chosen(tv, {
     ...deps,
+    packageCommand: async (command) => {
+      const done = await packageCommand(command);
+      const refused = command.includes("vd_appinstall") && !tv.gone;
+      return refused ? { ok: false, code: "INSTALL_REFUSED_AUTHOR", line: "" } : done;
+    },
     sdbShell: (command) => (tv.gone ? Promise.resolve("TESTDUID123\n") : sdbShell(command)),
     requestIdentity: (options) => ((keys = options.keys), Promise.resolve(identityFile))
   });
@@ -219,7 +224,7 @@ test("install again installs, though TizenShelf on the TV would take a renewed c
   assert.equal(engine.state().problem.code, "INSTALL_REFUSED_AUTHOR");
   assert.deepEqual(tv.installs, [], "nothing is removed before the person agreed");
   await engine.act({ type: "replace" });
-  assert.deepEqual(tv.installs, ["vd_appuninstall", "vd_appinstall"]);
+  assert.deepEqual(tv.installs, ["vd_appinstall", "vd_appuninstall", "vd_appinstall"]);
   assert.equal(engine.state().step, "lock");
   engine.stop();
 });

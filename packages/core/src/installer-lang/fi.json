@@ -233,7 +233,7 @@
   "fail_space_title": "Televisiossa ei ole sille tilaa",
   "fail_space_body": "Poista televisiosta sovellus, jota et enää käytä, ja yritä sitten uudelleen.",
   "fail_other_cert_title": "TizenShelf on jo televisiossa",
-  "fail_other_cert_body": "Siinä on toinen varmenne. Poista se ensin, sitten uusi sopii.",
+  "fail_other_cert_body": "Asennusohjelma poistaa sen vain, jos televisio kieltäytyy asentamasta sen päälle.",
   "replace_lost_body": "<b>Poistaminen poistaa</b> TizenShelfin asetukset ja päivitysten kopiot. Sovellukset jäävät, mutta niiden seuraava päivitys poistaa niiden tiedot.",
   "replace_action": "Poista ja asenna",
   "fail_remove_title": "Vanha TizenShelf jäi televisioon",
