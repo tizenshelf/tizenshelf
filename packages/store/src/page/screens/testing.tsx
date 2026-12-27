@@ -206,7 +206,7 @@ function usePinned(
     quiet(view.api?.testingRefresh());
     pin();
   };
-  return [refused !== null && refused.id === page ? refused.why : null, again];
+  return [refused?.id === page ? refused.why : null, again];
 }
 
 /** True for a while after a computer was allowed; its first build ends it. */
