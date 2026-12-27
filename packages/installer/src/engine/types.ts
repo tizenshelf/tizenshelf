@@ -3,7 +3,7 @@
 
 import type { InstallerString } from "@tizenshelf/core/dist/installer-strings";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
-import type { IdentityFile, IdentityRequest } from "@tizenshelf/core/dist/samsung-cert";
+import type { IdentityFile, IdentityRequest, KeyPair } from "@tizenshelf/core/dist/samsung-cert";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
 
 /** What the installer runs on; the words for "this computer" follow it. */
@@ -102,7 +102,10 @@ export interface InstallerState {
    * the TizenShelf on the TV a new certificate and installs nothing. Null for a first install.
    */
   repair: "install" | "renew" | null;
-  /** On that page: this device has the certificate that installed it, so its settings and apps stay. */
+  /**
+   * On that page: this device has the certificate that installed it, so its settings and apps stay. On
+   * the sign-in step: the new certificate is for the key kept for this TV, so they stay too.
+   */
   keeps: boolean;
   /** Things the person should read, in order. */
   notices: Words[];
@@ -174,11 +177,27 @@ export type ServeHandoff = (options: {
   ackWaitMs: number;
 }) => Promise<HandoffServer>;
 
+/**
+ * Where a device keeps the key of each TV that it set up, by the TV's own id (its duid). Each text is a
+ * certificate with its author key, or one that renews it. Only a device that can lock them has this.
+ */
+export interface Keys {
+  /** Keeps `text` in the place of all that was kept for the TV. Asks the person nothing. */
+  save(duid: string, text: string): Promise<void>;
+  /** Keeps `text` beside the key that is there, in the place of an earlier renewal; without a key it does nothing. */
+  renew(duid: string, text: string): Promise<void>;
+  /** The key's text, then the renewal's, once the person unlocked them; empty when none are kept or they stay locked. */
+  load(duid: string): Promise<string[]>;
+  forget(duid: string): void;
+}
+
 export interface Deps {
   /** What the installer runs on; "computer" by default. */
   device?: Device;
   /** The folder the progress of each TV is kept in (the OS temp folder). */
   dir: string;
+  /** Without it, the key of a TV leaves this device with the end of the set-up. */
+  keys?: Keys;
   discover(): Promise<Tv[]>;
   /** The TV's own REST answer at this address, or null. */
   probeTv(ip: string): Promise<Tv | null>;
@@ -255,6 +274,10 @@ export interface Secret {
   identity: SigningIdentity | null;
   /** The certificate request of the store on the TV (handoff.ts, askCsr): the next certificate is a renewal. */
   authorCsr?: Buffer | null;
+  /** The key kept for this TV, whose certificate has run out: the next certificate is for it. */
+  keptKey?: KeyPair | null;
+  /** The person is asked to unlock the key kept for this TV. */
+  unlocking?: boolean;
   /** The person asked to stop the install (install.ts, cancel). */
   cancel?: boolean;
   /** What the TV reported in this step (lock.ts, restartedInStep). */

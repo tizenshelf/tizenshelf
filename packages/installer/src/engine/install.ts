@@ -4,7 +4,7 @@
 import * as crypto from "node:crypto";
 import { SDK_TOOLS } from "./handoff";
 import { addressMoved } from "./developer-mode";
-import { installedHere, markInstalled } from "./store";
+import { forgetKey, installedHere, keepKey, markInstalled } from "./store";
 import type { InstallerString } from "@tizenshelf/core/dist/installer-strings";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { words, type Context, type Problem } from "./types";
@@ -99,7 +99,12 @@ async function refusedAsOther(
 }
 
 /** Asks the TV to install the store that is staged on it; what it refused, or null. */
-async function installStaged(ctx: Context, host: string, staged: string): Promise<Problem | null> {
+async function installStaged(
+  ctx: Context,
+  host: string,
+  staged: string,
+  identity: SigningIdentity
+): Promise<Problem | null> {
   // Written before the TV installs: an app killed while the TV installs finds this copy as its own
   // when it is opened again, and installs over it instead of offering to remove it.
   markInstalled(ctx.deps.dir, host);
@@ -108,10 +113,14 @@ async function installStaged(ctx: Context, host: string, staged: string): Promis
     host,
     timeoutMs: INSTALL_TIMEOUT_MS
   });
-  if (result.ok) return null;
+  if (result.ok) {
+    await keepKey(ctx, identity);
+    return null;
+  }
   const author =
     result.code === "INSTALL_REFUSED_AUTHOR" ||
     (await refusedAsOther(ctx, host, result.code, result.line));
+  if (author || result.code === "INSTALL_REFUSED_CERT") forgetKey(ctx);
   if (!author) return failure(result.code ?? "INSTALL_FAILED", result.line);
   markInstalled(ctx.deps.dir, host, false);
   return failure("INSTALL_REFUSED_AUTHOR", "");
@@ -172,11 +181,11 @@ async function put(
     stopIfCancelled(ctx);
     sending = true;
     await send();
-    let problem = await installStaged(ctx, host, staged);
+    let problem = await installStaged(ctx, host, staged, identity);
     if (mayRemove && problem?.code === "INSTALL_REFUSED_AUTHOR") {
       // The TV may have deleted the file that it refused: the new one is there again before the old one goes.
       await send();
-      problem = (await remove(ctx, host)) ?? (await installStaged(ctx, host, staged));
+      problem = (await remove(ctx, host)) ?? (await installStaged(ctx, host, staged, identity));
     }
     if (problem) {
       ctx.set({ busy: null, problem });

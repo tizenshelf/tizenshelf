@@ -1,0 +1,317 @@
+// The key kept for a TV: the next set-up of the same TV uses it, so TizenShelf and its apps keep their data.
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import http from "node:http";
+import { createRequire } from "node:module";
+import test from "node:test";
+import {
+  DONE,
+  fakeDeps,
+  fakeSdbd,
+  identityFile as fixture,
+  LISTED,
+  OTHERS,
+  REFUSED
+} from "./helpers.mjs";
+
+const require = createRequire(import.meta.url);
+const { createEngine } = require("../build/engine/index.js");
+const { ackMac } = require("../build/engine/handoff-server.js");
+const { POINTER_PATH, SDK_TOOLS } = require("../build/engine/handoff.js");
+const { certificateNotAfter } = require("@tizenshelf/core/dist/device");
+
+// The TV fetches the certificate from this computer's own address.
+const TV = { ip: "127.0.0.1", name: "TV", model: "QE55QN90C", developerMode: true };
+const DUID = "TESTDUID123";
+// Samsung's certificate names its TV; the fixture does not.
+const uri = Buffer.from("URN:tizen:deviceid=" + DUID);
+const leaf = Buffer.concat([
+  Buffer.from(fixture.distributor.chain[0], "base64"),
+  Buffer.from([0x86, uri.length]),
+  uri
+]).toString("base64");
+const identityFile = {
+  ...fixture,
+  distributor: { ...fixture.distributor, chain: [leaf, ...fixture.distributor.chain.slice(1)] }
+};
+const ANSWER = { type: "answer", text: '{"access_token":"t","userId":"u"}' };
+const AFTER = new Date(
+  1000 + Number(certificateNotAfter(Buffer.from(identityFile.distributor.chain[0], "base64")))
+);
+
+/** What a phone has: texts by the TV's id, given out while `unlocks`. */
+function fakeKeys() {
+  const kept = new Map();
+  return {
+    kept,
+    asked: 0,
+    unlocks: true,
+    save(duid, text) {
+      kept.set(duid, [text]);
+      return Promise.resolve();
+    },
+    renew(duid, text) {
+      if (kept.has(duid)) kept.set(duid, [kept.get(duid)[0], text]);
+      return Promise.resolve();
+    },
+    load(duid) {
+      if (!kept.has(duid)) return Promise.resolve([]);
+      this.asked += 1;
+      return Promise.resolve(this.unlocks ? kept.get(duid) : []);
+    },
+    forget: (duid) => kept.delete(duid)
+  };
+}
+
+function call(url, method = "GET", body = "") {
+  return new Promise((resolve, reject) => {
+    const request = http.request(url, { method, agent: false }, (response) => {
+      const chunks = [];
+      response.on("data", (chunk) => chunks.push(chunk));
+      response.on("end", () => resolve(Buffer.concat(chunks)));
+    });
+    request.on("error", reject);
+    request.end(body);
+  });
+}
+
+/**
+ * A set-up on a TV, up to what follows Developer Mode. Nothing of an earlier one is in its folder.
+ * `tv.says`: the store's word for each certificate that it fetched, "ack" by default.
+ */
+async function setUp(keys, tv = {}, overrides = {}) {
+  const sdbd = await fakeSdbd((command) => {
+    if (command === "0 getduid") return (tv.duid ?? DUID) + "\n";
+    if (command === "0 vd_applist") return OTHERS + (tv.has ? LISTED : "");
+    if (command.startsWith("0 vd_appuninstall")) tv.has = false;
+    if (command.startsWith("0 vd_appinstall"))
+      return (tv.has ? tv.over : null) ?? tv.install ?? DONE;
+    return DONE;
+  });
+  const files = {};
+  const signedWith = [];
+  const requests = [];
+  const given = [];
+  const deps = fakeDeps({
+    ...sdbd.deps,
+    keys,
+    discover: () => Promise.resolve([TV]),
+    probeTv: () => Promise.resolve(TV),
+    hostIpFor: () => "127.0.0.1",
+    allowHost: () => true,
+    handoffWaitMs: 10000,
+    handoffAckMs: 10000,
+    signWidget: (widget, identity) => {
+      signedWith.push(identity.author.keyPem);
+      return Promise.resolve(widget);
+    },
+    requestIdentity: (options) => {
+      requests.push(options.keys.author);
+      const key = Buffer.isBuffer(options.keys.author) ? "" : options.keys.author.privateKeyPem;
+      return Promise.resolve({ ...identityFile, author: { ...identityFile.author, key } });
+    },
+    sdbPush: (data, remote) => {
+      files[remote] = data.toString();
+      return Promise.resolve();
+    },
+    packageCommand: async (command, options) => {
+      if (!command.startsWith("0 was_execute")) return sdbd.deps.packageCommand(command, options);
+      const d = JSON.parse(files[SDK_TOOLS + JSON.parse(files[POINTER_PATH]).file]);
+      if (d.want) return { ok: false, code: null, line: "" };
+      const sealed = JSON.parse(await call(d.url));
+      const key = Buffer.from(d.key, "hex");
+      const open = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(sealed.iv, "base64"));
+      open.setAuthTag(Buffer.from(sealed.tag, "base64"));
+      given.push(JSON.parse(open.update(sealed.data, "base64", "utf8") + open.final("utf8")));
+      const word = tv.says?.(given.at(-1)) ?? "ack";
+      const mac = word === "wrong" ? "0".repeat(64) : ackMac(key, d.serveId, word);
+      await call(d.ack, "POST", JSON.stringify({ mac }));
+      return { ok: true, code: null, line: "" };
+    },
+    ...overrides
+  });
+  const engine = createEngine(deps);
+  await engine.act({ type: "scan" });
+  await engine.act({ type: "choose", ip: TV.ip });
+  return { engine, deps, sdbd, signedWith, requests, given };
+}
+
+/** A phone that set this TV up once, with Samsung's sign-in. */
+async function afterFirst() {
+  const keys = fakeKeys();
+  const first = await setUp(keys, {}, { requestIdentity: () => Promise.resolve(identityFile) });
+  assert.equal(first.engine.state().step, "sign-in");
+  assert.equal(first.engine.state().keeps, false);
+  await first.engine.act(ANSWER);
+  assert.equal(keys.kept.size, 0, "nothing is kept before the TV took it");
+  await first.engine.act({ type: "install" });
+  assert.equal(first.engine.state().step, "lock");
+  first.sdbd.close();
+  assert.deepEqual([...keys.kept.keys()], [DUID]);
+  return keys;
+}
+
+test("the same TV again: no sign-in, the same author key, and nothing is removed", async () => {
+  for (const has of [false, true]) {
+    const keys = await afterFirst();
+    const { engine, sdbd, signedWith } = await setUp(keys, { has });
+    assert.equal(engine.state().step, "install");
+    assert.ok(engine.state().identity.validUntil, "the page says that it has a certificate");
+    await engine.act({ type: "install" });
+    sdbd.close();
+    assert.equal(engine.state().step, "lock");
+    assert.equal(keys.asked, 1);
+    assert.ok(signedWith.length === 1 && signedWith[0] === identityFile.author.key);
+    assert.ok(!sdbd.seen.some((command) => command.includes("uninstall")));
+  }
+});
+
+test("another TV at the address does not get the key", async () => {
+  const keys = await afterFirst();
+  const { engine, sdbd } = await setUp(keys, { duid: "OTHERDUID99" });
+  sdbd.close();
+  assert.equal(engine.state().step, "sign-in");
+  assert.equal(keys.asked, 0);
+  // Nor when what is kept under its id names another TV.
+  keys.kept.set("OTHERDUID99", keys.kept.get(DUID));
+  const mixed = await setUp(keys, { duid: "OTHERDUID99" });
+  mixed.sdbd.close();
+  assert.equal(mixed.engine.state().step, "sign-in");
+  assert.equal(mixed.engine.state().keeps, false);
+});
+
+test("a key that stays locked is not used, and the set-up goes on as a first one", async () => {
+  const keys = await afterFirst();
+  keys.unlocks = false;
+  const { engine, sdbd, requests } = await setUp(keys);
+  assert.equal(engine.state().step, "sign-in");
+  await engine.act(ANSWER);
+  sdbd.close();
+  assert.equal(requests[0].privateKeyPem, "KEY");
+});
+
+test("a certificate that ran out is made again for the kept key, and the store there takes it", async () => {
+  const keys = await afterFirst();
+  // The store on the TV has a certificate: it takes a renewal for its key, and needs nothing else.
+  const tv = { has: true, says: (given) => (given.renewal ? "ack" : "notneeded") };
+  const now = () => AFTER;
+  const { engine, sdbd, requests, given, signedWith } = await setUp(keys, tv, { now });
+  assert.equal(engine.state().step, "sign-in");
+  assert.equal(engine.state().keeps, true, "the page says so and offers a new one");
+  await engine.act(ANSWER);
+  assert.ok(requests[0].privateKeyPem === identityFile.author.key);
+  const spki = crypto
+    .createPublicKey(identityFile.author.key)
+    .export({ type: "spki", format: "der" });
+  assert.ok(requests[0].publicKeyDer.equals(spki));
+  await engine.act({ type: "install" });
+  sdbd.close();
+  assert.equal(engine.state().step, "lock");
+  assert.ok(signedWith[0] === identityFile.author.key);
+  assert.deepEqual(
+    given.map((one) => [!!one.renewal, !!one.author.key]),
+    [
+      [false, true],
+      [true, false]
+    ]
+  );
+  assert.ok(!sdbd.seen.some((command) => command.includes("uninstall")));
+});
+
+test("a new key is one choice away, and the kept one is forgotten", async () => {
+  for (const now of [new Date("2026-12-01T10:00:00Z"), AFTER]) {
+    const keys = await afterFirst();
+    const { engine, sdbd, requests } = await setUp(keys, {}, { now: () => now });
+    await engine.act({ type: "new-certificate" });
+    assert.equal(keys.kept.size, 0);
+    assert.equal(engine.state().step, "sign-in");
+    assert.equal(engine.state().keeps, false);
+    await engine.act(ANSWER);
+    sdbd.close();
+    assert.equal(requests[0].privateKeyPem, "KEY");
+  }
+});
+
+test("a certificate that the TV refused, or that others may have, is forgotten", async () => {
+  const cases = [
+    [{ has: true, over: REFUSED }, "INSTALL_REFUSED_AUTHOR"],
+    [
+      { install: "install failed[118, -12], reason: Check certificate error\n" },
+      "INSTALL_REFUSED_CERT"
+    ],
+    [{ says: () => "wrong" }, "HANDOFF_CONTESTED"]
+  ];
+  for (const [tv, code] of cases) {
+    const keys = await afterFirst();
+    const { engine, sdbd } = await setUp(keys, tv);
+    await engine.act({ type: "install" });
+    sdbd.close();
+    assert.equal(engine.state().problem.code, code);
+    assert.equal(keys.kept.size, 0, code);
+  }
+  // Any other failure says nothing about the key.
+  const keys = await afterFirst();
+  const { engine, sdbd } = await setUp(keys, { install: "download failed[16]\n" });
+  await engine.act({ type: "install" });
+  sdbd.close();
+  assert.equal(engine.state().problem.code, "INSTALL_STAGING_FAILED");
+  assert.equal(keys.kept.size, 1);
+});
+
+test("a renewal is kept beside its key, and the next set-up uses both", async () => {
+  const keys = await afterFirst();
+  const { fromPlain, keepKey, keptKey } = require("../build/engine/store.js");
+  const ctx = { deps: { keys }, secret: { duid: DUID } };
+  const renewal = (author) =>
+    fromPlain({
+      author: { key: "", chain: author.chain },
+      distributor: { ...identityFile.distributor, key: "NEW" }
+    });
+  await keepKey(ctx, renewal(identityFile.author));
+  const both = await keptKey(ctx);
+  assert.ok(both.author.keyPem === identityFile.author.key);
+  assert.equal(both.distributor.keyPem, "NEW");
+  // One for a key that another device gave the TV since is not for the kept key.
+  await keepKey(ctx, renewal(fixture.distributor));
+  assert.ok((await keptKey(ctx)).distributor.keyPem === identityFile.distributor.key);
+  // Without a key, a renewal is not kept.
+  keys.kept.clear();
+  await keepKey(ctx, renewal(identityFile.author));
+  assert.equal(keys.kept.size, 0);
+});
+
+test("a device that cannot keep the key finishes the set-up", async () => {
+  const keys = { ...fakeKeys(), save: () => Promise.reject(new Error("no screen lock")) };
+  const { engine, sdbd } = await setUp(keys);
+  await engine.act(ANSWER);
+  await engine.act({ type: "install" });
+  sdbd.close();
+  assert.equal(engine.state().step, "lock");
+});
+
+test("the person is asked once while the background check goes on", async () => {
+  const keys = await afterFirst();
+  const texts = keys.kept.get(DUID);
+  let unlock;
+  let asked = 0;
+  keys.load = () => {
+    asked += 1;
+    return new Promise((resolve) => (unlock = () => resolve(texts)));
+  };
+  const { startIdentity } = require("../build/engine/sign-in.js");
+  const { initialState } = require("../build/engine/types.js");
+  let state = { ...initialState("phone"), step: "developer-mode", tv: TV, duid: DUID };
+  const ctx = {
+    deps: fakeDeps({ keys }),
+    secret: { identity: null, duid: DUID },
+    state: () => state,
+    set: (patch) => (state = { ...state, ...patch })
+  };
+  const first = startIdentity(ctx);
+  await startIdentity(ctx);
+  assert.equal(asked, 1);
+  assert.equal(state.step, "developer-mode");
+  unlock();
+  await first;
+  assert.equal(state.step, "install");
+});
