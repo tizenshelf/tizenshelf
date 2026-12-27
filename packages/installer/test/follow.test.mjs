@@ -3,11 +3,18 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test, { mock } from "node:test";
-import { fakeDeps, TV } from "./helpers.mjs";
+import { fakeDeps, identityFile, TV } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { createEngine, POLL_MS } = require("../build/engine/index.js");
-const { save } = require("../build/engine/store.js");
+const {
+  fromPlain,
+  installedHere,
+  loadIdentity,
+  markInstalled,
+  save,
+  saveIdentity
+} = require("../build/engine/store.js");
 
 const HERE = "192.0.2.18";
 // A TV on the LAN answers its REST port and refuses sdb in about this long; a silent one costs
@@ -269,7 +276,7 @@ test("off the network, the last step says so instead of that the TV is silent", 
 });
 
 /** A TV with an id, lost at its address; `after` is what a later search finds, `duid` what the new one says over sdb. */
-async function lostThenFound(after, duid, saved = {}) {
+async function lostThenFound(after, duid, saved = {}, prepare = () => {}) {
   const OLD = { ...TV, id: "uuid:real-tv-1" };
   mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.parse("2026-12-01T10:00:00Z") });
   const d = fakeDeps({
@@ -281,12 +288,13 @@ async function lostThenFound(after, duid, saved = {}) {
       host === OLD.ip ? later(ANSWER_MS, refused("SDB_TIMEOUT")) : later(ANSWER_MS, duid)
   });
   save(d.dir, { step: "developer-mode", tv: OLD, hostIp: HERE, ...saved });
+  prepare(d.dir);
   const engine = createEngine(d);
   await runUntil(() => false, 120_000);
-  const ip = engine.state().tv.ip;
+  const { tv, step } = engine.state();
   engine.stop();
   mock.timers.reset();
-  return ip;
+  return prepare.length ? { step, dir: d.dir } : tv.ip;
 }
 
 test("a device with the same name and model but another id is not taken for the TV", async () => {
@@ -301,6 +309,20 @@ test("a TV that gives no id is never followed", async () => {
 test("the same id at a new address is taken, with the same duid", async () => {
   const moved = { ...TV, id: "uuid:real-tv-1", ip: "192.0.2.77" };
   assert.equal(await lostThenFound([moved], "TESTDUID123\n", { duid: "TESTDUID123" }), moved.ip);
+});
+
+test("a TV at a new address keeps its certificate, and nothing of the TV that was there", async () => {
+  const moved = { ...TV, id: "uuid:real-tv-1", ip: "192.0.2.77" };
+  const { step, dir } = await lostThenFound([moved], "TESTDUID123\n", {}, (root) => {
+    saveIdentity(root, TV.ip, fromPlain(identityFile));
+    const other = { ...identityFile, author: { ...identityFile.author, key: "OTHER" } };
+    saveIdentity(root, moved.ip, fromPlain(other));
+    markInstalled(root, moved.ip);
+  });
+  assert.equal(step, "install", "no second sign-in");
+  assert.equal(loadIdentity(dir, moved.ip).author.keyPem, identityFile.author.key);
+  assert.equal(installedHere(dir, moved.ip), false);
+  assert.equal(loadIdentity(dir, TV.ip), null, "no key stays behind");
 });
 
 test("the same id with another Wi-Fi address is not taken", async () => {

@@ -2,7 +2,7 @@
 // Step 3: the certificate. The one this installer saved for the TV, or a new one from Samsung's sign-in.
 
 import * as crypto from "node:crypto";
-import { certificateNotAfter } from "@tizenshelf/core/dist/device";
+import { certificateDeviceIds, certificateNotAfter } from "@tizenshelf/core/dist/device";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { parseAccessInfo, readAuthorCsr } from "@tizenshelf/core/dist/samsung-cert";
 import { askCsr, handoff } from "./handoff";
@@ -135,9 +135,17 @@ export function certificateLost(ctx: Context, problem: Problem): void {
   } else toSignIn(ctx, [], problem);
 }
 
-/** The certificate saved for the TV at this address, while it is valid. */
+/**
+ * The certificate saved for the TV at this address, while it is valid. Another TV may have had the
+ * address: once this one gave its id, a certificate that names only others is not for it.
+ */
 export function certificateFor(ctx: Context, ip: string): SigningIdentity | null {
   const saved = loadIdentity(ctx.deps.dir, ip);
+  const { duid } = ctx.state();
+  const named = saved?.distributor.chain.length
+    ? certificateDeviceIds(saved.distributor.chain[0])
+    : [];
+  if (duid && named.length && !named.includes(duid)) return null;
   const until = saved && validUntil(saved);
   return until && until.getTime() <= ctx.deps.now().getTime() ? null : saved;
 }

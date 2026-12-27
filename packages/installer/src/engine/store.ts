@@ -43,6 +43,17 @@ export function save(root: string, state: InstallerState): void {
   fs.renameSync(file + ".part", file);
 }
 
+/**
+ * The TV at `from` is at `to` now: what was kept for it goes along, and takes the place of what was
+ * kept for the TV that had that address before.
+ */
+export function moveTv(root: string, from: string, to: string): void {
+  const [old, now] = [tvDir(root, from), tvDir(root, to)];
+  for (const dir of [old, now]) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  for (const name of fs.readdirSync(now)) fs.rmSync(path.join(now, name));
+  for (const name of fs.readdirSync(old)) fs.renameSync(path.join(old, name), path.join(now, name));
+}
+
 /** What stays on disk after this long is a leftover, and goes. */
 // Short: the certificate and its key sit side by side here until the store has them.
 export const KEEP_MS = 6 * 60 * 60 * 1000;
