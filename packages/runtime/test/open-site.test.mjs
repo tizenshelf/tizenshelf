@@ -97,7 +97,7 @@ async function tv(answers = {}) {
     await page.goto("http://app.test/");
     return page;
   };
-  return { open, close: () => context.close() };
+  return { open, clock: context.clock, close: () => context.close() };
 }
 
 const uncovered = (page) =>
@@ -155,11 +155,14 @@ test("the next start asks nothing, and offers the update heard of before", { ski
   await first.close();
   assert.equal(site.asked.filter((line) => line.startsWith("HEAD")).length, 2, "and its redirect");
   site.asked.length = 0;
+  // (the pages' own clock from here, so that runFor() stands for a wait)
+  await own.clock.install();
   const next = await own.open();
   await next.waitForSelector(".ts-plate.on");
   assert.deepEqual(site.asked, ["GET www.site.test/robots.txt"]);
   assert.equal(new URL(next.url()).host, "app.test", "the site waits for the answer");
-  await next.waitForTimeout(700);
+  // the card takes a key once none has come for half a second of the page's time
+  await next.clock.runFor(700);
   await next.keyboard.press("Enter");
   await uncovered(next);
   await own.close();
@@ -197,9 +200,10 @@ test("a site that is down says so, and OK opens it once it is back", { skip }, a
   await page.close();
   // from now on it refuses the frame: the kept address may be the reason, so the next start asks again
   site.headers = { "X-Frame-Options": "DENY" };
+  await own.clock.install();
   const refused = await own.open();
   await refused.waitForSelector(".ts-plate.on");
-  await refused.waitForTimeout(700);
+  await refused.clock.runFor(700);
   await refused.keyboard.press("Enter");
   await title(refused);
   await refused.close();
