@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Keeps the signed catalog in the private data folder: refresh it, show the last good copy when a refresh fails.
 
+import type { IncomingHttpHeaders } from "http";
 import {
   currentVersion,
   isRevoked,
@@ -55,6 +56,8 @@ const FRESH_MS = 24 * 60 * 60 * 1000;
 // keep a TV installing versions revoked since (a stale catalog is only for display).
 const USABLE_MS = 2 * FRESH_MS;
 const CORRECTION_MS = 60 * 60 * 1000;
+// What OpenSSL says of a certificate outside its time: here the TV's clock is, not the certificate.
+const CERTIFICATE_TIME = /certificate (has expired|is not yet valid)/;
 
 export interface CatalogView {
   /** The entries this TV may be offered: rolled out to it and not revoked. */
@@ -101,6 +104,8 @@ export interface CatalogSync {
    * online, the list is late, and the store tries again by itself.
    */
   late(): boolean;
+  /** The last refresh found the TV's clock more than an hour away from the catalog site's. */
+  clockWrong: () => boolean;
   /**
    * The artifact's bytes, checked against the entry's size and sha256; `onBytes` hears each piece.
    * Once `cancel` resolves, the download stops and rejects with CANCELLED.
@@ -150,14 +155,26 @@ interface Saved {
   by?: string;
 }
 
-/** The version a catalog entry offers: the npm version or the tag. */
-/** Why a job cannot use the catalog: late on the catalog site, or the TV did not reach it. */
+function clockError(): Error {
+  return codedError("CLOCK_WRONG", "The TV's clock is more than an hour off");
+}
+
+/** Whether `now` is more than an hour from the time of the answer (a kept copy tells its age). */
+function clockOff(headers: IncomingHttpHeaders, now: number): boolean {
+  const sent = Date.parse(String(headers.date));
+  const age = (Number(headers.age) || 0) * 1000;
+  return now < sent - CORRECTION_MS || now > sent + age + CORRECTION_MS;
+}
+
+/** Why a job cannot use the catalog: the TV's clock, a late catalog site, or one not reached. */
 export function outOfDate(catalog: CatalogSync, message: string): Error {
+  if (catalog.clockWrong()) return clockError();
   return catalog.late()
     ? codedError("CATALOG_LATE", "The catalog site serves an out-of-date list")
     : codedError("CATALOG_EXPIRED", message);
 }
 
+/** The version a catalog entry offers: the npm version or the tag. */
 export function entryVersion(entry: CatalogEntry): string {
   return entry.source.type === "npm" ? entry.source.version : entry.source.tag;
 }
@@ -301,6 +318,7 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
   if (saved && saved.rootDigest !== rootDigest) saved = null;
   let failed = false;
   let late = false;
+  let clockWrong = false;
   let running: Promise<CatalogView> | null = null;
 
   const revoked = function (entry: CatalogEntry, version: string): boolean {
@@ -353,9 +371,16 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
     const kept = readJson<(TrustState & { rootDigest?: string }) | null>(trustFile, null);
     const state: TrustState & { rootDigest?: string } =
       kept?.rootDigest === rootDigest ? kept : { ...initial, rootDigest: rootDigest };
+    clockWrong = false;
+    // The site's time is for the words only: expiry is judged by the TV's clock and the signatures.
+    const told = function (headers: IncomingHttpHeaders): void {
+      clockWrong = clockOff(headers, deps.now().getTime());
+    };
     return refreshCatalog({
       mirrors: deps.mirrors,
-      fetch: deps.fetch,
+      fetch: function (url, maxBytes) {
+        return deps.fetch(url, maxBytes, undefined, undefined, { told: told });
+      },
       trust: trust,
       state: state,
       now: deps.now(),
@@ -474,10 +499,12 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
         function (error: unknown) {
           running = null;
           failed = true;
-          late = (error as { code?: string } | null)?.code === "EXPIRED";
+          const { code, message } = error as { code?: string; message?: string };
+          late = code === "EXPIRED";
+          if (CERTIFICATE_TIME.test(String(message))) clockWrong = true;
           const view = current();
           if (view) return view;
-          throw error;
+          throw clockWrong ? clockError() : error;
         }
       );
       running = attempt;
@@ -510,6 +537,9 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
     },
     late: function () {
       return late;
+    },
+    clockWrong: function () {
+      return clockWrong;
     },
     knownEntry: known,
     listed: function (id) {

@@ -142,6 +142,7 @@ export function fakeCatalog(...artifacts) {
     stale: false,
     usable: () => !catalog.expired,
     late: () => false,
+    clockWrong: () => false,
     fresh: () => !catalog.stale,
     listed: (id) => byId.get(id)?.entry ?? null,
     names: (packageId) => [...byId.keys()].some((id) => core.packageIdFor(id) === packageId),
