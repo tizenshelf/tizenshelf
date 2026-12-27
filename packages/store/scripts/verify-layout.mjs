@@ -691,6 +691,24 @@ export function scrollRegions() {
   return out;
 }
 
+/** Each text of `sel` in the open page: is all of it on the screen now, clear of the page's fades? */
+export function wholeInPage(sel) {
+  var v = document.querySelector('[data-page="1"]');
+  var area = v.getBoundingClientRect();
+  var fade = function (edge) {
+    return v.querySelector(":scope > .os-sa-e." + edge).getBoundingClientRect().height;
+  };
+  var top = area.top + (v.getAttribute("data-off") === "0" ? 0 : fade("t"));
+  var bottom = area.bottom - (v.getAttribute("data-end") === "1" ? 0 : fade("b"));
+  return Array.prototype.map.call(document.querySelectorAll(sel), function (el) {
+    var b = el.getBoundingClientRect();
+    return {
+      text: el.textContent.slice(0, 40),
+      whole: b.height > 0 && b.top >= top - 1 && b.bottom <= bottom + 1
+    };
+  });
+}
+
 // Where a control's first line of text is in the control, and how tall: a label must not move or
 // grow when its control takes the focus (the plate behind it lifts, the words stay). Measured from
 // the control's box, so a row that scrolls into view is no move; a control that is itself

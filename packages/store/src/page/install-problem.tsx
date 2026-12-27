@@ -156,24 +156,28 @@ function withAddress(text: string): ComponentChildren {
   return [text.slice(0, at), <b key="ip">{ADDRESS}</b>, text.slice(at + ADDRESS.length)];
 }
 
+/** The first `count` of the acts that point Developer Mode back at the TV, numbered. */
+export function StepList(props: { count: 3 | 4 }): VNode {
+  return (
+    <ol>
+      {[1, 2, 3, 4].slice(0, props.count).map((n) => (
+        <li key={n}>{withAddress(t("tv.step" + String(n)))}</li>
+      ))}
+    </ol>
+  );
+}
+
 /**
  * The four acts that point Developer Mode back at the TV. With `restart` its address is right, so the
  * restart comes first; the others follow for a TV whose dialog was changed after it started.
  */
 export function TvSteps(props: { restart?: boolean }): VNode {
-  const steps = (
-    <ol>
-      {(props.restart ? [1, 2, 3] : [1, 2, 3, 4]).map((n) => (
-        <li key={n}>{withAddress(t("tv.step" + String(n)))}</li>
-      ))}
-    </ol>
-  );
-  if (!props.restart) return steps;
+  if (!props.restart) return <StepList count={4} />;
   return (
     <div>
       <p class="first">{t("tv.step4")}</p>
       <p class="again">{t("tv.again")}</p>
-      {steps}
+      <StepList count={3} />
     </div>
   );
 }

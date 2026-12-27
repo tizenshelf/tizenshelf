@@ -59,7 +59,7 @@ import {
   type JobControl
 } from "./app-progress";
 import {
-  TvSteps,
+  StepList,
   failText,
   failTitle,
   notInstalled,
@@ -167,11 +167,17 @@ addCss(
     "}" +
     // (its steps are seen whole)
     ".ap-why.tv p{max-width:none}" +
+    // (each part a stop of the focus with a title, which lights as a section's does)
+    ".ap-tv+.ap-tv{margin-top:36px}.ap-tv h3{color:" +
+    ev.muted +
+    "}.ap-tv.f h3{color:" +
+    ev.text +
+    "}.ap-tv+.ap-tv h3{font-size:" +
+    String(typeScale.body) +
+    "px;line-height:1.4;letter-spacing:0}" +
     ".ap-why .ap-help{position:absolute;right:0;top:0;width:400px!important}" +
     ".ap-why ol{margin:20px 0 0;padding:0;list-style:none;counter-reset:s}" +
-    ".ap-why li{position:relative;margin-top:8px;padding-left:48px;font-size:" +
-    String(typeScale.secondary) +
-    "px;line-height:36px;color:" +
+    ".ap-why li{position:relative;margin-top:12px;padding-left:56px;line-height:1.4;color:" +
     ev.text2 +
     "}" +
     ".ap-why li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;width:36px;text-align:center;font-weight:700}" +
@@ -463,22 +469,16 @@ function Reason(props: {
   gone: boolean;
   installed: AppView | null;
   update: boolean;
-  tv: TvRefusal | null;
 }): VNode {
   const { problem, installed } = props;
   const [cause, act] = problem
-    ? refusedBy(problem)
-      ? [t("tv.title"), props.tv?.restart ? t("health.needs-restart") : ""]
-      : props.gone
-        ? [t("fail.gone", { name: props.name }), failText(problem)]
-        : twoParts(failText(problem))
+    ? props.gone
+      ? [t("fail.gone", { name: props.name }), failText(problem)]
+      : twoParts(failText(problem))
     : // (the status over it says that it was withdrawn)
       [sentence(installed?.withdrawn ?? ""), withdrawnAdvice(props.update)];
   return (
-    <div
-      class={"ap-why" + (problem && refusedBy(problem) ? " tv" : "")}
-      role={liveRegions ? "alert" : undefined}
-    >
+    <div class="ap-why" role={liveRegions ? "alert" : undefined}>
       <div>
         <h3>
           <bdi>{cause}</bdi>
@@ -488,11 +488,42 @@ function Reason(props: {
             <bdi>{act}</bdi>
           </p>
         ) : null}
-        {problem && refusedBy(problem) ? <TvSteps restart={props.tv?.restart} /> : null}
       </div>
-      {problem ? (
-        <HelpCode url={refusedBy(problem) ? tvHelp(props.tv) : failHelp(problem)} size={200} />
+      {problem ? <HelpCode url={failHelp(problem)} size={200} /> : null}
+    </div>
+  );
+}
+
+/**
+ * The TV refuses the store: how a person ends that, in the same place. The steps can be longer than
+ * the screen, so they are stops on the way down the page; OK on one asks the TV again (`onAgain`).
+ */
+function Refused(props: { tv: TvRefusal | null; onAgain: () => void }): VNode {
+  const restart = props.tv?.restart === true;
+  // (the TV takes the store now: the steps go, and the focus with them to the main button)
+  useLayoutEffect(
+    () => () => {
+      if (focus.current()?.startsWith("app-tv")) focus.set("app-primary");
+    },
+    []
+  );
+  return (
+    <div class="ap-why tv" role={liveRegions ? "alert" : undefined}>
+      <Focusable id="app-tv" group="app-tv" class="ap-tv" onSelect={props.onAgain}>
+        <h3>{t("tv.title")}</h3>
+        {restart ? (
+          [<p key="w">{t("health.needs-restart")}</p>, <p key="r">{t("tv.step4")}</p>]
+        ) : (
+          <StepList count={4} />
+        )}
+      </Focusable>
+      {restart ? (
+        <Focusable id="app-tv-again" group="app-tv-again" class="ap-tv" onSelect={props.onAgain}>
+          <h3>{t("tv.again")}</h3>
+          <StepList count={3} />
+        </Focusable>
       ) : null}
+      <HelpCode url={tvHelp(props.tv)} size={200} />
     </div>
   );
 }
@@ -853,14 +884,16 @@ export function AppParts(props: {
   const why = problem !== undefined || (!busy && Boolean(installed?.withdrawn));
   // (the failure shows, but not while the job runs again)
   const told = problem ? failed : undefined;
-  const primary = {
-    entry: e,
-    props,
-    action: landed ? "busy" : action,
-    problem,
-    failed,
-    open,
-    control
+  const press = (): void => {
+    pressPrimary({
+      entry: e,
+      props,
+      action: landed ? "busy" : action,
+      problem,
+      failed,
+      open,
+      control
+    });
   };
   const about = {
     open: aboutOpen,
@@ -895,9 +928,7 @@ export function AppParts(props: {
               ms: ms,
               control: control,
               label: primaryLabel(problem, action, isGone(failed, installed), failed),
-              onPrimary: () => {
-                pressPrimary(primary);
-              },
+              onPrimary: press,
               onOpen: openBeside(props.store, e.id, action),
               open: open,
               failed: told,
@@ -908,14 +939,17 @@ export function AppParts(props: {
               {busy ? <Stages job={job} /> : <Status parts={statusOf(e, installed, line)} />}
             </Moves>
             {why ? (
-              <Reason
-                name={e.name}
-                problem={problem}
-                gone={isGone(failed, installed)}
-                installed={installed}
-                update={action === "update"}
-                tv={refusal(props.state)}
-              />
+              refusedBy(problem) ? (
+                <Refused tv={refusal(props.state)} onAgain={press} />
+              ) : (
+                <Reason
+                  name={e.name}
+                  problem={problem}
+                  gone={isGone(failed, installed)}
+                  installed={installed}
+                  update={action === "update"}
+                />
+              )
             ) : null}
             <div class="ap-low">
               {why ? null : <Ribbon entry={e} version={installed?.version} />}
