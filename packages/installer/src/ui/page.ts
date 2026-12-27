@@ -570,7 +570,10 @@ function ready(state: InstallerState): Page {
   };
 }
 
-/** The paste field for Samsung's answer, for when it cannot come back by itself. */
+/**
+ * The paste field for Samsung's answer, for when it cannot come back by itself. `open`: it takes the
+ * place of the step's own actions, so the way to Samsung's page stands beside Send.
+ */
 function pasteSheet(state: InstallerState, open: boolean): string {
   const wrong = state.problem?.code === "BAD_ANSWER" ? sayWords(state, state.problem.words) : null;
   const asking = !!state.busy;
@@ -594,7 +597,14 @@ function pasteSheet(state: InstallerState, open: boolean): string {
       ? '<p id="answer-help" class="help bad">' + icon(ERROR) + escapeHtml(wrong) + "</p>"
       : "") +
     actions(
-      open ? "" : button("sec", say(state, "cancel"), { "data-close": "" }),
+      open
+        ? signInLink(
+            state,
+            say(state, wrong ? "sign_in_again" : "sign_in_go"),
+            state.signInUrl,
+            "sec"
+          )
+        : button("sec", say(state, "cancel"), { "data-close": "" }),
       asking
         ? working(sayWords(state, state.busy), sayWords(state, state.busy))
         : '<button type="submit" class="btn pri">' +
@@ -661,25 +671,18 @@ function signInLines(state: InstallerState, code: string | null): string {
 }
 
 /** The sign-in's actions: one row while the answer may come by itself, one after it did not. */
-function signInActions(state: InstallerState, code: string | null, pasteOpen: boolean): string {
+function signInActions(state: InstallerState, code: string | null): string {
   const url = state.signInUrl;
   if (state.busy)
     return actions("", working(sayWords(state, state.busy), sayWords(state, state.busy)));
   if (!url) return actions("", primary(say(state, "try_again"), { type: "check" }));
-  const refused = code !== null && code !== "CALLBACK_PORT_BUSY" && code !== "BAD_ANSWER";
-  const pasteInstead = pasteOpen
-    ? ""
-    : button("sec", say(state, "sign_in_paste_instead"), { "data-open": "paste" });
+  const pasteInstead = button("sec", say(state, "sign_in_paste_instead"), {
+    "data-open": "paste"
+  });
   return (
     actions(
       pasteInstead,
-      // With the paste field open, Send is the one main button.
-      signInLink(
-        state,
-        say(state, refused ? "try_again" : "sign_in_go"),
-        url,
-        pasteOpen ? "sec" : "pri"
-      ),
+      signInLink(state, say(state, code === null ? "sign_in_go" : "try_again"), url, "pri"),
       " if-answer if-notab"
     ) +
     actions(
@@ -699,7 +702,6 @@ function signIn(state: InstallerState): Page {
   const code = state.problem?.code ?? null;
   // The answer cannot come by itself, or did not fit: the paste field stays open.
   const pasteOpen = code === "CALLBACK_PORT_BUSY" || code === "BAD_ANSWER";
-  const main = '<div class="own">' + signInActions(state, code, pasteOpen) + "</div>";
   const idle = !state.busy && code === null;
   return {
     art: "sign-in",
@@ -711,7 +713,8 @@ function signIn(state: InstallerState): Page {
       ">" +
       signInLines(state, code) +
       "</div>" +
-      (pasteOpen ? pasteSheet(state, pasteOpen) : pasteSheet(state, pasteOpen) + main)
+      pasteSheet(state, pasteOpen) +
+      (pasteOpen ? "" : '<div class="own">' + signInActions(state, code) + "</div>")
   };
 }
 

@@ -855,6 +855,26 @@ test("a sign-in port another program holds is said, so the answer is pasted inst
   }
 });
 
+test("where the answer has to be pasted, Samsung's sign-in is still one press away", () => {
+  for (const [code, label] of [
+    ["CALLBACK_PORT_BUSY", "Sign in"],
+    ["BAD_ANSWER", "Sign in again"]
+  ]) {
+    const page = renderView(
+      at("sign-in", {
+        signInUrl: "https://account.example/start",
+        problem: { code, words: { key: "paste_wrong", values: [] } }
+      }),
+      NO_UPDATE
+    );
+    const links = page.match(/<a class="btn sec" href="[^"]*"[^>]*data-signin>[^<]*/g);
+    assert.equal(links?.length, 1, code);
+    assert.ok(links[0].includes('href="https://account.example/start"'));
+    assert.ok(links[0].endsWith(">" + label), links[0]);
+    assert.match(page, /<button type="submit" class="btn pri">Send/);
+  }
+});
+
 test("a second start finds the installer already running and opens its page instead", async () => {
   const dir = tempDir();
   assert.equal(await findRunning(dir), null, "nothing ran here yet");
