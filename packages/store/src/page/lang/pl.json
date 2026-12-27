@@ -616,7 +616,7 @@
   "start.port.body": "Uruchom ponownie telewizor lub usuń ostatnio zainstalowaną aplikację i spróbuj ponownie.",
   "start.port.title": "Inna aplikacja blokuje TizenShelf",
   "start.retry": "Spróbuj ponownie",
-  "start.silent.body": "Tym razem sklep się nie uruchomił. Spróbuj ponownie, a jeśli nadal się nie uruchomi, uruchom ponownie telewizor.",
+  "start.silent.body": "Spróbuj ponownie. Jeśli nadal nie odpowiada, uruchom ponownie telewizor.",
   "start.silent.title": "TizenShelf nie odpowiada",
   "start.slow": "Trwa to dłużej niż zwykle",
   "start.starting": "Uruchamianie",

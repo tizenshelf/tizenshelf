@@ -616,7 +616,7 @@
   "start.port.body": "Paleiskite televizorių iš naujo arba pašalinkite paskutinę įdiegtą programėlę ir bandykite dar kartą.",
   "start.port.title": "Kita programėlė trukdo TizenShelf",
   "start.retry": "Bandyti dar kartą",
-  "start.silent.body": "Šį kartą parduotuvė nepasileido. Bandykite dar kartą, o jei vis tiek nepasileis, paleiskite televizorių iš naujo.",
+  "start.silent.body": "Bandykite dar kartą. Jei vis tiek neatsako, paleiskite televizorių iš naujo.",
   "start.silent.title": "TizenShelf neatsako",
   "start.slow": "Tai užtrunka ilgiau nei įprastai",
   "start.starting": "Paleidžiama",

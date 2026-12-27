@@ -616,7 +616,7 @@
   "start.port.body": "Ponovno pokrenite televizor ili uklonite aplikaciju koju ste zadnju instalirali, pa pokušajte ponovno.",
   "start.port.title": "Druga aplikacija smeta TizenShelfu",
   "start.retry": "Pokušaj ponovno",
-  "start.silent.body": "Trgovina se ovaj put nije pokrenula. Pokušajte ponovno, a ako se i dalje ne pokrene, ponovno pokrenite TV.",
+  "start.silent.body": "Pokušajte ponovno. Ako se i dalje ne odaziva, ponovno pokrenite TV.",
   "start.silent.title": "TizenShelf ne odgovara",
   "start.slow": "Ovo traje dulje nego inače",
   "start.starting": "Pokretanje",

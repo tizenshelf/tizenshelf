@@ -616,7 +616,7 @@
   "start.port.body": "Restartujte televizi, nebo odeberte naposledy nainstalovanou aplikaci, a zkuste to znovu.",
   "start.port.title": "TizenShelf blokuje jiná aplikace",
   "start.retry": "Zkusit znovu",
-  "start.silent.body": "Obchod se tentokrát nespustil. Zkuste to znovu, a pokud se stále nespustí, restartujte televizor.",
+  "start.silent.body": "Zkuste to znovu. Pokud stále neodpovídá, restartujte televizor.",
   "start.silent.title": "TizenShelf neodpovídá",
   "start.slow": "Trvá to déle než obvykle",
   "start.starting": "Spouštění",

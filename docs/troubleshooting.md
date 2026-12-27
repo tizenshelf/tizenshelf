@@ -219,7 +219,9 @@ TV, or remove the old app, then press OK to try again. The store also takes
 the port by itself once the other app lets it go.
 
 **"TizenShelf is not answering."** The store's service did not start within
-30 seconds. Press OK to try again. If it still does not start, restart the TV.
+30 seconds, or it stopped and did not answer for a minute. Press OK to try
+again. If it still does not answer, restart the TV. The screen goes away when
+the service answers.
 
 **Automatic updates do not happen.** Check these points:
 

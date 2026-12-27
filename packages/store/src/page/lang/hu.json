@@ -616,7 +616,7 @@
   "start.port.body": "Indítsd újra a tévét, vagy távolítsd el a legutóbb telepített alkalmazást, majd próbáld újra.",
   "start.port.title": "Egy másik alkalmazás útban van a TizenShelfnek",
   "start.retry": "Újrapróbálás",
-  "start.silent.body": "Az áruház most nem indult el. Próbáld újra, és ha továbbra sem indul, indítsd újra a tévét.",
+  "start.silent.body": "Próbáld újra. Ha továbbra sem válaszol, indítsd újra a tévét.",
   "start.silent.title": "A TizenShelf nem válaszol",
   "start.slow": "Ez a szokásosnál tovább tart",
   "start.starting": "Indítás",

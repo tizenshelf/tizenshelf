@@ -616,7 +616,7 @@
   "start.port.body": "Reinicia el televisor o elimina l'última aplicació que has instal·lat i torna-ho a provar.",
   "start.port.title": "Una altra aplicació fa nosa a TizenShelf",
   "start.retry": "Torna-ho a provar",
-  "start.silent.body": "Aquesta vegada la botiga no s'ha iniciat. Torna-ho a provar i, si encara no s'inicia, reinicia el televisor.",
+  "start.silent.body": "Torna-ho a provar. Si encara no respon, reinicia el televisor.",
   "start.silent.title": "TizenShelf no respon",
   "start.slow": "Això triga més del normal",
   "start.starting": "S'està iniciant",

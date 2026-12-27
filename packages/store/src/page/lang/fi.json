@@ -616,7 +616,7 @@
   "start.port.body": "Käynnistä televisio uudelleen tai poista viimeksi asentamasi sovellus ja yritä uudelleen.",
   "start.port.title": "Toinen sovellus on TizenShelfin tiellä",
   "start.retry": "Yritä uudelleen",
-  "start.silent.body": "Kauppa ei käynnistynyt tällä kertaa. Yritä uudelleen, ja jos se ei vieläkään käynnisty, käynnistä TV uudelleen.",
+  "start.silent.body": "Yritä uudelleen. Jos se ei vieläkään vastaa, käynnistä TV uudelleen.",
   "start.silent.title": "TizenShelf ei vastaa",
   "start.slow": "Tämä kestää tavallista kauemmin",
   "start.starting": "Käynnistyy",
