@@ -34,6 +34,7 @@ import {
   purgeKept,
   reconcile,
   reconcileOne,
+  sleepFor,
   unlinkQuietly,
   type Tampered
 } from "./records";
@@ -239,12 +240,6 @@ export function download(
 }
 
 type Report = (event: StepEvent) => void;
-
-function sleepFor(ms: number): Promise<void> {
-  return new Promise<void>(function (resolve) {
-    setTimeout(resolve, ms);
-  });
-}
 
 /** A coded error as a rejected promise (the checks below throw them). */
 function rejected(error: unknown): Promise<never> {
