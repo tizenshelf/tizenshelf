@@ -335,15 +335,18 @@ interface Edit {
 
 // Applies edits that do not overlap, from the last one back.
 function edited(text: string, edits: Edit[]): string {
-  let out = text;
+  const pieces: string[] = [];
+  let rest = text.length;
   edits
     .sort(function (a, b) {
       return b.start - a.start;
     })
     .forEach(function (edit) {
-      out = out.slice(0, edit.start) + edit.text + out.slice(edit.end);
+      pieces.push(text.slice(edit.end, rest), edit.text);
+      rest = edit.start;
     });
-  return out;
+  pieces.push(text.slice(0, rest));
+  return pieces.reverse().join("");
 }
 
 function named(elements: XmlElement[], local: string): XmlElement[] {
@@ -506,11 +509,38 @@ function relativeToRoot(path: string): string {
   return prefix;
 }
 
+interface Tag {
+  text: string;
+  end: number;
+}
+
+// The tags of that name in a page, "<" to ">". A search for more than a tag's start reads a page
+// made for it again and again, for minutes: each character is read once here.
+function tagsOf(html: string, name: string): Tag[] {
+  const tags: Tag[] = [];
+  const start = new RegExp("<" + name + "(?=[\\s>])", "gi");
+  for (let found = start.exec(html); found; found = start.exec(html)) {
+    const end = html.indexOf(">", found.index) + 1;
+    if (end === 0) break;
+    tags.push({ text: html.slice(found.index, end), end: end });
+    start.lastIndex = end;
+  }
+  return tags;
+}
+
 // A start page that only sends the TV on to another page of the widget: that page, where the app
 // stays, gets the shim.
 function landingPage(files: Map<string, Buffer>, start: string): string {
-  const html = String(files.get(start));
-  const refresh = /<meta[^>]+http-equiv=["']?refresh["']?[^>]+url=([^"'>\s]+)/i.exec(html);
+  const refresh = tagsOf(String(files.get(start)), "meta")
+    .filter(function (tag) {
+      return /http-equiv=["']?refresh/i.test(tag.text);
+    })
+    .map(function (tag) {
+      return /url=([^"'>\s]+)/i.exec(tag.text);
+    })
+    .find(function (url) {
+      return url !== null;
+    });
   const target = refresh ? start.replace(/[^/]*$/, "") + refresh[1] : start;
   return files.has(target) && /\.html?$/i.test(target) ? target : start;
 }
@@ -518,17 +548,18 @@ function landingPage(files: Map<string, Buffer>, start: string): string {
 // Where the shim goes in a page: before every script of the app's, so that it can keep a key from
 // them; after the page's charset, which must be near the top.
 function shimPlace(html: string): number {
-  const head = /<head(?:\s[^>]*)?>/i.exec(html);
+  const head = tagsOf(html, "head")[0] as Tag | undefined;
   if (!head) {
-    const close = html.search(/<\/body>(?![\s\S]*<\/body>)/i);
-    return close < 0 ? html.length : close;
+    const pieces = html.split(/<\/body>/i);
+    const last = pieces.length > 1 ? pieces[pieces.length - 1] + "</body>" : "";
+    return html.length - last.length;
   }
-  const start = head.index + head[0].length;
-  const script = html.slice(start).search(/<script\b/i);
-  const charset = /<meta\s[^>]*charset[^>]*>/i.exec(
-    html.slice(start, script < 0 ? undefined : start + script)
-  );
-  return start + (charset ? charset.index + charset[0].length : 0);
+  const script = html.slice(head.end).search(/<script\b/i);
+  const before = html.slice(head.end, script < 0 ? undefined : head.end + script);
+  const charset = tagsOf(before, "meta").find(function (tag) {
+    return /charset/i.test(tag.text);
+  });
+  return head.end + (charset ? charset.end : 0);
 }
 
 /** Repacks a catalog widget: its files, the store's id and version, declared privileges only, and the notice shim. */
