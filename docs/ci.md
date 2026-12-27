@@ -43,7 +43,7 @@ The `main` ruleset requires four checks: `required` (from `ci`), `analyze` (from
   because the full LTO of `Cargo.toml` takes two minutes. A pull request does
   the same in `mac-dmg`. The nightly run and a release use the full LTO.
 - The site's pictures (`site/assets/screens/`, `og.jpg`) are drawn again in
-  `smooth update,back,cold`. A picture that differs from the screens is a
+  `smooth starts`. A picture that differs from the screens is a
   notice, not a fault: the artifact `stale-pictures` has it as committed and
   as drawn. A pull request does not commit pictures. The release pull request
   (`release-pr`) draws them again and carries each one that changed, so the
@@ -99,7 +99,7 @@ To see which step of the start became slower, compare your build with another
 checkout: `npm run verify:screens -- --starts 20 --against <checkout>`. It has
 no limit.
 The start of each screen has a limit in `verify-screens.mjs`. `smooth
-update,back,cold` checks it against the start of release v0.10.1 on the same
+starts` checks it against the start of release v0.10.1 on the same
 machine, because the same page starts up to twice as fast on another one.
 
 The nightly run of `ci` changes nothing. It builds every installer and
