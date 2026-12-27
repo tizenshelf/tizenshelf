@@ -46,7 +46,16 @@ const SSDP_PORT = 1900;
 const SSDP_TARGET = "urn:samsung.com:device:RemoteControlReceiver:1";
 
 function getText(url: string, timeoutMs: number): Promise<string | null> {
-  return new Promise<string | null>(function (resolve) {
+  return new Promise<string | null>(function (settle) {
+    const resolve = function (text: string | null): void {
+      clearTimeout(limit);
+      settle(text);
+    };
+    // For the whole answer: a device that sends a byte now and then is never silent for long.
+    const limit = setTimeout(function () {
+      request.destroy();
+      resolve(null);
+    }, timeoutMs);
     const request = http.get(url, function (response) {
       if (response.statusCode !== 200) {
         response.resume();
@@ -68,10 +77,6 @@ function getText(url: string, timeoutMs: number): Promise<string | null> {
       response.on("error", function () {
         resolve(null);
       });
-    });
-    request.setTimeout(timeoutMs, function () {
-      request.destroy();
-      resolve(null);
     });
     request.on("error", function () {
       resolve(null);
