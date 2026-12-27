@@ -198,10 +198,10 @@ TV's own menu, the store only removes it from **My apps**.
 1. In **Settings**, open **Remove TizenShelf**.
 2. Turn on **Also remove its apps** to remove the apps that the store
    installed, with their data. With the switch off, they stay on the TV, but
-   nothing updates them after that. If you install TizenShelf again with the
-   same Android phone, the data of these apps stays: the phone keeps the key
-   that they are signed with. After an install in any other way, the store can
-   only replace these apps, and their data goes then.
+   nothing updates them after that. Install TizenShelf again with the Android
+   phone that set up the TV, and it updates them again, with their data. With
+   a computer or another phone, it can only replace these apps, and their
+   data goes then.
 3. Choose **Remove**. The store's updater, `TizenShlfU`, comes to the front.
    It removes the store, then itself. The TV deletes the store's certificate
    and its other data with it. If the TV keeps the updater, a message says
@@ -262,7 +262,8 @@ read. [Shared copy](troubleshooting.md#shared-copy) tells when to remove it.
 **Remove the copy**, pressed twice, deletes that file.
 
 The store's own certificate stays in the store's private data. Other apps
-cannot read it there, and it never leaves the TV.
+cannot read it there. The Android phone that set up the TV keeps a locked copy,
+for the next setup ([Privacy](privacy.md#what-the-installers-keep)).
 
 To renew the certificate, scan the code on the page with your phone, run the
 installer again and choose **It does not work** on the page that says that the TV has

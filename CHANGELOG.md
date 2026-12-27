@@ -37,6 +37,9 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   removes the app and its data, then installs the new version
 - Settings answers first: each page starts with its answer in large words, and the list shows the
   answers of all pages. Settings opens on the page that needs you
+- The Android installer keeps the certificate of your TV, locked with your phone's screen lock. When
+  you set up the TV again with that phone, your apps keep their data
+- The installer offers first what deletes nothing when TizenShelf is already on the TV
 - The certificate page has a code that opens the installer on your phone, to renew the certificate
 - Home and the page of an app are one place: the large icon stands still while you open an app and
   go back, and the light of its colours fills the corner. A key pressed on the way takes over at once
