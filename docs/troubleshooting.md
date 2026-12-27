@@ -215,8 +215,8 @@ open TizenShelf on the TV, then **Settings** > **Health check**. The
 **Install service** row says what to do. **Back to the restart** goes back to
 the step.
 
-**You closed the installer before this step.** Open it again: it opens at
-this step.
+**You closed the installer before this step.** Open it again within
+6 hours: it opens at this step. After that, it starts from the beginning.
 
 ## The store
 
