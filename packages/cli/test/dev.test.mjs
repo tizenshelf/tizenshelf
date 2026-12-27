@@ -295,3 +295,14 @@ test("a .wgt goes to the TV again when it changes", async () => {
   }
   assert.ok(out.includes("installed; it opens on the TV"));
 });
+
+test("a --port that is no port number is refused in words", async () => {
+  // (no address to look at: the test never reaches a network)
+  const deps = { addresses: () => [] };
+  for (const port of ["80a", "65536", "-1"]) {
+    await assert.rejects(
+      devCommand([moduleDir(), "--port", port], () => {}, deps),
+      /--port takes a number from 0 to 65535/
+    );
+  }
+});
