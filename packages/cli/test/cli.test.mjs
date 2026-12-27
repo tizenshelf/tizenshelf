@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { symlinkSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { moduleDir, run, tempDir } from "./helpers.mjs";
@@ -51,4 +52,12 @@ test("usage and input errors exit 2 and point at the help", async () => {
   const gone = await run(["check", path.join(tempDir(), "gone")]);
   assert.equal(gone.code, 2);
   assert.match(gone.errors, /^tizenshelf: There is no file or folder .*gone\.\nCheck the path/);
+});
+
+test("check reads a folder through a link to it", async () => {
+  const link = path.join(tempDir(), "link");
+  symlinkSync(moduleDir(), link);
+  const { code, errors, text } = await run(["check", link]);
+  assert.equal(code, 0, errors);
+  assert.match(text, /## Decision/);
 });

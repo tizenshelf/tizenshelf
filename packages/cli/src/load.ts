@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Reads a package from a folder, a .wgt or .tgz file, or a TizenBrew module name (npm/ or gh/).
 
-import { lstatSync, readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import {
   readPackageDir,
   httpJson,
@@ -84,7 +84,7 @@ export async function loadPackage(
   }
   let isDirectory: boolean;
   try {
-    isDirectory = lstatSync(target).isDirectory();
+    isDirectory = statSync(target).isDirectory();
   } catch {
     throw new CliError(
       `There is no file or folder ${target}.`,
