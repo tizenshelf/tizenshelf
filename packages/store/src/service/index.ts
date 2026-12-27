@@ -24,6 +24,8 @@ const sink = createLogSink(function () {
 let store: RunningStore | null = null;
 let starting = false;
 let stopped = false;
+// The next request starts the store: its start failed, or the service ended itself (end).
+let startOnRequest = false;
 // The service sits in <widget>/service/; the widget's own files are one folder up.
 const WIDGET_DIR = path.join(__dirname, "..");
 // Read as this code loads: code that outlives its package's update still knows it is the old one.
@@ -44,8 +46,15 @@ function legacyCa(widgetDir: string): string[] | undefined {
   }
 }
 
+function startFailed(event: string, detail?: string): void {
+  starting = false;
+  startOnRequest = true;
+  sink.log(event, detail);
+}
+
 export function onStart(): void {
   if (store !== null || starting) return;
+  startOnRequest = false;
   stopped = false;
   starting = true;
   const facade = createTizenFacade(typeof tizen === "undefined" ? undefined : tizen);
@@ -53,16 +62,14 @@ export function onStart(): void {
     function (dataDir) {
       if (dataDir === null) {
         // No private folder, no store: it never falls back to a shared one.
-        starting = false;
-        sink.log("data-dir-unavailable");
+        startFailed("data-dir-unavailable");
         return;
       }
       sink.attach(dataDir);
       begin(dataDir, facade);
     },
     function (error: unknown) {
-      starting = false;
-      sink.log("service-start-failed", String(error));
+      startFailed("service-start-failed", String(error));
     }
   );
 }
@@ -103,8 +110,7 @@ function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): v
     });
   } catch (error) {
     // A start that throws before it returns must not leave the service "starting" for good.
-    starting = false;
-    sink.log("service-start-failed", String(error));
+    startFailed("service-start-failed", String(error));
     return;
   }
   started.then(
@@ -120,8 +126,7 @@ function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): v
       sink.log("service-start", { node: process.version, owner: running !== null });
     },
     function (error: unknown) {
-      starting = false;
-      sink.log("service-start-failed", String(error));
+      startFailed("service-start-failed", String(error));
     }
   );
 }
@@ -169,11 +174,10 @@ function tellOpened(): void {
 }
 
 // Ends the service an app's check started; a TV that keeps it all the same starts it again on request.
-let ended = false;
 function end(): void {
   sink.log("service-end");
   onStop();
-  ended = true;
+  startOnRequest = true;
   check = newCheck();
   try {
     if (typeof tizen !== "undefined") tizen.application.getCurrentApplication().exit();
@@ -197,10 +201,7 @@ export function onRequest(): void {
   // The page starts the service by app control, and an app its check for updates.
   const { command, caller } = requested();
   sink.log("request", command === "check" ? command : undefined);
-  if (ended) {
-    ended = false;
-    onStart();
-  }
+  if (startOnRequest) onStart();
   check.request(command);
   if (command === "check" && caller) opened = caller.split(".")[0];
   tellOpened();
