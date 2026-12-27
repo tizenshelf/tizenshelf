@@ -607,7 +607,11 @@ function problemOf(store: StoreView, e: CatalogEntry, action: Action): Problem {
       refused: true,
       line: t("tv.not")
     };
-  return { failed: failed, problem: code, line: code ? failTitle(failed) : null };
+  return {
+    failed: failed,
+    problem: code,
+    line: code ? failTitle(failed, installedApp(store.state, e.id) !== null) : null
+  };
 }
 
 /**

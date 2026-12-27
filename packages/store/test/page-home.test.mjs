@@ -268,3 +268,30 @@ test("an app whose install failed: the hero tries again and says so, its card sa
     assert.doesNotMatch(card(f), new RegExp(t("fail.title")));
   }
 });
+
+test("a failed update of an app that is on the TV: no place says that it did not install", async () => {
+  const { Hero } = await import("../build/page/home-hero.js");
+  const { AllApps } = await import("../build/page/home-tiles.js");
+  const { AppParts } = await import("../build/page/app-view.js");
+  const { t } = await import("../build/page/i18n.js");
+  const a = entry("a", "verified");
+  const failed = { a: { kind: "update", code: "FETCH_FAILED" } };
+  const texts = (apps) => {
+    const s = { ...state([a]), apps };
+    const store = { ...view(s), failed, dismiss: () => undefined };
+    const owned = apps.length ? { a: "Update" } : {};
+    return [
+      h(Hero, { entry: a, state: s, store }),
+      h(AllApps, { entries: [a], community: 0, row: -1, onCommunity() {}, failed, owned }),
+      h(AppParts, { entry: a, state: s, store })
+    ].map((node) => render(node));
+  };
+  for (const html of texts([
+    { entryId: "a", status: "installed", version: "1", updateVersion: "2" }
+  ])) {
+    assert.ok(html.includes(t("updater.failed")));
+    assert.ok(!html.includes(t("fail.title")));
+  }
+  // the update took the app off the TV first: it is not there
+  for (const html of texts([])) assert.ok(html.includes(t("fail.title")));
+});

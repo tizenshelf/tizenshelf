@@ -22,10 +22,10 @@ import { addCss } from "./css";
 import { t } from "./i18n";
 import { Icon, type IconName } from "./icons";
 import { At, Button, Spoken } from "./kit";
-import { notInstalled, refusal } from "./install-problem";
+import { failTitle, notInstalled, refusal } from "./install-problem";
 import { router } from "./router";
 import { ev, move } from "./tokens";
-import type { StoreView } from "./state";
+import type { Failure, StoreView } from "./state";
 import { Moves } from "./row-moves";
 import {
   JobLine,
@@ -187,14 +187,14 @@ function heroStatus(
   state: StoreState,
   entry: CatalogEntry,
   refused: boolean,
-  failed: boolean
+  failed: Failure | undefined
 ): StatusPart {
   const warn = (text: string): StatusPart => ({ icon: "warn", tone: "w", text: text });
   const installed = installedApp(state, entry.id);
   const needs = installed ? null : refusedText(entry);
   if (needs !== null) return warn(needs);
   if (refused) return warn(t("tv.not"));
-  if (failed) return warn(t("fail.title"));
+  if (failed) return warn(failTitle(failed, installed !== null));
   return installed?.status === "installed"
     ? { icon: "check", tone: "ok", text: t("common.installed") }
     : checkedPart(entry);
@@ -212,8 +212,8 @@ export function Hero(props: {
   const api = props.store.api;
   const job = jobOf(props.store, entry.id);
   // its install or update failed: as on the app page, the button tries again and the status says so
-  const failed =
-    (action === "install" || action === "update") && notInstalled(props.store.failed?.[entry.id]);
+  const failure = props.store.failed?.[entry.id];
+  const failed = (action === "install" || action === "update") && notInstalled(failure);
   const landed = useLanded(entry.id, action === "busy", installedApp(props.state, entry.id));
   const busy = action === "busy" || landed;
   const control = useJobControl(entry.id, job, api?.cancel);
@@ -242,7 +242,7 @@ export function Hero(props: {
     : t(toStep ? "tv.allow" : failed ? "start.retry" : "common." + action);
   const fromPhone =
     busy && props.state.queue.some((j) => j.entryId === entry.id && j.reason === "phone");
-  const state = heroStatus(props.state, entry, refused, failed);
+  const state = heroStatus(props.state, entry, refused, failed ? failure : undefined);
   return (
     <div class="hm-hero">
       <At x={ev.safe.x} y={0} w={1100} h={LINES.words}>
