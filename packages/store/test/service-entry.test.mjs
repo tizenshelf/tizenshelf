@@ -17,12 +17,10 @@ const entry = path.join(widgetDir, "service", "index.js");
 
 const controller = require("../build/service/controller.js");
 const privateData = require("../build/service/private-data.js");
-const catalogSync = require("../build/service/catalog-sync.js");
 const { packageCommand, sdbShell } = require("@tizenshelf/core/dist/sdb");
 
 let starts;
 let found;
-let fetchCa;
 controller.startStore = (deps) => {
   let resolve;
   let reject;
@@ -31,16 +29,10 @@ controller.startStore = (deps) => {
   return promise;
 };
 privateData.findDataDir = () => found();
-const realCreateFetch = catalogSync.createFetch;
-catalogSync.createFetch = (ca) => {
-  fetchCa.push(ca);
-  return realCreateFetch(ca);
-};
 
 const realVersion = process.version;
 beforeEach(() => {
   starts = [];
-  fetchCa = [];
   found = () => null;
 });
 after(() => {
@@ -83,7 +75,6 @@ test("the store starts once in its private folder, with the TV's world, and stop
   assert.equal(deps.stageDir, "/home/owner/share/tmp/sdk_tools");
   assert.deepEqual(deps.sdb, { packageCommand, sdbShell });
   assert.equal(typeof deps.fetch, "function");
-  assert.deepEqual(fetchCa, [undefined], "a current Node uses its own roots");
   assert.ok(deps.now() instanceof Date);
   assert.equal("mirrors" in deps, false, "a release build uses the real catalog");
   assert.throws(deps.runtime, (error) => error.path.startsWith(path.join(widgetDir, "runtime")));
@@ -239,29 +230,31 @@ test("a stop while the store is starting stops it as soon as it is up", async ()
   assert.equal(starts.length, 2);
 });
 
-test("on Node 4 the catalog's https gets each root on its own", async (t) => {
-  t.after(() => Object.defineProperty(process, "version", { value: realVersion }));
-  const dir = dataDir();
-  found = () => dir;
+test("https gets each root of the widget on its own: on Node 4 at once, else when one is missing", async (t) => {
+  const roots = require("@tizenshelf/core/dist/roots");
+  const made = [];
+  const createRoots = roots.createRoots;
+  roots.createRoots = (read, atOnce) => (made.push([read(), atOnce]), createRoots(read, atOnce));
+  t.after(() => {
+    roots.createRoots = createRoots;
+    Object.defineProperty(process, "version", { value: realVersion });
+  });
   mkdirSync(path.join(widgetDir, "ca"), { recursive: true });
-  // Node 4 reads only the first certificate of a `ca` string: each root must go on its own.
+  // Node 4 reads only the first certificate of a `ca` string.
   const one = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----";
   const two = "-----BEGIN CERTIFICATE-----\nBBBB\n-----END CERTIFICATE-----";
   writeFileSync(path.join(widgetDir, "ca", "roots.pem"), one + "\n" + two + "\n");
-  for (const version of ["v4.4.3", "unknown"]) {
+  for (const version of ["v4.4.3", "v12.14.1"]) {
     Object.defineProperty(process, "version", { value: version });
-    const service = load();
-    service.onStart();
-    await turn();
+    load();
   }
   rmSync(path.join(widgetDir, "ca"), { recursive: true });
-  load().onStart();
-  await turn();
-  assert.deepEqual(
-    fetchCa,
-    [[one, two], [one, two], undefined],
-    "a widget without roots uses Node's own"
-  );
+  load();
+  assert.deepEqual(made, [
+    [[one, two], true],
+    [[one, two], false],
+    [[], false]
+  ]);
 });
 
 test("a test build passes its catalog mirrors and trusted root to the store", async (t) => {

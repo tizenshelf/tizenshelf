@@ -16,6 +16,7 @@ import { codedError } from "@tizenshelf/core/dist/errors";
 import { httpFetch } from "@tizenshelf/core/dist/fetch";
 import { sha256Hex, verifySha256 } from "@tizenshelf/core/dist/hash";
 import { packageIdFor } from "@tizenshelf/core/dist/package-id";
+import type { Roots } from "@tizenshelf/core/dist/roots";
 import {
   CATALOG_RECOVERY_SIGNERS,
   CATALOG_SIGNERS,
@@ -230,12 +231,12 @@ export function fetchLimits(maxBytes: number): {
 }
 
 /** The bounded fetch over https (see `fetchLimits`); `ca` adds trusted roots for old TVs. */
-export function createFetch(ca?: string | string[]): Fetch {
+export function createFetch(roots?: Roots): Fetch {
   return function (url, maxBytes, onBytes, cancel, head) {
     return httpFetch(url, maxBytes, {
       ...fetchLimits(maxBytes),
       ...head,
-      ca: ca,
+      roots: roots,
       onBytes: onBytes,
       cancel: cancel,
       // a dropped download goes on from where it stopped; the hash check judges the result

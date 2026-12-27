@@ -5,6 +5,7 @@ import * as http from "http";
 import * as https from "https";
 import * as urlModule from "url";
 import { codedError } from "./errors";
+import type { Roots } from "./roots";
 
 /** For a file that is asked for again and again: only a changed one comes whole. */
 export interface FetchHead {
@@ -29,8 +30,8 @@ export interface HttpFetchOptions extends FetchHead {
    */
   minBytesPerSecond?: number;
   rateWindowMs?: number;
-  /** Trusted roots for https (see samsung-cert's `ca`). */
-  ca?: string | string[];
+  /** Root certificates for a server that Node's own list does not know. */
+  roots?: Roots;
   /** How many redirects to follow; default 3. 0 makes any redirect a failure. */
   maxRedirects?: number;
   /** Told the bytes of the body so far, after each piece. */
@@ -46,6 +47,8 @@ export interface HttpFetchOptions extends FetchHead {
 }
 
 const MAX_REDIRECTS = 3;
+// OpenSSL's names for a chain that ends in an unknown root, or in one that has expired.
+const UNKNOWN_ROOT = /ISSUER_CERT|SELF_SIGNED|LEAF_SIGNATURE|CERT_HAS_EXPIRED/;
 
 /**
  * Fetches `url` and resolves with its bytes, or null for a 404. Rejects with
@@ -138,6 +141,7 @@ export function httpFetch(
         finish(codedError("FETCH_FAILED", "Only http and https addresses can be fetched"));
         return;
       }
+      const roots = options?.roots?.settings();
       const settings = {
         hostname: parsed.hostname,
         port: parsed.port,
@@ -148,7 +152,7 @@ export function httpFetch(
           ...(options?.etag ? { "If-None-Match": options.etag } : {}),
           ...(offset ? { Range: "bytes=" + String(offset) + "-" } : {})
         },
-        ...(options?.ca ? { ca: options.ca } : {})
+        ...(secure ? roots : {})
       };
       alive();
       const request = (secure ? https : http).get(settings, function (response) {
@@ -238,8 +242,14 @@ export function httpFetch(
         });
       });
       current = request;
-      request.on("error", function (error: Error) {
-        if (request === current) dropped(codedError("FETCH_FAILED", error.message));
+      request.on("error", function (error: NodeJS.ErrnoException) {
+        if (request !== current) return;
+        if (options?.roots && !roots && UNKNOWN_ROOT.test(String(error.code))) {
+          options.roots.use();
+          get(address, redirects, offset);
+          return;
+        }
+        dropped(codedError("FETCH_FAILED", error.message));
       });
     };
     if (options?.cancel) {
