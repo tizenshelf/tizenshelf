@@ -29,6 +29,7 @@
 //   install  each step of a TizenTube-sized install (download over the loopback, verify, pack, sign,
 //            stage for the TV's installer, which is a fake that answers at once), and the push of
 //            the signed package over sdb (a fake sdbd with a 1 ms round trip) as a laptop sends it.
+//            The waits for this machine's disk are left out of the steps (install.diskMs, no budget).
 // The budgets are in scripts/bench-budgets.json; --no-budgets only reports. Sizes are exact and
 // have no budget: a size is judged by what it does to the timings and to smoothness (smooth.mjs),
 // which keep their budgets. --against takes another run's --json (CI: main's last) and prints
@@ -36,7 +37,14 @@
 import { spawn } from "node:child_process";
 import { browserReference, NODE_REFERENCE_MS, nodeReference, throttle } from "./calibrate.mjs";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import fs, {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
 import net from "node:net";
@@ -740,7 +748,15 @@ async function benchInstall() {
   const runtime = runtimeFiles(pkg("runtime", "dist"));
   const steps = ["download", "verify", "pack", "sign", "install"];
   let signed = null;
+  let disk = 0;
+  const flush = fs.fsyncSync;
+  fs.fsyncSync = (fd) => {
+    const from = performance.now();
+    flush(fd);
+    disk += performance.now() - from;
+  };
   const runs = await repeat(async () => {
+    disk = 0;
     const dir = mkdtempSync(path.join(work, "install-"));
     const catalog = {
       entry: () => entry,
@@ -779,20 +795,22 @@ async function benchInstall() {
     const queue = createQueue({ run: installer.run });
     const at = {};
     queue.onChange((event) => {
-      at[event.step] ??= performance.now();
+      at[event.step] ??= performance.now() - disk;
     });
     const result = await queue.enqueue({ kind: "install", entryId: entry.id, reason: "user" });
     if (!result.ok) throw new Error("the install failed: " + JSON.stringify(result));
-    at.end = performance.now();
+    at.end = performance.now() - disk;
     rmSync(dir, { recursive: true, force: true });
     const spans = {};
     const order = [...steps, "end"];
     for (let i = 0; i < steps.length; i += 1) spans[steps[i]] = at[order[i + 1]] - at[steps[i]];
     spans.total = at.end - at.download;
+    spans.disk = disk;
     return spans;
   });
+  fs.fsyncSync = flush;
   artifactServer.close();
-  for (const step of [...steps, "total"])
+  for (const step of [...steps, "total", "disk"])
     put("install." + step + "Ms", median(runs.map((r) => r[step])), "ms");
 
   // The laptop's way in (tizenshelf install, the installer): the signed package over sdb's file
