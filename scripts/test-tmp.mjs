@@ -2,6 +2,9 @@
 // file or folder behind (tests make theirs with core/test/temp-dir.mjs, which removes them),
 // and removes that TMPDIR either way so a leaking test cannot fill the disk. test-guard.cjs fails a
 // test file whose process is kept alive by something a test left open.
+// On Linux a process may hold 4 GB: when assert.deepEqual finds two Buffers of a few megabytes
+// unequal, it builds a list of the differences that takes all the memory of the computer. With the
+// limit that test fails ("Array buffer allocation failed"), and the others run on.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
@@ -29,10 +32,9 @@ if (
   !args.some((a) => a.startsWith("--test-concurrency"))
 )
   args.unshift("--test-concurrency=" + String(Math.max(8, availableParallelism() - 1)));
-const run = spawnSync(process.execPath, ["--test", ...args], {
-  env,
-  stdio: "inherit"
-});
+const limit = process.platform === "linux" ? ["prlimit", "--data=" + String(4 * 2 ** 30)] : [];
+const [command, ...rest] = [...limit, process.execPath, "--test", ...args];
+const run = spawnSync(command, rest, { env, stdio: "inherit" });
 const left = readdirSync(root);
 rmSync(root, { recursive: true, force: true });
 if (left.length > 0) {
