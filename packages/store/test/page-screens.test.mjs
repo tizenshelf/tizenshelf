@@ -1190,7 +1190,7 @@ test("the app page: a queued app shows its step and stages, an update updates, a
   await go("app", { id: "old" });
   await press("app-primary");
   await posted(["/update", { entryId: "old" }]);
-  await press("app-report-btn");
+  await press("app-report-end");
   // the QR carries the installed version (reportUrl); the address is not printed under it
   await has(t("app.reportNote"));
   // a download with its percent, then the app in place: the button says Open, and no box comes
