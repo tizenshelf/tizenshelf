@@ -7,10 +7,13 @@ import { makeFolders } from "@tizenshelf/runtime/build/service/files";
 
 const PRIVATE_MODE = 384; // 0600
 
-/** The parsed file, or `fallback` when it is missing or not valid JSON. */
+/** The parsed file, or `fallback` when it is missing, not valid JSON, or not a list or object like it. */
 export function readJson<T>(file: string, fallback: T): T {
   try {
-    return JSON.parse(fs.readFileSync(file, "utf8")) as T;
+    const saved = JSON.parse(fs.readFileSync(file, "utf8")) as T | null;
+    const alike =
+      typeof saved === typeof fallback && Array.isArray(saved) === Array.isArray(fallback);
+    return saved !== null && (fallback === null || alike) ? saved : fallback;
   } catch {
     return fallback;
   }
