@@ -143,7 +143,7 @@ test("a name with a stray percent sign is kept as it is", () => {
   assert.equal(parseTv("192.0.2.9", answer({ ...TV, name: "100% TV" })).name, "100% TV");
 });
 
-test("over HTTP, a non-200 answer, an oversize body, a cut answer and silence are no TV", async () => {
+test("over HTTP, a non-200 answer, an oversize body, a cut or endless answer and silence are no TV", async () => {
   let mode;
   const server = http.createServer((request, response) => {
     if (mode === "status") {
@@ -155,11 +155,14 @@ test("over HTTP, a non-200 answer, an oversize body, a cut answer and silence ar
       response.writeHead(200, { "content-length": "1000" });
       response.write('{"device":');
       setTimeout(() => response.socket.destroy(), 20);
+    } else if (mode === "endless") {
+      const drip = setInterval(() => response.write(" "), 50);
+      response.on("close", () => clearInterval(drip));
     }
     // "silent": no answer at all.
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  for (mode of ["status", "big", "cut", "silent"]) {
+  for (mode of ["status", "big", "cut", "endless", "silent"]) {
     const tvs = await discoverTvs({
       subnet: "127.0.0",
       port: server.address().port,
