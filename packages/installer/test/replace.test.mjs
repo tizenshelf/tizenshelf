@@ -6,7 +6,7 @@ import test from "node:test";
 import { atInstall, DONE, REFUSED, TV } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
-const { markInstalled } = require("../build/engine/store.js");
+const { installedHere, markInstalled } = require("../build/engine/store.js");
 
 /** The commands of the install: after the look at the TV's apps, and the TV asked again once the person chose. */
 const installCommands = (seen) => {
@@ -184,6 +184,15 @@ test("a TV that goes silent after the removal has not said that the old one is g
   sdbd.close();
   assert.equal(engine.state().step, "install");
   assert.equal(engine.state().problem.code, "SDB_UNREACHABLE");
+});
+
+test("a certificate that the TV refused is not said to be the one that installed the store", async () => {
+  const { engine, sdbd, deps } = await atInstall({ has: true, over: REFUSED });
+  markInstalled(deps.dir, TV.ip);
+  await engine.act({ type: "install" });
+  sdbd.close();
+  assert.equal(engine.state().problem.code, "INSTALL_REFUSED_AUTHOR");
+  assert.equal(installedHere(deps.dir, TV.ip), false);
 });
 
 test("a disk that takes no note of the install does not stop it", async () => {

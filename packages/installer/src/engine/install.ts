@@ -109,9 +109,12 @@ async function installStaged(ctx: Context, host: string, staged: string): Promis
     timeoutMs: INSTALL_TIMEOUT_MS
   });
   if (result.ok) return null;
-  return (await refusedAsOther(ctx, host, result.code, result.line))
-    ? failure("INSTALL_REFUSED_AUTHOR", "")
-    : failure(result.code ?? "INSTALL_FAILED", result.line);
+  const author =
+    result.code === "INSTALL_REFUSED_AUTHOR" ||
+    (await refusedAsOther(ctx, host, result.code, result.line));
+  if (!author) return failure(result.code ?? "INSTALL_FAILED", result.line);
+  markInstalled(ctx.deps.dir, host, false);
+  return failure("INSTALL_REFUSED_AUTHOR", "");
 }
 
 /** Removes the TizenShelf on the TV; why it is still there, or null. */
