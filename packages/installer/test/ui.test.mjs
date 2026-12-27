@@ -836,7 +836,7 @@ test("a TizenShelf from another certificate is answered with one button that rem
     NO_UPDATE
   );
   assert.match(asked, /Remove and install/);
-  assert.match(asked, /<b>Removing it deletes<\/b> TizenShelf/);
+  assert.match(asked, /only if the TV refuses to install over it\.[^]*<b>Removing it deletes<\/b>/);
   assert.doesNotMatch(asked, /role="alert"/, "a question, not a failure");
   assert.doesNotMatch(asked, /&quot;install&quot;/);
   assert.deepEqual(parseAction('{"type":"replace"}'), { type: "replace" });

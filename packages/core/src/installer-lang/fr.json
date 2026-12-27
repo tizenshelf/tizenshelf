@@ -233,7 +233,7 @@
   "fail_space_title": "Le téléviseur n'a pas assez de place",
   "fail_space_body": "Supprimez une app que vous n'utilisez plus sur le téléviseur, puis réessayez.",
   "fail_other_cert_title": "TizenShelf est déjà sur le téléviseur",
-  "fail_other_cert_body": "Il a un autre certificat. Supprimez-le d'abord, puis le nouveau convient.",
+  "fail_other_cert_body": "L'installateur ne le supprime que si le téléviseur refuse l'installation par-dessus.",
   "replace_lost_body": "<b>Le supprimer efface</b> les réglages de TizenShelf et les copies des mises à jour. Les applications restent, mais leur prochaine mise à jour efface leurs données.",
   "replace_action": "Supprimer et installer",
   "fail_remove_title": "Le téléviseur a gardé l'ancien TizenShelf",

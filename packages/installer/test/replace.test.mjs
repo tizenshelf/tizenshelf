@@ -15,20 +15,81 @@ const installCommands = (seen) => {
 };
 
 test("a TizenShelf from another certificate is asked about before the wait, then removed and replaced", async () => {
-  const tv = { has: true };
+  const tv = { has: true, over: REFUSED };
   const { engine, sdbd, pushed } = await atInstall(tv);
   await engine.act({ type: "install" });
   assert.equal(engine.state().problem.code, "INSTALL_REFUSED_AUTHOR");
   assert.deepEqual(pushed, [], "nothing is signed or sent before the person agreed");
   await engine.act({ type: "replace" });
   sdbd.close();
+  const staged = sdbd.seen.find((command) => command.startsWith("0 vd_appinstall TizenShelf "));
   assert.deepEqual(installCommands(sdbd.seen), [
     "0 vd_applist",
+    staged,
     "0 vd_appuninstall TizenShelf",
     "0 vd_applist",
-    sdbd.seen.find((command) => command.startsWith("0 vd_appinstall TizenShelf "))
+    staged
   ]);
   assert.equal(engine.state().step, "handoff");
+});
+
+test("a TV that takes the new one over the old one keeps it, with its settings", async () => {
+  const { engine, sdbd } = await atInstall({ has: true });
+  await engine.act({ type: "install" });
+  await engine.act({ type: "replace" });
+  sdbd.close();
+  assert.equal(engine.state().step, "handoff");
+  assert.ok(!sdbd.seen.includes("0 vd_appuninstall TizenShelf"));
+});
+
+test("nothing is removed when the new one cannot be sent, has no room or is refused for itself", async () => {
+  const cases = [
+    ["INSTALL_STAGING_FAILED", "download failed[16]\n"],
+    ["INSTALL_REFUSED_CERT", "install failed[118, -3]\n"],
+    ["INSTALL_REFUSED_PLATFORM", "install failed[118019]\n"],
+    ["SDB_CLOSED", REFUSED, 1],
+    ["SDB_CLOSED", REFUSED, 2]
+  ];
+  for (const [code, over, lostAt] of cases) {
+    const tv = { has: true, over };
+    let sent = 0;
+    const { engine, sdbd } = await atInstall(tv, {
+      sdbPush: (data) =>
+        data.length && ++sent === lostAt
+          ? Promise.reject(Object.assign(new Error("closed"), { code: "SDB_CLOSED" }))
+          : Promise.resolve()
+    });
+    await engine.act({ type: "install" });
+    await engine.act({ type: "replace" });
+    sdbd.close();
+    assert.equal(engine.state().problem.code, code);
+    assert.equal(tv.has, true, "the old TizenShelf is still on the TV");
+  }
+});
+
+test("the new one is on the TV again before the old one goes", async () => {
+  // A TV may delete the file of an install that it refused.
+  const log = [];
+  const tv = { has: true, over: REFUSED };
+  const { engine, sdbd, deps } = await atInstall(tv, {
+    sdbPush: (data) => Promise.resolve(log.push(data.length ? "send" : "empty"))
+  });
+  const command = deps.packageCommand;
+  deps.packageCommand = (text, options) => {
+    log.push(text.split(" ")[1]);
+    return command(text, options);
+  };
+  await engine.act({ type: "install" });
+  await engine.act({ type: "replace" });
+  sdbd.close();
+  assert.deepEqual(log.slice(0, 6), [
+    "send",
+    "vd_appinstall",
+    "send",
+    "vd_appuninstall",
+    "vd_appinstall",
+    "empty"
+  ]);
 });
 
 test("a TV without TizenShelf installs at once", async () => {
@@ -53,7 +114,7 @@ test("a refusal the list did not foresee offers the same removal", async () => {
   const { engine, sdbd } = await atInstall(tv);
   await engine.act({ type: "install" });
   assert.equal(engine.state().problem.code, "INSTALL_REFUSED_AUTHOR");
-  tv.install = DONE;
+  Object.assign(tv, { has: true, over: REFUSED, install: DONE });
   await engine.act({ type: "replace" });
   sdbd.close();
   assert.ok(sdbd.seen.includes("0 vd_appuninstall TizenShelf"));
@@ -63,14 +124,14 @@ test("a refusal the list did not foresee offers the same removal", async () => {
 test("a refusal without a reason offers the removal where TizenShelf is on the TV", async () => {
   // Tizen 4.0 and 3.0; the copy there is taken for this installer's own, so nothing was asked before.
   for (const line of ["install failed[118012]\n", "app_id[TizenShelf] install failed[118]\n"]) {
-    const tv = { has: true, install: line };
+    const tv = { has: true, over: line };
     const { engine, sdbd, deps } = await atInstall(tv);
     markInstalled(deps.dir, TV.ip);
     await engine.act({ type: "install" });
     assert.equal(engine.state().problem.code, "INSTALL_REFUSED_AUTHOR", line);
-    tv.install = DONE;
     await engine.act({ type: "replace" });
     sdbd.close();
+    assert.ok(sdbd.seen.includes("0 vd_appuninstall TizenShelf"));
     assert.equal(engine.state().step, "handoff");
   }
 });
@@ -92,7 +153,7 @@ test("other refusals keep their own words", async () => {
 });
 
 test("a TV that says it removed it but still lists it is not taken at its word", async () => {
-  const { engine, sdbd } = await atInstall({ has: true, keeps: true });
+  const { engine, sdbd } = await atInstall({ has: true, keeps: true, over: REFUSED });
   await engine.act({ type: "install" });
   await engine.act({ type: "replace" });
   sdbd.close();
@@ -104,6 +165,7 @@ test("a removal that fails because the app is gone goes on with the install", as
   // As Tizen 3.0 answers for an app that is not there.
   const { engine, sdbd } = await atInstall({
     has: true,
+    over: REFUSED,
     uninstall: "app_id[TizenShelf] uninstall failed[132]\n"
   });
   await engine.act({ type: "install" });
@@ -113,8 +175,7 @@ test("a removal that fails because the app is gone goes on with the install", as
 });
 
 test("a TV that goes silent after the removal has not said that the old one is gone", async () => {
-  const tv = { has: true };
-  const { engine, sdbd, deps } = await atInstall(tv);
+  const { engine, sdbd, deps } = await atInstall({ has: true, over: REFUSED });
   await engine.act({ type: "install" });
   deps.sdbShell = () => Promise.reject(new Error("silent"));
   await engine.act({ type: "replace" });
