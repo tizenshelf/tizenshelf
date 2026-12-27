@@ -387,24 +387,43 @@ test("a page that was held back asks the service before it says anything", async
 });
 
 test("a cold start is polled every 100 ms: a service up after 5 s is connected within 6 s", async () => {
-  const fake = fakeIo();
-  let clock = 0;
-  let started = 0;
-  const io = {
-    ...fake.io,
-    readToken: async () => (clock >= 5000 ? "tok" : null),
-    startService: async () => {
-      started += 1;
-      await fake.io.startService();
-      if (clock !== 0) throw new Error("the service starts at the first failed attempt");
-    },
-    wait: async (ms) => {
-      clock += ms;
-    }
-  };
+  const { io, log } = fakeIo();
+  const asked = [];
+  const start = io.startService;
+  io.startService = () => (asked.push(log.now), start());
+  io.readToken = async () => (log.now >= 5000 ? "tok" : null);
   await connect(io);
-  assert.ok(clock >= 5000 && clock <= 6000, "connected at " + clock);
-  assert.equal(started, 1);
+  assert.ok(log.now >= 5000 && log.now <= 6000, "connected at " + log.now);
+  assert.deepEqual(asked, [0, 3000], "at the first failed attempt, and again");
+});
+
+test("a TV that lost the request is asked again after 3 s of its time, however long a look takes", async () => {
+  const { io, log } = fakeIo();
+  const asked = [];
+  const start = io.startService;
+  // the first request starts nothing (seen on Tizen 6.0)
+  io.startService = async () => {
+    asked.push(log.now);
+    if (asked.length > 1) await start();
+  };
+  io.readToken = async () => ((log.now += 140), asked.length > 1 ? "tok" : null);
+  await connect(io);
+  assert.equal(asked.length, 2);
+  assert.ok(asked[1] - asked[0] >= 3000 && asked[1] - asked[0] < 3300, "asked at " + asked);
+});
+
+test("the time that the TV suspended the page is no wait for the service", async () => {
+  const { io, log } = fakeIo();
+  io.readToken = async () => (log.now >= 3600000 + 8000 ? "tok" : null);
+  const wait = io.wait;
+  // another app is in front for an hour, one second after the start
+  io.wait = async (ms) => {
+    if (log.now === 1000) log.now += 3600000;
+    await wait(ms);
+  };
+  const seen = new Set();
+  await connect(io, (status) => seen.add(status));
+  assert.deepEqual([...seen], ["starting"]);
 });
 
 // boot.js runs once, at load: each case loads a fresh copy against its own fake TV (left in place
@@ -650,21 +669,21 @@ test("events without a renewer reconnect after a pause; closed in that pause, th
   assert.equal(fake.opens(), 2, "closed while waiting: no new stream");
 });
 
-test("a service that stays down is polled every 2 s after 20 s and asked to start again every 8 s", async () => {
+test("a service that stays down is polled every 2 s after 20 s and asked to start every 3 s, then every 8 s", async () => {
   const fake = fakeIo();
   fake.io.readToken = async () => null;
   const pauses = [];
-  let waited = 0;
+  const asked = [];
+  fake.io.startService = async () => asked.push(fake.log.now);
   fake.io.wait = async (ms) => {
     pauses.push(ms);
-    waited += ms;
-    if (waited >= 40000) throw new Error("enough");
+    fake.log.now += ms;
+    if (fake.log.now >= 40000) throw new Error("enough");
   };
   await assert.rejects(connect(fake.io), /enough/);
   assert.equal(pauses.filter((ms) => ms === 100).length, 200, "fast for the first 20 s");
   assert.deepEqual(new Set(pauses.slice(200)), new Set([2000]));
-  // started at once, then again at 24 s, 32 s (and 40 s, where the test stops)
-  assert.equal(fake.log.started, 3);
+  assert.deepEqual(asked, [0, 3000, 6000, 9000, 12000, 15000, 18000, 26000, 34000]);
 });
 
 test("the page's own store connects through the browser: token file, /whoami, /state, events", async () => {
@@ -749,6 +768,7 @@ function silentIo(extra = {}) {
     startService: async () => {
       clock.started += 1;
     },
+    now: () => clock.now,
     wait: async (ms) => {
       clock.now += ms;
       // A macrotask, so the test's own timers run between the attempts.

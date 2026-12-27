@@ -28,10 +28,13 @@ export type * from "./state-types";
 const TOKEN_TRIES = 10;
 const TOKEN_PAUSE_MS = 300;
 const MAX_PAUSE_MS = 2000;
-// Cold start: poll fast while the service boots (~5 s on the TV), then back off.
+// Cold start: poll fast while the service boots (~5 s on the TV), then back off. The TV is asked for
+// it more than once: Tizen 6.0 lost 3 of 18 requests (its emulator), and started nothing.
 const FAST_POLL_MS = 100;
 const FAST_WINDOW_MS = 20000;
 const SLOW_POLL_MS = 2000;
+const ASK_FAST_MS = 3000;
+const ASK_SLOW_MS = 8000;
 // A cold start answers in 5-8 s on the TV: after this the page says so instead of waiting silently.
 const GIVE_UP_MS = 30000;
 // The service rewrites its port note on every retry (30 s); an older note is from an earlier run.
@@ -40,6 +43,9 @@ const PORT_NOTE_MS = 90000;
  * takes the connection and says nothing) would otherwise keep the page waiting on the first
  * /whoami forever, with nothing on screen to say why. */
 const REQUEST_MS = 8000;
+/** The most that one look at the service counts as waiting: a TV suspends the page behind another
+ * app, and that time is no wait. */
+const LOOK_MS = REQUEST_MS + SLOW_POLL_MS;
 
 export type ConnectStatus = "starting" | "impostor" | "port" | "silent";
 
@@ -90,6 +96,8 @@ export interface Io {
     onError: () => void
   ): { close(): void };
   wait(ms: number): Promise<void>;
+  /** Milliseconds on a clock that nobody sets. */
+  now(): number;
   /** A fresh random nonce of 32 hex digits. */
   nonce(): string;
   /** What the service answered boot.js, once. */
@@ -343,10 +351,12 @@ export function connect(
   onStatus?: (status: ConnectStatus, retry: () => void) => void
 ): Promise<Api> {
   let waited = 0;
-  let started = false;
+  /** How long it had waited when it last asked for the service; null: not yet. */
+  let asked: number | null = null;
+  let looked = io.now();
   const retry = (): void => {
     waited = 0;
-    started = false;
+    asked = null;
   };
   // An Api once the token is proved and /state answers; else whether an impostor answered.
   const once = (): Promise<Api | boolean> =>
@@ -384,8 +394,9 @@ export function connect(
           );
         }
         // The first failed attempt starts the service at once; a cold start takes ~5 s on the TV.
-        if (started) return undefined;
-        started = true;
+        const every = waited < FAST_WINDOW_MS ? ASK_FAST_MS : ASK_SLOW_MS;
+        if (asked !== null && waited - asked < every) return undefined;
+        asked = waited;
         // (the service may already be starting: keep waiting)
         return Promise.resolve()
           .then(() => io.startService())
@@ -395,12 +406,13 @@ export function connect(
           );
       })
       .then(() => {
-        // Poll fast while it boots, then back off (and ask again) so a dead service costs little.
+        // Poll fast while it boots, then back off, so that a dead service costs little.
         const ms = waited < FAST_WINDOW_MS ? FAST_POLL_MS : SLOW_POLL_MS;
         return io.wait(ms).then(() => {
-          waited += ms;
-          if (waited >= FAST_WINDOW_MS && waited % (SLOW_POLL_MS * 4) < SLOW_POLL_MS)
-            started = false;
+          // (all of the time, not only the pause: on a slow TV the look itself takes longer)
+          const now = io.now();
+          waited += Math.min(now - looked, LOOK_MS);
+          looked = now;
         });
       });
   // (each attempt starts from here, so a long wait builds no chain of promises)
@@ -559,6 +571,7 @@ export function browserIo(): Io {
       new Promise((resolve) => {
         setTimeout(resolve, ms);
       }),
+    now: () => performance.now(),
     nonce: freshNonce,
     hello: () => {
       const host = hostWindow().__osHost;
