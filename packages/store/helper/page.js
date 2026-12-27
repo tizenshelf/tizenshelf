@@ -34,6 +34,8 @@
   // The failure on screen is only that the service says nothing: its next answer takes it away.
   var gaveUp = false;
   var opened = false;
+  // A removal took the store. The TV ends this page with the helper, which goes last.
+  var storeGone = false;
   // "update" or "remove"; "" while it is not known: then the screen has no words.
   var kind = plannedKind();
   // For the store's log: when this script began, and each start of the service ("method.time"),
@@ -99,8 +101,21 @@
     else if (state.step === "installing") know("update");
     else if (state.step === "removed") {
       // The helper uninstalls itself next, which ends this page; the TV's home comes back.
-      screen.done(words.say("updater.removed", "TizenShelf"), null, exitApp);
+      if (!storeGone) {
+        screen.done(words.say("updater.removed", "TizenShelf"), null, function () {});
+      }
+      storeGone = true;
+    } else if (state.step === "failed" && storeGone) {
+      draw();
       failed = true;
+      screen.fail(
+        words.fail(state.errorCode || ""),
+        words.say("updater.notRemoved", "TizenShelf Updater"),
+        [
+          { label: words.say("start.retry"), act: retry },
+          { label: words.say("offer.later"), act: exitApp }
+        ]
+      );
     } else if (state.step === "failed") {
       failed = true;
       screen.fail(
@@ -264,6 +279,9 @@
             ? { step: "failed", errorCode: "SERVICE_UNAVAILABLE" }
             : state
         );
+      } else if (storeGone && !failed) {
+        // The helper is gone too, or ended itself.
+        if (silent >= START_RETRY_MS) exitApp();
       } else if (silent > SILENT_GIVE_UP_MS) {
         if (!failed) {
           render({ step: "failed", errorCode: "SERVICE_UNAVAILABLE" });

@@ -587,7 +587,7 @@
   "settings.phones.yes": "Pamiršti",
   "settings.remove": "Pašalinti TizenShelf",
   "settings.remove.apps": "Pašalinti ir jo programėles ({n})",
-  "settings.remove.appsOff": "Jos lieka, bet niekas jų neatnaujina. Jei vėl įdiegsite TizenShelf, ji galės jas tik pakeisti, ir tada dings jų duomenys.",
+  "settings.remove.appsOff": "Jos lieka, bet niekas jų neatnaujina. Jei vėl įdiegsite TizenShelf tuo pačiu „Android“ telefonu, jų duomenys liks. Bet kuriuo kitu būdu jie dings.",
   "settings.remove.appsOn": "Jos pašalinamos su duomenimis.",
   "settings.remove.ask": "Pašalinti TizenShelf iš šio televizoriaus?",
   "settings.remove.goes": "TizenShelf ir jo nustatymai",

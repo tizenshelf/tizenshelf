@@ -211,6 +211,30 @@ test("a removal uninstalls the store, deletes its shared files, then the helper 
     assert.equal(exited, true);
   }));
 
+test("an updater that the TV keeps after a removal says so, and tries again", () =>
+  withPlan(removePlan, async (paths) => {
+    const sdb = fakeSdb();
+    const { packageCommand } = sdb;
+    let keeps = true;
+    sdb.packageCommand = (command, options) =>
+      keeps && command.includes("TizenShlfU")
+        ? Promise.resolve({ ok: false, code: "UNINSTALL_FAILED" })
+        : packageCommand(command, options);
+    let ended;
+    const end = new Promise((resolve) => (ended = resolve));
+    const updater = makeUpdater({ sdb, paths, exit: () => ended() });
+    updater.run();
+    await settle(updater, "failed");
+    assert.equal(updater.state().errorCode, "UNINSTALL_FAILED");
+    keeps = false;
+    updater.run();
+    await end;
+    assert.deepEqual(sdb.commands, [
+      "0 vd_appuninstall TizenShelf",
+      "0 vd_appuninstall TizenShlfU"
+    ]);
+  }));
+
 test("a removal of another store version is refused; a refused uninstall keeps the helper", async () => {
   await withPlan({ ...removePlan, version: "1.2.1" }, async (paths) => {
     const sdb = fakeSdb();
@@ -1098,7 +1122,23 @@ test("the helper page says it removes the store, then ends", () => {
     ["line", "app.step.remove"],
     ["done", "updater.removed:TizenShelf"]
   ]);
-  assert.equal(page.starts.at(-1), "exit");
+  assert.ok(!page.starts.includes("exit"), "the TV may still keep the updater");
+  const starts = page.starts.length;
+  const kept = { returnValue: true, step: "failed", errorCode: "UNINSTALL_FAILED" };
+  page.answer = kept;
+  page.advance(500);
+  assert.equal(page.shown.at(-1)[3], "updater.notRemoved:TizenShelf Updater");
+  page.button(0);
+  assert.equal(page.requests.at(-1), "POST http://127.0.0.1:2791/retry?token=" + TOKEN);
+  page.advance(500);
+  page.button(1);
+  assert.deepEqual(page.starts.slice(starts), ["exit"], "the store is gone: nothing opens it");
+  const gone = runPage({ version: "9.0", bridge: { Service: true }, plan: null });
+  gone.answer = { returnValue: true, step: "removed" };
+  gone.advance(500);
+  gone.answer = null;
+  gone.advance(3500);
+  assert.equal(gone.starts.at(-1), "exit", "the updater ended and the TV left its page");
   const failed = runPage({ version: "9.0", bridge: { Service: true } });
   failed.answer = { returnValue: true, step: "removing" };
   failed.advance(500);

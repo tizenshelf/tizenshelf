@@ -587,7 +587,7 @@
   "settings.phones.yes": "Quên",
   "settings.remove": "Gỡ TizenShelf",
   "settings.remove.apps": "Gỡ cả các ứng dụng của nó ({n})",
-  "settings.remove.appsOff": "Chúng ở lại, nhưng không gì cập nhật chúng. Nếu bạn cài lại TizenShelf, nó chỉ có thể thay thế chúng, và khi đó dữ liệu của chúng sẽ mất.",
+  "settings.remove.appsOff": "Chúng ở lại, nhưng không gì cập nhật chúng. Nếu bạn cài lại TizenShelf bằng chính điện thoại Android đó, dữ liệu của chúng vẫn còn. Với mọi cách khác, dữ liệu sẽ mất.",
   "settings.remove.appsOn": "Chúng bị gỡ cùng dữ liệu.",
   "settings.remove.ask": "Gỡ TizenShelf khỏi TV này?",
   "settings.remove.goes": "TizenShelf và cài đặt của nó",
