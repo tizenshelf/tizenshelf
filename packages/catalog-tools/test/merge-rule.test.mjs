@@ -485,6 +485,34 @@ test("a partner privilege goes to a person even when the last version asked for 
   one(tagInput({ scan: both, previousScan: both }), /above the public level: `appmanager\.kill`/);
 });
 
+test("the store's own partner privilege is new once and named; for any other app or privilege nothing changes", () => {
+  const certificate = "http://tizen.org/privilege/appmanager.certificate";
+  const kill = "http://tizen.org/privilege/appmanager.kill";
+  const asks = (id, name, before = [name]) =>
+    decideMerge(
+      input({
+        entry: { ...bumped, id },
+        previous: { ...previous, id },
+        scan: { ...scan, privileges: [name, INTERNET] },
+        previousScan: { ...scan, privileges: [...before, INTERNET] }
+      })
+    );
+  const store = asks("tizenshelf", certificate);
+  assert.deepEqual(store.reasons, []);
+  assert.match(store.notes.join(), /partner-level privilege `appmanager\.certificate`/);
+  const first = asks("tizenshelf", certificate, []);
+  assert.equal(first.reasons.length, 1, first.reasons.join(" | "));
+  assert.match(first.reasons[0], /1 new privilege\(s\): `appmanager\.certificate`/);
+  for (const [id, name] of [
+    ["demo-app", certificate],
+    ["tizenshelf", kill]
+  ]) {
+    const { reasons, notes } = asks(id, name);
+    assert.match(reasons.join(), /above the public level/);
+    assert.doesNotMatch(notes.join(), /partner-level/);
+  }
+});
+
 test("scanner results, new privileges, hosts and findings, and a changed manifest go to a person", () => {
   one(input({ external: { clamav: "infected", osv: "clean" } }), /ClamAV reports an infection/);
   one(input({ external: { clamav: "error", osv: "clean" } }), /ClamAV could not scan/);

@@ -199,6 +199,15 @@ function hostOf(url: string): string | undefined {
     : undefined;
 }
 
+// The one privilege above the public level that one app may have, our own store: with it, the store
+// asks the TV which certificate signed an app (docs/security-model.md, section 5).
+const STORE_PRIVILEGE = "http://tizen.org/privilege/appmanager.certificate";
+
+/** The privileges an entry lists, of those its widget asks for: all but the store's own one. */
+export function entryPrivileges(id: string, asked: string[]): string[] {
+  return id === "tizenshelf" ? asked.filter((name) => name !== STORE_PRIVILEGE) : asked;
+}
+
 function sortedUnique(values: Iterable<string>): string[] {
   return [...new Set(values)].sort();
 }

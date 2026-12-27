@@ -18,7 +18,7 @@ import { CLOCK_DAYS, homeNetworkOf, unshownHosts, type DynamicResult } from "./d
 import { domainOf, isReservedName } from "./hosts.js";
 import type { RebuildResult } from "./rebuild.js";
 import type { ResolvedFacts } from "./resolve.js";
-import type { Effect, Finding, ScanResult } from "./scan.js";
+import { entryPrivileges, type Effect, type Finding, type ScanResult } from "./scan.js";
 
 export interface ExternalResults {
   clamav: "clean" | "infected" | "error";
@@ -526,7 +526,8 @@ function revokedByEntry({ entry }: MergeInput): string[] {
 // an entry that lists exactly the widget's own has not changed a field a person set.
 function changedEntryFields({ entry, scan }: MergeInput, previous: CatalogEntry): string[] {
   const own =
-    entry.kind === "wgt" && [...entry.privileges].sort().join() === scan.privileges.join();
+    entry.kind === "wgt" &&
+    [...entry.privileges].sort().join() === entryPrivileges(entry.id, scan.privileges).join();
   const fields = changedFields(entry, previous).filter((field) => !(own && field === "privileges"));
   return reasonIf(
     fields.length > 0,
@@ -549,8 +550,11 @@ function pinsRevokedBefore({ entry }: MergeInput, previous: CatalogEntry): strin
 }
 
 // A partner privilege is never granted, so an update that keeps asking for one needs a person too.
-function partnerPrivileges({ scan }: MergeInput): string[] {
-  const partner = scan.privileges.filter((name) => !isPublicPrivilege(name));
+// The store's own one is a note (notesOf), and once a reason of newPrivileges.
+function partnerPrivileges({ entry, scan }: MergeInput): string[] {
+  const partner = entryPrivileges(entry.id, scan.privileges).filter(
+    (name) => !isPublicPrivilege(name)
+  );
   return reasonIf(
     partner.length > 0,
     `It asks for privileges above the public level: ${privilegeList(partner)}.`
@@ -627,9 +631,10 @@ function otherPeople(input: MergeInput, previous: CatalogEntry): string[] {
 // A widget's declared privileges are what its own config.xml asks for.
 function widgetPrivileges({ entry, scan }: MergeInput): string[] {
   const declared = [...entry.privileges].sort();
+  const asked = entryPrivileges(entry.id, scan.privileges);
   return reasonIf(
-    entry.kind === "wgt" && scan.privileges.join(",") !== declared.join(","),
-    `The entry's privileges are not what the widget asks for (missing: ${privilegeList(removed(declared, scan.privileges)) || "none"}; extra: ${privilegeList(added(declared, scan.privileges)) || "none"}).`
+    entry.kind === "wgt" && asked.join(",") !== declared.join(","),
+    `The entry's privileges are not what the widget asks for (missing: ${privilegeList(removed(declared, asked)) || "none"}; extra: ${privilegeList(added(declared, asked)) || "none"}).`
   );
 }
 
@@ -710,6 +715,12 @@ export function decideMerge(input: MergeInput): MergeDecision {
 function notesOf(input: MergeInput): string[] {
   const { scan, previousScan, previous, dynamic, entry } = input;
   const notes: string[] = [];
+  const granted = removed(entryPrivileges(entry.id, scan.privileges), scan.privileges);
+  if (granted.length) {
+    notes.push(
+      `It has the partner-level privilege ${privilegeList(granted)}, which only the store may have: with it, the store asks the TV which certificate signed an app.`
+    );
+  }
   if (previous) {
     const known = knownHosts(input, previous);
     const { same, reserved, accepted } = sortHosts(input, previous);
