@@ -967,6 +967,32 @@ async function heldOpen(ctx) {
 const soon = (done) =>
   Promise.race([done.then(() => true), new Promise((resolve) => setTimeout(resolve, 3000, false))]);
 
+test("no device opens connections without end; one that goes makes room", async () => {
+  const ctx = await start();
+  const open = () =>
+    new Promise((resolve) => {
+      const socket = net.connect(ctx.phone.port, "127.0.0.1", () =>
+        socket.write("GET /ready HTTP/1.1\r\nHost: x\r\n\r\n")
+      );
+      socket.on("data", () => resolve({ socket, answered: true }));
+      socket.on("error", () => undefined);
+      socket.on("close", () => resolve({ socket, answered: false }));
+    });
+  try {
+    const all = await Promise.all(Array.from({ length: 80 }, open));
+    const answered = all.filter((one) => one.answered);
+    assert.equal(answered.length, 64);
+    const left = new Promise((resolve) => answered[0].socket.on("close", resolve));
+    answered[0].socket.end();
+    await left;
+    const next = await open();
+    assert.equal(next.answered, true);
+    [...answered, next].forEach(({ socket }) => socket.destroy());
+  } finally {
+    ctx.phone.close();
+  }
+});
+
 test("a closed server drops its open connections and answers nothing on them", async () => {
   let answer;
   const ctx = await start({ ready: () => new Promise((resolve) => (answer = resolve)) });
