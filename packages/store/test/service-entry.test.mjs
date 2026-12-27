@@ -145,6 +145,29 @@ test("a failed lookup of the folder, or a failed start, leaves the service ready
   assert.equal(starts.length, 2);
 });
 
+test("a request starts the store again after a failed start, and only then", async () => {
+  const dir = dataDir();
+  const service = load();
+  service.onStart();
+  await turn();
+  assert.equal(starts.length, 0, "no private folder yet");
+  found = () => dir;
+  service.onRequest();
+  service.onRequest();
+  await turn();
+  assert.equal(starts.length, 1);
+  starts[0].reject(Object.assign(new Error("no space left"), { code: "ENOSPC" }));
+  await turn();
+  service.onRequest();
+  await turn();
+  assert.equal(starts.length, 2);
+  starts[1].resolve(null);
+  await turn();
+  service.onRequest();
+  await turn();
+  assert.equal(starts.length, 2, "a twin has the port: nothing failed");
+});
+
 test("a start that throws before it returns leaves the service ready to start again", async () => {
   const dir = dataDir();
   found = () => dir;

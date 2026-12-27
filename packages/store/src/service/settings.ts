@@ -101,7 +101,13 @@ export function createSettings(file: string, earlierVersionRan: boolean): Settin
     }
   });
   // (written once: from the next start the store's own record names this version)
-  if (saved === null && earlierVersionRan) writeJsonAtomic(file, current);
+  if (saved === null && earlierVersionRan) {
+    try {
+      writeJsonAtomic(file, current);
+    } catch {
+      // A full disk: the next change of a setting writes it.
+    }
+  }
   return {
     get: function () {
       return { ...current };

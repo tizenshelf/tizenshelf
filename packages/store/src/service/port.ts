@@ -5,7 +5,7 @@
 import * as fs from "fs";
 import { readSmallFile } from "@tizenshelf/runtime/build/service/files";
 import { probePort } from "./api";
-import { createToken, TOKEN_FILE } from "./private-data";
+import { createToken, loadToken, TOKEN_FILE } from "./private-data";
 import { writeJsonAtomic } from "./state";
 import { pruneTestStatus, type StatusMirror } from "./test-status";
 
@@ -24,7 +24,12 @@ export interface PortDeps {
 
 /** This start listens: the token of this start, and no port problem left over. */
 export function claimPort(dir: string, now: Date): void {
-  createToken(dir);
+  try {
+    createToken(dir);
+  } catch {
+    // A full disk: the token of the start before stays. Without one there is no store.
+    loadToken(dir);
+  }
   // The status logs test builds leave in the shared folder are the store's to clear.
   pruneTestStatus(now);
   try {
