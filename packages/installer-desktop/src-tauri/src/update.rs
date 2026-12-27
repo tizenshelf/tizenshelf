@@ -6,6 +6,7 @@
 
 use sha2::{Digest, Sha256};
 use std::collections::hash_map::RandomState;
+use std::ffi::OsStr;
 use std::hash::{BuildHasher, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -148,9 +149,7 @@ pub fn install(file: &Path) -> Result<bool, String> {
     if cfg!(windows) {
         // The new package replaces this one; it waits until this program has ended.
         Command::new("msiexec")
-            .arg("/i")
-            .arg(file)
-            .arg("/passive")
+            .args(msi_args(file))
             .spawn()
             .map_err(|error| error.to_string())?;
         Ok(true)
@@ -169,6 +168,16 @@ pub fn install(file: &Path) -> Result<bool, String> {
             Err("No program opens the package".into())
         }
     }
+}
+
+/// The package (Tauri's main.wxs) starts the new app after a passive install with AUTOLAUNCHAPP only.
+fn msi_args(file: &Path) -> [&OsStr; 4] {
+    [
+        "/i".as_ref(),
+        file.as_os_str(),
+        "/passive".as_ref(),
+        "AUTOLAUNCHAPP=True".as_ref(),
+    ]
 }
 
 /// macOS: the app bundle from the disk image replaces this one, and the new one starts.
@@ -308,5 +317,11 @@ mod tests {
         assert_ne!(first, second);
         assert_eq!(std::fs::read(&first).unwrap(), b"one");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_windows_installer_starts_the_new_app() {
+        let args = msi_args(Path::new("package.msi"));
+        assert!(args.contains(&OsStr::new("AUTOLAUNCHAPP=True")));
     }
 }
