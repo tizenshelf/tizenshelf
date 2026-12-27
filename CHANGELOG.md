@@ -14,12 +14,15 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 
 ### New
 
+- ✨ A new look for the store, for both installers and for the page on your phone
 - 🎁 The store moves as one piece. The icon stands still while you open an app, the light takes its
   colours, and buttons, tabs and lists glide to their new place
 - ⭐ An install fills the app's icon as it downloads. You see the step and the percent, and **Cancel**
   is beside them
 - 🔔 Search opens with its keyboard over the apps it finds and needs about a third fewer presses. Or
   type on your phone: scan the code in Search
+- ❄️ The installer guides you through Developer Mode one step at a time, shows what you will see on
+  the TV, and asks for a restart only when the TV needs one
 - In Search, the first match shows in large while you type, and Play on the remote opens it. The apps
   you searched for last come first
 - **Cancel** asks before it stops a download, and Home shows a running install too
@@ -28,7 +31,6 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - Settings and My apps say when automatic updates wait for you: after a restart, a TV from before 2023
   needs TizenShelf opened once, and TizenShelf updates itself only while it is open
 - Settings, Phones has the code that connects a phone
-- The installer asks for no restart when the TV does not need one
 - In Settings, the mark of a choice glides to the new one, the hours roll, and Testing comes into the
   bar at the top and leaves it in one motion
 - An app that an earlier TizenShelf installed can be updated: the store asks first, because the TV
