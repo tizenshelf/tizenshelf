@@ -30,7 +30,12 @@ import * as fs from "fs";
 import * as http from "http";
 import * as path from "path";
 import { sha256Hex } from "@tizenshelf/core/dist/hash";
-import { packageCommand, type PackageResult, type SdbOptions } from "@tizenshelf/core/dist/sdb";
+import {
+  packageCommand,
+  uncertain,
+  type PackageResult,
+  type SdbOptions
+} from "@tizenshelf/core/dist/sdb";
 import { makeFolders, readSmallFile, SHARED_DIR } from "@tizenshelf/runtime/build/service/files";
 import { findDataDir } from "../service/private-data";
 
@@ -136,6 +141,9 @@ function defaultPaths(): UpdaterPaths {
   };
 }
 const PACKAGE_TIMEOUT_MS = 180000;
+// How long after its start an install that the TV took without an answer may still land: past the
+// limit above, and before the page gives up (STUCK_MS in helper/page.js).
+const LAND_MS = PACKAGE_TIMEOUT_MS + 45000;
 const LAUNCH_TIMEOUT_MS = 30000;
 // Nothing asked of the service this long, and no install under way: it ends.
 const IDLE_END_MS = 60000;
@@ -389,11 +397,11 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
   const command = function (
     line: string,
     timeoutMs: number,
-    done: (code: string | null) => void
+    done: (code: string | null, unsure?: boolean) => void
   ): void {
     deps.sdb.packageCommand(line, { timeoutMs: timeoutMs }).then(
       function (result) {
-        done(result.ok ? null : (result.code ?? "INSTALL_FAILED"));
+        done(result.ok ? null : (result.code ?? "INSTALL_FAILED"), uncertain(result));
       },
       function () {
         done("INSTALL_FAILED");
@@ -469,9 +477,24 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       return staged;
     }
   };
+  // The TV took the package and gave no answer: the installed version tells when it is in.
+  const awaitVersion = function (
+    version: string | undefined,
+    until: number,
+    done: (code: string | null) => void
+  ): void {
+    if (deps.storeVersion() === version) done(null);
+    else if (deps.now() >= until) done("INSTALL_UNCONFIRMED");
+    else {
+      deps.setTimeout(function () {
+        awaitVersion(version, until, done);
+      }, START_POLL_MS);
+    }
+  };
   const installStaged = function (
     staged: string,
     sha256: string,
+    version: string | undefined,
     done: (code: string | null) => void
   ): void {
     const file = checkedCopy(staged, sha256);
@@ -479,13 +502,19 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       done("DAMAGED_PACKAGE");
       return;
     }
+    const until = deps.now() + LAND_MS;
     const install = function (from: string, then: (code: string | null) => void): void {
       installFrom = from === staged ? "shared" : "private";
-      command("0 vd_appinstall " + STORE_PACKAGE_ID + " " + from, PACKAGE_TIMEOUT_MS, then);
+      const line = "0 vd_appinstall " + STORE_PACKAGE_ID + " " + from;
+      command(line, PACKAGE_TIMEOUT_MS, function (code, unsure) {
+        if (unsure) awaitVersion(version, until, then);
+        else then(code);
+      });
     };
     install(file, function (code) {
       if (file !== staged) removeFile(file);
-      if (!code || file === staged || code.startsWith("INSTALL_REFUSED")) {
+      const final = code === "INSTALL_UNCONFIRMED" || code?.startsWith("INSTALL_REFUSED");
+      if (!code || file === staged || final) {
         done(code);
         return;
       }
@@ -511,7 +540,8 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
         awaitStart(plan, since, lost ? now : openedAt);
       }, START_POLL_MS);
     } else {
-      installStaged(plan.previousPath ?? "", plan.previousSha256 ?? "", function (code) {
+      const { previousPath = "", previousSha256 = "", previousVersion } = plan;
+      installStaged(previousPath, previousSha256, previousVersion, function (code) {
         const back = function (): void {
           running = false;
           setStep("failed", code ?? "UPDATE_ROLLED_BACK");
@@ -615,7 +645,7 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       return;
     }
     installAt = deps.now();
-    installStaged(plan.stagedPath, plan.stagedSha256, function (code) {
+    installStaged(plan.stagedPath, plan.stagedSha256, plan.version, function (code) {
       if (code) fail(plan, code);
       else finish(plan);
     });
