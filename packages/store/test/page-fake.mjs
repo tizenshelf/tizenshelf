@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 // A fake store service for the page tests: the token appears after some reads, /state fails until the
 // service is started.
 export function fakeIo(options = {}) {
-  const log = { started: 0, tokenReads: 0, requests: [], waits: 0 };
+  const log = { started: 0, tokenReads: 0, requests: [], waits: 0, now: 0 };
   let up = false;
   const state = {
     apps: [],
@@ -45,8 +45,10 @@ export function fakeIo(options = {}) {
       return { close() {} };
     },
     nonce: () => "0123456789abcdef0123456789abcdef",
-    wait: async () => {
+    now: () => log.now,
+    wait: async (ms) => {
       log.waits++;
+      log.now += ms;
     }
   };
   return { io, log, state, events: () => onEvent, opens: () => openCount };
