@@ -322,7 +322,7 @@ test("a TV at a new address keeps its certificate, and nothing of the TV that wa
   assert.equal(step, "install", "no second sign-in");
   assert.equal(loadIdentity(dir, moved.ip).author.keyPem, identityFile.author.key);
   assert.equal(installedHere(dir, moved.ip), false);
-  assert.equal(loadIdentity(dir, TV.ip), null, "no key stays behind");
+  assert.ok(loadIdentity(dir, TV.ip) === null, "no key stays behind");
 });
 
 test("the same id with another Wi-Fi address is not taken", async () => {
