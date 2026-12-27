@@ -15,7 +15,7 @@ export interface TizenFacade {
   privateDir: () => Promise<string | null>;
   /** The TV's local time. */
   localNow: () => Date;
-  appInfo: (appId: string) => Promise<{ version?: string } | null>;
+  appInfo: (appId: string) => Promise<{ version?: string; name?: string } | null>;
   /** The certificate (DER) an installed app's author signed it with, or null when the TV does not say. */
   authorCert: (appId: string) => Buffer | null;
   freeSpace: () => Promise<number>;
@@ -57,20 +57,26 @@ export function createTizenFacade(api: TizenApi | undefined): TizenFacade {
       });
     },
     appInfo: function (appId) {
-      return ask<{ version?: string } | null>(ASK_MS, function (tizen, resolve, reject) {
-        // Synchronous on the TV: it returns the record or throws, and never calls back.
-        let info: TizenApplicationInformation;
-        try {
-          info = tizen.application.getAppInfo(appId);
-        } catch (error) {
-          // Only "no such app" means not installed; any other answer is a failure to ask,
-          // and the store must not forget an app because the TV stumbled.
-          if ((error as { name?: unknown }).name === "NotFoundError") resolve(null);
-          else reject(error instanceof Error ? error : new Error(String(error)));
-          return;
+      return ask<{ version?: string; name?: string } | null>(
+        ASK_MS,
+        function (tizen, resolve, reject) {
+          // Synchronous on the TV: it returns the record or throws, and never calls back.
+          let info: TizenApplicationInformation;
+          try {
+            info = tizen.application.getAppInfo(appId);
+          } catch (error) {
+            // Only "no such app" means not installed; any other answer is a failure to ask,
+            // and the store must not forget an app because the TV stumbled.
+            if ((error as { name?: unknown }).name === "NotFoundError") resolve(null);
+            else reject(error instanceof Error ? error : new Error(String(error)));
+            return;
+          }
+          resolve({
+            ...(info.version === undefined ? {} : { version: info.version }),
+            ...(info.name === undefined ? {} : { name: info.name })
+          });
         }
-        resolve(info.version === undefined ? {} : { version: info.version });
-      });
+      );
     },
     authorCert: function (appId) {
       try {

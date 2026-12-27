@@ -88,6 +88,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   TV before
 - On TVs from 2021 (Tizen 6.0), the store or an app no longer stops working until the TV restarts
   when you open it in the second after its background part ended, as after an update
+- An app from Testing is in My apps again after a new install of TizenShelf. You can open it and
+  remove it, and when it is approved by then, the update to its approved version is offered
 - In the quiet hours TizenShelf updates itself last, and an app that you install or update meanwhile
   waits until that is done. Before, the update of the store could cut the next one off
 - An update in the quiet hours that meets a short fault, such as a network that is not back yet, is

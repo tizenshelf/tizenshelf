@@ -66,7 +66,7 @@ registerScreen({
   still: true,
   render: function (params) {
     // an app that waits, or comes from a computer, has its page in Testing
-    const tried = /^(try_\d+$|dev-)/.test(params.id) ? screenFor("testing") : null;
+    const tried = /^(try_\d+$|try_tv-|dev-)/.test(params.id) ? screenFor("testing") : null;
     return tried ? tried.render(params) : <AppPage params={params} />;
   }
 });
