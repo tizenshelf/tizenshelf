@@ -9,7 +9,7 @@ const { zip } = createRequire(import.meta.url)("@tizenshelf/core");
 
 const CATALOG = "tizenshelf/tizenshelf-catalog";
 
-function setup({ existing } = {}) {
+function setup({ existing, open } = {}) {
   const bytes = readFileSync(tarball(moduleDir({ "app.js": "console.log(1)" })));
   const source = { type: "npm", package: "demo-app", version: "1.0.0", maintainers: ["dev"] };
   const resolver = {
@@ -43,6 +43,9 @@ function setup({ existing } = {}) {
     if (path === `/repos/${CATALOG}/git/ref/heads/main`)
       return reply(200, { object: { sha: "tip1" } });
     if (path === "/repos/dev/fork/git/refs") return reply(201, {});
+    if (path.startsWith(`/repos/${CATALOG}/pulls?`)) return reply(200, open ? [open] : []);
+    if (path.startsWith("/repos/dev/fork/contents/") && method === "GET")
+      return open ? reply(200, { sha: "branch-blob" }) : reply(404, { message: "Not Found" });
     if (method === "PUT") return reply(201, {});
     if (path === `/repos/${CATALOG}/pulls`)
       return reply(201, { html_url: "https://github.invalid/pull/7" });
@@ -345,4 +348,36 @@ test("a mistyped option is named, and GitHub is asked nothing", async () => {
     assert.match(errors, message);
     assert.deepEqual(calls, []);
   }
+});
+
+test("a second submit writes onto the open pull request's branch and prints its address", async () => {
+  const { deps, calls } = setup({ open: { html_url: "https://github.invalid/pull/7" } });
+  const { code, text, errors } = await run(["submit", "npm/demo-app"], deps);
+  assert.equal(code, 0, errors);
+  assert.match(text, /^https:\/\/github\.invalid\/pull\/7\nNext: /);
+  const asked = calls.find((c) => c.path.startsWith(`/repos/${CATALOG}/pulls?`));
+  assert.match(asked.path, /state=open&head=dev%3Atizenshelf%2Fadd-demo-app$/);
+  // No reset of the branch and no second pull request: only the entry is written.
+  assert.deepEqual(
+    writes(calls).map((c) => `${c.method} ${c.path}`),
+    [`POST /repos/${CATALOG}/forks`, "PUT /repos/dev/fork/contents/apps/demo-app.json"]
+  );
+  assert.equal(calls.find((c) => c.method === "PUT").body.sha, "branch-blob");
+});
+
+test("a refusal says GitHub's reason, bounded and as plain text", async () => {
+  const { deps } = setup();
+  const github = async (method, path, body) =>
+    method === "POST" && path.endsWith("/pulls")
+      ? {
+          status: 422,
+          body: {
+            message: "Validation Failed",
+            errors: [{ message: "No commits\u001b[31m\nbetween " + "x".repeat(900) }]
+          }
+        }
+      : deps.github(method, path, body);
+  const { errors } = await run(["submit", "npm/demo-app"], { ...deps, github });
+  assert.match(errors, /\(422\): Validation Failed: No commits \[31m between x+\.$/);
+  assert.ok(errors.length < 400, String(errors.length));
 });

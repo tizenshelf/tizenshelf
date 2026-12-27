@@ -80,12 +80,18 @@ type Obj = Record<string, unknown>;
 const obj = (value: unknown): Obj =>
   typeof value === "object" && value !== null ? (value as Obj) : {};
 
+/** Text GitHub sent, fit for a terminal: one line of at most 200 characters, no control codes. */
+const plain = (value: unknown): string =>
+  typeof value === "string" ? value.slice(0, 200).replace(/\p{Cc}+/gu, " ") : "";
+
 async function must(call: Promise<Reply>, what: string): Promise<Obj> {
   const reply = await call;
   if (reply.status >= 300) {
-    const said = obj(reply.body).message;
+    const { message, errors } = obj(reply.body);
+    const reason = plain(obj(Array.isArray(errors) ? errors[0] : null).message);
     throw new Error(
-      `GitHub refused to ${what} (${String(reply.status)}): ${typeof said === "string" ? said : ""}`
+      `GitHub refused to ${what} (${String(reply.status)}): ${plain(message)}` +
+        (reason ? `: ${reason}` : "")
     );
   }
   return obj(reply.body);
@@ -266,6 +272,97 @@ async function readListed(github: Github, catalog: string, path: string): Promis
   };
 }
 
+/** Makes the branch `work` of the fork, or moves it, to the tip of the catalog's `branch`. */
+async function branchFrom(
+  github: Github,
+  catalog: string,
+  forkName: string,
+  branch: string,
+  work: string
+): Promise<void> {
+  const tip = obj(
+    obj(
+      await must(
+        github("GET", `/repos/${catalog}/git/ref/heads/${branch}`),
+        "read the catalog branch"
+      )
+    ).object
+  );
+  const created = await github("POST", `/repos/${forkName}/git/refs`, {
+    ref: `refs/heads/${work}`,
+    sha: tip.sha
+  });
+  if (created.status === 422) {
+    await must(
+      github("PATCH", `/repos/${forkName}/git/refs/heads/${work}`, { sha: tip.sha, force: true }),
+      "reset the branch"
+    );
+  } else if (created.status >= 300) {
+    throw new Error(`GitHub refused to create the branch (${String(created.status)})`);
+  }
+}
+
+interface Change {
+  /** The catalog's branch, and the fork's branch that carries the change. */
+  branch: string;
+  work: string;
+  path: string;
+  blob?: string;
+  content: string;
+  title: string;
+  body: string;
+}
+
+/** Writes the entry on the fork's branch and returns the address of its pull request. */
+async function propose(
+  github: Github,
+  catalog: string,
+  forkName: string,
+  { branch, work, path, blob, content, title, body }: Change
+): Promise<string> {
+  const head = `${forkName.split("/")[0]}:${work}`;
+  const found = await github(
+    "GET",
+    `/repos/${catalog}/pulls?state=open&head=${encodeURIComponent(head)}`
+  );
+  if (found.status !== 200) {
+    throw new Error(`GitHub could not list the pull requests (${String(found.status)})`);
+  }
+  const open = (found.body as Obj[])[0] as Obj | undefined;
+  let sha = blob;
+  if (open) {
+    // The branch of an open pull request is written onto: a reset would empty it for a moment.
+    const file = await github("GET", `/repos/${forkName}/contents/${path}?ref=${work}`);
+    if (file.status !== 200 && file.status !== 404) {
+      throw new Error(`GitHub could not read ${path} on ${work} (${String(file.status)})`);
+    }
+    sha = file.status === 200 ? String(obj(file.body).sha) : undefined;
+  } else {
+    await branchFrom(github, catalog, forkName, branch, work);
+  }
+  await must(
+    github("PUT", `/repos/${forkName}/contents/${path}`, {
+      message: title,
+      content: Buffer.from(content).toString("base64"),
+      branch: work,
+      ...(sha ? { sha } : {})
+    }),
+    "write the entry"
+  );
+  const pull =
+    open ??
+    (await must(
+      github("POST", `/repos/${catalog}/pulls`, {
+        title,
+        head,
+        base: branch,
+        body
+      }),
+      "open the pull request"
+    ));
+  return String(pull.html_url);
+}
+
 export async function submitCommand(
   args: string[],
   out: (line: string) => void,
@@ -340,47 +437,17 @@ export async function submitCommand(
     if (tries >= 30) throw new Error("The fork is not ready; try again in a minute");
     await sleep(2000);
   }
-  const tip = obj(
-    obj(
-      await must(
-        github("GET", `/repos/${catalog}/git/ref/heads/${branch}`),
-        "read the catalog branch"
-      )
-    ).object
-  );
   const work = `tizenshelf/${previous ? "update" : "add"}-${entry.id}`;
-  const created = await github("POST", `/repos/${forkName}/git/refs`, {
-    ref: `refs/heads/${work}`,
-    sha: tip.sha
+  const address = await propose(github, catalog, forkName, {
+    branch,
+    work,
+    path,
+    blob,
+    content,
+    title: `${previous ? "Update" : "Add"} ${entry.id}`,
+    body: result.report
   });
-  if (created.status === 422) {
-    await must(
-      github("PATCH", `/repos/${forkName}/git/refs/heads/${work}`, { sha: tip.sha, force: true }),
-      "reset the branch"
-    );
-  } else if (created.status >= 300) {
-    throw new Error(`GitHub refused to create the branch (${String(created.status)})`);
-  }
-  const title = `${previous ? "Update" : "Add"} ${entry.id}`;
-  await must(
-    github("PUT", `/repos/${forkName}/contents/${path}`, {
-      message: title,
-      content: Buffer.from(content).toString("base64"),
-      branch: work,
-      ...(blob ? { sha: blob } : {})
-    }),
-    "write the entry"
-  );
-  const pull = await must(
-    github("POST", `/repos/${catalog}/pulls`, {
-      title,
-      head: `${forkName.split("/")[0]}:${work}`,
-      base: branch,
-      body: result.report
-    }),
-    "open the pull request"
-  );
-  out(String(pull.html_url));
+  out(address);
   out(`Next: the catalog scans the pull request and answers on it; fix what it asks on ${work}.`);
   out(origin);
   return 0;
