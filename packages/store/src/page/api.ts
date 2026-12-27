@@ -10,8 +10,9 @@
 // either, and its `retry` starts the wait (and the service) over.
 // The `Io` seam holds every browser/Tizen call so tests run against a fake service.
 
-import { BASE, SERVICE_ID } from "./address";
+import { BASE, freshNonce, SERVICE_ID } from "./address";
 import { hmacSha256Hex } from "./hmac";
+import { hostWindow, type Hello } from "./updater-host";
 import type {
   HealthRow,
   Policy,
@@ -91,6 +92,8 @@ export interface Io {
   wait(ms: number): Promise<void>;
   /** A fresh random nonce of 32 hex digits. */
   nonce(): string;
+  /** What the service answered boot.js, once. */
+  hello?(): Hello | undefined;
 }
 
 export interface Api {
@@ -262,6 +265,9 @@ function readTokenWithRetry(io: Io, tries = TOKEN_TRIES): Promise<string | null>
 
 /** Asks /whoami with a nonce, no token: "twin" when the proof is HMAC-SHA256(token, nonce). */
 function whoAnswers(io: Io, token: string): Promise<"twin" | "impostor" | "silent"> {
+  // (one that proves nothing says nothing: it may be older than the token)
+  const early = io.hello?.();
+  if (early?.text.includes(hmacSha256Hex(token, early.nonce))) return Promise.resolve("twin");
   const nonce = io.nonce();
   return Promise.resolve()
     .then(() => io.request("GET", "/whoami?nonce=" + nonce, ""))
@@ -553,13 +559,12 @@ export function browserIo(): Io {
       new Promise((resolve) => {
         setTimeout(resolve, ms);
       }),
-    nonce: () => {
-      const bytes = new Uint8Array(16);
-      window.crypto.getRandomValues(bytes);
-      let out = "";
-      // Two hex digits per byte, without a branch on the random value (ES5: no padStart).
-      for (let i = 0; i < bytes.length; i += 1) out += ("0" + bytes[i].toString(16)).slice(-2);
-      return out;
+    nonce: freshNonce,
+    hello: () => {
+      const host = hostWindow().__osHost;
+      const hello = host?.hello;
+      if (host) delete host.hello;
+      return hello;
     }
   };
 }

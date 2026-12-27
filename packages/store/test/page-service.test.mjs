@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { createRequire } from "node:module";
 import test, { afterEach } from "node:test";
 import { connect } from "../build/page/api.js";
@@ -204,6 +205,22 @@ test("the page proves the service before sending the token, and refuses an impos
   );
 });
 
+test("the answer boot.js got proves the service, unless it is for another token", async () => {
+  const nonce = "00112233445566778899aabbccddeeff";
+  const answer = (token) => ({
+    nonce,
+    text: JSON.stringify({ proof: createHmac("sha256", token).update(nonce).digest("hex") })
+  });
+  const asked = async (hello) => {
+    const { io, log } = fakeIo();
+    await io.startService();
+    await connect({ ...io, hello: () => hello });
+    return log.requests.map(([, path]) => path.split("?")[0]);
+  };
+  assert.deepEqual(await asked(answer("tok")), ["/state"]);
+  assert.deepEqual(await asked(answer("the token before a restart")), ["/whoami", "/state"]);
+});
+
 test("after a service restart the page reads the token again and proves the service again", async () => {
   const f = fakeIo();
   let token = "tok";
@@ -353,6 +370,7 @@ function boot(options) {
   }
   globalThis.window = {
     addEventListener() {},
+    crypto: { getRandomValues: (bytes) => bytes.fill(0xab) },
     tizen: options.noTizen
       ? undefined
       : {
@@ -391,11 +409,14 @@ test("boot asks the service to start only when nothing answers its first probe",
     ["http://tizen.org/appcontrol/operation/service", ["cmd", ["start"]], "TizenShelf.Svc"]
   ];
   const answered = boot({});
-  assert.equal(answered.probe.url, "GET http://127.0.0.1:2790/whoami?nonce=boot");
+  const nonce = "ab".repeat(16);
+  assert.equal(answered.probe.url, "GET http://127.0.0.1:2790/whoami?nonce=" + nonce);
   assert.deepEqual(answered.scripts, ["page.js"]);
   assert.equal(answered.probe.timeout, 1000);
-  answered.probe.onload?.();
+  answered.probe.responseText = "{}";
+  answered.probe.onload();
   assert.deepEqual(answered.launched, []);
+  assert.deepEqual(globalThis.window.__osHost.hello, { nonce, text: "{}" });
 
   const refused = boot({});
   refused.probe.onerror();

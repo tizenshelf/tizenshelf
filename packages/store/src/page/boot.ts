@@ -14,7 +14,7 @@
 // update to ask about.
 
 import { asked, hostWindow, SELF, UPDATING } from "./updater-host";
-import { BASE, SERVICE_ID } from "./address";
+import { BASE, freshNonce, SERVICE_ID } from "./address";
 import { afterStart, takeOverStart } from "./app-start";
 
 interface TizenStart {
@@ -98,8 +98,12 @@ try {
 afterStart(function () {
   try {
     const probe = new XMLHttpRequest();
-    probe.open("GET", BASE + "/whoami?nonce=boot");
+    const nonce = freshNonce();
+    probe.open("GET", BASE + "/whoami?nonce=" + nonce);
     probe.timeout = 1000;
+    probe.onload = function () {
+      host.hello = { nonce: nonce, text: probe.responseText };
+    };
     probe.onerror = startService;
     probe.ontimeout = startService;
     probe.send();
