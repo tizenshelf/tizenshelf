@@ -260,6 +260,7 @@ export function RemoveConfirm(props: {
         <div class="ax-t">
           <bdi>{t("myApps.removeAsk", { name: props.entry.name })}</bdi>
         </div>
+        <div class="ax-p">{t("replace.lost")}</div>
         <div class="os-acts ax-a">
           <Button
             id="app-remove-keep"

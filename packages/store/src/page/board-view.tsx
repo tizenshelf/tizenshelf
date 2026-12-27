@@ -352,6 +352,7 @@ export function Sheet(props: {
         {props.ask ? (
           <div key="ask" class="ma-ask">
             <p>{t("myApps.removeAsk", { name: r.name })}</p>
+            <p class="ma-lost">{t("replace.lost")}</p>
             <SheetRow
               id="remove"
               label={t("common.remove")}
@@ -513,6 +514,11 @@ addCss(
     ".ma-ask p{margin:0 0 24px;font-size:" +
       String(typeScale.head) +
       "px;font-weight:700;line-height:1.2}",
+    ".ma-ask p.ma-lost{font-size:" +
+      String(typeScale.secondary) +
+      "px;font-weight:400;line-height:1.4;color:" +
+      ev.text2 +
+      "}",
     "html[dir=rtl] .ma-sheet{animation-name:ma-in-r}",
     "@media (prefers-reduced-motion:reduce){.ma-dim,.ma-sheet{animation:none}}"
   ].join("\n")
