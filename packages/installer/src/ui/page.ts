@@ -636,6 +636,17 @@ function signInLink(
   );
 }
 
+/** What Samsung did, without its status codes, and what is kept. */
+const SAMSUNG_REFUSED: [InstallerString, InstallerString] = [
+  "sign_in_refused_title",
+  "sign_in_refused_body"
+];
+/** Why the certificate of the last sign-in is gone. */
+const SIGN_IN_FAILURES: Partial<Record<string, [InstallerString, InstallerString]>> = {
+  HANDOFF_CONTESTED: ["fail_contested_title", "fail_contested_body"],
+  RENEWAL_REFUSED: ["renew_refused_title", "renew_refused_body"]
+};
+
 /**
  * What the sign-in step says: the request, the wait while Samsung's page is out (data-tab), and
  * Samsung's answer that did not come (data-noanswer); or the note or what Samsung refused.
@@ -660,11 +671,9 @@ function signInLines(state: InstallerState, code: string | null): string {
     else if (code === "CALLBACK_PORT_BUSY") {
       // The note's title already says to paste; its line says only why.
       content += note(say(state, "sign_in_port_title"), say(state, "sign_in_port_body"));
-    } else if (code === "RENEWAL_REFUSED") {
-      content += failure(say(state, "renew_refused_body"), say(state, "renew_refused_title"));
     } else if (code !== "BAD_ANSWER") {
-      // What Samsung did, without its status codes; the line under it says what is kept.
-      content += failure(say(state, "sign_in_refused_body"), say(state, "sign_in_refused_title"));
+      const [title, text] = SIGN_IN_FAILURES[code] ?? SAMSUNG_REFUSED;
+      content += failure(say(state, text), say(state, title));
     }
   }
   return content + state.notices.map((notice) => mini(sayWords(state, notice))).join("");
@@ -676,15 +685,12 @@ function signInActions(state: InstallerState, code: string | null): string {
   if (state.busy)
     return actions("", working(sayWords(state, state.busy), sayWords(state, state.busy)));
   if (!url) return actions("", primary(say(state, "try_again"), { type: "check" }));
+  const go = code === null ? "sign_in_go" : SIGN_IN_FAILURES[code] ? "sign_in_again" : "try_again";
   const pasteInstead = button("sec", say(state, "sign_in_paste_instead"), {
     "data-open": "paste"
   });
   return (
-    actions(
-      pasteInstead,
-      signInLink(state, say(state, code === null ? "sign_in_go" : "try_again"), url, "pri"),
-      " if-answer if-notab"
-    ) +
+    actions(pasteInstead, signInLink(state, say(state, go), url, "pri"), " if-answer if-notab") +
     actions(
       pasteInstead,
       working(say(state, "sign_in_waiting"), say(state, "sign_in_waiting")),

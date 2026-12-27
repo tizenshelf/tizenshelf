@@ -125,6 +125,14 @@ val STATES: Map<String, Shot> = linkedMapOf(
         },
         tap = listOf("Continue"),
     ),
+    "signin-contested" to Shot(
+        state("sign-in") { atTv().put("duid", "D").put("signInUrl", SIGN_IN).problem("HANDOFF_CONTESTED") },
+        tap = listOf("Continue"),
+    ),
+    "signin-renewal-refused" to Shot(
+        state("sign-in") { atTv().put("duid", "D").put("signInUrl", SIGN_IN).problem("RENEWAL_REFUSED") },
+        tap = listOf("Continue"),
+    ),
     "sending" to Shot(
         state("install") {
             signed().put("busy", words("install_phase_send"))

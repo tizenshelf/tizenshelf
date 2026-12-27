@@ -10,6 +10,7 @@
 import * as crypto from "node:crypto";
 import { addressMoved } from "./developer-mode";
 import { privateLan } from "./lan";
+import { certificateLost } from "./sign-in";
 import { forgetIdentity, isRenewal, toHandoff } from "./store";
 import { words, type Context, type HandoffServer } from "./types";
 
@@ -216,16 +217,12 @@ export async function handoff(ctx: Context): Promise<void> {
     if (outcome === "acked" || outcome === "notneeded") {
       finish(ctx);
     } else if (outcome === "contested" || server.fetched()) {
-      forgetIdentity(ctx.deps.dir, tv.ip);
-      ctx.secret.identity = null;
-      ctx.set({
-        busy: null,
-        step: "sign-in",
-        identity: null,
-        problem: isRenewal(identity)
+      certificateLost(
+        ctx,
+        isRenewal(identity)
           ? { code: "RENEWAL_REFUSED", words: words("renew_refused_body") }
           : { code: "HANDOFF_CONTESTED", words: words("fail_contested_body") }
-      });
+      );
     } else {
       ctx.set({
         busy: null,

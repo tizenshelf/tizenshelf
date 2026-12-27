@@ -374,11 +374,25 @@ test("a failure is stated once, then what to do, with the action that does it", 
     NO_UPDATE
   );
   assert.match(unreachable, />The TV stopped answering</);
-  const contested = renderView(
-    at("handoff", { problem: { code: "HANDOFF_CONTESTED", words: { key: "done", values: [] } } }),
-    NO_UPDATE
-  );
-  assert.match(contested, /&quot;new-certificate&quot;\}">New certificate/);
+  for (const [code, title] of [
+    ["HANDOFF_CONTESTED", "Someone else may have the certificate"],
+    ["RENEWAL_REFUSED", "TizenShelf on the TV did not take the renewed certificate"]
+  ]) {
+    const lost = renderView(
+      at("sign-in", {
+        signInUrl: "https://account.example/start",
+        problem: { code, words: { key: "done", values: [] } }
+      }),
+      NO_UPDATE
+    );
+    assert.ok(lost.includes(title), code);
+    assert.match(
+      lost,
+      /class="btn pri" href="https:\/\/account\.example\/start"[^>]*>Sign in again/
+    );
+    // Samsung refused nothing.
+    assert.doesNotMatch(lost, /Samsung did not give|progress is kept/);
+  }
   // A code the page does not know keeps the engine's own words.
   const other = renderView(
     at("install", {
