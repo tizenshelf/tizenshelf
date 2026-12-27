@@ -79,7 +79,8 @@ addStrings({
   "trust.preview": "Not in the catalog: nobody checked this entry.",
   "trust.pull": "Not in the catalog: pull request #{n}, not approved yet.",
   "app.madeBy": "Made by {name}",
-  "app.listedBy": "Listed by TizenShelf"
+  "app.listedBy": "Listed by TizenShelf",
+  "phone.more": "More apps"
 });
 
 /** The page scrolls from here to the frame's foot. */
@@ -613,6 +614,7 @@ function problemOf(store: StoreView, e: CatalogEntry, action: Action): Problem {
  * The buttons: the main one with its job's line before it, then Stop, or Remove and the way to a
  * phone (after a failure, and without a phone page, Report). While an update waits, Open and
  * Remove: a fourth button would lie on the app's picture, and Report is at the page's end too.
+ * An app that this TV cannot run has one button, the way back to the others.
  */
 function appActions(p: {
   installed: AppView | null;
@@ -638,7 +640,17 @@ function appActions(p: {
       {p.busy ? (
         <JobLine key="line" job={p.job} asks={control.stop !== null} ms={p.ms} landed={p.landed} />
       ) : null}
-      {words === null ? null : (
+      {words === null ? (
+        <Button
+          id="app-more"
+          group="app-actions"
+          initial
+          label={t("phone.more")}
+          onSelect={() => {
+            router.back();
+          }}
+        />
+      ) : (
         <Focusable
           key="go"
           id="app-primary"
@@ -682,7 +694,7 @@ function appActions(p: {
           }}
         />
       ) : null}
-      {p.busy || p.onOpen ? null : p.onPhone && !p.failed ? (
+      {p.busy || p.onOpen || words === null ? null : p.onPhone && !p.failed ? (
         <Button
           id={ON_PHONE}
           group="app-actions"
@@ -694,7 +706,6 @@ function appActions(p: {
         <Button
           id="app-report-btn"
           group="app-actions"
-          initial={words === null}
           kind="secondary"
           label={t(p.failed ? "report.title" : "settings.about.report")}
           onSelect={() => {
