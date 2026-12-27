@@ -2,6 +2,7 @@
 // redirected to a temp folder, and the sandbox and relauncher are replaced by recorders: their
 // own tests cover them, these tests cover what the entry point asks of them.
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import fs, { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
@@ -32,6 +33,9 @@ for (const name of ["makeFolders", "writeSafely", "readSmallFile", "appendSafely
 // The test-status check looks at the folder itself.
 const realLstat = fs.lstatSync;
 fs.lstatSync = (file, ...rest) => realLstat(toShared(String(file)), ...rest);
+
+// Each load listens for what nobody catches; on the TV each service has a process of its own.
+process.setMaxListeners(0);
 
 let services;
 let relaunchers;
@@ -225,6 +229,40 @@ test("a module without a service, or one that fails to load, leaves the app runn
       ([event, detail]) => event === "module-service-failed" && /bad module/.test(detail)
     )
   );
+});
+
+test("a throw in a module's server callback costs that request, not the service", async () => {
+  // In a process of its own: what nobody catches ends it, as on the TV.
+  const dir = privateDir();
+  load(APP, null);
+  writeFileSync(
+    path.join(configDir, "mod-service.js"),
+    `require("http").createServer(function (request, response) {
+       if (request.url === "/up") return response.end("up");
+       tizen.asked();
+       throw new Error("boom");
+     }).listen(0, "127.0.0.1", function () { tizen.port(this.address().port); });`
+  );
+  const child = `
+    const http = require("http");
+    let port;
+    const get = (path) => http.get({ host: "127.0.0.1", port, path }, () => {
+      console.log("answered " + path);
+      process.exit();
+    }).on("error", () => {});
+    globalThis.tizen = {
+      filesystem: { resolve: (name, ok) => ok({ toURI: () => "file://" + encodeURI(process.argv[2]) }) },
+      port: (value) => { port = value; get("/boom"); },
+      asked: () => setImmediate(get, "/up")
+    };
+    require(process.argv[1]).onStart();`;
+  const output = await new Promise((resolve) => {
+    execFile(process.execPath, ["-e", child, entry, dir], { timeout: 10000 }, (error, out, err) =>
+      resolve(out || err)
+    );
+  });
+  assert.equal(output, "answered /up\n");
+  assert.deepEqual(events(dir).at(-1), ["module-callback-failed", "Error: boom"]);
 });
 
 test("a module service without declared hosts reaches none", () => {
