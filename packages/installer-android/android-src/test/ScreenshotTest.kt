@@ -116,6 +116,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "dev-restart" to Shot(state("developer-mode") { atTv().problem("TV_NOT_RESTARTED").put("remote", "sent").put("remoteFor", "type") }),
     "dev-problem" to Shot(state("developer-mode") { atTv().problem("HOST_IP_OTHER") }),
     "ready" to Shot(state("sign-in") { atTv().put("duid", "D") }),
+    "ready-keeps" to Shot(state("sign-in") { atTv().put("duid", "D").put("keeps", true) }),
     "signin" to Shot(state("sign-in") { atTv().put("duid", "D").put("signInUrl", SIGN_IN) }, tap = listOf("Continue")),
     "signin-paste" to Shot(state("sign-in") { atTv().put("duid", "D").put("signInUrl", SIGN_IN) }, tap = listOf("Continue", "Paste instead")),
     "signin-refused" to Shot(

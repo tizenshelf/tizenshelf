@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The phone's store of the TVs' keys (src/kept-keys.ts): only sealed texts lie in it, and none come
+// out unless the person unlocks them. Android's side is replaced here (KeyLockTest.kt tests it).
+import assert from "node:assert/strict";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+import { build } from "esbuild";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+async function phone() {
+  const { outputFiles } = await build({
+    entryPoints: [path.join(here, "..", "src", "kept-keys.ts")],
+    bundle: true,
+    write: false,
+    format: "cjs",
+    logLevel: "silent",
+    alias: { "@capacitor/core": path.join(here, "fake-capacitor.ts") }
+  });
+  const storage = new Map();
+  const lock = { secure: true, unlocks: true, prompts: 0 };
+  const listeners = [];
+  const document = {
+    visibilityState: "visible",
+    addEventListener: (event, listener) => listeners.push(listener)
+  };
+  const KeyLock = {
+    seal: ({ text }) =>
+      lock.secure
+        ? Promise.resolve({ sealed: "sealed " + Buffer.from(text).toString("hex") })
+        : Promise.reject(new Error("no lock")),
+    open: ({ sealed }) => {
+      lock.prompts += 1;
+      return lock.unlocks
+        ? Promise.resolve({
+            texts: sealed.map((one) => Buffer.from(one.slice(7), "hex").toString())
+          })
+        : Promise.reject(new Error("cancelled"));
+    }
+  };
+  const module = { exports: {} };
+  vm.runInNewContext(outputFiles[0].text, {
+    module,
+    plugins: { KeyLock },
+    document,
+    localStorage: {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: (key) => storage.delete(key)
+    }
+  });
+  const back = () => {
+    document.visibilityState = "visible";
+    listeners.splice(0).forEach((listener) => listener());
+  };
+  const { keptKeys } = module.exports;
+  const load = async (duid) => [...(await keptKeys.load(duid))];
+  return { keptKeys, load, storage, lock, document, back };
+}
+
+test("a key and its latest renewal come back with one prompt, each TV's own", async () => {
+  const { keptKeys, load, storage, lock } = await phone();
+  await keptKeys.renew("TV1", "a renewal without a key");
+  assert.equal(storage.size, 0);
+  await keptKeys.save("TV1", "the key");
+  await keptKeys.renew("TV1", "renewal 1");
+  await keptKeys.renew("TV1", "renewal 2");
+  assert.ok(![...storage.values()].some((value) => value.includes("the key")));
+  assert.equal(lock.prompts, 0, "to keep a key asks nothing");
+  assert.deepEqual(await load("TV1"), ["the key", "renewal 2"]);
+  assert.equal(lock.prompts, 1);
+  assert.deepEqual(await load("TV2"), []);
+  assert.equal(lock.prompts, 1, "nothing to unlock for another TV");
+  await keptKeys.save("TV1", "a new key");
+  assert.deepEqual(await load("TV1"), ["a new key"]);
+  keptKeys.forget("TV1");
+  assert.equal(storage.size, 0);
+});
+
+test("a prompt that is cancelled gives nothing, and a phone without a lock keeps nothing", async () => {
+  const { keptKeys, load, storage, lock } = await phone();
+  await keptKeys.save("TV1", "the key");
+  lock.unlocks = false;
+  assert.deepEqual(await load("TV1"), []);
+  lock.secure = false;
+  await assert.rejects(keptKeys.save("TV2", "the key"));
+  assert.equal(storage.size, 1);
+});
+
+test("the prompt waits for the person to come back to the app", async () => {
+  const { keptKeys, load, lock, document, back } = await phone();
+  await keptKeys.save("TV1", "the key");
+  document.visibilityState = "hidden";
+  const loading = load("TV1");
+  await new Promise(setImmediate);
+  assert.equal(lock.prompts, 0);
+  back();
+  assert.deepEqual(await loading, ["the key"]);
+});
