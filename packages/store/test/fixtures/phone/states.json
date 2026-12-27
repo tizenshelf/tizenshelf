@@ -36,6 +36,15 @@
       "category": "games",
       "badge": "community",
       "effects": ["listens"]
+    },
+    {
+      "id": "sample-stream",
+      "name": "Sample Stream",
+      "category": "games",
+      "badge": "reviewed",
+      "refuse": {
+        "tizen": "5.5"
+      }
     }
   ],
   "states": [
@@ -115,6 +124,10 @@
     {
       "name": "app-asks",
       "click": ["[data-id=\"sample-game\"] button", ".ap1 .wh"]
+    },
+    {
+      "name": "app-needs-newer-tv",
+      "click": ["[data-id=\"sample-stream\"] button"]
     },
     {
       "name": "app-down",

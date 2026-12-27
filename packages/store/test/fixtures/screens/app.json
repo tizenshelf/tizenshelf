@@ -140,6 +140,30 @@
       }
     },
     {
+      "name": "needs-newer-tv",
+      "params": {
+        "id": "tizentube"
+      },
+      "state": {
+        "queue": [],
+        "phone": {
+          "url": "http://192.0.2.10:2792/531904/",
+          "code": "K7QF",
+          "paired": 0
+        }
+      },
+      "entries": [
+        {
+          "id": "tizentube",
+          "minTizen": "5.5",
+          "refuse": {
+            "tizen": "5.5"
+          }
+        }
+      ],
+      "focus": "app-report-btn"
+    },
+    {
       "name": "confirm",
       "params": {
         "id": "sample-game"

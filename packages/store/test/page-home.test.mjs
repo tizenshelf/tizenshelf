@@ -65,6 +65,36 @@ test("the featured app stays put once installed while Home is open", async () =>
   assert.equal(heldFeatured(after, "gone").id, "b");
 });
 
+test("an app this TV cannot run keeps its card, but has no large place unless it is on the TV", async () => {
+  const { featured, heldFeatured, offered } = await import("../build/page/home-hero.js");
+  const { actionFor, listed } = await import("../build/page/entry-info.js");
+  const all = [
+    entry("new", "verified", { refuse: { tizen: "5.5" } }),
+    entry("b", "reviewed", { refuse: null }),
+    entry("c", "reviewed")
+  ];
+  const ids = (list) => list.map((e) => e.id);
+  const s = state(all);
+  assert.equal(featured(s).id, "b");
+  assert.equal(heldFeatured(s, "new").id, "b");
+  assert.deepEqual(ids(offered(s)), ["b", "c"]);
+  assert.deepEqual(ids(listed(s)), ["new", "b", "c"]);
+  assert.equal(actionFor(s, "new"), "none");
+  assert.equal(actionFor(s, "b"), "install");
+  // it was installed before: it opens as any other
+  const has = state(all, { apps: [{ entryId: "new", status: "installed", updateVersion: null }] });
+  assert.equal(actionFor(has, "new"), "open");
+  assert.deepEqual(ids(offered(has)), ["new", "b", "c"]);
+});
+
+test("the TV an app needs is named by its year, and not when no TV of that year is known", async () => {
+  const { refusedText } = await import("../build/page/entry-info.js");
+  const needs = (tizen) => refusedText(entry("a", "reviewed", { refuse: { tizen } }));
+  assert.equal(needs("5.5"), "It needs a 2020 TV");
+  assert.equal(needs("99.0"), "It needs a newer TV");
+  assert.equal(refusedText(entry("a", "reviewed")), null);
+});
+
 test("with the unreviewed switch off, Home and Search list only reviewed apps", async () => {
   const { listed, unlisted } = await import("../build/page/entry-info.js");
   const all = [entry("a", "community"), entry("b", "reviewed")];

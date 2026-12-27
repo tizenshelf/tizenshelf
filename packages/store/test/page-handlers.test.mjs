@@ -96,6 +96,20 @@ test("the app page: install a community app asks first, report opens the QR view
   assert.deepEqual(done, ["c", "i", "x"]);
 });
 
+test("the app page of an app this TV cannot run says why and has no Install", async () => {
+  const { AppParts } = await import("../build/page/app-view.js");
+  const refused = entry("listed", "reviewed", { refuse: { tizen: "5.5" } });
+  const state = base();
+  state.catalog.entries = [refused];
+  // (an install tried before the TV's version was known: "Try again" would fail the same way)
+  const failed = { listed: { kind: "install", code: "NEEDS_TIZEN" } };
+  const store = { status: "ready", state, jobs: {}, failed, api: api() };
+  const html = render(h(AppParts, { entry: refused, state, store }));
+  assert.match(html, /It needs a 2020 TV/);
+  assert.doesNotMatch(html, /f-app-primary/);
+  assert.match(html, /f-app-report-btn/);
+});
+
 test("home's community tile opens search", async () => {
   const { AllApps } = await import("../build/page/home-tiles.js");
   const { router } = await import("../build/page/router.js");

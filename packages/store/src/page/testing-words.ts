@@ -2,11 +2,10 @@
 // The words of Testing. They never say more than the check did.
 
 import type { ApiError } from "./api";
-import { dayText, timeText } from "./entry-info";
+import { dayText, neededTv, timeText } from "./entry-info";
 import { addStrings, t } from "./i18n";
 import { failText } from "./install-problem";
 import type { StatusPart } from "./home-hero";
-import { tvYear } from "@tizenshelf/core/dist/labels";
 import type { Refusal } from "./state-types";
 import {
   findingsOf,
@@ -103,8 +102,6 @@ addStrings({
   "refuse.failedText": "Only a new build from its maker can change that.",
   "refuse.entry": "Its entry has a mistake",
   "refuse.entryText": "Its maker must correct the pull request first.",
-  "refuse.tizen": "It needs a newer TV",
-  "refuse.tizenYear": "It needs a {year} TV",
   "refuse.tizenText": "It needs Tizen {needs}. This TV has {has}.",
   "refuse.virus": "No clean virus scan",
   "refuse.virusText": "A scanner warned of its file, or has not read it. It cannot be tried.",
@@ -192,11 +189,7 @@ export function refusalText(r: Refusal, blocked?: string | null): [string, strin
       );
     case "TRIAL_NEEDS_TIZEN": {
       const needs = r.args?.needs ?? "";
-      const year = tvYear(needs);
-      return [
-        year === null ? t("refuse.tizen") : t("refuse.tizenYear", { year: String(year) }),
-        t("refuse.tizenText", { needs: needs, has: r.args?.has ?? "" })
-      ];
+      return [neededTv(needs), t("refuse.tizenText", { needs: needs, has: r.args?.has ?? "" })];
     }
     case "TRIAL_VIRUS":
       return two("virus");

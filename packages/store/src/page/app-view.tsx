@@ -29,6 +29,7 @@ import {
   installedApp,
   isPreview,
   refusedForKey,
+  refusedText,
   versionOf,
   type Action
 } from "./entry-info";
@@ -404,12 +405,14 @@ function otherView(
   }
 }
 
+/** The main button's words; null without one: this TV cannot run the app. */
 function primaryLabel(
   problem: string | undefined,
   action: Action,
   gone: boolean,
   failed: Failure | undefined
-): string {
+): string | null {
+  if (action === "none") return null;
   if (gone) return t("common.install");
   if (cannotRetry(action, failed)) return t("common.open");
   if (problem) return t(refusedBy(problem) ? "settings.health.again" : "start.retry");
@@ -485,9 +488,9 @@ function Reason(props: {
   );
 }
 
-/** The phone page, where it can open this app: a preview is not in the phone's list. */
+/** The phone page, where it can bring this app to the TV: a preview is not in the phone's list. */
 function phoneFor(state: StoreState | null, e: CatalogEntry): PhoneLink | null {
-  return isPreview(e) ? null : (state?.phone ?? null);
+  return isPreview(e) || actionFor(state, e.id) === "none" ? null : (state?.phone ?? null);
 }
 
 const ON_PHONE = "app-on-phone";
@@ -580,8 +583,9 @@ interface Problem {
  * failed: that stays, so it can still be reported, until the job runs again. The primary button is
  * its recovery.
  */
-function problemOf(store: StoreView, id: string, action: Action): Problem {
-  const failed = store.failed?.[id];
+function problemOf(store: StoreView, e: CatalogEntry, action: Action): Problem {
+  if (action === "none") return { line: refusedText(e) };
+  const failed = store.failed?.[e.id];
   const tv = store.state?.tv;
   if (action === "busy") return { failed: failed, line: null };
   const refused = refusedBy(failed?.code);
@@ -607,7 +611,7 @@ function appActions(p: {
   job: LiveJob | undefined;
   ms: number;
   control: JobControl;
-  label: string;
+  label: string | null;
   onPrimary: () => void;
   open: (next: View) => void;
   failed: Failure | undefined;
@@ -619,20 +623,22 @@ function appActions(p: {
   const words = p.busy ? control.label : p.label;
   const rest = p.busy ? "job" : [installed !== null, !!p.failed, !!p.onPhone].join();
   return (
-    <Moves class="ap-acts" drawn={[words, control.stop ? "stop" : "", rest].join("|")}>
+    <Moves class="ap-acts" drawn={[words ?? "", control.stop ? "stop" : "", rest].join("|")}>
       {p.busy ? (
         <JobLine key="line" job={p.job} asks={control.stop !== null} ms={p.ms} landed={p.landed} />
       ) : null}
-      <Focusable
-        key="go"
-        id="app-primary"
-        group="app-actions"
-        initial
-        class={"os-btn pri" + (p.busy ? "" : " ap-pri")}
-        onSelect={p.onPrimary}
-      >
-        <Label text={words} />
-      </Focusable>
+      {words === null ? null : (
+        <Focusable
+          key="go"
+          id="app-primary"
+          group="app-actions"
+          initial
+          class={"os-btn pri" + (p.busy ? "" : " ap-pri")}
+          onSelect={p.onPrimary}
+        >
+          <Label text={words} />
+        </Focusable>
+      )}
       {control.stop ? (
         <Button
           id="app-stop"
@@ -668,6 +674,7 @@ function appActions(p: {
         <Button
           id="app-report-btn"
           group="app-actions"
+          initial={words === null}
           kind="secondary"
           label={t(p.failed ? "report.title" : "settings.about.report")}
           onSelect={() => {
@@ -778,7 +785,7 @@ export function AppParts(props: {
   const action = actionFor(props.state, e.id);
   const job = jobOf(props.store, e.id);
   const busy = action === "busy";
-  const { failed, problem, refused, line } = problemOf(props.store, e.id, action);
+  const { failed, problem, refused, line } = problemOf(props.store, e, action);
   const ms = usePace(jobShare(job));
   const landed = useLanded(e.id, busy, installed);
   const control = useJobControl(e.id, job, props.store.api?.cancel);
