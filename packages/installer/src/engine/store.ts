@@ -60,7 +60,7 @@ export const KEEP_MS = 6 * 60 * 60 * 1000;
 // "installed": the certificate kept here has installed TizenShelf on this TV. It goes with the certificate.
 const SECRET_FILES = ["identity.json", "identity.key", "installed"];
 
-/** Deletes the progress and the certificate files of any TV older than KEEP_MS, before anything is read. */
+/** Deletes the progress and the certificate files of any TV older than KEEP_MS. */
 export function cleanOld(root: string, now: number): void {
   let names: string[];
   try {
@@ -158,7 +158,7 @@ export function fromPlain(plain: PlainIdentity): SigningIdentity {
 
 // The certificate waits in the temp folder under AES-256-GCM. The key is a random file next to it: no keychain
 // exists on every system, so this only keeps the private keys from sitting in the clear. Both files are owner-only
-// and go together after success, on the next start after a day, or when a new certificate is chosen.
+// and go together after success, six hours later (cleanOld), or when a new certificate is chosen.
 function readKey(dir: string): Buffer | null {
   const file = path.join(dir, "identity.key");
   try {

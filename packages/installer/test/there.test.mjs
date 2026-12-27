@@ -8,7 +8,13 @@ import { fakeDeps, identityFile, LISTED, TV } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
-const { fromPlain, markInstalled, save, saveIdentity } = require("../build/engine/store.js");
+const {
+  fromPlain,
+  loadIdentity,
+  markInstalled,
+  save,
+  saveIdentity
+} = require("../build/engine/store.js");
 
 /** A TV whose REST answer about TizenShelf is `tv.app`; a press that works makes it `tv.opens`. */
 function storeTv(app) {
@@ -50,7 +56,7 @@ async function until(reached) {
 
 test("a TV with an older TizenShelf is opened with one press more, and ends when it says a new version", async () => {
   const tv = storeTv(CLOSED);
-  const { engine } = await chosen(tv, {
+  const { engine, deps } = await chosen(tv, {
     pollMs: 5,
     sdbShell: () => assert.fail("no Developer Mode"),
     requestIdentity: () => assert.fail("no sign-in")
@@ -69,7 +75,9 @@ test("a TV with an older TizenShelf is opened with one press more, and ends when
   await until(() => tv.asked.length > asked + 1);
   assert.equal(engine.state().step, "there");
   tv.app = { ...CLOSED, version: "0.11.0" };
+  saveIdentity(deps.dir, TV.ip, fromPlain(identityFile));
   await until(() => engine.state().step === "done");
+  assert.ok(loadIdentity(deps.dir, TV.ip) === null, "no key stays behind");
   assert.deepEqual(engine.state().store, { version: "0.11.0", before: "0.10.1", old: true });
   engine.stop();
 });

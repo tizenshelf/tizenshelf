@@ -10,7 +10,7 @@ import { backToRestart, checkLocked, lockedByHand, pointBack, stillAsks } from "
 import { noDialog, pressOnTv, resumeOnTv } from "./remote";
 import { showRepair, startRepair } from "./repair";
 import { newCertificate, signInAnew, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
-import { cleanOld, resume, save } from "./store";
+import { cleanOld, forgetIdentity, resume, save } from "./store";
 import { checkUpdated, openOnTv, showStore, within } from "./there";
 import {
   initialState,
@@ -29,6 +29,8 @@ import {
 export const POLL_MS = 1500;
 /** The longest a background check may take, a search for a lost TV included: the next one starts then. */
 const CHECK_LIMIT_MS = 30_000;
+/** How often an installer that stays open deletes what is too old (store.ts, cleanOld). */
+const CLEAN_MS = 10 * 60 * 1000;
 
 export type Action =
   | { type: "scan" }
@@ -251,9 +253,19 @@ function showFailure(context: Context, error: unknown): void {
   });
 }
 
+/** Node's timer must not hold the process open; a browser's timer is a number without unref. */
+function letGo(timer: ReturnType<typeof setTimeout>): void {
+  if (typeof timer === "object" && "unref" in timer) timer.unref();
+}
+
 export function createEngine(deps: Deps): Engine {
   const listeners = new Set<(state: InstallerState) => void>();
-  cleanOld(deps.dir, deps.now().getTime());
+  const clean = (): void => {
+    cleanOld(deps.dir, deps.now().getTime());
+  };
+  clean();
+  const cleaner = setInterval(clean, CLEAN_MS);
+  letGo(cleaner);
   let state = restored(deps);
   // Only a change of step, TV or address is written; progress ticks are not.
   let written = "";
@@ -300,8 +312,7 @@ export function createEngine(deps: Deps): Engine {
     }
     if (poller) return;
     poller = setTimeout(runPoll, deps.pollMs);
-    // Node's timer must not hold the process open; a browser's timer is a number without unref.
-    if (typeof poller === "object" && "unref" in poller) poller.unref();
+    letGo(poller);
   }
 
   const secret: Secret = { identity: null, ...(state.duid ? { duid: state.duid } : {}) };
@@ -323,6 +334,7 @@ export function createEngine(deps: Deps): Engine {
       if (mark !== written) {
         written = mark;
         save(deps.dir, state);
+        if (state.step === "done" && state.tv) forgetIdentity(deps.dir, state.tv.ip);
       }
       keepPolling();
       for (const listener of listeners) listener(state);
@@ -412,6 +424,7 @@ export function createEngine(deps: Deps): Engine {
     stop: function () {
       stopped = true;
       listeners.clear();
+      clearInterval(cleaner);
       if (poller) clearTimeout(poller);
       poller = null;
     }
