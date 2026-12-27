@@ -63,10 +63,10 @@ async function generateKeyPair(): Promise<{ privateKeyPem: string; publicKeyDer:
   };
 }
 
-/** The engine, and how the screens give it an action. */
+/** The engine, and how the screens give it an action: settled once the engine has it. */
 export interface Host {
   engine: Engine;
-  act: (action: Action) => void;
+  act: (action: Action) => Promise<void>;
 }
 
 export async function startEngine(device: Device): Promise<Host> {
@@ -263,9 +263,9 @@ export async function startEngine(device: Device): Promise<Host> {
     // The addresses are read again before every action too: the install and the handoff compare
     // them with the one the TV was given (a device that switched network is sent back to Developer
     // Mode). A stop is not delayed.
-    act: (action) => {
-      if (action.type === "cancel") void engine.act(action);
-      else void refresh().then(() => engine.act(action));
+    act: async (action) => {
+      if (action.type !== "cancel") await refresh();
+      void engine.act(action);
     }
   };
 }

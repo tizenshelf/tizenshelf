@@ -32,7 +32,8 @@ window, or press Done on the last screen, the program stops.
   package must have the hash that list gives. Then Windows runs the new `.msi`,
   macOS replaces the app from the `.dmg` and starts it again, and on Linux the
   system's software app installs the `.deb`, `.rpm` or Flatpak. When a check
-  fails, the page links to the release instead.
+  fails, the page links to the release instead. The app does not install its
+  update while it works on a TV.
 - "Network settings" opens the settings of the system: on Linux, those of
   GNOME or KDE, else the help page.
 - A second start brings the open window to the front.
