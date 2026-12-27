@@ -2,8 +2,9 @@
 // Small read helpers over catalog entries and the store snapshot, shared by Home and the app page.
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { versionParts } from "@tizenshelf/core/dist/labels";
+import { tvYear, versionParts } from "@tizenshelf/core/dist/labels";
 import type { AppView, CommunityView, Preview, StoreState } from "./api";
+import type { ListedEntry } from "./state-types";
 import { lines } from "./tokens";
 import { addStrings, language, t } from "./i18n";
 
@@ -23,7 +24,9 @@ addStrings({
   "app.hostsSite": "The website's own servers",
   "app.hostsUnchecked": "Sites not checked",
   "app.hostsUncheckedDetail": "Nobody has reviewed which sites it talks to.",
-  "myApps.build": "Build of {date}"
+  "myApps.build": "Build of {date}",
+  "refuse.tizen": "It needs a newer TV",
+  "refuse.tizenYear": "It needs a {year} TV"
 });
 
 export interface HostGroup {
@@ -148,11 +151,21 @@ export function refusedForKey(state: StoreState | null, id: string): boolean {
   );
 }
 
-export type Action = "install" | "update" | "open" | "busy";
+/** The TV an app needs, by its year: a person knows that, and not a Tizen version. */
+export function neededTv(tizen: string): string {
+  const year = tvYear(tizen);
+  return year === null ? t("refuse.tizen") : t("refuse.tizenYear", { year: String(year) });
+}
+/** Why this TV cannot run the entry; null when it can, or when that is not known. */
+export const refusedText = (entry: ListedEntry | null): string | null =>
+  entry?.refuse ? neededTv(entry.refuse.tizen) : null;
+
+/** "none": this TV cannot run the app. (One that is on it already still opens.) */
+export type Action = "install" | "update" | "open" | "busy" | "none";
 export function actionFor(state: StoreState | null, id: string): Action {
   if (state?.queue.some((job) => job.entryId === id)) return "busy";
   const app = installedApp(state, id);
-  if (!app) return "install";
+  if (!app) return refusedText(entryById(state, id)) === null ? "install" : "none";
   if (app.status === "installing") return "busy";
   return app.updateVersion !== null ? "update" : "open";
 }

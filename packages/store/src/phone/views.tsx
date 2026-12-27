@@ -7,7 +7,7 @@ import { Fragment, h, type ComponentChildren, type RefObject, type VNode } from 
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { tvYear } from "@tizenshelf/core/dist/labels";
-import { sizeText, textsOf, versionOf, versionText } from "../page/entry-info";
+import { refusedText, sizeText, textsOf, versionOf, versionText } from "../page/entry-info";
 import { addStrings, language, t } from "../page/i18n";
 import { Icon, type IconName } from "../page/icons";
 import { failText, refusedBy } from "../page/install-problem";
@@ -82,7 +82,9 @@ export type Standing =
   | { is: "next" }
   | { is: "down"; share: number }
   | { is: "wait"; words: string }
-  | { is: "failed"; code: string };
+  | { is: "failed"; code: string }
+  /** The TV cannot run it, and why. */
+  | { is: "none"; why: string };
 
 /** The TV's name, "Your TV" while it has none. */
 export const nameOf = (state: PhoneState | null): string => state?.tv.name || t("phone.yourTv");
@@ -114,6 +116,8 @@ export function standingOf(
   if (asked.includes(id)) return { is: "down", share: 0 };
   if (state.apps.some((app) => app.entryId === id && app.status === "installed"))
     return { is: "on" };
+  const why = refusedText(state.catalog?.entries.find((one) => one.id === id) ?? null);
+  if (why !== null) return { is: "none", why };
   const code = refused?.id === id ? refused.code : state.failures[id];
   return code ? { is: "failed", code } : { is: "free" };
 }
@@ -711,6 +715,13 @@ export function AppBar(props: {
           </Fragment>,
           [back, install("phone.again")]
         );
+      case "none":
+        return view(
+          <Marked icon="warn" amber>
+            {standing.why}
+          </Marked>,
+          more(true)
+        );
       case "free":
         return view(
           entry.badge === "community" ? (
@@ -770,7 +781,7 @@ export function AppBar(props: {
   const ended = standing.is === "on" || standing.is === "failed";
   return (
     <Cross
-      is={ended || standing.is === "free" ? standing.is : "busy"}
+      is={ended || standing.is === "free" || standing.is === "none" ? standing.is : "busy"}
       ms={ended ? 160 : 0}
       class="bt ap1"
     >

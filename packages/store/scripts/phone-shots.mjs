@@ -64,7 +64,8 @@ const entry = (e) => ({
   hosts: e.hosts ?? ["example.com"],
   requires: e.requires,
   effects: e.effects,
-  minTizen: "3.0",
+  minTizen: e.refuse?.tizen ?? "3.0",
+  refuse: e.refuse,
   debugStart: false,
   rollout: { approvedBy: "human", mergedAt: "2026-11-28T10:00:00Z" }
 });

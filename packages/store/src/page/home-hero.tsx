@@ -9,7 +9,15 @@ import { useRef } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "./api";
 import { SELF_ID } from "./board-model";
-import { actionFor, asksFirst, installedApp, isPreview, listed, textsOf } from "./entry-info";
+import {
+  actionFor,
+  asksFirst,
+  installedApp,
+  isPreview,
+  listed,
+  refusedText,
+  textsOf
+} from "./entry-info";
 import { addCss } from "./css";
 import { t } from "./i18n";
 import { Icon, type IconName } from "./icons";
@@ -75,11 +83,15 @@ addCss(
     "}"
 );
 
-/** The apps Home has a large place for: not the store itself, which is open already, unless it is alone. */
+/**
+ * The apps Home has a large place for: not one this TV cannot run, nor the store itself, which is
+ * open already, unless there is no other.
+ */
 export function offered(state: StoreState | null): CatalogEntry[] {
   const all = listed(state);
-  const others = all.filter((e) => e.id !== SELF_ID);
-  return others.length > 0 ? others : all;
+  const fit = all.filter((e) => actionFor(state, e.id) !== "none");
+  const others = fit.filter((e) => e.id !== SELF_ID);
+  return others.length > 0 ? others : fit.length > 0 ? fit : all;
 }
 
 /**
@@ -99,12 +111,12 @@ export function featured(state: StoreState): CatalogEntry | null {
 }
 
 /**
- * The app Home showed first when it opened (`held`), while the catalog still has it: an install
+ * The app Home showed first when it opened (`held`), while the TV can still have it: an install
  * from Home does not move it out of its place. A new featured app comes the next time Home opens.
  */
 export function heldFeatured(state: StoreState, held: string): CatalogEntry | null {
   const kept = held ? listed(state).find((e) => e.id === held) : undefined;
-  return kept ?? featured(state);
+  return kept && actionFor(state, held) !== "none" ? kept : featured(state);
 }
 
 /** The name and the summary, with what an app's page says between them (who made it). */
@@ -170,6 +182,24 @@ export function checkedPart(e: CatalogEntry): StatusPart {
     : { text: t("community.notReviewed") };
 }
 
+/** What is true of the app now: why it cannot be had, that it is there, or how it was checked. */
+function heroStatus(
+  state: StoreState,
+  entry: CatalogEntry,
+  refused: boolean,
+  failed: boolean
+): StatusPart {
+  const warn = (text: string): StatusPart => ({ icon: "warn", tone: "w", text: text });
+  const installed = installedApp(state, entry.id);
+  const needs = installed ? null : refusedText(entry);
+  if (needs !== null) return warn(needs);
+  if (refused) return warn(t("tv.not"));
+  if (failed) return warn(t("fail.title"));
+  return installed?.status === "installed"
+    ? { icon: "check", tone: "ok", text: t("common.installed") }
+    : checkedPart(entry);
+}
+
 export function Hero(props: {
   entry: CatalogEntry;
   state: StoreState;
@@ -190,7 +220,8 @@ export function Hero(props: {
   const ms = usePace(jobShare(job));
   // the TV takes no installs: no button that must fail, but the way to the step that ends that
   const refused = !busy && refusal(props.state) !== null;
-  const toStep = refused && action !== "open";
+  const none = action === "none";
+  const toStep = refused && action !== "open" && !none;
   const allow = (): void => {
     router.push("tv");
   };
@@ -211,13 +242,7 @@ export function Hero(props: {
     : t(toStep ? "tv.allow" : failed ? "start.retry" : "common." + action);
   const fromPhone =
     busy && props.state.queue.some((j) => j.entryId === entry.id && j.reason === "phone");
-  const state: StatusPart = refused
-    ? { icon: "warn", tone: "w", text: t("tv.not") }
-    : failed
-      ? { icon: "warn", tone: "w", text: t("fail.title") }
-      : installedApp(props.state, entry.id)?.status === "installed"
-        ? { icon: "check", tone: "ok", text: t("common.installed") }
-        : checkedPart(entry);
+  const state = heroStatus(props.state, entry, refused, failed);
   return (
     <div class="hm-hero">
       <At x={ev.safe.x} y={0} w={1100} h={LINES.words}>
@@ -231,18 +256,21 @@ export function Hero(props: {
           {busy ? (
             <JobLine key="line" job={job} asks={control.stop !== null} ms={ms} landed={landed} />
           ) : null}
-          <Button
-            key="go"
-            id="home-primary"
-            group="home-actions"
-            initial
-            label={label}
-            onSelect={toStep ? allow : primary}
-          />
+          {none ? null : (
+            <Button
+              key="go"
+              id="home-primary"
+              group="home-actions"
+              initial
+              label={label}
+              onSelect={toStep ? allow : primary}
+            />
+          )}
           <Button
             key="more"
             id="home-details"
             group="home-actions"
+            initial={none}
             kind="secondary"
             label={control.stop ? t("app.stop") : t("common.details")}
             onSelect={
@@ -252,7 +280,7 @@ export function Hero(props: {
               })
             }
           />
-          {refused && !toStep ? (
+          {refused && action === "open" ? (
             <Button
               key="tv"
               id="home-tv"
