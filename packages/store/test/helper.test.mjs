@@ -735,6 +735,8 @@ test("a lock left behind by a crash is taken over after a quarter of an hour", (
 function runPage({ version, bridge = {}, webService = false, plan = {} }) {
   const script = readFileSync(path.join(here, "..", "helper", "page.js"), "utf8");
   let clock = 1000;
+  // how far the TV's time of day has been set forward
+  let jumped = 0;
   let timers = [];
   const starts = [];
   const requests = [];
@@ -747,6 +749,9 @@ function runPage({ version, bridge = {}, webService = false, plan = {} }) {
     requests,
     shown,
     button: (index) => shown.at(-1)[2][index].act(),
+    jump(ms) {
+      jumped += ms;
+    },
     advance(ms) {
       const until = clock + ms;
       while (clock < until) {
@@ -838,7 +843,7 @@ function runPage({ version, bridge = {}, webService = false, plan = {} }) {
     navigator: { userAgent: "", language: "en-GB" },
     XMLHttpRequest: FakeXhr,
     setTimeout: (fn, ms) => timers.push({ at: clock + ms, fn }),
-    Date: { now: () => clock },
+    Date: { now: () => clock + jumped },
     Object
   });
   page.advance(100);
@@ -919,6 +924,34 @@ test("the helper page shows the store opening, and an install that never ends as
   // (the fake answers a poll 100 ms late, which the page does not count)
   stuck.advance(400000);
   assert.equal(stuck.shown.filter(([what]) => what === "fail").length, 1);
+});
+
+test("one late answer is no failure, and an answer after a long silence takes the failure away", () => {
+  const page = runPage({ version: "9.0", bridge: { Service: true } });
+  const failures = () => page.shown.filter(([what]) => what === "fail").length;
+  page.answer = { returnValue: true, step: "installing" };
+  page.advance(60000);
+  page.answer = null;
+  page.advance(3500);
+  page.jump(3600000);
+  page.advance(3500);
+  assert.equal(failures(), 0, "the TV set its clock in a short silence");
+  page.advance(30000);
+  assert.equal(failures(), 1);
+  page.answer = { returnValue: true, step: "opening" };
+  page.advance(500);
+  assert.deepEqual(page.shown.slice(-4), [
+    ["removed"],
+    ["screen", 4, "app.step.install", false],
+    ["tiles", 5],
+    ["line", "updater.opening:TizenShelf"]
+  ]);
+  // what the service itself calls a failure stays, also when the service goes silent after it
+  page.answer = { returnValue: true, step: "failed", errorCode: "INSTALL_FAILED" };
+  page.advance(500);
+  page.answer = null;
+  page.advance(40000);
+  assert.deepEqual([failures(), page.shown.at(-1)[1]], [2, "fail:INSTALL_FAILED"]);
 });
 
 test("the helper page's first words are true", () => {
