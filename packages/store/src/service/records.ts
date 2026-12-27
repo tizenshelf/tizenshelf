@@ -73,8 +73,8 @@ export function forget(d: RecordsDeps, record: AppRecord): void {
   unlinkQuietly(keptFile(d, record.packageId));
 }
 
-/** The record of an app that a cut install took from the TV: the person's rule for it stays. */
-function cutRecord(record: AppRecord): AppRecord {
+/** The record of an app that an install took from the TV and did not bring back: the person's rule for it stays. */
+export function cutRecord(record: AppRecord): AppRecord {
   const own = record.next !== undefined && sameVersion(record.next.version, record.version);
   const cut: AppRecord = { ...record, cut: own ? "repack" : "update" };
   delete cut.sha256;
@@ -97,11 +97,11 @@ export function reconcileOne(d: RecordsDeps, snapshot: AppRecord, cut = false): 
     const landed = next !== undefined && info?.version === widgetVersionFor(next.counter, next.low);
     // What the TV has after a first install that did not land is not what the store sent.
     if (!info || (record.counter === 0 && !landed)) {
+      unlinkQuietly(currentFile(d, record.packageId));
+      unlinkQuietly(keptFile(d, record.packageId));
       if (record.cut) return;
       if (record.counter === 0 || record.dev) d.apps.remove(record.entryId);
       else d.apps.put(cutRecord(record));
-      unlinkQuietly(currentFile(d, record.packageId));
-      unlinkQuietly(keptFile(d, record.packageId));
       return;
     }
     const settled: AppRecord = { ...record, status: "installed" };

@@ -28,6 +28,7 @@ import { withPackageKind } from "./community";
 import { saysAbsent, trialFacts, type TrialEntry, type TrialFacts, type Trials } from "./trials";
 import {
   currentFile,
+  cutRecord,
   dropKept,
   findTampered,
   forget,
@@ -470,7 +471,8 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
       return before ? closed(d, before, "Close the app first, then update it") : undefined;
     })
     .then(function () {
-      if (before) return undefined;
+      // (without a counter: the TV removed the app for the person's yes)
+      if (before?.counter) return undefined;
       return notOnTv(d, appIdOf(started), input.packageId).then(function (absent) {
         onlyLeftovers = absent && d.absentBeforeCut?.(input.entryId) === true;
         if (absent) d.noteAbsent?.(input.entryId);
@@ -491,7 +493,10 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
       report({ step: "remove" });
       return uninstall(d, input.packageId)
         .then(function () {
-          d.apps.put({ ...started, counter: 0 });
+          // Until the new one is in, the app is not on the TV: told at the next start too.
+          const gone: AppRecord = { ...cutRecord(started), cut: "update" };
+          d.apps.put({ ...(started.dev ? started : gone), counter: 0 });
+          d.noteAbsent?.(input.entryId);
         })
         .then(put);
     })
@@ -685,7 +690,7 @@ function build(
       return entry.kind === "wgt" ? unzipWidget(data) : readTarGzChecked(data);
     })
     .then(function (files) {
-      const counted = before
+      const counted = before?.counter
         ? Promise.resolve(before.counter + 1)
         : firstCounter(d, packedAppId(entry, packageId, files), trialOf(entry) !== undefined);
       return counted.then(function (counter) {

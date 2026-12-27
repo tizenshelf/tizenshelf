@@ -3341,8 +3341,14 @@ for (const stopAt of ["vd_appuninstall", "vd_appinstall"]) {
       assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
       await s.idle();
       assert.deepEqual([demoOf(s).status, demoOf(s).version], ["installed", "1.0.0"]);
+      assert.equal(demoOf(s).policy, "manual", "the person's rule for the app is kept");
       assert.ok(s.tv.installed.has(FOUND + ".App"));
       assert.deepEqual(s.store.state().failures, {});
+      assert.equal(
+        packageCommands(s).includes("vd_appuninstall"),
+        stopAt === "vd_appinstall",
+        "only what the cut install may have left is uninstalled"
+      );
     } finally {
       s.store.stop();
     }
@@ -3494,5 +3500,25 @@ test("a certificate that has run out removes no app to replace it", async () => 
     assert.equal(s.store.state().failures["demo-app"].code, "INSTALL_REFUSED_CERT");
   } finally {
     s.store.stop();
+  }
+});
+
+test("a replaced app that the TV then refused is still told after the next start", async () => {
+  const s = await running({ prepare: otherKey });
+  await s.call("POST", "/catalog/refresh");
+  await s.until(() => demoOf(s));
+  s.store.queue.onChange((event) => {
+    if (event.step === "remove") s.tv.failNext = "INSTALL_REFUSED_CERT";
+  });
+  await s.call("POST", "/update", { entryId: "demo-app", replace: true });
+  await s.idle();
+  assert.equal(s.store.state().failures["demo-app"].code, "INSTALL_REFUSED_CERT");
+  assert.equal(s.tv.installed.has(FOUND + ".App"), false);
+  s.store.stop();
+  const again = await startStore(s.deps);
+  try {
+    assert.deepEqual(again.state().failures, CUT_OFF);
+  } finally {
+    again.stop();
   }
 });

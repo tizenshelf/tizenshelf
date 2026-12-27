@@ -1342,15 +1342,20 @@ function replacing() {
   return { ...s, replace: () => s.queue.enqueue({ ...job("update"), replace: true }) };
 }
 
-test("a replaced app that does not install again is gone", async () => {
+test("a replaced app that does not install again is gone, and its record says so", async () => {
   const s = replacing();
   s.queue.onChange((event) => {
     if (event.step === "remove") s.tv.failNext = "INSTALL_FAILED";
   });
   assert.equal((await s.replace()).code, "INSTALL_FAILED");
   assert.equal(s.tv.installed.size, 0);
-  assert.equal(s.apps.get("demo-app"), null);
+  const { cut, policy } = s.apps.get("demo-app");
+  assert.deepEqual([cut, policy], ["update", "ask"]);
   assert.equal((await s.queue.enqueue(job("install"))).ok, true);
+  assert.deepEqual(
+    [s.apps.get("demo-app").status, s.apps.get("demo-app").cut],
+    ["installed", undefined]
+  );
 });
 
 test("a yes to replace an app removes it only when the TV refuses the new one for its key", async () => {
