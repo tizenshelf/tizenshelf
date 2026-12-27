@@ -184,6 +184,9 @@ export function signInBlocked(ctx: Context): void {
   ctx.set({ problem: { code: "CALLBACK_PORT_BUSY", words: words("sign_in_port_body") } });
 }
 
+/** The certificate request got no answer: from the apps' own requests, and from the core's. */
+const UNREACHED = ["EHOSTUNREACH", "ENOTFOUND", "CERT_REQUEST_FAILED"];
+
 /** Samsung's answer, pasted or caught on the sign-in callback: makes the certificate for this TV. */
 export async function submitAnswer(ctx: Context, text: string): Promise<void> {
   const { tv, duid } = ctx.state();
@@ -205,13 +208,12 @@ export async function submitAnswer(ctx: Context, text: string): Promise<void> {
     saveIdentity(ctx.deps.dir, tv.ip, identity);
     ctx.set({ busy: null });
   } catch (error) {
-    const code = (error as { code?: unknown }).code;
+    const code = String((error as { code?: unknown }).code);
     ctx.set({
       busy: null,
-      problem: {
-        code: typeof code === "string" ? code : "CERT_REQUEST_FAILED",
-        words: words("sign_in_refused_title")
-      }
+      problem: UNREACHED.includes(code)
+        ? { code: "SAMSUNG_UNREACHABLE", words: words("sign_in_unreachable_title") }
+        : { code: "CERT_REFUSED", words: words("sign_in_refused_title") }
     });
     return;
   }

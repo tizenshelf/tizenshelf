@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "ไม่ได้รับคำตอบจาก Samsung",
   "sign_in_no_answer_body": "หากลงชื่อเข้าใช้เสร็จแล้ว ให้วางที่อยู่ของหน้าสุดท้าย หากยัง ให้ลงชื่อเข้าใช้อีกครั้ง",
   "sign_in_refused_title": "Samsung ไม่ได้ออกใบรับรองให้",
+  "sign_in_unreachable_title": "เชื่อมต่อกับ Samsung ไม่ได้",
+  "sign_in_unreachable_body": "ตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองอีกครั้ง",
   "sign_in_refused_body": "ความคืบหน้าของคุณยังอยู่ ลองอีกครั้งในอีกสองสามนาที",
   "sign_in_port_title": "วางคำตอบของ Samsung หลังลงชื่อเข้าใช้",
   "sign_in_port_body": {

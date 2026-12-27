@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "Ответ Samsung не пришёл",
   "sign_in_no_answer_body": "Если вы завершили вход, вставьте адрес последней страницы. Если нет, войдите снова.",
   "sign_in_refused_title": "Samsung не выдал сертификат",
+  "sign_in_unreachable_title": "Не удаётся связаться с Samsung",
+  "sign_in_unreachable_body": "Проверьте подключение к интернету и попробуйте снова.",
   "sign_in_refused_body": "Прогресс сохранён. Попробуйте снова через несколько минут.",
   "sign_in_port_title": "Вставьте ответ Samsung после входа",
   "sign_in_port_body": {

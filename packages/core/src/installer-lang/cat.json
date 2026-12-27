@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "No ha arribat la resposta de Samsung",
   "sign_in_no_answer_body": "Si has acabat d'iniciar la sessió, enganxa l'adreça de l'última pàgina. Si no, torna a iniciar la sessió.",
   "sign_in_refused_title": "Samsung no ha emès el certificat",
+  "sign_in_unreachable_title": "No es pot connectar amb Samsung",
+  "sign_in_unreachable_body": "Comprova la connexió a internet i torna-ho a provar.",
   "sign_in_refused_body": "El teu progrés es conserva. Torna-ho a provar d'aquí a uns minuts.",
   "sign_in_port_title": "Enganxa la resposta de Samsung després d'iniciar la sessió",
   "sign_in_port_body": {

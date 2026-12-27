@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "Samsungからの返答が届きませんでした",
   "sign_in_no_answer_body": "サインインを終えた場合は、最後のページのアドレスを貼り付けてください。まだの場合は、もう一度サインインしてください。",
   "sign_in_refused_title": "Samsungが証明書を発行しませんでした",
+  "sign_in_unreachable_title": "Samsungに接続できません",
+  "sign_in_unreachable_body": "インターネット接続を確認してから、もう一度お試しください。",
   "sign_in_refused_body": "進行状況は保存されています。数分後にもう一度お試しください。",
   "sign_in_port_title": "サインイン後にSamsungの返答を貼り付けてください",
   "sign_in_port_body": {

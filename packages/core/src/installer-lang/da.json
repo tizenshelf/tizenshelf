@@ -157,6 +157,8 @@
   "sign_in_no_answer_title": "Samsungs svar kom ikke frem",
   "sign_in_no_answer_body": "Hvis du er færdig med at logge ind, så indsæt adressen på den sidste side. Hvis ikke, så log ind igen.",
   "sign_in_refused_title": "Samsung udstedte ikke et certifikat",
+  "sign_in_unreachable_title": "Der er ingen forbindelse til Samsung",
+  "sign_in_unreachable_body": "Tjek internetforbindelsen, og prøv igen.",
   "sign_in_refused_body": "Du kan fortsætte, hvor du slap. Prøv igen om nogle minutter.",
   "sign_in_port_title": "Indsæt Samsungs svar, når du har logget ind",
   "sign_in_port_body": {
