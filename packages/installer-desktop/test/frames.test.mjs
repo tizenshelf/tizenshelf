@@ -4,7 +4,7 @@
 // a longer one shows "Looking" after 400 ms, through a fade, and nothing ever slides or scales. The
 // Rust host is replaced in the page by answers with a delay the test sets.
 // Skipped where no Chromium is installed.
-/* global window, document, getComputedStyle, requestAnimationFrame -- page code. */
+/* global window, document, getComputedStyle, requestAnimationFrame, MutationObserver -- page code. */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -31,6 +31,8 @@ function fakeHost() {
   const callbacks = new Map();
   let next = 1;
   window.searchMs = 0;
+  window.asked = 0;
+  window.unanswered = 0;
   window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => undefined };
   window.__TAURI_INTERNALS__ = {
     transformCallback: (callback) => {
@@ -46,8 +48,13 @@ function fakeHost() {
         ]);
       }
       if (command === "tcp_http_get") {
+        window.asked += 1;
+        window.unanswered += 1;
         return new Promise((resolve) =>
-          setTimeout(() => resolve({ status: 404, body: "" }), window.searchMs)
+          setTimeout(() => {
+            window.unanswered -= 1;
+            resolve({ status: 404, body: "" });
+          }, window.searchMs)
         );
       }
       return Promise.resolve(undefined);
@@ -69,6 +76,47 @@ function record() {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+}
+
+/**
+ * At the moment the words change: the headline that goes and the one that comes, how opaque they
+ * are, and the animations that carry them. The browser's own animations are not on the page's
+ * clock, so they are read where they begin.
+ */
+function watchFade() {
+  window.fade = {};
+  const words = () => document.querySelector(".words");
+  const sample = () => ({
+    at: performance.now(),
+    opacity: Number(getComputedStyle(words()).opacity),
+    animations: words().getAnimations()
+  });
+  const before = document.querySelector(".hl").textContent;
+  new MutationObserver(() => {
+    const app = document.getElementById("app");
+    if (!window.fade.out && app.classList.contains("out")) window.fade.out = sample();
+    if (!window.fade.in && document.querySelector(".hl").textContent !== before)
+      window.fade.in = sample();
+  }).observe(document.body, {
+    attributes: true,
+    childList: true,
+    characterData: true,
+    subtree: true
+  });
+}
+
+/** Lets one of the two fades run to its end: what moved in it, and how opaque the words are then. */
+async function faded(side) {
+  const { animations } = window.fade[side];
+  const moves = animations.flatMap((a) => a.effect.getKeyframes().flatMap(Object.keys));
+  await Promise.all(animations.map((a) => a.finished));
+  return {
+    count: animations.length,
+    moves: [...new Set(moves)].filter(
+      (key) => !["offset", "computedOffset", "easing", "composite"].includes(key)
+    ),
+    opacity: Number(getComputedStyle(document.querySelector(".words")).opacity)
+  };
 }
 
 /** Clicks "Search again" and returns the time of the click. */
@@ -108,34 +156,62 @@ test("search again: no change under 400 ms, then a fade to Looking", { skip }, a
     route.fulfill({ path: path.join(www, name) });
   });
   await page.goto("http://tauri.localhost/");
-  // The first search runs by itself and finds nothing.
+  // The first search runs by itself and finds nothing; its words have faded in.
   await page.waitForSelector('[data-act*="scan"]:not([disabled])');
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState === "finished" || a.effect.getTiming().iterations === Infinity)
+  );
   const before = await page.textContent(".hl");
 
+  // From here the page's clock stands, and goes on only as the test says.
+  const time = Date.now();
+  await page.clock.install({ time });
+  await page.clock.pauseAt(time + 60000);
+
   await page.evaluate(record);
+  const first = await page.evaluate(() => window.asked);
   let clicked = await page.evaluate(searchAgain);
-  await page.waitForTimeout(1200);
+  // the whole search, in as little of the page's time as its answers need
+  await page.waitForFunction((count) => window.asked > count, first);
+  while (await page.evaluate(() => window.unanswered)) await page.clock.runFor(1);
+  // longer than the hold and both fades
+  await page.clock.runFor(1200);
   let frames = (await page.evaluate(() => window.frames)).filter((frame) => frame.at >= clicked);
   assert.ok(frames.length > 30, "frames were drawn");
   assert.deepEqual([...new Set(frames.map((frame) => frame.headline))], [before]);
   assert.ok(frames.every((frame) => frame.opacity === 1 && frame.transform === "none"));
 
   await page.evaluate(() => (window.searchMs = 3000));
+  await page.evaluate(watchFade);
   await page.evaluate(record);
+  const second = await page.evaluate(() => window.asked);
   clicked = await page.evaluate(searchAgain);
-  await page.waitForTimeout(1500);
+  await page.waitForFunction((count) => window.asked > count, second);
+  // Held: nothing until the hold is over.
+  await page.clock.runFor(HOLD - 1);
+  assert.equal(await page.evaluate(() => window.fade.out), undefined);
+  assert.equal(await page.textContent(".hl"), before);
+  // A fade through: the old words fade out before the new ones come.
+  await page.clock.runFor(1);
+  await page.waitForFunction(() => window.fade.out);
+  assert.equal(await page.textContent(".hl"), before);
+  const out = await page.evaluate(faded, "out");
+  assert.ok(out.count > 0 && out.opacity < 0.2, "faded out: " + out.opacity);
+  // The new words take their place once that fade has had its time, and then fade in.
+  await page.clock.runFor(200);
+  await page.waitForFunction(() => window.fade.in);
+  const shown = await page.evaluate(() => ({
+    at: window.fade.in.at,
+    opacity: window.fade.in.opacity
+  }));
+  assert.ok(shown.at - clicked >= HOLD - 50, "shown after " + (shown.at - clicked));
+  assert.ok(shown.opacity < 0.5, "comes in from " + shown.opacity);
+  const coming = await page.evaluate(faded, "in");
+  assert.ok(coming.count > 0 && coming.opacity === 1, "faded in: " + coming.opacity);
+  assert.deepEqual([...out.moves, ...coming.moves], ["opacity", "opacity"], "only a fade");
   frames = (await page.evaluate(() => window.frames)).filter((frame) => frame.at >= clicked);
-  const changed = frames.findIndex((frame) => frame.headline !== before);
-  assert.ok(changed > 0, "the search showed");
-  // Held: the first frame with other words comes after HOLD (less the frames the click took).
-  assert.ok(
-    frames[changed].at - clicked >= HOLD - 50,
-    "shown after " + (frames[changed].at - clicked)
-  );
-  // A fade through: the old words faded out before the new ones came, which then fade in.
-  assert.ok(frames[changed - 1].opacity < 0.2, "faded out: " + frames[changed - 1].opacity);
-  assert.ok(frames[changed].opacity < 0.5 && frames.at(-1).opacity === 1);
   assert.ok(
     frames.every((frame) => frame.transform === "none"),
     "nothing slides or scales"
