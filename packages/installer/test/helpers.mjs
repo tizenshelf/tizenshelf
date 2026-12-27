@@ -164,7 +164,9 @@ export async function atInstall(tv, overrides = {}) {
       if (!tv.keeps) tv.has = false;
       return tv.uninstall ?? DONE;
     }
-    if (command.startsWith("0 vd_appinstall")) return tv.install ?? DONE;
+    // Where TizenShelf is on the TV, `tv.over` answers an install over it.
+    if (command.startsWith("0 vd_appinstall"))
+      return (tv.has ? tv.over : undefined) ?? tv.install ?? DONE;
     return "";
   });
   const pushed = [];

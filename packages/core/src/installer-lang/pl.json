@@ -233,7 +233,7 @@
   "fail_space_title": "Na telewizorze brakuje miejsca",
   "fail_space_body": "Usuń z telewizora aplikację, której już nie używasz, i spróbuj ponownie.",
   "fail_other_cert_title": "TizenShelf jest już na telewizorze",
-  "fail_other_cert_body": "Ma inny certyfikat. Najpierw go usuń, wtedy nowy będzie pasował.",
+  "fail_other_cert_body": "Instalator usunie go tylko wtedy, gdy telewizor odmówi instalacji na nim.",
   "replace_lost_body": "<b>Usunięcie kasuje</b> ustawienia TizenShelf i kopie aktualizacji. Aplikacje zostają, ale ich następna aktualizacja kasuje ich dane.",
   "replace_action": "Usuń i zainstaluj",
   "fail_remove_title": "Telewizor zachował stary TizenShelf",

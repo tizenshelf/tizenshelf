@@ -233,7 +233,7 @@
   "fail_space_title": "TV'de bunun için yer yok",
   "fail_space_body": "TV'de artık kullanmadığınız bir uygulamayı silin, sonra yeniden deneyin.",
   "fail_other_cert_title": "TizenShelf zaten TV'de",
-  "fail_other_cert_body": "Başka bir sertifikası var. Önce onu kaldırın, sonra yenisi uyar.",
+  "fail_other_cert_body": "Yükleyici onu yalnızca TV üzerine kurmayı reddederse kaldırır.",
   "replace_lost_body": "<b>Kaldırmak siler:</b> TizenShelf'in ayarları ve güncelleme kopyaları. Uygulamalar kalır, ancak sonraki güncellemeleri verilerini siler.",
   "replace_action": "Kaldır ve yükle",
   "fail_remove_title": "Eski TizenShelf TV'de kaldı",

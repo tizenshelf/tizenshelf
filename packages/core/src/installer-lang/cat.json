@@ -233,7 +233,7 @@
   "fail_space_title": "El televisor no té prou espai",
   "fail_space_body": "Esborra al televisor una app que ja no facis servir i torna-ho a provar.",
   "fail_other_cert_title": "TizenShelf ja és al televisor",
-  "fail_other_cert_body": "Té un altre certificat. Elimina'l primer i llavors el nou encaixa.",
+  "fail_other_cert_body": "L'instal·lador només l'elimina si el televisor es nega a instal·lar-hi al damunt.",
   "replace_lost_body": "<b>Eliminar-lo esborra</b> la configuració de TizenShelf i les còpies de les actualitzacions. Les aplicacions es queden, però la seva pròxima actualització n'esborra les dades.",
   "replace_action": "Elimina i instal·la",
   "fail_remove_title": "El TizenShelf antic encara és al televisor",

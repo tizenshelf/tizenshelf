@@ -233,7 +233,7 @@
   "fail_space_title": "テレビに空き容量がありません",
   "fail_space_body": "テレビで使わないアプリを削除してから、もう一度お試しください。",
   "fail_other_cert_title": "TizenShelfはすでにテレビにインストールされています",
-  "fail_other_cert_body": "別の証明書が使われています。先に削除すると、新しい証明書が使えます。",
+  "fail_other_cert_body": "テレビが上書きインストールを拒否した場合にだけ、インストーラーが削除します。",
   "replace_lost_body": "<b>削除すると</b>TizenShelfの設定と更新のコピーが消えます。アプリは残りますが、次の更新でそのデータが消えます。",
   "replace_action": "削除してインストール",
   "fail_remove_title": "テレビに古いTizenShelfが残っています",

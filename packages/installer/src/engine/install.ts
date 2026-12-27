@@ -6,6 +6,7 @@ import { SDK_TOOLS } from "./handoff";
 import { addressMoved } from "./developer-mode";
 import { installedHere, markInstalled } from "./store";
 import type { InstallerString } from "@tizenshelf/core/dist/installer-strings";
+import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { words, type Context, type Problem } from "./types";
 
 export const PACKAGE_ID = "TizenShelf";
@@ -97,66 +98,84 @@ async function refusedAsOther(
   return /\[\s*118(012)?\s*\]\s*$/.test(line) && (await listed(ctx, host)) === true;
 }
 
+/** Asks the TV to install the store that is staged on it; what it refused, or null. */
+async function installStaged(ctx: Context, host: string, staged: string): Promise<Problem | null> {
+  // Written before the TV installs: an app killed while the TV installs finds this copy as its own
+  // when it is opened again, and installs over it instead of offering to remove it.
+  markInstalled(ctx.deps.dir, host);
+  ctx.set({ busy: words("install_phase_install"), progress: null });
+  const result = await ctx.deps.packageCommand("0 vd_appinstall " + PACKAGE_ID + " " + staged, {
+    host,
+    timeoutMs: INSTALL_TIMEOUT_MS
+  });
+  if (result.ok) return null;
+  return (await refusedAsOther(ctx, host, result.code, result.line))
+    ? failure("INSTALL_REFUSED_AUTHOR", "")
+    : failure(result.code ?? "INSTALL_FAILED", result.line);
+}
+
+/** Removes the TizenShelf on the TV; why it is still there, or null. */
+async function remove(ctx: Context, host: string): Promise<Problem | null> {
+  ctx.set({ busy: words("install_removing"), progress: null });
+  const result = await ctx.deps.packageCommand("0 vd_appuninstall " + PACKAGE_ID, {
+    host,
+    timeoutMs: INSTALL_TIMEOUT_MS
+  });
+  // The list decides: some TVs answer that it went and keep it, others fail as it is gone already.
+  const there = await listed(ctx, host);
+  if (there === false) return null;
+  const code = result.code ?? "";
+  // A lost connection says more than "the TV kept it".
+  if (code.startsWith("SDB_") && KNOWN[code]) return failure(code, "");
+  if (there === null) return failure("SDB_UNREACHABLE", "");
+  return { code: "REMOVE_FAILED", words: words("fail_remove_body") };
+}
+
 /**
- * Signs the bundled store with the certificate in hand and installs it. True when the TV says it
- * is installed; the state is then at work still, for the handoff that follows. A TizenShelf already on the TV that this certificate did not install was signed
- * by another author (every certificate here has its own key), and the TV would refuse: the
- * person is asked first, before the wait.
+ * Signs the bundled store with the certificate in hand, sends it and installs it. `mayRemove`: the
+ * person agreed that the TizenShelf on the TV goes. It goes only once the TV has refused the new one
+ * because of its author; after any other refusal it is still there.
  */
-export async function install(ctx: Context, checked = false): Promise<boolean> {
-  const { tv, step } = ctx.state();
-  const identity = ctx.secret.identity;
-  if (step !== "install" || !tv || !identity) return false;
-  if (addressMoved(ctx)) return false;
-  const host = tv.ip;
+async function put(
+  ctx: Context,
+  host: string,
+  identity: SigningIdentity,
+  mayRemove: boolean
+): Promise<boolean> {
   ctx.secret.cancel = false;
-  if (!checked && !installedHere(ctx.deps.dir, host)) {
-    ctx.set({ busy: words("install_looking"), problem: null, progress: null });
-    const there = await listed(ctx, host);
-    if (cancelled(ctx)) {
-      ctx.set({ busy: null, problem: CANCELLED });
-      return false;
-    }
-    if (there) {
-      ctx.set({ busy: null, problem: failure("INSTALL_REFUSED_AUTHOR", "") });
-      return false;
-    }
-  }
   let lastTick = 0;
   // Every app can read the shared folder: a fixed name would let one keep a signed store to put back later.
   const staged = SDK_TOOLS + crypto.randomBytes(16).toString("hex") + ".wgt";
-  let pushed = false;
+  let sending = false;
   try {
     ctx.set({ busy: words("install_phase_signing"), problem: null, progress: null });
     const signed = await ctx.deps.signWidget(await ctx.deps.readWidget(), identity);
+    const send = async (): Promise<void> => {
+      ctx.set({ busy: words("install_phase_send") });
+      await ctx.deps.sdbPush(signed, staged, {
+        host,
+        timeoutMs: PUSH_TIMEOUT_MS,
+        onProgress: function (sent, total) {
+          stopIfCancelled(ctx);
+          // The page is told four times a second, and at the end.
+          const now = Date.now();
+          if (sent < total && now - lastTick < PROGRESS_EVERY_MS) return;
+          lastTick = now;
+          ctx.set({ progress: { sent, total } });
+        }
+      });
+      stopIfCancelled(ctx);
+    };
     stopIfCancelled(ctx);
-    ctx.set({ busy: words("install_phase_send") });
-    pushed = true;
-    await ctx.deps.sdbPush(signed, staged, {
-      host,
-      timeoutMs: PUSH_TIMEOUT_MS,
-      onProgress: function (sent, total) {
-        stopIfCancelled(ctx);
-        // The page is told four times a second, and at the end.
-        const now = Date.now();
-        if (sent < total && now - lastTick < PROGRESS_EVERY_MS) return;
-        lastTick = now;
-        ctx.set({ progress: { sent, total } });
-      }
-    });
-    stopIfCancelled(ctx);
-    // Written before the TV installs: an app killed while the TV installs finds this copy as its own
-    // when it is opened again, and installs over it instead of offering to remove it.
-    markInstalled(ctx.deps.dir, host);
-    ctx.set({ busy: words("install_phase_install"), progress: null });
-    const result = await ctx.deps.packageCommand("0 vd_appinstall " + PACKAGE_ID + " " + staged, {
-      host,
-      timeoutMs: INSTALL_TIMEOUT_MS
-    });
-    if (!result.ok) {
-      const problem = (await refusedAsOther(ctx, host, result.code, result.line))
-        ? failure("INSTALL_REFUSED_AUTHOR", "")
-        : failure(result.code ?? "INSTALL_FAILED", result.line);
+    sending = true;
+    await send();
+    let problem = await installStaged(ctx, host, staged);
+    if (mayRemove && problem?.code === "INSTALL_REFUSED_AUTHOR") {
+      // The TV may have deleted the file that it refused: the new one is there again before the old one goes.
+      await send();
+      problem = (await remove(ctx, host)) ?? (await installStaged(ctx, host, staged));
+    }
+    if (problem) {
       ctx.set({ busy: null, problem });
       return false;
     }
@@ -179,7 +198,7 @@ export async function install(ctx: Context, checked = false): Promise<boolean> {
     return false;
   } finally {
     // sdb cannot delete a file, so the copy is overwritten with nothing.
-    if (pushed) {
+    if (sending) {
       await ctx.deps
         .sdbPush(Buffer.alloc(0), staged, {
           host,
@@ -191,32 +210,40 @@ export async function install(ctx: Context, checked = false): Promise<boolean> {
   }
 }
 
-/** Removes the TizenShelf another certificate installed, once the person agreed, then installs. */
-export async function replace(ctx: Context): Promise<boolean> {
-  const { tv, step, problem } = ctx.state();
-  if (step !== "install" || !tv || !ctx.secret.identity) return false;
-  if (problem?.code !== "INSTALL_REFUSED_AUTHOR" && problem?.code !== "REMOVE_FAILED") return false;
+/**
+ * Installs the store. True when the TV says it is installed; the state is then at work still, for the
+ * handoff that follows. A TizenShelf already on the TV that this certificate did not install was signed
+ * by another author (every certificate here has its own key), and the TV would refuse: the
+ * person is asked first, before the wait.
+ */
+export async function install(ctx: Context): Promise<boolean> {
+  const { tv, step } = ctx.state();
+  const identity = ctx.secret.identity;
+  if (step !== "install" || !tv || !identity) return false;
   if (addressMoved(ctx)) return false;
   const host = tv.ip;
-  ctx.set({ busy: words("install_removing"), problem: null, progress: null });
-  const result = await ctx.deps.packageCommand("0 vd_appuninstall " + PACKAGE_ID, {
-    host,
-    timeoutMs: INSTALL_TIMEOUT_MS
-  });
-  // The list decides: some TVs answer that it went and keep it, others fail as it is gone already.
-  const there = await listed(ctx, host);
-  if (there !== false) {
-    const code = result.code ?? "";
-    // A lost connection says more than "the TV kept it".
-    const lost = code.startsWith("SDB_") && KNOWN[code] ? code : "SDB_UNREACHABLE";
-    ctx.set({
-      busy: null,
-      problem:
-        there === null || lost === code
-          ? failure(lost, "")
-          : { code: "REMOVE_FAILED", words: words("fail_remove_body") }
-    });
-    return false;
+  ctx.secret.cancel = false;
+  if (!installedHere(ctx.deps.dir, host)) {
+    ctx.set({ busy: words("install_looking"), problem: null, progress: null });
+    const there = await listed(ctx, host);
+    if (cancelled(ctx)) {
+      ctx.set({ busy: null, problem: CANCELLED });
+      return false;
+    }
+    if (there) {
+      ctx.set({ busy: null, problem: failure("INSTALL_REFUSED_AUTHOR", "") });
+      return false;
+    }
   }
-  return install(ctx, true);
+  return put(ctx, host, identity, false);
+}
+
+/** Installs the store once the person agreed that the TizenShelf of another certificate may go. */
+export async function replace(ctx: Context): Promise<boolean> {
+  const { tv, step, problem } = ctx.state();
+  const identity = ctx.secret.identity;
+  if (step !== "install" || !tv || !identity) return false;
+  if (problem?.code !== "INSTALL_REFUSED_AUTHOR" && problem?.code !== "REMOVE_FAILED") return false;
+  if (addressMoved(ctx)) return false;
+  return put(ctx, tv.ip, identity, true);
 }

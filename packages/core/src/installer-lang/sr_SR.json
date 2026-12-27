@@ -233,7 +233,7 @@
   "fail_space_title": "Na televizoru nema dovoljno mesta",
   "fail_space_body": "Obrišite na televizoru aplikaciju koju više ne koristite, pa pokušajte ponovo.",
   "fail_other_cert_title": "TizenShelf je već na televizoru",
-  "fail_other_cert_body": "Ima drugi sertifikat. Prvo ga uklonite, onda novi odgovara.",
+  "fail_other_cert_body": "Instalater ga uklanja samo ako televizor odbije instalaciju preko njega.",
   "replace_lost_body": "<b>Uklanjanjem se brišu</b> podešavanja TizenShelf-a i kopije ažuriranja. Aplikacije ostaju, ali njihovo sledeće ažuriranje briše njihove podatke.",
   "replace_action": "Ukloni i instaliraj",
   "fail_remove_title": "Televizor je zadržao stari TizenShelf",
