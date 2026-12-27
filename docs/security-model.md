@@ -142,14 +142,18 @@ Before each install the store also checks that:
   privilege is refused.
 
 The store signs the app with your TV's own certificate. The certificate
-stays in the store's private data.
+stays in the store's private data. The Android phone that set up the TV keeps
+a copy, sealed with a key of the Android Keystore that needs the phone's screen
+lock. With it, a new setup of the same TV signs with the same key, and the apps
+keep their data. A computer keeps none.
 
 The store asks the TV which certificate signed an app before it updates it.
 This needs `appmanager.certificate`, the one partner-level privilege of the
 store.
 
 Code: `packages/core/src/sigstore.ts`, `tuf-verify.ts` and `config-xml.ts`,
-and `packages/store/src/service/catalog-sync.ts` and `installer.ts`.
+`packages/store/src/service/catalog-sync.ts` and `installer.ts`, and for the
+phone `packages/installer-android/android-src/KeyLockPlugin.kt`.
 
 ## 6. Revocation
 

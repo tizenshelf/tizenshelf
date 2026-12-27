@@ -37,8 +37,9 @@ All of it is in the store's private folder, which other apps cannot read:
 - the list of apps that the store installed, with their versions;
 - the catalog, and the icons and screenshots of its apps.
 
-The certificate never leaves the TV. When you remove the store, the TV deletes
-this folder.
+The store sends the certificate to nobody. When you remove the store, the TV
+deletes this folder. The phone that set up the TV can keep a copy of the
+certificate: see [What the installers keep](#what-the-installers-keep).
 
 ## The installers
 
@@ -60,6 +61,13 @@ delete them 6 hours after the last step. On a computer they are in the
 system's temporary folder. On Android they are in the app's own data, which
 Android does not back up. Both also keep the answer of their last update
 check, to ask at most once a day.
+
+The Android installer also keeps the certificate of each TV that it set up,
+with its key, for the next setup of the same TV. It is encrypted with a key
+that Android does not let out of the phone, and it opens only after you unlock
+the phone's screen lock. A phone without a screen lock keeps nothing. To delete
+it, delete the app, or choose **New certificate** in the next setup.
+The installer on a computer keeps no certificate after the setup.
 
 ## The `tizenshelf` command
 

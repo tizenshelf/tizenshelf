@@ -10,7 +10,8 @@ part does about it, and what it does not stop. How to report a problem is in
   package that the signed catalog lists. Apps that you install yourself are
   yours to judge.
 - **The TV's certificate.** Whoever holds it can sign updates of every app
-  the store installed. It lives only in the store's private data.
+  the store installed. It lives in the store's private data, and sealed on
+  the Android phone that set up the TV.
 - **What is on your network.** The phone page and the debug ports must not
   open a way into the TV or into your other devices.
 - **The catalog.** Only a reviewed change to the catalog repository can
@@ -185,8 +186,8 @@ data that we can lose.
   calls Samsung's certificate service over https. Like the Android app, it
   trusts the system's root store: no CA is pinned, so a pin cannot break when
   Samsung renews its server certificate.
-- **The certificate on the TV.** The installer always makes a new
-  certificate. It never uses the one that TizenBrew Installer left in the
+- **The certificate on the TV.** The installer makes a new
+  certificate, or uses the one that this phone kept for this TV. It never uses the one that TizenBrew Installer left in the
   TV's shared folder, which any app on the TV can read.
 - **Staging.** The installer sends the store to the TV's shared folder under
   a random name. After the install it overwrites the file with nothing, so no
@@ -207,8 +208,27 @@ data that we can lose.
   TV's address only, encrypted with a one-time key. The handoff is done only
   when the store answers with an HMAC under that key.
   [Certificate handoff](../handoff.md) has the details. For a renewal the
-  store sends only a certificate request, which holds no secret. The author
-  key does not leave the TV.
+  store sends only a certificate request, which holds no secret. In a
+  renewal, the author key does not leave the TV.
+
+- **The kept certificate (Android).** The app keeps the certificate of each TV,
+  with its author key, for the next setup of that TV. So the key is in two
+  places.
+  - A random AES key seals it. An RSA key of the Android Keystore wraps that
+    key: it cannot leave the phone, and works only for 30 seconds after the
+    phone's screen lock. The app always shows the lock prompt first. A thief
+    needs the phone, its screen lock and a way to install on the TV.
+  - Without a screen lock the app keeps nothing. If the screen lock is taken
+    away, Android ends the key. A computer keeps nothing, because every program
+    of the same user could read it.
+  - It is kept and found by the TV's duid, never by its address. A device that
+    copies the address, the name and the duid of the TV during a setup gets the
+    kept key once the person unlocks it. A device that can do this can also
+    read a first setup (see "Your network" below).
+  - The app forgets it when the TV refuses it, when the handoff may have been
+    read by others, and when the person chooses **New certificate**.
+  - It is in no log, no error and no state of the screens. The working files
+    of a setup never hold a key that was unlocked.
 
 - **A TV that moves to a new address.** The installer follows a TV to a new
   address only when it gives the same id and Wi-Fi address. A device on the
@@ -274,7 +294,9 @@ after it checks the signature.
 
   From then on the fake store ignores the catalog, so a revocation no longer
   helps. Recovery means removing every app the store installed and making a
-  new certificate. What reduces the risk today: every app is reviewed or
+  new certificate. A renewal, or a setup with the certificate that the phone
+  kept, uses the stolen key again. So the installer offers **New certificate**
+  wherever it uses a kept one, and forgets the old one then. What reduces the risk today: every app is reviewed or
   scanned before it is listed, an unreviewed app installs only after a full warning, and
   community apps are never updated by themselves.
 
