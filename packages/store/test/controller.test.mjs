@@ -121,9 +121,6 @@ async function running({
       localNow: () => new Date(NOW),
       launch: async (id) => {
         launched.push(id);
-      },
-      command: async (id, cmd) => {
-        launched.push(id + " " + cmd);
       }
     },
     sdb: {

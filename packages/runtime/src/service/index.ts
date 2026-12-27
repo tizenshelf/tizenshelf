@@ -4,6 +4,7 @@
 import * as fs from "fs";
 import * as http from "http";
 import * as path from "path";
+import { inTime } from "@tizenshelf/core/dist/in-time";
 import { sdbShell } from "@tizenshelf/core/dist/sdb";
 import { connectWebSocket } from "@tizenshelf/core/dist/websocket";
 import { makeFolders, SHARED_DIR, writeSafely } from "./files";
@@ -43,6 +44,8 @@ let idleEnd: ReturnType<typeof setTimeout> | undefined;
 // last asked, as the store's service does after an app's look (app-check.ts): each one is a Node
 // process held on the TV. The page starts it again with its next question.
 const IDLE_END_MS = 30000;
+/** How long the TV has to list the apps that run. */
+const LIST_MS = 5000;
 
 function end(): void {
   sink.log("service-idle-end");
@@ -105,15 +108,18 @@ function getJson(url: string): Promise<unknown> {
 }
 
 function listRunningApps(): Promise<string[]> {
-  return new Promise(function (resolve, reject) {
-    if (typeof tizen === "undefined") {
-      reject(new Error("no tizen"));
-      return;
-    }
-    tizen.application.getAppsContext(function (contexts) {
-      resolve(contexts.map((context) => context.appId));
-    }, reject);
-  });
+  return inTime(
+    LIST_MS,
+    new Promise(function (resolve, reject) {
+      if (typeof tizen === "undefined") {
+        reject(new Error("no tizen"));
+        return;
+      }
+      tizen.application.getAppsContext(function (contexts) {
+        resolve(contexts.map((context) => context.appId));
+      }, reject);
+    })
+  );
 }
 
 // A failed relaunch brings the app back to the foreground with the reason as launch data;
