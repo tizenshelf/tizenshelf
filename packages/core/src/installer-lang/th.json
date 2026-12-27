@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "ตัวติดตั้ง TizenShelf",
-  "nav_close": "ปิด",
   "nav_back": "ย้อนกลับ",
   "nav_help": "ความช่วยเหลือ",
   "get_help": "ขอความช่วยเหลือ",
@@ -9,7 +7,6 @@
   "continue_": "ต่อไป",
   "cancel": "ยกเลิก",
   "done": "เสร็จสิ้น",
-  "copy_address": "คัดลอกที่อยู่",
   "tv_model": "Samsung {1}",
   "new_certificate": "ใบรับรองใหม่",
   "step_of": "ขั้นตอนที่ {1} จาก {2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "การตั้งค่า Wi-Fi",
   "dev_title": "เปิด Developer mode",
-  "dev_address_label": {
-    "computer": "ที่อยู่ของคอมพิวเตอร์เครื่องนี้",
-    "phone": "ที่อยู่ของโทรศัพท์เครื่องนี้"
-  },
   "dev_step_restart": "รีสตาร์ททีวีโดยกดปุ่มเปิด/ปิดบนรีโมทค้างไว้ประมาณ 5 วินาที จนทีวีปิดแล้วเปิดขึ้นใหม่",
   "dev_waiting": "กำลังรอทีวีของคุณ",
   "dev_waiting_restart": "กำลังรอให้ทีวีรีสตาร์ต",
@@ -109,10 +102,6 @@
   "dev_late": "ยังรออยู่ เปิด Developer mode แล้วหรือยัง และรีสตาร์ททีวีแล้วหรือยัง",
   "dev_check_now": "ตรวจสอบเลย",
   "check_again": "ตรวจสอบอีกครั้ง",
-  "dev_address_changed": {
-    "computer": "คอมพิวเตอร์เครื่องนี้มีที่อยู่ใหม่ ใส่ที่อยู่ใหม่บนทีวี",
-    "phone": "โทรศัพท์เครื่องนี้มีที่อยู่ใหม่ ใส่ที่อยู่ใหม่บนทีวี"
-  },
   "dev_still_waiting": "ยังไม่มีการตอบสนอง สาเหตุที่พบบ่อยคือพิมพ์ที่อยู่บนทีวีผิด หรือกดปุ่มเปิด/ปิดค้างไว้ไม่ถึง 5 วินาที",
   "problem_address_title": "ตรวจสอบที่อยู่ของทีวี",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "กำลังลงนาม",
   "install_phase_signed": "ลงนามแล้ว",
   "install_phase_send": "กำลังส่งไปที่ทีวี",
-  "install_phase_sent": "ส่งไปที่ทีวีแล้ว",
   "install_phase_install": "กำลังติดตั้งบนทีวี",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "กำลังส่ง",
   "install_stage_sent": "ส่งแล้ว",
   "install_stage_installing": "กำลังติดตั้ง",

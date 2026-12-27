@@ -45,9 +45,7 @@ const DEVICE_WORDS: Record<InstallerDevice, Record<string, string>> = {
 };
 
 export const INSTALLER_STRINGS = {
-  app_short_name: "TizenShelf",
   page_title: "TizenShelf Installer",
-  nav_close: "Close",
   nav_back: "Back",
   nav_help: "Help",
   get_help: "Get help",
@@ -55,7 +53,6 @@ export const INSTALLER_STRINGS = {
   continue_: "Continue",
   cancel: "Cancel",
   done: "Done",
-  copy_address: "Copy address",
   tv_model: "Samsung {1}",
   new_certificate: "New certificate",
   step_of: "Step {1} of {2}",
@@ -144,7 +141,6 @@ export const INSTALLER_STRINGS = {
 
   // 2. Developer mode
   dev_title: "Turn on Developer mode",
-  dev_address_label: "{Here}'s address",
   dev_step_restart:
     "Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
   dev_waiting: "Waiting for your TV",
@@ -153,7 +149,6 @@ export const INSTALLER_STRINGS = {
   dev_late: "Still waiting. Is Developer mode on, and did the TV restart?",
   dev_check_now: "Check now",
   check_again: "Check again",
-  dev_address_changed: "{Here} has a new address. Enter the new one on the TV.",
   dev_still_waiting:
     "Still no answer. Most often the address on the TV has a typo, or the power button was not held for about 5 seconds.",
   problem_address_title: "Check the TV's address",
@@ -232,9 +227,7 @@ export const INSTALLER_STRINGS = {
   install_phase_signing: "Signing",
   install_phase_signed: "Signed",
   install_phase_send: "Sending to the TV",
-  install_phase_sent: "Sent to the TV",
   install_phase_install: "Installing on the TV",
-  install_sending_share: "{1} {2}",
   install_stage_sending: "Sending",
   install_stage_sent: "Sent",
   install_stage_installing: "Installing",

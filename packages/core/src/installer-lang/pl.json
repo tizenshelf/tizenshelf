@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "Instalator TizenShelf",
-  "nav_close": "Zamknij",
   "nav_back": "Wstecz",
   "nav_help": "Pomoc",
   "get_help": "Uzyskaj pomoc",
@@ -9,7 +7,6 @@
   "continue_": "Dalej",
   "cancel": "Anuluj",
   "done": "Gotowe",
-  "copy_address": "Kopiuj adres",
   "tv_model": "Samsung {1}",
   "new_certificate": "Nowy certyfikat",
   "step_of": "Krok {1} z {2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "Ustawienia Wi-Fi",
   "dev_title": "Włącz tryb Developer mode",
-  "dev_address_label": {
-    "computer": "Adres tego komputera",
-    "phone": "Adres tego telefonu"
-  },
   "dev_step_restart": "Uruchom telewizor ponownie: przytrzymaj przycisk zasilania na pilocie, aż telewizor wyłączy się i włączy, około 5 sekund.",
   "dev_waiting": "Oczekiwanie na telewizor",
   "dev_waiting_restart": "Oczekiwanie na ponowne uruchomienie telewizora",
@@ -109,10 +102,6 @@
   "dev_late": "Oczekiwanie wciąż trwa. Czy tryb Developer mode jest włączony i czy telewizor uruchomił się ponownie?",
   "dev_check_now": "Sprawdź teraz",
   "check_again": "Sprawdź ponownie",
-  "dev_address_changed": {
-    "computer": "Ten komputer ma nowy adres. Wpisz go na telewizorze.",
-    "phone": "Ten telefon ma nowy adres. Wpisz go na telewizorze."
-  },
   "dev_still_waiting": "Nadal brak odpowiedzi. Najczęściej w adresie wpisanym na telewizorze jest literówka albo przycisk zasilania nie był przytrzymany przez około 5 sekund.",
   "problem_address_title": "Sprawdź adres na telewizorze",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "Podpisywanie",
   "install_phase_signed": "Podpisano",
   "install_phase_send": "Wysyłanie do telewizora",
-  "install_phase_sent": "Wysłano do telewizora",
   "install_phase_install": "Instalowanie na telewizorze",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "Wysyłanie",
   "install_stage_sent": "Wysłano",
   "install_stage_installing": "Instalowanie",

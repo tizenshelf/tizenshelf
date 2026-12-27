@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "TizenShelf Installer",
-  "nav_close": "Sluiten",
   "nav_back": "Terug",
   "nav_help": "Help",
   "get_help": "Hulp krijgen",
@@ -9,7 +7,6 @@
   "continue_": "Doorgaan",
   "cancel": "Annuleren",
   "done": "Klaar",
-  "copy_address": "Adres kopiëren",
   "tv_model": "Samsung {1}",
   "new_certificate": "Nieuw certificaat",
   "step_of": "Stap {1} van {2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "Wifi-instellingen",
   "dev_title": "Zet Developer mode aan",
-  "dev_address_label": {
-    "computer": "Adres van deze computer",
-    "phone": "Adres van deze telefoon"
-  },
   "dev_step_restart": "Start de tv opnieuw op: houd de aan/uit-knop op de afstandsbediening ingedrukt tot de tv uit- en weer aangaat, ongeveer 5 seconden.",
   "dev_waiting": "Wachten op je tv",
   "dev_waiting_restart": "Wachten tot de tv opnieuw opstart",
@@ -109,10 +102,6 @@
   "dev_late": "Nog aan het wachten. Staat Developer mode aan, en is de tv opnieuw opgestart?",
   "dev_check_now": "Nu controleren",
   "check_again": "Opnieuw controleren",
-  "dev_address_changed": {
-    "computer": "Deze computer heeft een nieuw adres. Voer het nieuwe adres in op de tv.",
-    "phone": "Deze telefoon heeft een nieuw adres. Voer het nieuwe adres in op de tv."
-  },
   "dev_still_waiting": "Nog steeds geen antwoord. Meestal staat er een tikfout in het adres op de tv, of is de aan/uit-knop niet ongeveer 5 seconden ingedrukt gehouden.",
   "problem_address_title": "Controleer het adres van de tv",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "Ondertekenen",
   "install_phase_signed": "Ondertekend",
   "install_phase_send": "Versturen naar de tv",
-  "install_phase_sent": "Naar de tv verstuurd",
   "install_phase_install": "Installeren op de tv",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "Versturen",
   "install_stage_sent": "Verstuurd",
   "install_stage_installing": "Installeren",

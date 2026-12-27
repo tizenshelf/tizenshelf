@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "Instal·lador de TizenShelf",
-  "nav_close": "Tanca",
   "nav_back": "Enrere",
   "nav_help": "Ajuda",
   "get_help": "Obté ajuda",
@@ -9,7 +7,6 @@
   "continue_": "Continua",
   "cancel": "Cancel·la",
   "done": "Fet",
-  "copy_address": "Copia l'adreça",
   "tv_model": "Samsung {1}",
   "new_certificate": "Certificat nou",
   "step_of": "Pas {1} de {2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "Configuració del Wi-Fi",
   "dev_title": "Activa Developer mode",
-  "dev_address_label": {
-    "computer": "Adreça d'aquest ordinador",
-    "phone": "Adreça d'aquest telèfon"
-  },
   "dev_step_restart": "Reinicia el televisor: mantén premut el botó d'engegada del comandament fins que el televisor s'apagui i es torni a engegar, uns 5 segons.",
   "dev_waiting": "S'està esperant el teu televisor",
   "dev_waiting_restart": "S'està esperant que el televisor es reiniciï",
@@ -109,10 +102,6 @@
   "dev_late": "Encara s'està esperant. Developer mode està activat i s'ha reiniciat el televisor?",
   "dev_check_now": "Comprova ara",
   "check_again": "Torna a comprovar",
-  "dev_address_changed": {
-    "computer": "Aquest ordinador té una adreça nova. Introdueix-la al televisor.",
-    "phone": "Aquest telèfon té una adreça nova. Introdueix-la al televisor."
-  },
   "dev_still_waiting": "Encara no hi ha resposta. Sovint l'adreça posada al televisor té una errada, o el botó d'engegada no s'ha mantingut premut uns 5 segons.",
   "problem_address_title": "Comprova l'adreça del televisor",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "S'està signant",
   "install_phase_signed": "Signat",
   "install_phase_send": "S'està enviant al televisor",
-  "install_phase_sent": "Enviat al televisor",
   "install_phase_install": "S'està instal·lant al televisor",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "Enviant",
   "install_stage_sent": "Enviat",
   "install_stage_installing": "Instal·lant",

@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "Instalátor TizenShelf",
-  "nav_close": "Zavřít",
   "nav_back": "Zpět",
   "nav_help": "Nápověda",
   "get_help": "Získat pomoc",
@@ -9,7 +7,6 @@
   "continue_": "Pokračovat",
   "cancel": "Zrušit",
   "done": "Hotovo",
-  "copy_address": "Kopírovat adresu",
   "tv_model": "Samsung {1}",
   "new_certificate": "Nový certifikát",
   "step_of": "Krok {1} z {2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "Nastavení Wi-Fi",
   "dev_title": "Zapněte režim Developer mode",
-  "dev_address_label": {
-    "computer": "Adresa tohoto počítače",
-    "phone": "Adresa tohoto telefonu"
-  },
   "dev_step_restart": "Restartujte televizor: podržte tlačítko napájení na ovladači, dokud se televizor nevypne a znovu nezapne, asi 5 sekund.",
   "dev_waiting": "Čeká se na váš televizor",
   "dev_waiting_restart": "Čeká se na restart televizoru",
@@ -109,10 +102,6 @@
   "dev_late": "Stále se čeká. Je režim Developer mode zapnutý a restartoval se televizor?",
   "dev_check_now": "Zkontrolovat teď",
   "check_again": "Zkontrolovat znovu",
-  "dev_address_changed": {
-    "computer": "Tento počítač má novou adresu. Zadejte ji na televizoru.",
-    "phone": "Tento telefon má novou adresu. Zadejte ji na televizoru."
-  },
   "dev_still_waiting": "Stále žádná odpověď. Nejčastěji je v adrese zadané na televizoru překlep, nebo tlačítko napájení nebylo podržené asi 5 sekund.",
   "problem_address_title": "Zkontrolujte adresu na televizoru",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "Podepisování",
   "install_phase_signed": "Podepsáno",
   "install_phase_send": "Odesílání do televizoru",
-  "install_phase_sent": "Odesláno do televizoru",
   "install_phase_install": "Instalace v televizoru",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "Odesílání",
   "install_stage_sent": "Odesláno",
   "install_stage_installing": "Instalace",

@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "Installateur TizenShelf",
-  "nav_close": "Fermer",
   "nav_back": "Retour",
   "nav_help": "Aide",
   "get_help": "Obtenir de l'aide",
@@ -9,7 +7,6 @@
   "continue_": "Continuer",
   "cancel": "Annuler",
   "done": "Terminé",
-  "copy_address": "Copier l'adresse",
   "tv_model": "Samsung {1}",
   "new_certificate": "Nouveau certificat",
   "step_of": "Étape {1} sur {2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "Paramètres Wi-Fi",
   "dev_title": "Activez Developer mode",
-  "dev_address_label": {
-    "computer": "Adresse de cet ordinateur",
-    "phone": "Adresse de ce téléphone"
-  },
   "dev_step_restart": "Redémarrez le téléviseur : maintenez enfoncé le bouton d'alimentation de la télécommande jusqu'à ce que le téléviseur s'éteigne et se rallume, environ 5 secondes.",
   "dev_waiting": "En attente de votre téléviseur",
   "dev_waiting_restart": "En attente du redémarrage du téléviseur",
@@ -109,10 +102,6 @@
   "dev_late": "Toujours en attente. Developer mode est-il activé, et le téléviseur a-t-il redémarré ?",
   "dev_check_now": "Vérifier maintenant",
   "check_again": "Vérifier à nouveau",
-  "dev_address_changed": {
-    "computer": "Cet ordinateur a une nouvelle adresse. Saisissez la nouvelle sur le téléviseur.",
-    "phone": "Ce téléphone a une nouvelle adresse. Saisissez la nouvelle sur le téléviseur."
-  },
   "dev_still_waiting": "Toujours pas de réponse. Le plus souvent, l'adresse sur le téléviseur contient une faute de frappe, ou le bouton d'alimentation n'a pas été maintenu environ 5 secondes.",
   "problem_address_title": "Vérifiez l'adresse du téléviseur",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "Signature",
   "install_phase_signed": "Signé",
   "install_phase_send": "Envoi au téléviseur",
-  "install_phase_sent": "Envoyé au téléviseur",
   "install_phase_install": "Installation sur le téléviseur",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "Envoi",
   "install_stage_sent": "Envoyé",
   "install_stage_installing": "Installation",

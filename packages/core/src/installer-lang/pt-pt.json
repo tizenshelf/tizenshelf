@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "Instalador do TizenShelf",
-  "nav_close": "Fechar",
   "nav_back": "Voltar",
   "nav_help": "Ajuda",
   "get_help": "Obter ajuda",
@@ -9,7 +7,6 @@
   "continue_": "Continuar",
   "cancel": "Cancelar",
   "done": "Concluído",
-  "copy_address": "Copiar endereço",
   "tv_model": "Samsung {1}",
   "new_certificate": "Novo certificado",
   "step_of": "Passo {1} de {2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "Definições de Wi-Fi",
   "dev_title": "Ative o Developer mode",
-  "dev_address_label": {
-    "computer": "Endereço deste computador",
-    "phone": "Endereço deste telemóvel"
-  },
   "dev_step_restart": "Reinicie a TV: mantenha premido o botão de alimentação do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos.",
   "dev_waiting": "A aguardar a sua TV",
   "dev_waiting_restart": "A aguardar que a TV reinicie",
@@ -109,10 +102,6 @@
   "dev_late": "Ainda a aguardar. O Developer mode está ativado e a TV foi reiniciada?",
   "dev_check_now": "Verificar agora",
   "check_again": "Verificar novamente",
-  "dev_address_changed": {
-    "computer": "Este computador tem um endereço novo. Introduza o novo na TV.",
-    "phone": "Este telemóvel tem um endereço novo. Introduza o novo na TV."
-  },
   "dev_still_waiting": "Ainda sem resposta. Na maior parte das vezes, o endereço na TV tem um erro de escrita, ou o botão de alimentação não foi mantido premido durante cerca de 5 segundos.",
   "problem_address_title": "Verifique o endereço da TV",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "A assinar",
   "install_phase_signed": "Assinado",
   "install_phase_send": "A enviar para a TV",
-  "install_phase_sent": "Enviado para a TV",
   "install_phase_install": "A instalar na TV",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "A enviar",
   "install_stage_sent": "Enviado",
   "install_stage_installing": "A instalar",
