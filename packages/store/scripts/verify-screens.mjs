@@ -38,7 +38,8 @@
 //   "focus": "rail-search" (the item the keys must leave focused), "open": "search" (the screen
 //   they must leave open), "lands": true (the last key puts the focus there in one frame: no other
 //   item lights up in between), "still": true (the screen fits, so the keys must not have moved it nor hidden
-//   the top bar),
+//   the top bar), "reads": ".ap-tv li" (long text: each of these is whole on the screen at some stop on
+//   the way down with Down alone, and again on the way up),
 //   "kept": "img.os-art" (opened again until it shows this: pictures drawn before and kept),
 //   "pending": ["/health"] (routes that never answer: the loading state), "fail": ["/health"] (routes
 //   that answer 500, with "code": "BUSY_APP_RUNNING" when it is given), "service": "starting" | "impostor" | "port" (the start screen: /state never
@@ -69,7 +70,8 @@ import {
   liftCut,
   measure,
   plateRoom,
-  scrollRegions
+  scrollRegions,
+  wholeInPage
 } from "./verify-layout.mjs";
 /** Clear room around a focused, lifted plate (px in the 1920 frame): navigation rule. */
 const PLATE_ROOM = 12;
@@ -1322,6 +1324,10 @@ const STILL =
 const LANDED =
   "(function () { var c = document.querySelector('.os-sa-v.pg > .os-sa-c');" +
   " return c === null || c.getAnimations().length === 0; })()";
+/** Where a person is on a page: the item with the focus and how far the page is scrolled. "" off it. */
+const STOP =
+  "(function () { var id = window.__os.focus.current(), v = document.querySelector('[data-page=\"1\"]');" +
+  " return v && !/^rail-/.test(id) ? id + ' ' + v.getAttribute('data-off') : ''; })()";
 /** Notes, frame by frame, the items drawn as focused (window.__lit). */
 const LIT =
   "(function () { var all = window.__lit = []; (function tick() { if (window.__lit !== all) return;" +
@@ -1712,6 +1718,31 @@ async function check(page, r) {
       now.focusInside ? "" : "focus left it; from " + region.start + ": " + (await trailOf(page))
     );
     record(r.name, what + " shows its hint", hinted, "no visible .os-more while content is below");
+  }
+  if (r.fx.reads) {
+    const start = await page.evaluate(`window.__os.focus.set(${JSON.stringify(home)})`);
+    await calm(page, DRAWN + " && " + LANDED);
+    for (const key of ["ArrowDown", "ArrowUp"]) {
+      const whole = `(${wholeInPage.toString()})(${JSON.stringify(r.fx.reads)})`;
+      const seen = [];
+      let texts = [];
+      // until the key does nothing more (the stop is the same: a label that pans changes the page
+      // too), or the focus is in the top bar, whose tab opens its screen
+      for (let was = "", now = await page.evaluate(STOP); now !== was && now !== "";) {
+        texts = await page.evaluate(whole);
+        texts.forEach((x, i) => (seen[i] ||= x.whole));
+        was = now;
+        await press(page, key);
+        now = await page.evaluate(STOP);
+      }
+      const cut = texts.filter((x, i) => !seen[i]).map((x) => x.text);
+      record(
+        r.name,
+        "every text is whole at some stop, " + key,
+        start && seen.length > 0 && cut.length === 0,
+        seen.length === 0 ? "no " + r.fx.reads : cut.join("; ")
+      );
+    }
   }
   // every class the render drew, at any moment: the stylesheet rules its verdict depends on
   r.classes = await page.evaluate(

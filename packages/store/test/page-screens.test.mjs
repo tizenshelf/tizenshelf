@@ -691,8 +691,17 @@ test("a TV that refuses the store: said at once, back and open again too, and go
   fail({ step: "failed", code: "SDB_CLOSED" });
   await has(t("tv.step3"));
   tell(no); // (nothing asks the TV within 5 s of this)
+  // OK on the steps asks the TV again, as the main button does; when they go, that has the focus
+  replies["/tv"] = no;
+  const asked = () => fake.log.requests.filter((r) => r[1] === "/tv").length;
+  const askedBefore = asked();
+  await press("app-tv");
+  await until(() => asked() > askedBefore, "the TV was asked");
+  await focused("app-tv");
+  delete replies["/tv"];
   tell({ takes: true });
   await until(() => !text().includes(t("tv.step3")), "the steps are gone");
+  await focused("app-primary");
   assert.equal(store.view().failed.plain, undefined);
   // the TV takes the store, and yet the connection broke: not a Developer mode problem
   fail({ step: "failed", code: "SDB_CLOSED" });
