@@ -8,10 +8,11 @@
 // one means someone else may have the certificate: it is dropped and a new one is needed.
 
 import * as crypto from "node:crypto";
+import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { addressMoved } from "./developer-mode";
 import { privateLan } from "./lan";
 import { certificateLost } from "./sign-in";
-import { forgetIdentity, isRenewal, toHandoff } from "./store";
+import { forgetIdentity, isRenewal, keepKey, toHandoff } from "./store";
 import { words, type Context, type HandoffServer } from "./types";
 
 export const SDK_TOOLS = "/home/owner/share/tmp/sdk_tools/";
@@ -32,6 +33,24 @@ export function finish(ctx: Context): void {
   if (tv) forgetIdentity(ctx.deps.dir, tv.ip);
   ctx.secret.identity = null;
   ctx.set({ busy: null, problem: null, step: "lock" });
+}
+
+/**
+ * The store answered. True when it still needs the certificate as a renewal: it was on the TV all along,
+ * with the one that ran out, and on its own key it takes nothing else.
+ */
+async function settle(
+  ctx: Context,
+  identity: SigningIdentity,
+  answer: "acked" | "notneeded"
+): Promise<boolean> {
+  if (answer === "notneeded" && ctx.secret.keptKey && !isRenewal(identity)) {
+    ctx.secret.identity = { ...identity, author: { ...identity.author, keyPem: "" } };
+    return true;
+  }
+  if (answer === "acked" && isRenewal(identity)) await keepKey(ctx, identity);
+  finish(ctx);
+  return false;
 }
 
 /** AES-256-GCM under a fresh key, no AAD, in the shape the store's identity store reads. */
@@ -138,6 +157,7 @@ export async function handoff(ctx: Context): Promise<void> {
     });
   let server: HandoffServer | null = null;
   let pushed = false;
+  let again = false;
   // sdbd serves one session at a time and the store may be using it: a push that fails is tried again.
   const pushSure = async (data: object, remote: string): Promise<void> => {
     let wait = ctx.deps.pushRetryMs ?? 1000;
@@ -215,7 +235,7 @@ export async function handoff(ctx: Context): Promise<void> {
       clearTimeout(last.id);
     }
     if (outcome === "acked" || outcome === "notneeded") {
-      finish(ctx);
+      again = await settle(ctx, identity, outcome);
     } else if (outcome === "contested" || server.fetched()) {
       certificateLost(
         ctx,
@@ -239,6 +259,7 @@ export async function handoff(ctx: Context): Promise<void> {
   } finally {
     if (server) await server.close();
   }
+  if (again) await handoff(ctx);
 }
 
 // The TV cannot be asked to delete a file over sdb's file service, so a descriptor that did not work is

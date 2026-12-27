@@ -5,9 +5,11 @@
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { certificateDeviceIds } from "@tizenshelf/core/dist/device";
+import { parseCertificate } from "@tizenshelf/core/dist/x509";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
-import type { InstallerState, StepId } from "./types";
+import type { Context, InstallerState, StepId } from "./types";
 
 interface Saved {
   v: 1;
@@ -270,6 +272,54 @@ export function installedHere(root: string, ip: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** The public key (DER) in the author certificate. */
+export function authorKey(identity: SigningIdentity): Buffer {
+  return parseCertificate(identity.author.chain[0]).publicKey;
+}
+
+/**
+ * Keeps the certificate that this TV took, for its next set-up (types.ts, Keys): with the same author
+ * key, TizenShelf and its apps take updates and keep their data. A renewal is kept beside its key.
+ */
+export async function keepKey(ctx: Context, identity: SigningIdentity): Promise<void> {
+  const { keys } = ctx.deps;
+  const { duid } = ctx.secret;
+  if (!keys || !duid) return;
+  const text = JSON.stringify(toPlain(identity));
+  // What is not kept costs a sign-in and the apps' data at the next set-up, not this one.
+  await (isRenewal(identity) ? keys.renew(duid, text) : keys.save(duid, text)).catch(
+    () => undefined
+  );
+}
+
+/** The certificate kept for this TV, with its latest renewal; null when there is none or it stays locked. */
+export async function keptKey(ctx: Context): Promise<SigningIdentity | null> {
+  const { duid } = ctx.secret;
+  if (!ctx.deps.keys || !duid) return null;
+  try {
+    const [kept, renewal] = (await ctx.deps.keys.load(duid)).map((text) =>
+      fromPlain(JSON.parse(text) as PlainIdentity)
+    ) as (SigningIdentity | undefined)[];
+    if (!kept) return null;
+    const named = certificateDeviceIds(kept.distributor.chain[0]);
+    if (named.length && !named.includes(duid)) return null;
+    // Another device may have given the TV a new key since: the renewal is for that one then.
+    if (!renewal || !authorKey(renewal).equals(authorKey(kept))) return kept;
+    return {
+      author: { keyPem: kept.author.keyPem, chain: renewal.author.chain },
+      distributor: renewal.distributor
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** The key of this TV is not to be used again: refused, perhaps known to others, or the person wants a new one. */
+export function forgetKey(ctx: Context): void {
+  ctx.secret.keptKey = null;
+  if (ctx.secret.duid) ctx.deps.keys?.forget(ctx.secret.duid);
 }
 
 /**
