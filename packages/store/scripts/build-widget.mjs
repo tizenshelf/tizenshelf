@@ -167,7 +167,7 @@ export async function buildWidget(options = {}) {
   parse(readFileSync(path.join(stage, "helper", "service.js"), "utf8"), { ecmaVersion: 5 });
   parse(readFileSync(path.join(stage, "helper", "page.js"), "utf8"), { ecmaVersion: 5 });
 
-  // Root certificates for Node 4 (the TV's own list is from 2016).
+  // The root certificates that a TV's own list lacks (ca/README.md).
   mkdirSync(path.join(stage, "ca"), { recursive: true });
   copyFileSync(path.join(root, "ca", "roots.pem"), path.join(stage, "ca", "roots.pem"));
 

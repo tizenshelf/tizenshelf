@@ -3,6 +3,7 @@
 
 import * as fs from "fs";
 import * as path from "path";
+import { createRoots } from "@tizenshelf/core/dist/roots";
 import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
 import { runtimeFiles } from "@tizenshelf/runtime/build/files";
 import { createLogSink } from "@tizenshelf/runtime/build/service/log";
@@ -32,19 +33,19 @@ const WIDGET_DIR = path.join(__dirname, "..");
 const LOADED_VERSION = readWidgetVersion(WIDGET_DIR);
 let watchingVersion = false;
 
-// Node 4's own root list is from 2016: the service brings its own for the catalog's https.
-// Node 4 reads only the first certificate of a `ca` string, so each root goes on its own.
-function legacyCa(widgetDir: string): string[] | undefined {
-  if (Number(/^v?(\d+)/.exec(process.version)?.[1] ?? "0") >= 8) return undefined;
-  try {
-    const roots = fs.readFileSync(path.join(widgetDir, "ca", "roots.pem"), "utf8");
-    return (
-      roots.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) ?? undefined
-    );
-  } catch {
-    return undefined;
-  }
-}
+// A TV never gets new root certificates: the store brings them (ca/README.md). The list of Node 4
+// is from 2016, so there they serve from the start.
+const roots = createRoots(
+  function () {
+    try {
+      const text = fs.readFileSync(path.join(WIDGET_DIR, "ca", "roots.pem"), "utf8");
+      return text.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) ?? [];
+    } catch {
+      return [];
+    }
+  },
+  Number(/^v?(\d+)/.exec(process.version)?.[1] ?? "0") < 8
+);
 
 function startFailed(event: string, detail?: string): void {
   starting = false;
@@ -82,7 +83,7 @@ function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): v
     started = startStore({
       dataDir: dataDir,
       widgetDir: widgetDir,
-      fetch: createFetch(legacyCa(widgetDir)),
+      fetch: createFetch(roots),
       tizen: facade,
       sdb: { packageCommand: packageCommand, sdbShell: sdbShell },
       runtime: function () {

@@ -1,8 +1,14 @@
 # roots.pem
 
-Root certificates for Node 4.4.3 on Tizen 5.5. Its own list dates from 2016.
-It cannot verify chains that end in newer roots. It is the Mozilla root list
-that Node 24 ships (`tls.rootCertificates`, Node 24.15 on 2026-12-01). The service
-passes it as `ca` to the catalog fetch only on Node older than 8. Refresh it
-with each release (`node -e 'require("fs").writeFileSync("roots.pem",
-require("tls").rootCertificates.join("\n")+"\n")'`). Not checked on an old TV yet.
+The root certificates that the store brings to the TV. A TV never gets new ones:
+Tizen 5.5 has Node 4 with a list from 2016, and Tizen 6.0 has Node 12.
+
+- On Node 4 the store uses this list from the start.
+- On a newer Node the store uses the TV's own list. When that list does not know
+  a server, the store uses both lists for all requests, until the service ends.
+
+The list is the one that Node ships, which is Mozilla's, and the roots that
+servers use before Node has them. Renew it before each release, with the newest
+Node, because a store in use can get a new list only over https:
+
+    node packages/store/ca/renew.mjs
