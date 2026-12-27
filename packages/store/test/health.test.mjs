@@ -30,7 +30,7 @@ function deps(overrides = {}) {
     hasOwnAddress: async () => false,
     freeSpace: async () => MIN_FREE_BYTES * 3,
     identity: () => goodIdentity,
-    catalog: { current: () => goodView },
+    catalog: { current: () => goodView, clockWrong: () => false },
     now: () => NOW,
     ...overrides
   };
@@ -203,14 +203,20 @@ test("the certificate row says what is wrong and offers renewal", async () => {
 });
 
 test("the catalog row follows the last good copy", async () => {
-  const row = async (view) =>
-    byId(await checkHealth(deps({ catalog: { current: () => view } }))).catalog;
+  const row = async (view, clockWrong = false) =>
+    byId(
+      await checkHealth(deps({ catalog: { current: () => view, clockWrong: () => clockWrong } }))
+    ).catalog;
   assert.equal((await row(goodView)).ok, true);
   const none = await row(null);
   assert.deepEqual([none.ok, none.fix], [false, "refresh-catalog"]);
   const stale = await row({ ...goodView, stale: true });
   assert.deepEqual([stale.ok, stale.fix], [false, "refresh-catalog"]);
   assert.deepEqual(stale.args, { date: "2026-12-01" });
+  // the clock is the cause, whether there is a copy or not
+  assert.equal((await row(null, true)).code, "clock-wrong");
+  assert.equal((await row({ ...goodView, stale: true }, true)).code, "clock-wrong");
+  assert.equal((await row(goodView, true)).ok, true);
 });
 
 test("a shared copy of the certificate is said, and is no problem", async () => {

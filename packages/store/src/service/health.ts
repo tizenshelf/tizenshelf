@@ -36,7 +36,7 @@ export interface HealthDeps {
   /** Free bytes on the TV's app storage (`tizen.systeminfo`, STORAGE). */
   freeSpace(): Promise<number>;
   identity(): IdentityStatus;
-  catalog: Pick<CatalogSync, "current">;
+  catalog: Pick<CatalogSync, "current" | "clockWrong">;
   now(): Date;
   /** Rows the service adds from what it saw itself (an app changed outside the store, the port, the handoff). */
   extra?: () => HealthRow[];
@@ -177,7 +177,14 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
     }
     const view = deps.catalog.current();
     let catalog: HealthRow;
-    if (!view) {
+    if ((!view || view.stale) && deps.catalog.clockWrong()) {
+      catalog = {
+        id: "catalog",
+        ok: false,
+        code: "clock-wrong",
+        fix: "refresh-catalog"
+      };
+    } else if (!view) {
       catalog = {
         id: "catalog",
         ok: false,

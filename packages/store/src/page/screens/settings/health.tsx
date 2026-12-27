@@ -20,7 +20,7 @@ import { longDate } from "./certificate";
 import { SELF_ID } from "../../board-model";
 import { two } from "../../entry-info";
 import { Icon } from "../../icons";
-import { tvFromRows, useTvWatch } from "../../install-problem";
+import { failText, tvFromRows, useTvWatch } from "../../install-problem";
 import { Bone, Loading, RunLine, useLoad, useShown } from "../../loading";
 
 addStrings({
@@ -82,6 +82,7 @@ addStrings({
 
 /** A row's words in the page's language; nothing for a code this page does not know. */
 function words(row: HealthRow): string {
+  if (row.code === "clock-wrong") return failText("CLOCK_WRONG");
   // the shared copy reads as on the certificate page
   const key = row.code === "shared" ? "settings.cert.sharedTitle" : "health." + row.code;
   const args: Record<string, string> = { ...(row.args ?? {}) };
