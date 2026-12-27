@@ -38,6 +38,9 @@ const MAX_BODY_BYTES = 2048;
 const ALIVE_MS = 1000;
 /** The most event streams at once; the oldest ends for a new one. */
 const MAX_STREAMS = 16;
+// Every stream, and the pictures of a few phones at once (a browser opens six). Without an end, any
+// device in the network could take the file handles that the whole store works with.
+const CONNECTIONS_MAX = 64;
 /** Texts for Search in a second, from all phones. */
 const MAX_TEXTS = 10;
 const ENTRY_ID = /^[a-z0-9-]{3,40}$/;
@@ -823,6 +826,7 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
       dropRequest(deps, response)(error);
     }
   });
+  server.maxConnections = CONNECTIONS_MAX;
   server.on("connection", function (socket: Socket) {
     if (closed) {
       socket.destroy();
