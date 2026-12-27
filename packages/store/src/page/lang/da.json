@@ -616,7 +616,7 @@
   "start.port.body": "Genstart tv'et, eller fjern den app, du installerede sidst, og prøv igen.",
   "start.port.title": "En anden app står i vejen for TizenShelf",
   "start.retry": "Prøv igen",
-  "start.silent.body": "Butikken startede ikke denne gang. Prøv igen, og genstart tv'et, hvis den stadig ikke starter.",
+  "start.silent.body": "Prøv igen. Genstart tv'et, hvis der stadig ikke kommer svar.",
   "start.silent.title": "TizenShelf svarer ikke",
   "start.slow": "Det tager længere tid end normalt",
   "start.starting": "Starter",

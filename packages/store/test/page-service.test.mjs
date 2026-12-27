@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { createRequire } from "node:module";
 import test, { afterEach } from "node:test";
 import { connect } from "../build/page/api.js";
+import { router } from "../build/page/router.js";
 import { createStore } from "../build/page/state.js";
 import { fakeIo, until } from "./page-fake.mjs";
 
@@ -324,6 +325,63 @@ test("while the service restarts after an update the page says it is back in a m
   fake.io.request = async () => ({ status: 409, body: { code: "UNDO_EXPIRED" } });
   await store.view().api.undo("x");
   assert.equal(store.view().notice, "UNDO_EXPIRED");
+  store.stop();
+});
+
+test("a service gone for a minute is told as not answering, until it answers again", async (context) => {
+  const { fake, svc } = restartable();
+  const store = createStore(fake.io);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  router.push("app", { id: "x" });
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  const pass = async (ms) => {
+    for (let at = 0; at < ms; at += 1000) {
+      context.mock.timers.tick(1000);
+      await flush();
+    }
+  };
+  svc.up = false;
+  fake.events().onError();
+  await pass(50000);
+  assert.equal(store.view().status, "ready", "an update's restart is not told as a fault");
+  await pass(15000);
+  assert.equal(store.view().status, "silent");
+  assert.equal(router.back(), false, "Back leaves the store: no page is hidden under the screen");
+  // "Try again": the page is back, and says so again after another minute
+  store.retry();
+  assert.equal(store.view().status, "ready");
+  await pass(65000);
+  assert.equal(store.view().status, "silent");
+  svc.up = true;
+  await pass(2000);
+  assert.equal(store.view().status, "ready");
+  assert.equal(store.view().away, false);
+  store.stop();
+});
+
+test("a page that was held back asks the service before it says anything", async (context) => {
+  const { fake, svc } = restartable();
+  const store = createStore(fake.io);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  const seen = [];
+  store.subscribe(() => seen.push(store.view().status));
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  svc.up = false;
+  fake.events().onError();
+  context.mock.timers.tick(1000);
+  await flush();
+  // behind another app for ten minutes: one long step, not one question
+  context.mock.timers.tick(600000);
+  svc.up = true;
+  for (let i = 0; i < 3; i += 1) {
+    await flush();
+    context.mock.timers.tick(1000);
+  }
+  await flush();
+  assert.equal(store.view().away, false);
+  assert.ok(!seen.includes("silent"));
   store.stop();
 });
 

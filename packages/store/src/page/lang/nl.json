@@ -616,7 +616,7 @@
   "start.port.body": "Start de tv opnieuw of verwijder de app die je het laatst hebt geïnstalleerd, en probeer het opnieuw.",
   "start.port.title": "Een andere app zit TizenShelf in de weg",
   "start.retry": "Opnieuw proberen",
-  "start.silent.body": "De winkel is deze keer niet gestart. Probeer het opnieuw, en start de tv opnieuw als hij dan nog niet start.",
+  "start.silent.body": "Probeer het opnieuw. Komt er nog steeds geen antwoord, start dan de tv opnieuw.",
   "start.silent.title": "TizenShelf reageert niet",
   "start.slow": "Dit duurt langer dan normaal",
   "start.starting": "Starten",

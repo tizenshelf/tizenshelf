@@ -616,7 +616,7 @@
   "start.port.body": "Redémarrez le téléviseur ou supprimez la dernière appli installée, puis réessayez.",
   "start.port.title": "Une autre appli gêne TizenShelf",
   "start.retry": "Réessayer",
-  "start.silent.body": "La boutique n’a pas démarré cette fois. Réessayez et, si elle ne démarre toujours pas, redémarrez la TV.",
+  "start.silent.body": "Réessayez. S’il n’y a toujours pas de réponse, redémarrez la TV.",
   "start.silent.title": "TizenShelf ne répond pas",
   "start.slow": "Cela prend plus de temps que d'habitude",
   "start.starting": "Démarrage",
