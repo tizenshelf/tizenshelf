@@ -28,6 +28,19 @@ import { readArchive } from "../load.js";
 const DEFAULT_CATALOG = "tizenshelf/tizenshelf-catalog";
 const MAX_HOST = 253;
 const MAX_ADDRESS = 2048;
+const OPTIONS = [
+  "asset",
+  "id",
+  "summary",
+  "description",
+  "icon",
+  "host",
+  "category",
+  "author",
+  "min-tizen",
+  "catalog",
+  "dry-run"
+];
 
 export interface Reply {
   status: number;
@@ -258,7 +271,7 @@ export async function submitCommand(
   out: (line: string) => void,
   deps: SubmitDeps
 ): Promise<number> {
-  const parsed = parseArgs(args);
+  const parsed = parseArgs(args, OPTIONS);
   const spec = target(parsed, "submit");
   const dryRun = parsed.flags.has("dry-run");
   const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;

@@ -22,7 +22,30 @@ export interface Parsed {
   lists: Map<string, string[]>;
 }
 
-export function parseArgs(args: string[]): Parsed {
+/** How many letters must change, come or go to turn `a` into `b`. */
+function distance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j += 1) {
+      const change = row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1);
+      next.push(Math.min(change, row[j] + 1, next[j - 1] + 1));
+    }
+    row = next;
+  }
+  return row[b.length];
+}
+
+function unknownOption(name: string, names: string[]): UsageError {
+  const [typed] = name.split("=");
+  const close = names.find((known) => distance(typed, known) <= 2);
+  return new UsageError(
+    `unknown option --${name.slice(0, 40)}` + (close ? `. Did you mean --${close}?` : "")
+  );
+}
+
+/** Splits `args` for a command that knows the options `names`; any other option is an error. */
+export function parseArgs(args: string[], names: string[]): Parsed {
   const positional: string[] = [];
   const flags = new Map<string, string>();
   const lists = new Map<string, string[]>();
@@ -33,12 +56,14 @@ export function parseArgs(args: string[]): Parsed {
       continue;
     }
     const name = arg.slice(2);
+    if (!names.includes(name)) throw unknownOption(name, names);
     if (SWITCHES.has(name)) {
       flags.set(name, "1");
       continue;
     }
     const value = args[i + 1] as string | undefined;
-    if (value === undefined) throw new UsageError(`--${name} needs a value`);
+    if (value === undefined || value.startsWith("--"))
+      throw new UsageError(`--${name} needs a value`);
     flags.set(name, value);
     lists.set(name, [...(lists.get(name) ?? []), value]);
     i += 1;
