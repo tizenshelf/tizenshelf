@@ -79,13 +79,15 @@ export function inQuietHours(now: Date, start: string, end: string): boolean {
 }
 
 /**
- * The entry's newer version, when the app is installed and the catalog offers this TV a later one.
+ * The entry's newer version, when the app is installed and the catalog offers this TV a later one
+ * that it can run.
  * Never a lower one: going back is the person's own undo.
  */
 export function offeredUpdate(record: AppRecord, catalog: CatalogSync): CatalogEntry | null {
   if (record.status !== "installed") return null;
   const entry = catalog.entry(record.entryId);
   if (!entry || !laterVersion(entryVersion(entry), record.version)) return null;
+  if (catalog.refuses(entry)) return null;
   return record.skip !== undefined && sameVersion(entryVersion(entry), record.skip) ? null : entry;
 }
 

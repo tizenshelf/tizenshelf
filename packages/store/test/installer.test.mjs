@@ -85,6 +85,9 @@ test("a repack packs the installed version again with the store's new runtime", 
   assert.equal(record.runtime, core.packer.runtimeHash({ ...runtime, pageShim: shim }));
   const packed = core.zip.readZip(s.tv.staged[1]).find((e) => e.name === "tizenshelf/shim.js");
   assert.deepEqual(core.zip.inflateEntry(packed), shim);
+  // also when the catalog says now that the app needs a newer TV: it is on this one
+  s.catalog.refuses = () => ({ tizen: "9.0" });
+  assert.equal((await s.queue.enqueue(job("update", "repack"))).ok, true);
 });
 
 test("an install runs download, verify, pack, sign and install in order, with the TV's percent", async () => {
