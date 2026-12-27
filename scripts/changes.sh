@@ -38,7 +38,7 @@ if changed "$both|^packages/installer-(desktop|android)/"; then echo "desktop=tr
 if changed '^(scripts/build-sea\.mjs$|\.github/workflows/installer\.yml$|packages/installer-desktop/(src-tauri/|scripts/(build\.mjs|mac-tools\.sh)$))'; then
   echo "mac=true" >> "$GITHUB_OUTPUT"
 fi
-shown='^(docs/screens/|packages/store/src/|packages/store/scripts/(verify-screens|smooth|smooth-probe|bench-store)\.mjs$|scripts/bench-budgets\.json$|packages/installer-android/android-src/screenshots/|site/assets/(screens/|og\.jpg$)|\.github/workflows/ci\.yml$)'
+shown='^(docs/screens/|packages/(core|runtime|store)/src/|packages/store/scripts/(build-page|verify-screens|smooth|smooth-probe|bench-store)\.mjs$|scripts/bench-budgets\.json$|packages/installer-android/android-src/screenshots/|site/assets/(screens/|og\.jpg$)|\.github/workflows/ci\.yml$)'
 if changed "$shown"; then echo "pictures=true" >> "$GITHUB_OUTPUT"; fi
 # The documentation site (site-docs/ builds docs/): built and its links checked in the changes job.
 site='^(docs/|site/|site-docs/|scripts/(build-docs|sitemap)\.mjs$|scripts/downloads\.html$|package\.json$)'

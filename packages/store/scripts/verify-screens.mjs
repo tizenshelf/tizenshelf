@@ -14,13 +14,14 @@
 //       [--full-speed] [--calibrate] [--profile tizen-9] [--fixtures dir] [--icons dir] [--key]
 //       [--contrast]
 //   npm run verify:screens -- --starts 20 --against <checkout> [--only my-apps-default] [--no-build]
+//   npm run verify:screens -- --starts 3 --against <checkout of v0.10.1> --judge [--only home-default]
 //
 // Builds the page and serves it with a fake store service answering the states in
 // test/fixtures/screens/*.json. For each render it checks text (cut off, outside its box), sibling
 // boxes overlapping, content past its panel or the safe area, grid alignment, page errors, and that
 // every scroll region ([data-scroll]) reaches its end with the D-pad and shows its hint
 // (verify-layout.mjs). Any failure exits 1. The base renders (en, 1920x1080, 100 %) of each
-// fixture's first state also measure the time to interactive, key latency and heap on the
+// fixture's first state also measure the key latency and heap on the
 // profile's throttled CPU (skip with --no-perf). PNGs (failed renders, plus the en and it base
 // renders; --shots all for every one) and report.json go to the shots folder, never inside the
 // repo (default: <tmp>/tizenshelf-screens). --fixtures renders another folder of fixtures (the
@@ -53,6 +54,10 @@
 // many in the build of another checkout (a path from the repository's root), five of each in turn,
 // and prints when each step of the start came (ms, medians). It has no limit and never fails on a
 // number. Both builds get this script, its fixtures and one throttle, so only the page differs.
+// With --judge the start of each fixture's first state is held to its budget. The same page starts up
+// to twice as fast on another machine, whatever a reference work takes there, so the yardstick is a
+// page: Home of the release v0.10.1 (PINNED), started in turn with each state. CI does it in ci.yml
+// (smooth-part); a red line names the starts of both, so it shows which of them was slow.
 //
 // Also: [--cache file[,more]] [--no-build] [--snapshot] (the report gets each render's DOM and
 // style digest: selection-check.mjs compares them).
@@ -119,7 +124,12 @@ const CLOCK = `(function () {
   F.UTC = D.UTC;
   Date = F;
 })();`;
-const BUDGET = { interactiveMs: 1500, keyP95Ms: 100, heapMB: 60, presses: 50 };
+const BUDGET = { startMs: 1500, keyP95Ms: 100, heapMB: 60, presses: 50 };
+/**
+ * The page that --judge measures with, and what its Home counts as (ms). Set on 8 of GitHub's
+ * machines, 10 rounds each, so that the start of Home stays at the 1,172 ms it had by the way before.
+ */
+const PINNED = { release: "v0.10.1", state: "home-default", startMs: 1160 };
 const KEY_ROUNDS = 3;
 const GRID = { left: 96, col: 122, gutter: 24 };
 const SAFE = { top: 54, bottom: 1026, left: 96, right: 1824 };
@@ -158,6 +168,7 @@ if (!path.relative(repo, outDir).startsWith("..")) {
 const fixtureDir = path.resolve(option("--fixtures", ownFixtures));
 const iconDir = option("--icons");
 const starts = Number(option("--starts", "0"));
+const judge = flag("--judge");
 if (flag("--starts") && !(starts > 0 && option("--against"))) {
   console.error("usage: --starts <number> --against <checkout>");
   process.exit(2);
@@ -860,7 +871,7 @@ await new Promise((resolve) => pageServer.listen(0, "127.0.0.1", resolve));
 const pageBase = "http://127.0.0.1:" + pageServer.address().port;
 
 // ---- the matrix ----
-const only = option("--only", starts ? "my-apps-default" : undefined);
+const only = option("--only", starts && !judge ? "my-apps-default" : undefined);
 const screens = list("--screens");
 const picked = (s) => (!only || s.id.includes(only)) && (!screens || screens.includes(s.screen));
 const full = flag("--full") || starts > 0;
@@ -870,9 +881,9 @@ const sweep = matrix(flag("--pr") && !full, {
   scales: SCALES,
   pseudo: PSEUDO
 });
-const langs = list("--locales") ?? list("--lang") ?? sweep.langs;
-const sizes = list("--sizes") ?? list("--size") ?? sweep.sizes;
-const scales = (list("--scale") ?? sweep.scales).map(Number);
+const langs = starts ? ["en"] : (list("--locales") ?? list("--lang") ?? sweep.langs);
+const sizes = starts ? ["1920"] : (list("--sizes") ?? list("--size") ?? sweep.sizes);
+const scales = starts ? [100] : (list("--scale") ?? sweep.scales).map(Number);
 const [shard, shards] = (option("--shard", "1/1") ?? "1/1").split("/").map(Number);
 const jobs = Number(option("--jobs", String(Math.max(2, cpus().length))));
 const shots = option("--shots", "fail");
@@ -881,7 +892,7 @@ for (const size of sizes)
   for (const scale of scales)
     for (const lang of langs)
       for (const fx of states) {
-        if (!picked(fx)) continue;
+        if (!picked(fx) && !(judge && fx.id === PINNED.state)) continue;
         if (fx.langs && !fx.langs.includes(lang)) continue;
         all.push({ fx, lang, size: Number(size), scale });
       }
@@ -1853,8 +1864,8 @@ const startBrowser = (performance) =>
   });
 const profile = loadProfile(option("--profile", "tizen-9"));
 if (starts) {
-  await compareStarts(path.resolve(repo, option("--against")));
-  process.exit(0);
+  const ok = await measureStarts(path.resolve(repo, option("--against")));
+  process.exit(ok ? 0 : 1);
 }
 // The phone page, in the same languages (the pseudo-language is the TV page's alone), each on one
 // shard, unless the sweep is narrowed to some TV screens or states. It mostly waits for its pages
@@ -2007,12 +2018,39 @@ new MutationObserver(function (ms) {
   return { context, page, cdp };
 }
 
-/** --starts: the steps of the throttled start, in this build and in `checkout`'s. */
-async function compareStarts(checkout) {
-  const r = todo.find(
-    (x) => x.fx.id === only && x.lang === "en" && x.size === 1920 && x.scale === 100
+/**
+ * One start of `build`'s page (this, against) with the state of `r`, in a browser page of its own:
+ * when each step came, in ms.
+ */
+async function timedStart(slow, performance, build, r) {
+  const { context, page } = await slowPage(slow, performance);
+  await page.goto(pageBase + "/" + build + "/index.html?r=" + r.id);
+  await until(
+    page,
+    "window.__ready > 0 && performance.getEntriesByName('first-contentful-paint').length > 0",
+    30000
   );
-  if (!r) throw new Error("no fixture state " + only + " in en, 1920, 100 %");
+  const steps = await page.evaluate(`(function () {
+    var file = function (name) {
+      return performance.getEntriesByType("resource").filter(function (e) {
+        return e.name.split("?")[0].split("/").pop() === name;
+      })[0];
+    };
+    return {
+      "page.js asked": file("page.js").startTime,
+      "page.js answered": file("page.js").responseEnd,
+      "/state asked": file("state").startTime,
+      "/state answered": file("state").responseEnd,
+      "first contentful paint": performance.getEntriesByName("first-contentful-paint")[0].startTime,
+      "usable": window.__usable
+    };
+  })()`);
+  await context.close();
+  return steps;
+}
+
+/** --starts: false when --judge finds a start over its budget. */
+async function measureStarts(checkout) {
   if (!flag("--no-build"))
     execFileSync("npm", ["run", "build", "--silent"], { cwd: checkout, stdio: "inherit" });
   const other = await import(
@@ -2020,40 +2058,56 @@ async function compareStarts(checkout) {
   );
   await buildPage(startDirs.this);
   await other.buildPage(startDirs.against);
-  const slow = await startBrowser(profile.performance);
-  const performance = await calibrated(slow, profile.performance, true);
+  // One page stands beside the other, so nothing is calibrated to the machine. Without the browser's
+  // CPU quota: it stops the browser at any moment, and starts in one browser then differ by 15 % in
+  // place of 6 %.
+  // (the start's throttle holds for all of the start, also on a slow machine)
+  const performance = { ...profile.performance, browserCpuPercent: undefined, startupMs: 30000 };
+  const slow = await startBrowser(performance);
+  const measured = judge
+    ? await judgeStarts(slow, performance)
+    : await compareStarts(slow, performance);
+  await slow.close();
+  return measured;
+}
+
+/** Each state's start against the pinned page's, in turn. */
+async function judgeStarts(slow, performance) {
+  const pinnedState = todo.find((r) => r.fx.id === PINNED.state);
+  let good = true;
+  for (const r of todo.filter((x) => x.fx.perf && picked(x.fx))) {
+    const pinned = [];
+    const mine = [];
+    for (let i = 0; i < starts; i += 1) {
+      pinned.push(Math.round((await timedStart(slow, performance, "against", pinnedState)).usable));
+      mine.push(Math.round((await timedStart(slow, performance, "this", r)).usable));
+    }
+    const judged = Math.round((median(mine) * PINNED.startMs) / median(pinned));
+    const ok = judged < BUDGET.startMs;
+    good = good && ok;
+    console.log(
+      `${ok ? "ok  " : "FAIL"} ${r.fx.id}: start ${judged} ms (budget ${BUDGET.startMs}); here it took ` +
+        `${mine.join(", ")} ms, Home of ${PINNED.release} beside it ${pinned.join(", ")} ms ` +
+        `(counts as ${PINNED.startMs})`
+    );
+  }
+  if (!good)
+    console.log(
+      `Again: npm run verify:screens -- --starts ${starts} --against <checkout of ${PINNED.release}> --judge (CONTRIBUTING.md)`
+    );
+  return good;
+}
+
+/** The steps of one state's start in both builds, five starts of each in turn. */
+async function compareStarts(slow, performance) {
+  const r = todo.find((x) => x.fx.id === only);
+  if (!r) throw new Error("no fixture state " + only);
   const seen = { this: [], against: [] };
   const block = 5;
   for (let done = 0; done < starts; done += block)
     for (const build of ["this", "against"])
-      for (let i = done; i < Math.min(done + block, starts); i += 1) {
-        const { context, page } = await slowPage(slow, performance);
-        await page.goto(pageBase + "/" + build + "/index.html?r=" + r.id);
-        await until(
-          page,
-          "window.__ready > 0 && performance.getEntriesByName('first-contentful-paint').length > 0",
-          30000
-        );
-        seen[build].push(
-          await page.evaluate(`(function () {
-            var file = function (name) {
-              return performance.getEntriesByType("resource").filter(function (e) {
-                return e.name.split("?")[0].split("/").pop() === name;
-              })[0];
-            };
-            return {
-              "page.js asked": file("page.js").startTime,
-              "page.js answered": file("page.js").responseEnd,
-              "/state asked": file("state").startTime,
-              "/state answered": file("state").responseEnd,
-              "first contentful paint": performance.getEntriesByName("first-contentful-paint")[0].startTime,
-              "usable": window.__usable
-            };
-          })()`)
-        );
-        await context.close();
-      }
-  await slow.close();
+      for (let i = done; i < Math.min(done + block, starts); i += 1)
+        seen[build].push(await timedStart(slow, performance, build, r));
   const row = (name, mine, theirs) =>
     console.log(name.padEnd(24) + String(mine).padStart(20) + String(theirs).padStart(20));
   const times = (build, step) => seen[build].map((x) => Math.round(x[step]));
@@ -2066,6 +2120,7 @@ async function compareStarts(checkout) {
     return [Math.min(...all), median(all), Math.max(...all)].join(" / ");
   };
   row("usable low/middle/high", range("this"), range("against"));
+  return true;
 }
 
 // ---- budgets: the base render of each fixture's first state, on the profile's throttled CPU ----
@@ -2082,17 +2137,8 @@ if (!flag("--no-perf") && perfRenders.length > 0) {
   for (const r of perfRenders) {
     const { context, page, cdp } = await slowPage(slow, performance);
     try {
-      // A shared CI runner only ever adds time, so a load over budget is measured again: the
-      // best of up to three loads is the page's own cost. A page that is really slow stays
-      // over budget every time and still fails.
-      let interactive = Infinity;
-      let loads = 0;
-      while (loads < 3 && interactive >= BUDGET.interactiveMs) {
-        loads += 1;
-        await page.goto(pageBase + "/s100/index.html?r=" + r.id);
-        await until(page, "window.__ready > 0", 30000);
-        interactive = Math.min(interactive, await page.evaluate("window.__usable"));
-      }
+      await page.goto(pageBase + "/s100/index.html?r=" + r.id);
+      await until(page, "window.__ready > 0", 30000);
       await page.evaluate(
         `window.__os.router.go(${JSON.stringify(r.fx.route)}, ${JSON.stringify(r.fx.params ?? {})})`
       );
@@ -2140,12 +2186,6 @@ if (!flag("--no-perf") && perfRenders.length > 0) {
       await cdp.send("HeapProfiler.collectGarbage").catch(() => {});
       const heap = (await page.evaluate("performance.memory.usedJSHeapSize")) / 1048576;
       const name = r.name + " (throttled)";
-      record(
-        name,
-        "interactive < " + BUDGET.interactiveMs + " ms",
-        interactive < BUDGET.interactiveMs,
-        interactive.toFixed(0) + " ms" + (loads > 1 ? " (best of " + loads + " loads)" : "")
-      );
       record(
         name,
         "key p95 < " + BUDGET.keyP95Ms + " ms",

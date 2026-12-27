@@ -97,6 +97,9 @@ service running). Compare two builds by both.
 To see which step of the start became slower, compare your build with another
 checkout: `npm run verify:screens -- --starts 20 --against <checkout>`. It has
 no limit.
+The start of each screen has a limit in `verify-screens.mjs`. `smooth
+update,back,cold` checks it against the start of release v0.10.1 on the same
+machine, because the same page starts up to twice as fast on another one.
 
 The nightly run of `ci` changes nothing. It builds every installer and
 audits the development dependencies too, so a broken registry, runner or
