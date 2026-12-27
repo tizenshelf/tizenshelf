@@ -179,8 +179,9 @@ data that we can lose.
 
 - **Desktop.** The installer serves its UI on 127.0.0.1, behind a random
   path. It checks the `Host` and `Origin` headers and sends a strict content
-  security policy. Samsung's sign-in answer comes back to a loopback port.
-  The path holds a random nonce and takes one answer only. The installer
+  security policy. Samsung's sign-in answer comes back to a loopback port,
+  at a fixed path, because Samsung accepts only that address. Thus the path
+  is not a secret. The installer takes one answer of Samsung. It
   calls Samsung's certificate service over https. Like the Android app, it
   trusts the system's root store: no CA is pinned, so a pin cannot break when
   Samsung renews its server certificate.
@@ -198,8 +199,9 @@ data that we can lose.
   - posts only to Samsung's certificate service.
 
   Cleartext HTTP is off for the WebView. Backups do not include the app data.
-  When another app holds the sign-in port (4794), the app refuses the
-  sign-in, because that app would get Samsung's answer.
+  When another app holds the sign-in port (4794), the app cannot stop
+  that app from getting Samsung's answer. It shows a note and keeps the
+  sign-in, so that the person can paste the answer.
 
 - **Certificate handoff.** The installer serves the certificate once, to the
   TV's address only, encrypted with a one-time key. The handoff is done only
