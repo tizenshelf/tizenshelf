@@ -50,8 +50,8 @@ export interface AppRecord {
   next?: { version: string; counter: number; low?: true };
   previous?: PreviousVersion;
   /**
-   * An install over the app was cut off and the TV has the app no more: it is shown as not
-   * installed, and the next install starts clean. "repack": the store's own upkeep did it, so the
+   * An install over the app was cut off, or the app was removed for its replacement and that one did
+   * not install: the TV has the app no more. It is shown as not installed. "repack": the store's own upkeep did it, so the
    * store brings the app back by itself.
    */
   cut?: "update" | "repack";
