@@ -93,7 +93,13 @@ async function open(options = {}) {
       if (route.request().method() === "POST")
         posts.push(name + " " + JSON.parse(route.request().postData()).entryId);
       const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };
-      return route.fulfill({ status: 200, headers, contentType: "application/json", body: "{}" });
+      const code = name === "update" && options.refuse;
+      return route.fulfill({
+        status: code ? 409 : 200,
+        headers,
+        contentType: "application/json",
+        body: JSON.stringify(code ? { code } : {})
+      });
     });
   // (the card's styles refused: the card cannot show)
   const styled = new Promise((resolve) => {
@@ -308,6 +314,26 @@ test(
     await context.close();
   }
 );
+
+test("a second try that the store refuses keeps its one reason", { skip }, async () => {
+  const { page, context } = await open({ refuse: "SDB_CLOSED" });
+  await atHome(page);
+  await job(page, ["download", "failed"]);
+  await page.waitForSelector(".up-btns.on");
+  await page.waitForTimeout(600);
+  await page.clock.install();
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelectorAll(".up-btns.on").length === 0);
+  await page.clock.runFor(5000);
+  const failure = () =>
+    page.evaluate(() => [".up-p", ".up-btns"].map((q) => document.querySelector(q).textContent));
+  const [reason, buttons] = await failure();
+  assert.equal(buttons, "Try againOpen TizenShelf");
+  // longer than an update may be missing
+  await page.clock.runFor(60000);
+  assert.deepEqual(await failure(), [reason, buttons]);
+  await context.close();
+});
 
 test(
   "an app's own request updates it and opens it; anyone else's only opens its page",
