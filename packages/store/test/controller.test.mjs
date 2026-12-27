@@ -1720,6 +1720,27 @@ test("an update that was cut off and took the app is told, and Install brings th
   }
 });
 
+test("the store's own update waits until its page tells that it is on the screen", async () => {
+  const s = await running({ entries: { tizenshelf: {} } });
+  const downloads = async (view) => {
+    const { url } = s.store.catalog.entry("tizenshelf").artifact;
+    s.site.requests.length = 0;
+    if (view) await s.call("POST", "/showing", view);
+    await s.store.scheduler.tick(NOW);
+    return s.site.requests.filter((asked) => asked === url).length;
+  };
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/settings", ALWAYS_QUIET);
+    await s.call("POST", "/policy", { entryId: "tizenshelf", policy: "auto" });
+    assert.equal(await downloads(), 0, "no page");
+    assert.equal(await downloads({ page: "other" }), 0, "the page is behind something else");
+    assert.equal(await downloads({ page: "home" }), 1);
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("an app that a cut repack took comes back in the quiet hours, whatever its policy", async () => {
   const s = await running({ prepare: cutUpdate("1.0.0") });
   try {

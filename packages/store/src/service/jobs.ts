@@ -66,6 +66,8 @@ export interface JobsDeps {
   otherKey: (appId: string) => boolean;
   /** The helper has the store's update: the package this service runs from is about to change. */
   handedOver?: () => void;
+  /** Whether the store's own page is on the screen. */
+  storeInFront: () => boolean;
   /** Downloads the catalog again; it never rejects. */
   refreshCatalog: () => Promise<void>;
   /** The code with which the TV refuses every install now, or null (ready.ts). */
@@ -201,6 +203,7 @@ export function createJobs(d: JobsDeps): Jobs {
     language: function () {
       return d.settings.get().language;
     },
+    storeInFront: d.storeInFront,
     handedOver: function () {
       handedOver = true;
       if (d.handedOver) d.handedOver();
