@@ -55,7 +55,7 @@ function recordIfFound(
   if (held) return Promise.resolve();
   const own = ids.find(function (id) {
     // the store's own services beside the app, should the TV list them with a tile
-    return id.startsWith(packageId + ".") && !/\.(Svc|TsNotice)$/.test(id);
+    return id.startsWith(packageId + ".") && !/\.(Svc|TsNotice)2?$/.test(id);
   });
   if (!own) return Promise.resolve();
   // Asked again, for this app alone: the list may be older than a removal that just finished.

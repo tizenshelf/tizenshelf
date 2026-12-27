@@ -61,7 +61,12 @@ Tizen package ids are exactly ten letters and digits.
 | A developer's app (`tizenshelf dev`) | `TsDev` and 5 base32 characters               | `<id>.App`       |
 | An app that waits for a review       | That of a catalog app, or `TsTry` and 5 more  | `<id>.App`       |
 
-The services of the store and the helper end in `.Svc`.
+The services of the store and the helper end in `.Svc`. Tizen 6.0 blocks a
+service id that is started between half a second and a second after its service
+ended itself, until the TV restarts. So on 6.0 the pages have a second id to
+start the same file by: `.SvcA` and `.SvcB` in the store (one for each version
+in turn), `.Svc2` in the helper and in the apps, `.TsNotice2` in a repacked
+widget. The look for updates starts the store by `.Svc` on every TV.
 
 A tried app has the version `0.a.b`, a catalog app `1.a.b`. So the approved
 app is always an update of the tried one.

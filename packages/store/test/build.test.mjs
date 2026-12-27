@@ -31,7 +31,10 @@ test("the built widget names the store's app, service and privileges", async () 
   assert.equal(PACKAGE_ID.length, 10);
   assert.deepEqual(read.privileges, PRIVILEGES);
   assert.match(xml, /<tizen:application id="TizenShelf\.App"/);
-  assert.match(xml, /<tizen:service id="TizenShelf\.Svc"/);
+  assert.deepEqual(
+    xml.match(/<tizen:service id="[^"]+"/g).map((tag) => tag.split('"')[1]),
+    ["TizenShelf.Svc", "TizenShelf.SvcA", "TizenShelf.SvcB"]
+  );
   assert.match(xml, /<tizen:content src="service\/service\.js"\/>/);
   // Kept icons and screenshots are served by the service: the page may load images from it.
   assert.match(xml, /img-src &apos;self&apos; data: blob: http:\/\/127\.0\.0\.1:2790 /);

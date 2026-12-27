@@ -957,8 +957,14 @@ test("the helper page starts its service in the order that works for each firmwa
   legacy.advance(9000);
   assert.deepEqual(legacy.starts.slice(0, 3), ["launch:" + id, "wrt:" + id, "launch:" + id]);
   const tizen6 = runPage({ version: "6.0", bridge: { Service: true }, webService: true });
-  tizen6.advance(9000);
+  tizen6.advance(14000);
   assert.deepEqual(tizen6.starts.slice(0, 2), ["app-control:" + id, "launch:" + id]);
+  // An id that Tizen 6.0 blocked does not come up in any way: then the other one.
+  assert.deepEqual(tizen6.starts.slice(2, 4), [
+    "app-control:TizenShlfU.Svc2",
+    "launch:TizenShlfU.Svc2"
+  ]);
+  assert.ok(!legacy.starts.some((start) => start.endsWith("Svc2")));
   // Tizen 9 without the Service class or web.service: wrt starts nothing there, launch does.
   const bare9 = runPage({ version: "9.0", bridge: { startService: true } });
   bare9.advance(5000);

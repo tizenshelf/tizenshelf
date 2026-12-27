@@ -10,7 +10,7 @@
 // either, and its `retry` starts the wait (and the service) over.
 // The `Io` seam holds every browser/Tizen call so tests run against a fake service.
 
-import { BASE, freshNonce, SERVICE_ID } from "./address";
+import { BASE, freshNonce, serviceId } from "./address";
 import { hmacSha256Hex } from "./hmac";
 import { hostWindow, type Hello } from "./updater-host";
 import type {
@@ -508,7 +508,7 @@ export function browserIo(): Io {
           );
           api.application.launchAppControl(
             control,
-            SERVICE_ID,
+            serviceId(),
             () => {
               resolve();
             },

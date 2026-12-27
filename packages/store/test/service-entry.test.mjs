@@ -208,6 +208,37 @@ test("a twin holding the port leaves this service idle; a store that frees the p
   assert.equal(tooLate.stops, 1, "a store that starts after the stop is stopped at once");
 });
 
+test("a service that waits for the port ends once its package was replaced, and when it is stopped", async (t) => {
+  const config = path.join(widgetDir, "config.xml");
+  const version = (number) =>
+    writeFileSync(
+      config,
+      `<widget xmlns:tizen="http://tizen.org/ns/widgets" version="${number}"><name>TizenShelf</name><tizen:application id="TizenShelf.App" package="TizenShelf"/></widget>`
+    );
+  t.after(() => rmSync(config, { force: true }));
+  const dir = dataDir();
+  found = () => dir;
+  version("1.0.1");
+  const service = load();
+  service.onStart();
+  await turn();
+  starts[0].resolve(null);
+  await turn();
+  assert.equal(starts[0].deps.wanted(), true);
+  rmSync(config);
+  assert.equal(starts[0].deps.wanted(), true, "the TV is putting the package in place");
+  version("1.0.2");
+  assert.equal(starts[0].deps.wanted(), false);
+  assert.equal(events(dir).at(-1)[0], "service-end");
+  version("1.0.1");
+  service.onStart();
+  await turn();
+  assert.equal(starts[1].deps.wanted(), true);
+  assert.equal(starts[0].deps.wanted(), false, "one start waits, the last");
+  service.onStop();
+  assert.equal(starts[1].deps.wanted(), false);
+});
+
 test("a stop while the store is starting stops it as soon as it is up", async () => {
   const dir = dataDir();
   found = () => dir;

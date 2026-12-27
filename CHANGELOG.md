@@ -86,6 +86,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   when the TV refuses that, and never while the certificate of TizenShelf has run out
 - **Install** after an install that lost its power never deletes the data of an app that was on the
   TV before
+- On TVs from 2021 (Tizen 6.0), the store or an app no longer stops working until the TV restarts
+  when you open it in the second after its background part ended, as after an update
 - In the quiet hours TizenShelf updates itself last, and an app that you install or update meanwhile
   waits until that is done. Before, the update of the store could cut the next one off
 - An update in the quiet hours that meets a short fault, such as a network that is not back yet, is

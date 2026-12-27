@@ -482,6 +482,39 @@ afterEach(() => {
   delete globalThis.document;
 });
 
+test("on Tizen 6.0 each version of the store starts its service by the other one of two ids", () => {
+  const { serviceId } = require("../build/page/address.js");
+  const storage = {};
+  const tv = (platform, version) => {
+    globalThis.window = {
+      tizen: {
+        systeminfo: { getCapability: () => platform },
+        application: { getCurrentApplication: () => ({ appInfo: { version } }) }
+      }
+    };
+    return serviceId();
+  };
+  globalThis.localStorage = {
+    getItem: (key) => storage[key] ?? null,
+    setItem: (key, value) => (storage[key] = value)
+  };
+  try {
+    for (const platform of ["3.0", "5.5", "6.5", "10.0"])
+      assert.equal(tv(platform, "1.0.1"), "TizenShelf.Svc");
+    assert.deepEqual(storage, {});
+    assert.deepEqual(
+      ["1.0.1", "1.0.1", "1.0.2", "1.0.2", "1.0.3"].map((version) => tv("6.0", version)),
+      ["A", "A", "B", "B", "A"].map((id) => "TizenShelf.Svc" + id)
+    );
+    globalThis.localStorage.getItem = () => "{damaged";
+    assert.equal(tv("6.0", "1.0.4"), "TizenShelf.SvcA");
+  } finally {
+    delete globalThis.localStorage;
+  }
+  globalThis.window = {};
+  assert.equal(serviceId(), "TizenShelf.Svc");
+});
+
 test("boot asks the service to start only when nothing answers its first probe", () => {
   const start = [
     ["http://tizen.org/appcontrol/operation/service", ["cmd", ["start"]], "TizenShelf.Svc"]

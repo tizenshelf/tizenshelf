@@ -24,6 +24,14 @@
     <tizen:description>Installs a TizenShelf update and opens TizenShelf again</tizen:description>
     <tizen:category name="http://tizen.org/category/service"/>
   </tizen:service>
+  <!-- The same service by another id, for Tizen 6.0 (page.js). -->
+  <tizen:service id="TizenShlfU.Svc2" type="ui" auto-restart="false" on-boot="false">
+    <tizen:content src="service/service.js"/>
+    <tizen:name>TizenShelf Updater Service</tizen:name>
+    <tizen:icon src="icon.png"/>
+    <tizen:description>Installs a TizenShelf update and opens TizenShelf again</tizen:description>
+    <tizen:category name="http://tizen.org/category/service"/>
+  </tizen:service>
   <tizen:profile name="tv-samsung"/>
   <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="enable" encryption="disable" install-location="auto" nodisplay="true"/>
 </widget>

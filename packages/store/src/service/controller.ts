@@ -69,6 +69,8 @@ export interface StoreDeps {
   checkMs?: number;
   /** When another program holds the port, try again this often (default 30 s; 0 never). */
   portRetryMs?: number;
+  /** False once this start was stopped: it then tries no more to get the port. */
+  wanted?: () => boolean;
   /** Called with the store when it only started after a retry. */
   onLate?: (store: RunningStore) => void;
   /** The helper has the store's update: the package this service runs from is about to change. */
@@ -528,10 +530,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
         log: log,
         mirror: mirror,
         retryMs: deps.portRetryMs ?? PORT_RETRY_MS,
+        wanted: deps.wanted ?? (() => true),
         retry: function () {
-          void startStore(deps).then(function (late) {
-            if (late && deps.onLate) deps.onLate(late);
-          });
+          void startStore(deps).then((late) => late && deps.onLate?.(late));
         }
       },
       error

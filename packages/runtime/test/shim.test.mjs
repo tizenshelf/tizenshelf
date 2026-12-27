@@ -30,6 +30,7 @@ function run({
   language = "en-US",
   frozen = false,
   packageFiles = null,
+  platform = null,
   extra = {}
 } = {}) {
   const calls = [];
@@ -130,6 +131,7 @@ function run({
     },
     tizen: {
       ...(packageFiles ? { filesystem: packageFiles } : {}),
+      ...(platform ? { systeminfo: { getCapability: () => platform } } : {}),
       ApplicationControl: function (operation, a, b, c, data) {
         this.operation = operation;
         this.data = data;
@@ -528,6 +530,34 @@ test("an update loads the offer, which takes keys only if none was pressed befor
   assert.equal(result.listeners["window:keydown"].length, 0);
   // A page with nothing of the sort looks no further when the service does not answer.
   assert.deepEqual(run({ ...options, answer: "reply-fails" }).root, []);
+});
+
+test("on Tizen 6.0 each start of an app takes the other one of its two service ids", () => {
+  const extra = { "data-other-service": "TsAAAAAAAA.Svc2" };
+  const asked = (options) => {
+    const result = run({ extra, platform: "6.0", ...options });
+    // (a start that failed is asked again with OK)
+    if (options.launch) result.listeners.keydown.forEach((fn) => fn({ keyCode: 13 }));
+    return commands(result)[0].split(" ")[0].slice("TsAAAAAAAA.".length);
+  };
+  const app = { mode: "app", storage: {} };
+  assert.deepEqual(
+    [0, 1, 2].map(() => asked(app)),
+    ["Svc", "Svc2", "Svc"]
+  );
+  assert.equal(asked({ mode: "app", storage: {}, extra: {} }), "Svc", "a module's own service");
+  for (const platform of ["5.5", "6.5"]) {
+    const storage = {};
+    asked({ mode: "app", storage, platform });
+    assert.equal(asked({ mode: "app", storage, platform }), "Svc");
+  }
+
+  // A site mod: the page DevTools starts belongs to the start of the page before it.
+  const storage = {};
+  assert.equal(asked({ storage, devtools: false }), "Svc");
+  assert.equal(asked({ storage }), "Svc", "the same start");
+  assert.equal(asked({ storage }), "Svc2", "the site took the page before it could end its start");
+  assert.equal(asked({ storage, launch: { error: "SDB_NO_PORT" }, devtools: false }), "Svc");
 });
 
 test("a site mod keeps the update it hears of as it leaves, and offers it when it opens next", () => {
