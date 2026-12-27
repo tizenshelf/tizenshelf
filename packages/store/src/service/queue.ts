@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // One job at a time; a second request for an app that is already queued or running joins the first.
 // A job may be cancelled while it downloads: it ends with no failure, and the next job starts.
+// The store's own jobs (quiet hours, a repack) give way to a person who wants the same app.
 
+import { codedError } from "@tizenshelf/core/dist/errors";
 import type { Job, JobResult, StepEvent } from "./installer";
 
 interface JobStamp {
@@ -33,7 +35,7 @@ export interface JobFailure {
 }
 
 export interface QueueDeps {
-  /** Runs a job; a download stops and rejects with CANCELLED once `cancel` resolves. */
+  /** Runs a job; once `cancel` resolves it rejects with CANCELLED, unless the TV has its package. */
   run(job: Job, report: (event: StepEvent) => void, cancel: Promise<void>): Promise<JobResult>;
   /** Resolves when the next job may start; until then it waits in the queue. */
   free?: () => Promise<void>;
@@ -42,7 +44,7 @@ export interface QueueDeps {
 export interface Queue {
   enqueue: (job: Job) => Promise<JobResult>;
   list(): JobView[];
-  /** The job queued or running for an app, if any. */
+  /** The job queued or running for an app, if any: a person's before a repack that it stopped. */
   active(entryId: string): Job | null;
   /**
    * Entry id to the last failed job, kept until another job for that app is queued: a page that
@@ -53,6 +55,11 @@ export interface Queue {
   fail(job: Job, code: string): void;
   /** Stops the app's job while it downloads; false when it is in any other step, or has none. */
   cancel: (entryId: string) => boolean;
+  /**
+   * A person opens the app: a job of the store's own that runs for it stops first. False while the
+   * TV installs the app, which would close it again.
+   */
+  giveWay: (entryId: string) => Promise<boolean>;
   onChange(listener: (event: JobEvent) => void): void;
 }
 
@@ -66,6 +73,11 @@ interface Waiting {
 
 function noop(): void {
   // The chain goes on whatever one job did.
+}
+
+/** A job that nobody asked for. */
+function isOwn(job: Job): boolean {
+  return job.reason === "quiet-hours" || job.reason === "repack";
 }
 
 export function createQueue(deps: QueueDeps): Queue {
@@ -92,7 +104,11 @@ export function createQueue(deps: QueueDeps): Queue {
   return {
     enqueue: function (job) {
       const same = waiting.filter(function (item) {
-        return item.job.entryId === job.entryId;
+        if (item.job.entryId !== job.entryId) return false;
+        // Nobody sees a repack, so nobody can wait for its end: it stops, and this job is next.
+        if (item.job.reason !== "repack" || job.reason === "repack") return true;
+        item.stop();
+        return false;
       });
       if (same.length) {
         // The same request joins the running one; a different one is refused, not dropped.
@@ -126,8 +142,12 @@ export function createQueue(deps: QueueDeps): Queue {
       // Set by the promises' executors, which run at once.
       let start!: () => Promise<void>;
       let stop!: () => void;
+      let stopped = false;
       const cancel = new Promise<void>(function (resolve) {
-        stop = resolve;
+        stop = function () {
+          stopped = true;
+          resolve();
+        };
       });
       const promise = new Promise<JobResult>(function (resolve) {
         start = function () {
@@ -136,6 +156,7 @@ export function createQueue(deps: QueueDeps): Queue {
           // A run that throws at once (not just one that rejects) is a failed job too.
           return Promise.resolve()
             .then(function () {
+              if (stopped) throw codedError("CANCELLED", "The job was stopped before it began");
               return deps.run(
                 job,
                 function (event) {
@@ -164,7 +185,9 @@ export function createQueue(deps: QueueDeps): Queue {
             .then(function (result) {
               const at = waiting.indexOf(item);
               if (at >= 0) waiting.splice(at, 1);
-              const cancelled = result.code === "CANCELLED";
+              // (an app that the person opened meanwhile is no failure of the store's own job)
+              const cancelled =
+                result.code === "CANCELLED" || (isOwn(job) && result.code === "BUSY_APP_RUNNING");
               if (!result.ok && !cancelled) {
                 failed[job.entryId] = {
                   kind: job.kind,
@@ -202,7 +225,21 @@ export function createQueue(deps: QueueDeps): Queue {
       const found = waiting.filter(function (item) {
         return item.job.entryId === entryId;
       });
-      return found.length ? found[0].job : null;
+      return found.length ? found[found.length - 1].job : null;
+    },
+    giveWay: function (entryId) {
+      const running = waiting.find(function (item) {
+        return item.job.entryId === entryId && item.view.state === "running";
+      });
+      if (!running) return Promise.resolve(true);
+      if (running.view.step === "install" || running.view.step === "remove") {
+        return Promise.resolve(false);
+      }
+      if (!isOwn(running.job)) return Promise.resolve(true);
+      running.stop();
+      return running.promise.then(function () {
+        return true;
+      });
     },
     cancel: function (entryId) {
       const found = waiting.filter(function (item) {

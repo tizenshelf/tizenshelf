@@ -266,7 +266,7 @@ export function createJobs(d: JobsDeps): Jobs {
   };
   const queueIt = function (job: Job): Promise<void> {
     const active = queue.active(job.entryId);
-    if (active && active.kind !== job.kind) {
+    if (active && active.reason !== "repack" && active.kind !== job.kind) {
       return Promise.reject(
         codedError("JOB_RUNNING", "Another job for that app is already waiting or running")
       );
