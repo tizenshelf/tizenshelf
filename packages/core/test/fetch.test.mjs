@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
 import http from "node:http";
 import https from "node:https";
@@ -7,6 +8,7 @@ import test from "node:test";
 
 const require = createRequire(import.meta.url);
 const { httpFetch } = require("../dist/index.js");
+const { createRoots } = require("../dist/roots.js");
 
 async function serve(handler) {
   const sockets = new Set();
@@ -260,21 +262,85 @@ test("a redirect from https to http is refused before anything is sent in the cl
   assert.equal(plain.mock.callCount(), 0);
 });
 
-test("trusted roots go with every https request; a response without a status fails", async (t) => {
-  const seen = [];
+/** A key and a certificate for localhost that it signed itself: the server's and its own root. */
+function selfSigned() {
+  const der = (tag, ...parts) => {
+    const body = Buffer.concat(parts.map((part) => Buffer.from(part)));
+    const size = body.length < 128 ? [body.length] : [0x82, body.length >> 8, body.length & 255];
+    return Buffer.concat([Buffer.from([tag, ...size]), body]);
+  };
+  const seq = (...parts) => der(0x30, ...parts);
+  const oid = (hex) => der(0x06, Buffer.from(hex, "hex"));
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("ec", { namedCurve: "P-256" });
+  const ecdsaSha256 = seq(oid("2a8648ce3d040302"));
+  const name = seq(der(0x31, seq(oid("550403"), der(0x0c, "localhost"))));
+  const altName = seq(oid("551d11"), der(0x04, seq(der(0x82, "localhost"))));
+  const body = seq(
+    der(0xa0, der(0x02, [2])),
+    der(0x02, [1]),
+    ecdsaSha256,
+    name,
+    seq(der(0x17, "200101000000Z"), der(0x17, "491231235959Z")),
+    name,
+    publicKey.export({ type: "spki", format: "der" }),
+    der(0xa3, seq(altName))
+  );
+  const signature = der(0x03, [0], crypto.sign("sha256", body, privateKey));
+  const text = seq(body, ecdsaSha256, signature).toString("base64");
+  return {
+    key: privateKey.export({ type: "pkcs8", format: "pem" }),
+    cert: `-----BEGIN CERTIFICATE-----\n${text}\n-----END CERTIFICATE-----`
+  };
+}
+
+test("a server with a root that Node does not know is reached with the roots a program brings", async (t) => {
+  const own = selfSigned();
+  let asked = 0;
+  const server = https.createServer(own, (request, response) => {
+    asked += 1;
+    if (request.url === "/moved") response.writeHead(302, { location: "/file" });
+    response.end("file");
+  });
+  await new Promise((resolve) => server.listen(0, "localhost", resolve));
+  t.after(() => server.close());
+  const url = `https://localhost:${server.address().port}`;
+  const get = (roots) => httpFetch(url + "/moved", 100, { roots }).then(String);
+  let reads = 0;
+  const bring = (pem) => () => ((reads += 1), pem);
+
+  await assert.rejects(get(undefined), { code: "FETCH_FAILED" });
+  await assert.rejects(get(createRoots(bring([]), false)), { code: "FETCH_FAILED" });
+  await assert.rejects(get(createRoots(bring([selfSigned().cert]), false)), {
+    code: "FETCH_FAILED"
+  });
+  assert.equal(asked, 0);
+
+  // Two at once are both helped, and the certificates are read once for all requests.
+  reads = 0;
+  const roots = createRoots(bring([own.cert]), false);
+  assert.equal(roots.settings(), undefined);
+  assert.deepEqual(await Promise.all([get(roots), get(roots)]), ["file", "file"]);
+  assert.equal(await get(roots), "file");
+  assert.equal(reads, 1);
+  // On Node 4 they go with the first request already; without any, its own list serves.
+  const old = createRoots(bring([own.cert]), true);
+  assert.deepEqual(old.settings(), { ca: [own.cert] });
+  assert.equal(await get(old), "file");
+  assert.equal(createRoots(bring([]), true).settings(), undefined);
+});
+
+test("a response without a status fails", async (t) => {
   t.mock.method(https, "get", (settings, callback) => {
-    seen.push(settings);
+    assert.equal(settings.hostname, "catalog.example.invalid");
     const request = new EventEmitter();
     request.abort = () => {};
     setImmediate(() => callback({ headers: {}, resume: () => {} }));
     return request;
   });
-  await assert.rejects(
-    httpFetch("https://catalog.example.invalid/root.json", 100, { ca: "PEM ROOT" }),
-    { code: "FETCH_FAILED", message: /answered 0/ }
-  );
-  assert.equal(seen[0].ca, "PEM ROOT");
-  assert.equal(seen[0].hostname, "catalog.example.invalid");
+  await assert.rejects(httpFetch("https://catalog.example.invalid/root.json", 100), {
+    code: "FETCH_FAILED",
+    message: /answered 0/
+  });
 });
 
 test("a file that has not changed costs an empty answer", async () => {
