@@ -7,6 +7,7 @@ import type { Action } from "@tizenshelf/installer/build/engine/index";
 import type { InstallerState } from "@tizenshelf/installer/build/engine/types";
 import { checkForUpdate, type Latest } from "@tizenshelf/installer/build/update-check";
 import { startEngine } from "./host";
+import { keptKeys } from "./kept-keys";
 
 /** The native screens: they take the engine's state as JSON (UiPlugin in MainActivity.kt). */
 const Ui = registerPlugin<{ state(options: { json: string }): Promise<void> }>("Ui");
@@ -19,7 +20,7 @@ async function fetchJson(url: string): Promise<unknown> {
 }
 
 async function start(): Promise<void> {
-  const { engine, act } = await startEngine("phone");
+  const { engine, act } = await startEngine("phone", keptKeys);
   (window as unknown as { tizenshelfAct: (action: Action) => void }).tizenshelfAct = (action) => {
     void act(action);
   };

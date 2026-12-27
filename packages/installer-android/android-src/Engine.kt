@@ -62,7 +62,7 @@ data class EngineState(
     val firstCheck: Boolean = false,
     /** On its page: TizenShelf says that it cannot install, as the TV refuses it (types.ts, refused). */
     val refused: Boolean = false,
-    /** On the page "repair": this phone has the certificate that installed it (types.ts, keeps). */
+    /** This phone has the key that installed it, so its settings and apps stay (types.ts, keeps). */
     val keeps: Boolean = false,
     /** The last step's answer has held for a while (types.ts, lockLate): unseen, restart, unsaid. */
     val lockLate: String? = null,

@@ -257,10 +257,14 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
       return Promise.resolve();
     }
   };
+  const KeyLock = {
+    seal: ({ text }) => Promise.resolve({ sealed: "sealed " + String(text.length) }),
+    open: () => Promise.reject(new Error("nothing is unlocked here"))
+  };
   const widget = fs.readFileSync(path.join(fixtures, "signer", "unsigned-widget.bin"));
   // Only what a WebView has: no require, no process, no Buffer; timers, fetch, WebCrypto, localStorage.
   const context = vm.createContext({
-    plugins: { Tcp, Ui },
+    plugins: { Tcp, Ui, KeyLock },
     setTimeout,
     clearTimeout,
     setInterval,
@@ -357,6 +361,8 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
   // The certificate left the phone's files once the store had it.
   const left = Object.keys(JSON.parse(storage.get("tizenshelf-installer-files")));
   assert.ok(!left.some((name) => name.endsWith("identity.json")));
+  // What stays is sealed, under the TV's own id.
+  assert.match(storage.get("tizenshelf-kept-key-TESTDUID123"), /^\["sealed \d+"\]$/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

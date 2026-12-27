@@ -17,6 +17,10 @@ never shown.
   certificate handoff, plain HTTP calls without CORS (the TV's REST answer, and
   whether it has TizenShelf, which it can open there), and the phone's network
   addresses.
+- `src/kept-keys.ts` keeps the signing key of each TV for its next setup.
+  `android-src/KeyLockPlugin.kt` seals it with a key of the Android Keystore,
+  and shows the phone's lock prompt before it opens one. On a phone without a
+  screen lock nothing is kept.
 - The core's zlib comes from `browserify-zlib`.
 - The core's crypto comes from `src/shims/crypto.ts`. It gives only the calls
   that the engine makes: hashes, PBKDF2, AES, 3DES decryption, RSA-SHA512
