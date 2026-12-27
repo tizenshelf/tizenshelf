@@ -200,6 +200,21 @@ export function fakeTv() {
             tv.failNext = null;
             return { ok: false, code, line: "install failed", output: "", accepted: true };
           }
+          // the TV takes a package over an app only from the author who signed that one
+          const own = testIdentity().author.chain[0];
+          const other = [...tv.certs].some(
+            ([id, cert]) =>
+              id.startsWith(packageId + ".") && tv.installed.has(id) && !cert.equals(own)
+          );
+          if (other) {
+            return {
+              ok: false,
+              code: "INSTALL_REFUSED_AUTHOR",
+              line: "",
+              output: "",
+              accepted: true
+            };
+          }
           const config = core.zip
             .readZip(readFileSync(staged))
             .find((e) => e.name === "config.xml");
@@ -226,6 +241,7 @@ export function fakeTv() {
           }
         } else if (verb === "vd_appuninstall") {
           tv.installed.delete(packageId + ".App");
+          tv.certs.delete(packageId + ".App");
         }
         return { ok: true, code: null, line: "", output: "", accepted: true };
       }

@@ -12,6 +12,7 @@ import {
   runtimeHash,
   type RuntimeFiles
 } from "@tizenshelf/core/dist/packer";
+import { validUntil } from "./identity-store";
 import { counterOf, packageIdFor, widgetVersionFor } from "@tizenshelf/core/dist/package-id";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { uncertain, type PackageResult, type SdbOptions } from "@tizenshelf/core/dist/sdb";
@@ -44,7 +45,7 @@ export interface Job {
   entryId: string;
   /** "repack": the installed version packed again with the store's new runtime, never shown. */
   reason: "user" | "quiet-hours" | "first-run" | "repair" | "phone" | "repack";
-  /** The person agreed that a copy signed with another key is removed first, with its data. */
+  /** The person agreed that a copy signed with another key is removed, with its data. */
   replace?: boolean;
 }
 
@@ -117,7 +118,7 @@ export interface SignedInstall {
   policy?: "auto" | "ask" | "manual";
   /** The runtime packed into `signed` (runtimeHash), when it is known. */
   runtime?: string;
-  /** The TV's copy is removed first, with its data. */
+  /** When the TV does not take the package over its copy, that copy is removed, with its data. */
   replace?: boolean;
   /** A development app or a tried one: never updated by the store, removed with the others. */
   dev?: { name: string; trial?: TrialFacts };
@@ -255,6 +256,13 @@ function signingIdentity(d: InstallerDeps): SigningIdentity {
   const identity = d.identity();
   if (!identity) throw codedError("NO_IDENTITY", "The TV has no certificate to sign apps with yet");
   return identity;
+}
+
+/** Whether the certificate that the store signs with has run out. */
+function certificateEnded(d: InstallerDeps): boolean {
+  const identity = d.identity();
+  const end = identity && validUntil(identity);
+  return !!end && end.getTime() <= d.now().getTime();
 }
 
 /** After a timeout or a cut connection the TV may still be installing: ask until it lands or the time is up. */
@@ -470,14 +478,23 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
     })
     .then(function () {
       input.stopped?.();
-      if (input.replace !== true) return undefined;
-      // The new package is ready: only now does the old copy go.
-      report({ step: "remove" });
-      return uninstall(d, input.packageId).then(function () {
-        d.apps.put({ ...started, counter: 0 });
-      });
+      return put();
     })
-    .then(put)
+    .then(undefined, function (error: unknown) {
+      // The person agreed to lose the old copy. It goes only when the TV will not take the new one
+      // over it for its key, and not for a certificate that the TV would refuse next.
+      const refused = (error as Partial<CodedError>).code === "INSTALL_REFUSED_AUTHOR";
+      if (input.replace !== true || !refused) throw error;
+      if (certificateEnded(d)) {
+        throw codedError("INSTALL_REFUSED_CERT", "The store's certificate has run out");
+      }
+      report({ step: "remove" });
+      return uninstall(d, input.packageId)
+        .then(function () {
+          d.apps.put({ ...started, counter: 0 });
+        })
+        .then(put);
+    })
     .then(function () {
       // The TV keeps the empty files of an install that was cut off, also under the next one. Only
       // an uninstall deletes them, and it needs an installed app. It deletes the app's data too:

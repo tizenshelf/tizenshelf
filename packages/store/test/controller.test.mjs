@@ -3145,7 +3145,11 @@ test("an update across keys waits for the person's yes", async () => {
     await s.call("POST", "/policy", { entryId: "demo-app", policy: "manual" });
     await s.call("POST", "/update", { entryId: "demo-app", replace: true });
     await s.idle();
-    assert.deepEqual(packageCommands(s), ["vd_appuninstall", "vd_appinstall"]);
+    assert.deepEqual(
+      packageCommands(s),
+      ["vd_appinstall", "vd_appuninstall", "vd_appinstall"],
+      "the TV is asked to take it over the old copy first"
+    );
     assert.ok(steps.indexOf("remove") > steps.indexOf("sign"), "removed once the new one is ready");
     assert.deepEqual(
       [demoOf(s).version, demoOf(s).otherKey, demoOf(s).policy],
@@ -3304,6 +3308,8 @@ async function cutReplacement(stopAt) {
       tv.sdb.packageCommand = async (command, options) => {
         if (!command.includes(FOUND)) return send(command, options);
         if (command.includes("vd_appuninstall")) await send(command, options);
+        // (the TV refuses it over a copy that another key signed)
+        else if (tv.installed.has(FOUND + ".App")) return send(command, options);
         if (!command.includes(stopAt)) return { ok: true, code: null };
         reached();
         return new Promise(() => {});
@@ -3455,6 +3461,37 @@ test("an install after a cut one keeps the data of the app that was there all al
       [],
       "the app is uninstalled with its data"
     );
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a certificate that has run out removes no app to replace it", async () => {
+  const s = await running({
+    prepare: (dataDir, dir, tv) => {
+      otherKey(dataDir, dir, tv);
+      const file = path.join(dataDir, "identity.json");
+      const saved = JSON.parse(readFileSync(file, "utf8"));
+      for (const part of [saved.plain.author, saved.plain.distributor]) {
+        const leaf = Buffer.from(part.chain[0], "base64").toString("binary");
+        const ended = leaf.replace("460101000000Z", "261130000000Z");
+        assert.notEqual(ended, leaf);
+        part.chain[0] = Buffer.from(ended, "binary").toString("base64");
+      }
+      writeFileSync(file, JSON.stringify(saved));
+    }
+  });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => demoOf(s));
+    assert.ok(new Date(s.store.state().certificate.validUntil) < NOW, "the store knows it");
+    await s.call("POST", "/update", { entryId: "demo-app", replace: true });
+    await s.idle();
+    assert.ok(
+      s.tv.installed.has(FOUND + ".App"),
+      "the app was removed, and nothing took its place"
+    );
+    assert.equal(s.store.state().failures["demo-app"].code, "INSTALL_REFUSED_CERT");
   } finally {
     s.store.stop();
   }

@@ -86,6 +86,21 @@ function unwrapKey(stored: StoredKey): SigningKey {
   };
 }
 
+/** When the first of the two certificates runs out; null when neither says it. */
+export function validUntil(identity: SigningIdentity): Date | null {
+  const ends = [identity.author, identity.distributor]
+    .map(function (part) {
+      return certificateNotAfter(part.chain[0]);
+    })
+    .filter(function (date): date is Date {
+      return date !== null;
+    })
+    .sort(function (a, b) {
+      return a.getTime() - b.getTime();
+    });
+  return ends.length ? ends[0] : null;
+}
+
 function toPlain(identity: SigningIdentity): Plain {
   return { author: wrapKey(identity.author), distributor: wrapKey(identity.distributor) };
 }
@@ -250,19 +265,9 @@ export function createIdentityStore(options: {
     status: function () {
       const identity = loadIdentity();
       const leaf = identity ? identity.distributor.chain[0] : null;
-      const author = identity ? identity.author.chain[0] : null;
-      const ends = [author, leaf]
-        .map(function (der) {
-          return der ? certificateNotAfter(der) : null;
-        })
-        .filter(function (date): date is Date {
-          return date !== null;
-        })
-        .sort(function (a, b) {
-          return a.getTime() - b.getTime();
-        });
+      const end = identity && validUntil(identity);
       return {
-        validUntil: ends.length ? ends[0].toISOString() : null,
+        validUntil: end ? end.toISOString() : null,
         deviceIds: leaf ? certificateDeviceIds(leaf) : [],
         signsApps: identity !== null,
         sharedCopyPresent: sharedPresent(),
