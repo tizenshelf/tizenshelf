@@ -12,6 +12,8 @@
 // at once, fetches the sealed certificate once over HTTP from a private LAN address, opens it
 // with the key (AES-256-GCM, no AAD), keeps it in its private folder and posts
 // {"mac": HMAC-SHA256(key, "ack" + serveId)} so the installer knows it arrived.
+// A descriptor with "v":2 holds no secret, only the hash of the installer's one-time public key
+// (takeAgreed): both sides then work out the key and a number that the person may have to compare.
 // Everything in the shared folder and everything off the network is untrusted input.
 
 import * as crypto from "crypto";
@@ -21,7 +23,15 @@ import * as urlModule from "url";
 import { fromString } from "@tizenshelf/core/dist/buffers";
 import { codedError, type CodedError } from "@tizenshelf/core/dist/errors";
 import { httpFetch } from "@tizenshelf/core/dist/fetch";
+import {
+  EXCHANGE_CURVE,
+  EXCHANGE_KEY_BYTES,
+  exchangeSecrets,
+  hmacSha256
+} from "@tizenshelf/core/dist/handoff-exchange";
+import { sha256Hex } from "@tizenshelf/core/dist/hash";
 import type { HealthRow } from "./health";
+import type { StoreEvent } from "./api";
 import type { IdentityStore } from "./identity-store";
 import { readUntrusted } from "./state";
 import type { StatusMirror } from "./test-status";
@@ -36,6 +46,14 @@ const WINDOW_MS = 2 * 60 * 1000;
 const MAX_DESCRIPTOR_BYTES = 4 * 1024;
 const MAX_SEALED_BYTES = 64 * 1024;
 const NETWORK_TIMEOUT_MS = 10000;
+// The second exchange: how often the installer is asked, how long it may be out of reach meanwhile, and
+// how long the person has to compare the number.
+const ASK_MS = 1000;
+const LOST_MS = 30000;
+const COMPARE_MS = 10 * 60 * 1000;
+// How long the next look waits after a second exchange that failed: twice as long after each in a row.
+const RETRY_FIRST_MS = 2000;
+const RETRY_MOST_MS = 60000;
 
 export interface HandoffResult {
   /** "asked": the installer asked for the certificate request and got it. */
@@ -66,6 +84,12 @@ export interface HandoffDeps {
   platformVersion: () => string | null;
   get?: (url: string, maxBytes: number, timeoutMs: number) => Promise<Buffer | null>;
   post?: (url: string, body: string, timeoutMs: number) => Promise<void>;
+  /** One request of the second exchange: any status is an answer. */
+  request?: (method: "GET" | "POST", url: string, body: string) => Promise<Answer>;
+  /** Called as a second exchange starts. */
+  agreeing?: () => void;
+  /** The number that the person compares with the installer's, and null once that is over. */
+  compare?: (number: string | null) => void;
   sleep?: (ms: number) => Promise<void>;
   /** For the two minutes; Date.now by default. */
   clock?: () => number;
@@ -77,12 +101,25 @@ export interface HandoffDeps {
   privateHost?: (host: string) => boolean;
 }
 
+interface Answer {
+  status: number;
+  body: Buffer;
+}
+
 interface Descriptor {
   wantsCsr: boolean;
   serveId: string;
   url: string;
   ack: string;
   key: Buffer;
+}
+
+/** What the installer leaves for the second exchange: nothing in it is a secret. */
+interface OpenDescriptor {
+  serveId: string;
+  url: string;
+  /** SHA-256 of the installer's one-time public key, hex. */
+  commit: string;
 }
 
 function fail(code: string, message: string): CodedError {
@@ -111,21 +148,40 @@ function addressOf(
   return { host: match[1], port: match[2] };
 }
 
-function parseDescriptor(raw: Buffer, lan: (host: string) => boolean): Descriptor {
-  let value: Record<string, unknown>;
+function parseJson(raw: Buffer): Record<string, unknown> {
   try {
-    value = JSON.parse(raw.toString("utf8")) as Record<string, unknown>;
+    return JSON.parse(raw.toString("utf8")) as Record<string, unknown>;
   } catch {
     throw fail("HANDOFF_BAD_DESCRIPTOR", "The handoff descriptor is not JSON");
   }
+}
+
+function isHex(value: unknown, bytes: number): value is string {
+  return typeof value === "string" && value.length === 2 * bytes && /^[0-9a-f]*$/.test(value);
+}
+
+function parseOpenDescriptor(
+  value: Record<string, unknown>,
+  lan: (host: string) => boolean
+): OpenDescriptor {
+  const { serveId, url, commit } = value;
+  if (!isHex(serveId, 16) || !isHex(commit, 32) || typeof url !== "string") {
+    throw fail("HANDOFF_BAD_DESCRIPTOR", "The handoff descriptor is not what the installer writes");
+  }
+  addressOf(url, new RegExp("^/handoff/" + serveId + "$"), lan);
+  return { serveId: serveId, url: url, commit: commit };
+}
+
+function parseDescriptor(
+  value: Record<string, unknown>,
+  lan: (host: string) => boolean
+): Descriptor {
   const serveId = value.serveId;
   const key = value.key;
   if (
     value.v !== 1 ||
-    typeof serveId !== "string" ||
-    !/^[0-9a-f]{32}$/.test(serveId) ||
-    typeof key !== "string" ||
-    !/^[0-9a-f]{64}$/.test(key) ||
+    !isHex(serveId, 16) ||
+    !isHex(key, 32) ||
     typeof value.url !== "string" ||
     typeof value.ack !== "string"
   ) {
@@ -154,30 +210,52 @@ function defaultGet(url: string, maxBytes: number, timeoutMs: number): Promise<B
   return httpFetch(url, maxBytes, { timeoutMs: timeoutMs, maxRedirects: 0 });
 }
 
-function defaultPost(url: string, body: string, timeoutMs: number): Promise<void> {
-  return new Promise<void>(function (resolve, reject) {
+function defaultRequest(method: "GET" | "POST", url: string, body: string): Promise<Answer> {
+  return new Promise<Answer>(function (resolve, reject) {
     const parsed = urlModule.parse(url);
     const request = http.request(
       {
         hostname: parsed.hostname,
         port: parsed.port,
         path: parsed.path,
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }
+        method: method,
+        headers:
+          method === "POST"
+            ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }
+            : {}
       },
       function (response) {
-        response.resume();
-        const status = Number(response.statusCode);
-        if (status >= 200 && status < 300) resolve();
-        else reject(new Error("The installer answered " + String(status)));
+        const chunks: Buffer[] = [];
+        let size = 0;
+        response.on("data", function (chunk: Buffer) {
+          size += chunk.length;
+          if (size > MAX_SEALED_BYTES) {
+            request.abort();
+            reject(new Error("The installer's answer is too long"));
+          } else chunks.push(chunk);
+        });
+        response.on("aborted", function () {
+          reject(new Error("The installer's answer was cut off"));
+        });
+        response.on("end", function () {
+          resolve({ status: Number(response.statusCode), body: Buffer.concat(chunks) });
+        });
       }
     );
-    request.setTimeout(timeoutMs, function () {
+    request.setTimeout(NETWORK_TIMEOUT_MS, function () {
       request.abort();
       reject(new Error("The installer did not answer in time"));
     });
     request.on("error", reject);
     request.end(body);
+  });
+}
+
+function defaultPost(url: string, body: string): Promise<void> {
+  return defaultRequest("POST", url, body).then(function (answer) {
+    if (answer.status < 200 || answer.status >= 300) {
+      throw new Error("The installer answered " + String(answer.status));
+    }
   });
 }
 
@@ -189,25 +267,142 @@ function removeQuietly(file: string): void {
   }
 }
 
+interface Tools {
+  sleep: (ms: number) => Promise<void>;
+  clock: () => number;
+}
+
+const TAKEN: HandoffResult = { state: "ok" };
+const TAKEN_UNHEARD: HandoffResult = {
+  state: "ok",
+  ackFailed: true,
+  message: "The certificate was taken, but the installer did not hear about it"
+};
+
+/**
+ * The second exchange. The installer committed to its public key in the descriptor, so it could not
+ * choose one that fits the store's: whoever sits between the two gets another number on each side. The
+ * store says which certificate it has, and the installer sends only what is missing.
+ */
+function takeAgreed(
+  descriptor: OpenDescriptor,
+  deps: HandoffDeps,
+  tools: Tools
+): Promise<HandoffResult> {
+  const request = deps.request ?? defaultRequest;
+  const compare =
+    deps.compare ??
+    function (): void {
+      // nobody looks
+    };
+  const cancelled = function (): boolean {
+    return deps.cancelled?.() === true;
+  };
+  const had = deps.identity.loadIdentity();
+  const ecdh = crypto.createECDH(EXCHANGE_CURVE);
+  const own = ecdh.generateKeys();
+
+  // A request that got no answer is sent again: each may be repeated, and a home network has gaps.
+  const insist = function (method: "GET" | "POST", url: string, body: string): Promise<Answer> {
+    const deadline = tools.clock() + LOST_MS;
+    const attempt = function (): Promise<Answer> {
+      return request(method, url, body).catch(function (error: unknown) {
+        if (tools.clock() >= deadline || cancelled()) throw error;
+        return tools.sleep(ASK_MS).then(attempt);
+      });
+    };
+    return attempt();
+  };
+
+  const agree = function (answer: Answer): { seal: Buffer; number: string } {
+    let theirs: unknown;
+    try {
+      theirs = (JSON.parse(answer.body.toString("utf8")) as { pub?: unknown }).pub;
+    } catch {
+      theirs = undefined;
+    }
+    const pub = isHex(theirs, EXCHANGE_KEY_BYTES) ? fromString(theirs, "hex") : null;
+    if (answer.status !== 200 || pub === null || sha256Hex(pub) !== descriptor.commit) {
+      throw fail("HANDOFF_OTHER_KEY", "The installer's key is not the one that it announced");
+    }
+    return exchangeSecrets(descriptor.serveId, ecdh.computeSecret(pub), pub, own);
+  };
+
+  const keep = function (sealed: Buffer, key: Buffer): Promise<HandoffResult> {
+    deps.identity.importFromHandoff(sealed, key);
+    const mac = hmacSha256(key, ["ack" + descriptor.serveId]).toString("hex");
+    return insist("POST", descriptor.url + "/ack", JSON.stringify({ mac: mac })).then(
+      function (answer) {
+        return answer.status === 204 ? TAKEN : TAKEN_UNHEARD;
+      },
+      function () {
+        return TAKEN_UNHEARD;
+      }
+    );
+  };
+
+  const has = had ? had.author.chain[0].toString("base64") : "";
+  return insist(
+    "POST",
+    descriptor.url,
+    JSON.stringify({ pub: own.toString("hex"), has: has })
+  ).then(function (answer) {
+    const agreed = agree(answer);
+    const deadline = tools.clock() + COMPARE_MS;
+    const next = function (): Promise<HandoffResult> {
+      return insist("GET", descriptor.url, "").then(function (reply) {
+        switch (reply.status) {
+          case 200:
+            compare(null);
+            return keep(reply.body, agreed.seal);
+          case 202:
+            if (tools.clock() >= deadline || cancelled()) {
+              throw fail("HANDOFF_NOT_COMPARED", "Nobody compared the number");
+            }
+            compare(agreed.number);
+            return tools.sleep(ASK_MS).then(next);
+          case 204:
+            if (had) return TAKEN;
+            throw fail("HANDOFF_FETCH_FAILED", "The installer gave no certificate");
+          case 410:
+            throw fail("HANDOFF_REFUSED", "The installer gave no certificate to this TV");
+          default:
+            throw fail("HANDOFF_FETCH_FAILED", "The installer no longer has the certificate");
+        }
+      });
+    };
+    return next().then(
+      function (result) {
+        compare(null);
+        return result;
+      },
+      function (error: unknown) {
+        compare(null);
+        throw error;
+      }
+    );
+  });
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise<void>(function (resolve) {
+    setTimeout(resolve, ms);
+  });
+}
+
+/** Monotonic: a real clock set back must not stretch a wait. */
+function defaultClock(): number {
+  const time = process.hrtime();
+  return time[0] * 1000 + time[1] / 1e6;
+}
+
 /**
  * Waits up to two minutes for the installer's pointer, then takes the certificate. Never throws:
  * every failure is a result the health check shows. A store that has a certificate looks once and does not wait.
  */
 export function takeHandoff(deps: HandoffDeps): Promise<HandoffResult> {
-  const sleep =
-    deps.sleep ??
-    function (ms: number): Promise<void> {
-      return new Promise<void>(function (resolve) {
-        setTimeout(resolve, ms);
-      });
-    };
-  const clock =
-    deps.clock ??
-    function (): number {
-      // Monotonic: a real clock set back must not stretch the two-minute window.
-      const time = process.hrtime();
-      return time[0] * 1000 + time[1] / 1e6;
-    };
+  const sleep = deps.sleep ?? defaultSleep;
+  const clock = deps.clock ?? defaultClock;
   const get = deps.get ?? defaultGet;
   const post = deps.post ?? defaultPost;
   const pointerFile = deps.dir + "/" + HANDOFF_POINTER;
@@ -249,7 +444,14 @@ export function takeHandoff(deps: HandoffDeps): Promise<HandoffResult> {
         )
       );
     }
-    const descriptor = parseDescriptor(raw, deps.privateHost ?? privateLan);
+    const lan = deps.privateHost ?? privateLan;
+    const value = parseJson(raw);
+    if (value.v === 2) {
+      const descriptor = parseOpenDescriptor(value, lan);
+      deps.agreeing?.();
+      return takeAgreed(descriptor, deps, { sleep: sleep, clock: clock });
+    }
+    const descriptor = parseDescriptor(value, lan);
     const macOf = function (word: string, text = ""): string {
       return crypto
         .createHmac("sha256", descriptor.key)
@@ -284,15 +486,11 @@ export function takeHandoff(deps: HandoffDeps): Promise<HandoffResult> {
           });
       }
       return post(descriptor.ack, JSON.stringify({ mac: macOf("ack") }), NETWORK_TIMEOUT_MS).then(
-        function (): HandoffResult {
-          return { state: "ok" };
+        function () {
+          return TAKEN;
         },
-        function (): HandoffResult {
-          return {
-            state: "ok",
-            ackFailed: true,
-            message: "The certificate was taken, but the installer did not hear about it"
-          };
+        function () {
+          return TAKEN_UNHEARD;
         }
       );
     });
@@ -315,13 +513,33 @@ export function takeHandoff(deps: HandoffDeps): Promise<HandoffResult> {
   });
 }
 
+/** The number that the person compares with the installer's, and an event for the page when it changes. */
+export function createCompared(emit: (event: StoreEvent) => void): {
+  number: () => string | null;
+  show: (number: string | null) => void;
+} {
+  let shown: string | null = null;
+  return {
+    number: function () {
+      return shown;
+    },
+    show: function (number) {
+      if (number === shown) return;
+      shown = number;
+      emit({ type: "handoff", data: null });
+    }
+  };
+}
+
 export interface HandoffWatchDeps {
-  take: Omit<HandoffDeps, "cancelled" | "platformVersion">;
+  take: Omit<HandoffDeps, "agreeing" | "cancelled" | "compare" | "platformVersion">;
   tizen: Pick<TizenFacade, "platformVersion">;
   /** True once the service is stopping. */
   stopped: () => boolean;
   log: (event: string, detail?: unknown) => void;
   mirror: StatusMirror;
+  /** Shows the number of the second exchange, or takes it away. */
+  compare: (number: string | null) => void;
   /** The health rows the service keeps: "handoff" is set here, and cleared by a handoff that worked. */
   notes: Record<string, HealthRow | undefined>;
 }
@@ -329,9 +547,19 @@ export interface HandoffWatchDeps {
 /**
  * The look for the installer's handoff (files only, no sdb), once at start and again whenever the
  * page starts the service, so a retry of the installer finds it. One look at a time.
+ *
+ * Somebody between the TV and the installer who has the installer's number already can start one second
+ * exchange after another, until the TV works out the same number. So each that fails makes the next wait.
  */
 export function createHandoffWatch(d: HandoffWatchDeps): () => void {
   let looking = false;
+  // The installer left something new while the last exchange still ran.
+  let again = false;
+  const clock = d.take.clock ?? defaultClock;
+  const sleep = d.take.sleep ?? defaultSleep;
+  let agreed = false;
+  let retryMs = RETRY_FIRST_MS;
+  let notBefore = 0;
   const noteResult = function (result: HandoffResult): void {
     looking = false;
     d.log("handoff", { state: result.state, code: result.code ?? null });
@@ -348,18 +576,43 @@ export function createHandoffWatch(d: HandoffWatchDeps): () => void {
       // A later handoff that worked answers the earlier failure.
       delete d.notes.handoff;
     }
+    if (agreed) {
+      const failed = result.state === "failed";
+      notBefore = failed ? clock() + retryMs : 0;
+      retryMs = failed ? Math.min(retryMs * 2, RETRY_MOST_MS) : RETRY_FIRST_MS;
+      agreed = false;
+    }
+    const missed = again && result.state !== "none";
+    again = false;
+    if (missed) look();
   };
-  return function () {
-    if (looking || d.stopped()) return;
+  const look = function (): void {
+    if (d.stopped()) return;
+    if (looking) {
+      again = true;
+      return;
+    }
     looking = true;
-    void takeHandoff({
-      ...d.take,
-      cancelled: d.stopped,
-      platformVersion: function () {
-        return d.tizen.platformVersion();
-      }
-    }).then(noteResult);
+    const take = function (): Promise<HandoffResult> {
+      return takeHandoff({
+        ...d.take,
+        agreeing: function () {
+          agreed = true;
+        },
+        compare: d.compare,
+        cancelled: d.stopped,
+        platformVersion: function () {
+          return d.tizen.platformVersion();
+        }
+      });
+    };
+    const waitMs = notBefore - clock();
+    const waited = function (): HandoffResult | Promise<HandoffResult> {
+      return d.stopped() ? { state: "none" } : take();
+    };
+    void (waitMs > 0 ? sleep(waitMs).then(waited) : take()).then(noteResult);
   };
+  return look;
 }
 
 /**

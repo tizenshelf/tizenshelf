@@ -15,7 +15,7 @@ import { createCatalogRefresh, REFRESH_MS, REFRESH_RETRY_MS } from "./catalog-re
 import { createCatalogSync, MIRRORS, versionBelow, type CatalogSync } from "./catalog-sync";
 import { createClock } from "./clock";
 import { createAppFinder, type AppFinder } from "./found-apps";
-import { createHandoffWatch, watchPointer, type HandoffDeps } from "./handoff";
+import { createCompared, createHandoffWatch, watchPointer, type HandoffDeps } from "./handoff";
 import { createIconCache, type IconCache } from "./icons";
 import { createIdentityStore, type IdentityStore } from "./identity-store";
 import { createJobs, readWidgetVersion, type Jobs, type Sdb } from "./jobs";
@@ -478,7 +478,9 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     health: health,
     ready: ready
   });
+  const compared = createCompared(emit);
   const state = createStateView({
+    compare: compared.number,
     catalog: catalog,
     apps: apps,
     queue: queue,
@@ -576,11 +578,10 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   const lookForHandoff = createHandoffWatch({
     take: { ...deps.handoffDeps, dir: deps.stageDir, identity: identity },
     tizen: deps.tizen,
-    stopped: function () {
-      return stopped;
-    },
+    stopped: () => stopped,
     log: log,
     mirror: mirror,
+    compare: compared.show,
     notes: health.notes
   });
 

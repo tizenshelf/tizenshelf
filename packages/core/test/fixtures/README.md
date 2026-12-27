@@ -26,3 +26,7 @@ friendlyName: "UserCertificate" })`, the call tizen.js uses for Samsung
 - `smart-view-tv-chain.pem`: what a Samsung TV (Tizen 9) sends on its remote
   control port 8002: its certificate, then the root "SmartViewSDK Root CA G2"
   that signed it. Read with `openssl s_client -showcerts -connect <tv>:8002`.
+- `handoff-exchange.json`: one second handoff exchange (`docs/handoff.md`) with
+  throw-away keys, chosen so that the shared secret and the number both start with
+  a zero, and what the installer's server answers. The store, the engine and the three
+  servers (Node, Kotlin, Rust) are tested against it.

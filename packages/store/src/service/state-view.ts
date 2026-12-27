@@ -22,6 +22,8 @@ import type { Testing } from "./testing";
 declare const TIZENSHELF_RELEASE_BUILD: boolean | undefined;
 
 export interface StateDeps {
+  /** The number that the person compares with the installer's, or null. */
+  compare: () => string | null;
   catalog: CatalogSync;
   apps: AppsStore;
   queue: Queue;
@@ -136,6 +138,7 @@ export function createStateView(d: StateDeps): () => StoreState {
     return {
       // The page keeps its start instead of showing "no apps" before the first catalog arrives.
       catalogLoading: !view && d.loading(),
+      compare: d.compare(),
       phone: phoneView(d.phone()),
       apps: records
         .filter(function (record) {

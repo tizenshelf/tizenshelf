@@ -56,7 +56,7 @@ export type ConnectStatus = "starting" | "impostor" | "port" | "silent";
  * (`search`), or that one opened or left the page, "tv" carries StoreState.tv.
  */
 export interface StoreEvent {
-  type: "queue" | "catalog" | "notice" | "preview" | "testing" | "phone" | "tv";
+  type: "queue" | "catalog" | "notice" | "preview" | "testing" | "phone" | "tv" | "handoff";
   data: unknown;
 }
 /** A refusal from the service: its error code and HTTP status (0 when no service answered). */

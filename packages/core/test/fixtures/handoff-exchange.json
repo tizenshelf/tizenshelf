@@ -1,0 +1,414 @@
+{
+  "note": "One exchange 2 of docs/handoff.md. The three servers of the installer answer it alike: handoff-server.ts, HandoffServer.kt, tcp.rs. A step sends a request, waits for the event, gives the server its next answer and compares the response.",
+  "serveId": "0123456789abcdef0123456789abcdef",
+  "installer": {
+    "private": "774af74dd5eaefce5e063cfc8436bccdd8a5636874ee3e0322eb6ad869595dc1",
+    "public": "04f6efe466ceb929a1a91bbec2031369a236ba5305057362b59868b2c6fd9a1002a2cb8f4efa1bcb9516c9f17b6afb487e86953cd952d57712fe9584c138f28129",
+    "commit": "99b479cebd35d71ebd28d48f562f064ca4b553daf2240891d6aa0bf57eef620e"
+  },
+  "store": {
+    "private": "11e985fa4a29cdbe57170b4b401b66e398d0e2137f15b7a01b704a46272444f0",
+    "public": "04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429"
+  },
+  "shared": "00436ac5893bf68bbfd86fd3653c9553e4d593b6c24ebb35a40fe84761112953",
+  "seal": "73fc7d4078f893cf85c05a14f43da45a6aa1b82b949e5d31775468ac5cd739f3",
+  "number": "023705",
+  "ack": "cdef700ea55b966dabe38daa3891dc0fe80f243f7dc1926fce9327141930c0cf",
+  "cases": [
+    {
+      "name": "the person compares the number, then the store takes the certificate",
+      "steps": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/handoff/0123456789abcdef0123456789abcdef"
+          },
+          "response": {
+            "status": 404,
+            "body": ""
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef",
+            "body": "{\"pub\":\"04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429\",\"has\":\"\"}"
+          },
+          "event": {
+            "type": "asked",
+            "pub": "04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429",
+            "has": ""
+          },
+          "answer": {
+            "status": 202
+          },
+          "response": {
+            "status": 200,
+            "body": "{\"pub\":\"04f6efe466ceb929a1a91bbec2031369a236ba5305057362b59868b2c6fd9a1002a2cb8f4efa1bcb9516c9f17b6afb487e86953cd952d57712fe9584c138f28129\"}"
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef",
+            "body": "{\"pub\":\"04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429\",\"has\":\"\"}"
+          },
+          "response": {
+            "status": 200,
+            "body": "{\"pub\":\"04f6efe466ceb929a1a91bbec2031369a236ba5305057362b59868b2c6fd9a1002a2cb8f4efa1bcb9516c9f17b6afb487e86953cd952d57712fe9584c138f28129\"}"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/handoff/0123456789abcdef0123456789abcdef"
+          },
+          "response": {
+            "status": 202,
+            "body": ""
+          }
+        },
+        {
+          "answer": {
+            "status": 200,
+            "body": "sealed for the store",
+            "ack": "cdef700ea55b966dabe38daa3891dc0fe80f243f7dc1926fce9327141930c0cf"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/handoff/0123456789abcdef0123456789abcdef"
+          },
+          "event": {
+            "type": "fetched"
+          },
+          "response": {
+            "status": 200,
+            "body": "sealed for the store"
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef/ack",
+            "body": "{\"mac\":\"cdef700ea55b966dabe38daa3891dc0fe80f243f7dc1926fce9327141930c0cf\"}"
+          },
+          "event": {
+            "type": "acked"
+          },
+          "response": {
+            "status": 204,
+            "body": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "a store that has the certificate gets nothing",
+      "steps": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef",
+            "body": "{\"pub\":\"04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429\",\"has\":\"QQ==\"}"
+          },
+          "event": {
+            "type": "asked",
+            "pub": "04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429",
+            "has": "QQ=="
+          },
+          "answer": {
+            "status": 204
+          },
+          "response": {
+            "status": 200,
+            "body": "{\"pub\":\"04f6efe466ceb929a1a91bbec2031369a236ba5305057362b59868b2c6fd9a1002a2cb8f4efa1bcb9516c9f17b6afb487e86953cd952d57712fe9584c138f28129\"}"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/handoff/0123456789abcdef0123456789abcdef"
+          },
+          "event": {
+            "type": "told"
+          },
+          "response": {
+            "status": 204,
+            "body": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "the numbers differ",
+      "steps": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef",
+            "body": "{\"pub\":\"04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429\",\"has\":\"\"}"
+          },
+          "event": {
+            "type": "asked",
+            "pub": "04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429",
+            "has": ""
+          },
+          "answer": {
+            "status": 202
+          },
+          "response": {
+            "status": 200,
+            "body": "{\"pub\":\"04f6efe466ceb929a1a91bbec2031369a236ba5305057362b59868b2c6fd9a1002a2cb8f4efa1bcb9516c9f17b6afb487e86953cd952d57712fe9584c138f28129\"}"
+          }
+        },
+        {
+          "answer": {
+            "status": 410
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/handoff/0123456789abcdef0123456789abcdef"
+          },
+          "event": {
+            "type": "told"
+          },
+          "response": {
+            "status": 410,
+            "body": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "a second key",
+      "steps": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef",
+            "body": "{\"pub\":\"04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429\",\"has\":\"\"}"
+          },
+          "event": {
+            "type": "asked",
+            "pub": "04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429",
+            "has": ""
+          },
+          "answer": {
+            "status": 202
+          },
+          "response": {
+            "status": 200,
+            "body": "{\"pub\":\"04f6efe466ceb929a1a91bbec2031369a236ba5305057362b59868b2c6fd9a1002a2cb8f4efa1bcb9516c9f17b6afb487e86953cd952d57712fe9584c138f28129\"}"
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef",
+            "body": "{\"pub\":\"047ff8b75d50d62e6867720d53a9f4f1c60f0097870ac41e42f688c01865e46ae53ef4a30df5ef6ede274c831b69b8afaca98e8006e77e631146905688764ec4a0\",\"has\":\"\"}"
+          },
+          "event": {
+            "type": "contested"
+          },
+          "response": {
+            "status": 403,
+            "body": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "a key that is none",
+      "steps": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef",
+            "body": "{\"pub\":\"04\",\"has\":\"\"}"
+          },
+          "response": {
+            "status": 400,
+            "body": ""
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef",
+            "body": "no JSON"
+          },
+          "response": {
+            "status": 400,
+            "body": ""
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef",
+            "body": "{\"pub\":\"04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429\",\"has\":\"\"}"
+          },
+          "event": {
+            "type": "asked",
+            "pub": "04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429",
+            "has": ""
+          },
+          "answer": {
+            "status": 202
+          },
+          "response": {
+            "status": 200,
+            "body": "{\"pub\":\"04f6efe466ceb929a1a91bbec2031369a236ba5305057362b59868b2c6fd9a1002a2cb8f4efa1bcb9516c9f17b6afb487e86953cd952d57712fe9584c138f28129\"}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a wrong acknowledgement",
+      "steps": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef",
+            "body": "{\"pub\":\"04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429\",\"has\":\"\"}"
+          },
+          "event": {
+            "type": "asked",
+            "pub": "04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429",
+            "has": ""
+          },
+          "answer": {
+            "status": 200,
+            "body": "sealed for the store",
+            "ack": "cdef700ea55b966dabe38daa3891dc0fe80f243f7dc1926fce9327141930c0cf"
+          },
+          "response": {
+            "status": 200,
+            "body": "{\"pub\":\"04f6efe466ceb929a1a91bbec2031369a236ba5305057362b59868b2c6fd9a1002a2cb8f4efa1bcb9516c9f17b6afb487e86953cd952d57712fe9584c138f28129\"}"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/handoff/0123456789abcdef0123456789abcdef"
+          },
+          "event": {
+            "type": "fetched"
+          },
+          "response": {
+            "status": 200,
+            "body": "sealed for the store"
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef/ack",
+            "body": "{\"mac\":\"0000000000000000000000000000000000000000000000000000000000000000\"}"
+          },
+          "event": {
+            "type": "contested"
+          },
+          "response": {
+            "status": 403,
+            "body": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "an acknowledgement before the certificate",
+      "steps": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef",
+            "body": "{\"pub\":\"04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429\",\"has\":\"\"}"
+          },
+          "event": {
+            "type": "asked",
+            "pub": "04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429",
+            "has": ""
+          },
+          "answer": {
+            "status": 202
+          },
+          "response": {
+            "status": 200,
+            "body": "{\"pub\":\"04f6efe466ceb929a1a91bbec2031369a236ba5305057362b59868b2c6fd9a1002a2cb8f4efa1bcb9516c9f17b6afb487e86953cd952d57712fe9584c138f28129\"}"
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef/ack",
+            "body": "{\"mac\":\"cdef700ea55b966dabe38daa3891dc0fe80f243f7dc1926fce9327141930c0cf\"}"
+          },
+          "event": {
+            "type": "contested"
+          },
+          "response": {
+            "status": 403,
+            "body": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "a second fetch",
+      "steps": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef",
+            "body": "{\"pub\":\"04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429\",\"has\":\"\"}"
+          },
+          "event": {
+            "type": "asked",
+            "pub": "04be3be6ec0cb4a33de66a47aadaabbeb81ce8d627d2ff4f1b78c84a5aae854e9b12c41fcf565db509d44084296b3e5b38ae3fd62b15de4c3cb81d73ea1d207429",
+            "has": ""
+          },
+          "answer": {
+            "status": 200,
+            "body": "sealed for the store",
+            "ack": "cdef700ea55b966dabe38daa3891dc0fe80f243f7dc1926fce9327141930c0cf"
+          },
+          "response": {
+            "status": 200,
+            "body": "{\"pub\":\"04f6efe466ceb929a1a91bbec2031369a236ba5305057362b59868b2c6fd9a1002a2cb8f4efa1bcb9516c9f17b6afb487e86953cd952d57712fe9584c138f28129\"}"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/handoff/0123456789abcdef0123456789abcdef"
+          },
+          "event": {
+            "type": "fetched"
+          },
+          "response": {
+            "status": 200,
+            "body": "sealed for the store"
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/handoff/0123456789abcdef0123456789abcdef"
+          },
+          "event": {
+            "type": "contested"
+          },
+          "response": {
+            "status": 410,
+            "body": ""
+          }
+        }
+      ]
+    }
+  ]
+}
