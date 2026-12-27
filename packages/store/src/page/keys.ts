@@ -73,6 +73,11 @@ function tizenApi(): TizenKeys | undefined {
   return (window as unknown as { tizen?: TizenKeys }).tizen;
 }
 
+/** Search's Delete: a word goes by holding OK on it. */
+const HOLDS_OK = "kb-delete";
+/** A key that said nothing for so long came up elsewhere (in an app that it opened). */
+const HELD_MS = 1000;
+
 let play = false;
 /** The TV gives the page its Play key: only then does a screen speak of it. */
 export function hasPlay(): boolean {
@@ -101,13 +106,36 @@ export function installKeys(deps: Omit<KeyDeps, "exit">): () => void {
         // a TV without that key
       }
   }
+  // The key that is down and when it last said so. A remote that repeats a held key without
+  // `repeat` is known by the key that never came up, once this page has seen that keys do.
+  let down = 0;
+  let downAt = 0;
+  let keysComeUp = false;
+  const isHeld = (event: KeyboardEvent): boolean => {
+    const same = event.keyCode === down && performance.now() - downAt < HELD_MS;
+    down = event.keyCode;
+    downAt = performance.now();
+    return event.repeat || (keysComeUp && same);
+  };
   const listener = (event: KeyboardEvent): void => {
-    if (!event.repeat && keyAction(event.keyCode)?.type === "select")
-      deps.pressed?.(deps.focus.current());
+    const type = keyAction(event.keyCode)?.type;
+    const held = isHeld(event);
+    // One press is one answer: what a held OK opened must not get the next OK, nor Back leave the store.
+    if (held && (type === "back" || (type === "select" && deps.focus.current() !== HOLDS_OK))) {
+      event.preventDefault();
+      return;
+    }
+    if (!held && type === "select") deps.pressed?.(deps.focus.current());
     if (handleKey(event.keyCode, full)) event.preventDefault();
   };
+  const up = (): void => {
+    keysComeUp = true;
+    down = 0;
+  };
   document.addEventListener("keydown", listener);
+  document.addEventListener("keyup", up);
   return function () {
     document.removeEventListener("keydown", listener);
+    document.removeEventListener("keyup", up);
   };
 }

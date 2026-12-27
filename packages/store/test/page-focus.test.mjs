@@ -266,8 +266,12 @@ test("installKeys outside Tizen: keys still work, Back on Home does not throw, t
   const saved = { window: globalThis.window, document: globalThis.document };
   globalThis.window = {};
   globalThis.document = {
-    addEventListener: (type, fn) => listeners.push(fn),
-    removeEventListener: (type, fn) => listeners.splice(listeners.indexOf(fn), 1)
+    addEventListener: (type, fn) => listeners.push([type, fn]),
+    removeEventListener: (type, fn) =>
+      listeners.splice(
+        listeners.findIndex((l) => l[1] === fn),
+        1
+      )
   };
   try {
     const f = createFocus();
@@ -276,7 +280,9 @@ test("installKeys outside Tizen: keys still work, Back on Home does not throw, t
     const remove = installKeys({ focus: f, router: createRouter("nowhere-registered") });
     let prevented = 0;
     const press = (keyCode) =>
-      listeners.forEach((fn) => fn({ keyCode, preventDefault: () => prevented++ }));
+      listeners.forEach(
+        ([type, fn]) => type === "keydown" && fn({ keyCode, preventDefault: () => prevented++ })
+      );
     press(13);
     press(10009); // no tizen.application to exit through: nothing happens
     press(65); // not the page's key
