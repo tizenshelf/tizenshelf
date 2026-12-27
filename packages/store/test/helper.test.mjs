@@ -9,6 +9,7 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  utimesSync,
   writeFileSync
 } from "node:fs";
 import { createRequire } from "node:module";
@@ -729,27 +730,68 @@ test("a lock left behind by a crash is taken over after a quarter of an hour", (
     assert.equal(sdb.commands.length, 2);
   }));
 
-test("a service that starts after one that died in its install installs at once", () =>
-  withPlan(basePlan, async (paths) => {
-    mkdirSync(paths.dir);
-    writeFileSync(path.join(paths.dir, "run-" + basePlan.planId + ".lock"), "");
-    // (the module as a new service loads it: it keeps the updater of its first start)
-    const file = require.resolve("../build/helper/service.js");
-    const loaded = require.cache[file];
-    delete require.cache[file];
-    const service = require(file);
-    require.cache[file] = loaded;
-    const sdb = fakeSdb();
-    const updater = makeUpdater({ sdb, paths, setTimeout: () => {} });
-    try {
-      service.start({ updater, port: 0 });
+test("after a service that died in its install, the new version is waited for before another install", async () => {
+  // The lock is `age` ms old. The new version is in after `lands` ms, or never. The TV is on for `up` s.
+  const attempt = (age, lands, up = 3600) =>
+    withPlan(basePlan, async (paths) => {
+      const start = 350000;
+      const lock = path.join(paths.dir, "run-" + basePlan.planId + ".lock");
+      mkdirSync(paths.dir);
+      writeFileSync(lock, "");
+      utimesSync(lock, (start - age) / 1000, (start - age) / 1000);
+      let clock = start;
+      const timers = [];
+      const sdb = fakeSdb();
+      const updater = makeUpdater({
+        sdb,
+        paths,
+        now: () => clock,
+        uptime: () => up,
+        storeVersion: () => (clock >= start + lands ? basePlan.version : "1.2.2"),
+        setTimeout: (fn) => timers.push(fn)
+      });
+      updater.dropOldLocks();
+      updater.run();
+      const turn = () => new Promise((resolve) => setImmediate(resolve));
+      await turn();
+      while (updater.state().step === "installing" && timers.length > 0) {
+        clock += 1000;
+        timers.splice(0).forEach((fn) => fn());
+        await turn();
+      }
       await settle(updater, "done");
-      assert.equal(updater.state().errorCode, null);
-      assert.equal(sdb.commands.length, 2);
-    } finally {
-      service.onStop();
-    }
-  }));
+      const installs = sdb.commands.filter((command) => command.includes("vd_appinstall"));
+      return [installs.length, clock - start];
+    });
+  assert.deepEqual(await attempt(5000, 9000), [0, 9000]);
+  assert.deepEqual(await attempt(5000, Infinity), [1, 220000]);
+  assert.deepEqual(await attempt(300000, Infinity), [1, 0]);
+  // it is in before the next service starts: no failure, and nothing to install
+  assert.deepEqual(await attempt(5000, 0), [0, 0]);
+  // the power went in the install: nothing lands any more
+  assert.deepEqual(await attempt(60000, Infinity, 20), [1, 0]);
+});
+
+test("a service drops the locks before it runs its plan", () => {
+  // (the module as a new service loads it: it keeps the updater of its first start)
+  const file = require.resolve("../build/helper/service.js");
+  const loaded = require.cache[file];
+  delete require.cache[file];
+  const service = require(file);
+  require.cache[file] = loaded;
+  return new Promise((resolve) => {
+    const calls = [];
+    const updater = {
+      handle: () => {},
+      dropOldLocks: () => calls.push("drop"),
+      run: () => resolve(calls)
+    };
+    service.start({ updater, port: 0 });
+  }).then((calls) => {
+    service.onStop();
+    assert.deepEqual(calls, ["drop"]);
+  });
+});
 
 // Runs the helper page's script with a fake TV: `version` is what tizen.systeminfo reports;
 // the service never answers unless `answer` is set; `plan` is the plan's file, null when the page

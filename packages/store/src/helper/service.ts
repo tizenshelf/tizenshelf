@@ -28,6 +28,7 @@
 import * as crypto from "crypto";
 import * as fs from "fs";
 import * as http from "http";
+import * as os from "os";
 import * as path from "path";
 import { sha256Hex } from "@tizenshelf/core/dist/hash";
 import {
@@ -113,6 +114,8 @@ export interface UpdaterDeps {
   paths: UpdaterPaths;
   setTimeout: (fn: () => void, ms: number) => unknown;
   now: () => number;
+  /** Seconds since the TV started. */
+  uptime: () => number;
   /** The installed store's widget version, null when the TV does not say. */
   storeVersion: () => string | null;
   /** Ends this service. */
@@ -257,7 +260,8 @@ function acceptPlan(
   keys: HelperKeys,
   paths: UpdaterPaths,
   now: number,
-  storeVersion: string | null
+  storeVersion: string | null,
+  wasCut: (plan: Plan) => boolean
 ): UpdatePlan | RemovePlan | "PLAN_MISSING" | "PLAN_INVALID" | "PLAN_DONE" {
   const content = readSmallFile(paths.plan);
   const signature = readSmallFile(paths.signature);
@@ -279,6 +283,8 @@ function acceptPlan(
   const last = readJson(paths.last) as { planId?: unknown; ok?: unknown } | null;
   if (last?.planId === plan.planId && last.ok === true) return "PLAN_DONE";
   if (plan.kind === "remove") return plan.version === storeVersion ? plan : "PLAN_INVALID";
+  // The install outlived the service that began it: the plan goes on after it.
+  if (plan.version === storeVersion && wasCut(plan)) return plan;
   if (
     storeVersion === null ||
     compareVersions(plan.version, storeVersion) <= 0 ||
@@ -346,6 +352,7 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       function () {
         return new Date().getTime();
       },
+    uptime: settings.uptime ?? os.uptime,
     storeVersion:
       settings.storeVersion ??
       function () {
@@ -443,6 +450,8 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       // Unwritable: the next plan finds the older record, and the version check still holds.
     }
   };
+  // Until when the install of a service that died may still land, by its lock.
+  const landUntil: Record<string, number | undefined> = {};
   const lockOf = function (plan: Plan): string {
     return deps.paths.dir + "/run-" + plan.planId + ".lock";
   };
@@ -608,7 +617,9 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
   const run = function (): void {
     if (running) return;
     const accepted = keys
-      ? acceptPlan(keys, deps.paths, deps.now(), deps.storeVersion())
+      ? acceptPlan(keys, deps.paths, deps.now(), deps.storeVersion(), function (plan) {
+          return landUntil[lockOf(plan)] !== undefined;
+        })
       : "PLAN_MISSING";
     // The TV can keep this service running between two updates: a new plan runs, and a start
     // after the store opened again finds the plan used up, with nothing to show for it.
@@ -638,14 +649,23 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       fail(plan, "DAMAGED_PACKAGE");
       return;
     }
-    installAt = deps.now();
-    installStaged(plan.stagedPath, plan.stagedSha256, plan.version, function (code) {
-      if (code) fail(plan, code);
-      else finish(plan);
+    awaitVersion(plan.version, landUntil[lockOf(plan)] ?? 0, function (missing) {
+      if (!missing) {
+        if (copyFile !== null) removeFile(copyFile);
+        finish(plan);
+        return;
+      }
+      installAt = deps.now();
+      installStaged(plan.stagedPath, plan.stagedSha256, plan.version, function (code) {
+        if (code) fail(plan, code);
+        else finish(plan);
+      });
     });
   };
   // For the instance that has just got the port, before it answers: a lock that is there then is of
-  // one that ended during its install (a crash, a power cut), and the update can go on now.
+  // one that ended during its install (a crash, a power cut), and the update can go on. The TV may
+  // still be at that install: until LAND_MS after its start, the new version is waited for first.
+  // An install from before the TV's own start ended with it.
   const dropOldLocks = function (): void {
     if (running) return;
     try {
@@ -654,7 +674,11 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
           return /^run-.*\.lock$/.test(name);
         })
         .forEach(function (name) {
-          removeFile(path.join(deps.paths.dir, name));
+          const lock = path.join(deps.paths.dir, name);
+          const began = Math.min(fs.lstatSync(lock).mtime.getTime(), deps.now());
+          const bootedAt = deps.now() - deps.uptime() * 1000;
+          landUntil[lock] = began < bootedAt ? 0 : began + LAND_MS;
+          removeFile(lock);
         });
     } catch {
       // No folder yet.
