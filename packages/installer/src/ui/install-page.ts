@@ -77,15 +77,15 @@ function failureAction(state: InstallerState, code: string): string {
   });
 }
 
-function installFailure(state: InstallerState, code: string, extras: ViewExtras): string {
+function installFailure(state: InstallerState, code: string): string {
   const known = FAILURES[code];
   const title = say(state, known ? known[0] : "fail_generic_title");
   // The engine's own words for what it did not foresee, and then the one thing to do.
   const remedy = known?.[1]
     ? say(state, known[1])
     : sayWords(state, state.problem?.words) +
-      // The TV fetches the certificate from this computer: the system's firewall may be in the way.
-      (code === "HANDOFF_TIMEOUT" && extras.firewall ? " " + say(state, "install_firewall") : "") +
+      // The TV fetches the certificate from this computer: a firewall may be in the way.
+      (code === "HANDOFF_TIMEOUT" ? " " + say(state, "install_firewall") : "") +
       (known ? "" : " " + say(state, "fail_generic_body"));
   const content =
     code === "INSTALL_REFUSED_AUTHOR"
@@ -173,6 +173,6 @@ export function install(state: InstallerState, extras: ViewExtras): Page {
     // The question about the other TizenShelf is not a failure: no alert on the drawing.
     art: failed && code !== "INSTALL_REFUSED_AUTHOR" ? "install-failed" : "installing",
     description: say(state, "art_installing_desc"),
-    words: failed ? installFailure(state, code, extras) : installProgress(state, extras)
+    words: failed ? installFailure(state, code) : installProgress(state, extras)
   };
 }
