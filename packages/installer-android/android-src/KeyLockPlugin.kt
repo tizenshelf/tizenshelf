@@ -39,6 +39,8 @@ private const val KEYSTORE = "AndroidKeyStore"
 private const val ALIAS = "tizenshelf-kept-keys"
 private const val UNLOCKED_SECONDS = 30
 private const val TAG_BITS = 128
+/** The key is gone for good (src/kept-keys.ts). */
+private const val ENDED = "ended"
 
 // The Keystore's OAEP hashes its mask with SHA-1, whatever the digest is.
 private val OAEP = OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA1, PSource.PSpecified.DEFAULT)
@@ -111,9 +113,14 @@ class KeyLockPlugin : Plugin() {
     @Suppress("DEPRECATION")
     @PluginMethod
     fun open(call: PluginCall) {
+        // Android ends the key when the screen lock is taken away; a new lock does not bring it back.
+        // What the Keystore cannot say now is no end: the text stays.
+        if (runCatching { !usable() }.getOrDefault(false)) {
+            call.reject("The key has ended", ENDED)
+            return
+        }
         val prompt = keyguard.createConfirmDeviceCredentialIntent(context.getString(R.string.ready_title), context.getString(R.string.unlock_reason))
-        // Null without a screen lock: Android ended the key with it.
-        if (prompt == null) call.reject("No screen lock") else startActivityForResult(call, prompt, "unlocked")
+        if (prompt == null) call.reject("No screen lock", ENDED) else startActivityForResult(call, prompt, "unlocked")
     }
 
     @ActivityCallback

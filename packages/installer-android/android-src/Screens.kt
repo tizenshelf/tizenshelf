@@ -228,7 +228,7 @@ fun pageFor(state: EngineState, acked: Boolean): Page = when (state.step) {
     "repair" -> Page.REPAIR
     "warning" -> Page.WARNING
     "developer-mode" -> Page.DEVELOPER
-    "sign-in" -> if (acked) Page.SIGN_IN else Page.READY
+    "sign-in" -> if (acked && !state.locked) Page.SIGN_IN else Page.READY
     "install" -> if (acked || state.busy != null || state.problem != null) Page.INSTALL else Page.READY
     "handoff" -> Page.INSTALL
     "lock" -> Page.LOCK
@@ -1747,8 +1747,9 @@ private fun ReadyPage(state: EngineState, onAck: () -> Unit) {
     val installNext = state.step == "install"
     StepFrame(
         actions = {
-            Primary(stringResource(R.string.continue_), onAck)
-            if (installNext || state.forKept) Secondary(stringResource(R.string.new_certificate), { Engine.act("new-certificate") })
+            if (state.locked) Primary(stringResource(R.string.try_again), { Engine.act("check") })
+            else Primary(stringResource(R.string.continue_), onAck)
+            if (installNext || state.forKept || state.locked) Secondary(stringResource(R.string.new_certificate), { Engine.act("new-certificate") })
         },
     ) {
         Headline(stringResource(R.string.ready_title))
@@ -1756,6 +1757,8 @@ private fun ReadyPage(state: EngineState, onAck: () -> Unit) {
         if (installNext) {
             val until = state.identityValidUntil?.take(10)
             Body(if (until != null) stringResource(R.string.ready_cert_until, until) else stringResource(R.string.ready_cert))
+        } else if (state.locked) {
+            Body(stringResource(R.string.unlock_reason))
         } else if (state.keeps) {
             // Its certificate ran out: the sign-in makes a new one for the kept key.
             Body(stringResource(R.string.repair_keeps))
