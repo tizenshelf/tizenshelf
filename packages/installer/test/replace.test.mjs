@@ -100,6 +100,29 @@ test("a TV that says it removed it but still lists it is not taken at its word",
   assert.equal(engine.state().problem.code, "REMOVE_FAILED");
 });
 
+test("a removal that fails because the app is gone goes on with the install", async () => {
+  // As Tizen 3.0 answers for an app that is not there.
+  const { engine, sdbd } = await atInstall({
+    has: true,
+    uninstall: "app_id[TizenShelf] uninstall failed[132]\n"
+  });
+  await engine.act({ type: "install" });
+  await engine.act({ type: "replace" });
+  sdbd.close();
+  assert.equal(engine.state().step, "handoff");
+});
+
+test("a TV that goes silent after the removal has not said that the old one is gone", async () => {
+  const tv = { has: true };
+  const { engine, sdbd, deps } = await atInstall(tv);
+  await engine.act({ type: "install" });
+  deps.sdbShell = () => Promise.reject(new Error("silent"));
+  await engine.act({ type: "replace" });
+  sdbd.close();
+  assert.equal(engine.state().step, "install");
+  assert.equal(engine.state().problem.code, "SDB_UNREACHABLE");
+});
+
 test("removal is never run without the question first", async () => {
   const { engine, sdbd } = await atInstall({ has: false });
   await engine.act({ type: "replace" });
