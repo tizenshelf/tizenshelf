@@ -765,6 +765,21 @@ test("a second start of the service finds the port taken and leaves the token al
 
 // Every start deletes the helper's result, whatever it holds: the helper takes the deletion as the
 // sign that the new store started, and puts the previous store back when it does not come.
+test("a state file that holds something else after a disk fault does not stop the start", async () => {
+  for (const [file, content] of [
+    ["apps.json", "null"],
+    ["apps.json", "{}"],
+    ["clock.json", "null"],
+    ["phones.json", "{}"]
+  ]) {
+    const s = await running({
+      prepare: (dataDir) => writeFileSync(path.join(dataDir, file), content)
+    });
+    assert.equal((await s.call("GET", "/state")).status, 200, file + " with " + content);
+    s.store.stop();
+  }
+});
+
 test("each start deletes the update result; it is recorded when it is of the store's own update", async () => {
   const dir = tempDir("os-ctl-result-");
   const resultFile = path.join(dir, "result.json");
