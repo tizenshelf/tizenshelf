@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // What the installer remembers of each TV in the OS temp folder, so a reopened page resumes where the install was.
+// A disk that takes nothing more does not stop the work: what is not kept is asked again after a restart.
 
 import * as crypto from "node:crypto";
 import * as fs from "node:fs";
@@ -25,10 +26,19 @@ function tvDir(root: string, ip: string): string {
   return path.join(root, "tv-" + ip.replace(/[^0-9a-f:.]/gi, "_").replace(/[:.]/g, "-"));
 }
 
+/** Runs `keep`; false when the disk did not take it. */
+function help(keep: () => void): boolean {
+  try {
+    keep();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function save(root: string, state: InstallerState): void {
   if (!state.tv) return;
   const dir = tvDir(root, state.tv.ip);
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const saved: Saved = {
     v: 1,
     step: state.step,
@@ -39,8 +49,11 @@ export function save(root: string, state: InstallerState): void {
     repair: state.repair
   };
   const file = path.join(dir, "state.json");
-  fs.writeFileSync(file + ".part", JSON.stringify(saved), { mode: 0o600 });
-  fs.renameSync(file + ".part", file);
+  help(() => {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(file + ".part", JSON.stringify(saved), { mode: 0o600 });
+    fs.renameSync(file + ".part", file);
+  });
 }
 
 /**
@@ -178,30 +191,39 @@ function keyFor(dir: string): Buffer {
   return key;
 }
 
-/** Keeps a certificate made for this TV in its temp folder until the store has it. */
+/**
+ * Keeps a certificate made for this TV in its temp folder until the store has it. When the disk does
+ * not take it, none is kept: an older one is not for the key in hand.
+ */
 export function saveIdentity(root: string, ip: string, identity: SigningIdentity): void {
   const dir = tvDir(root, ip);
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const key = keyFor(dir);
-  const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
-  const data = Buffer.concat([
-    cipher.update(JSON.stringify(toPlain(identity)), "utf8"),
-    cipher.final()
-  ]);
   const file = path.join(dir, "identity.json");
-  fs.rmSync(path.join(dir, "installed"), { force: true });
-  fs.writeFileSync(
-    file + ".part",
-    JSON.stringify({
-      v: 1,
-      iv: iv.toString("base64"),
-      tag: cipher.getAuthTag().toString("base64"),
-      data: data.toString("base64")
-    }),
-    { mode: 0o600 }
-  );
-  fs.renameSync(file + ".part", file);
+  const kept = help(() => {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const key = keyFor(dir);
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
+    const data = Buffer.concat([
+      cipher.update(JSON.stringify(toPlain(identity)), "utf8"),
+      cipher.final()
+    ]);
+    fs.rmSync(path.join(dir, "installed"), { force: true });
+    fs.writeFileSync(
+      file + ".part",
+      JSON.stringify({
+        v: 1,
+        iv: iv.toString("base64"),
+        tag: cipher.getAuthTag().toString("base64"),
+        data: data.toString("base64")
+      }),
+      { mode: 0o600 }
+    );
+    fs.renameSync(file + ".part", file);
+  });
+  if (!kept)
+    help(() => {
+      forgetIdentity(root, ip);
+    });
 }
 
 export function loadIdentity(root: string, ip: string): SigningIdentity | null {
@@ -233,12 +255,11 @@ export function forgetIdentity(root: string, ip: string): void {
 /** Notes that the certificate kept for this TV has installed TizenShelf on it, or that it did not. */
 export function markInstalled(root: string, ip: string, installed = true): void {
   const file = path.join(tvDir(root, ip), "installed");
-  try {
+  // Without the note the person is asked before an install over it, no more.
+  help(() => {
     if (installed) fs.writeFileSync(file, "", { mode: 0o600 });
     else fs.rmSync(file, { force: true });
-  } catch {
-    // A full disk: without the note the person is asked before an install over it, no more.
-  }
+  });
 }
 
 /** Whether the TizenShelf on this TV was installed with the certificate kept here. */
@@ -266,6 +287,8 @@ export function loadRemoteToken(root: string, ip: string): string | null {
 
 export function saveRemoteToken(root: string, ip: string, token: string): void {
   const dir = tvDir(root, ip);
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(path.join(dir, "remote-token"), token, { mode: 0o600 });
+  help(() => {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(path.join(dir, "remote-token"), token, { mode: 0o600 });
+  });
 }
