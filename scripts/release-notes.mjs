@@ -16,8 +16,7 @@ export const LIMIT = 125000;
 const LISTS = ["New", "Fixed", "Known problems"];
 
 // One row per system; a file that is not in the release has no link, a system with none no row.
-// The native packages come first; next to them the single files are named as such, for this one
-// release, after which they go.
+// The native packages come first; next to them the single files are named as such.
 const SYSTEMS = [
   ["android", "Android phone", [], [["Download", "tizenshelf-installer-android.apk"]]],
   [
@@ -134,7 +133,7 @@ export function body(tag, changelog, assets, old = false) {
   out.push(
     "",
     packaged
-      ? `Install the package for your system and open TizenShelf Installer. The single files are in this release for the last time: on a Mac or Linux, unpack one and run the program inside it. [Getting started](${DOCS}docs/getting-started.html) explains each step.`
+      ? `Install the package for your system and open TizenShelf Installer. A single file needs no installation: on a Mac or Linux, unpack it and run the program inside it. [Getting started](${DOCS}docs/getting-started.html) explains each step.`
       : `On a Mac or Linux, unpack the file and run the program inside it. [Getting started](${DOCS}docs/getting-started.html) explains each step.`,
     "",
     `Every file is listed in \`SHA256SUMS\`, signed with Sigstore: [check a download](${DOCS}docs/trust.html#check-a-release-yourself).`
@@ -164,7 +163,7 @@ function checks(tag) {
 <details>
 <summary>Check the files: hashes, signatures and build provenance</summary>
 
-ClamAV scanned every file before the upload. \`SHA256SUMS\` lists the hash of every download except the signature and provenance files. The release workflow signed it with Sigstore, and GitHub keeps the build provenance: \`tizenshelf.intoto.jsonl\` covers every file, except the Apple silicon installer, which is built later and has \`tizenshelf-installer-macos-arm64.intoto.jsonl\`.
+ClamAV scanned every file before the upload. \`SHA256SUMS\` lists the hash of every download except the signature and provenance files. The release workflow signed it with Sigstore, and GitHub keeps the build provenance: \`tizenshelf.intoto.jsonl\` covers every one of them.
 
 Check a download, in the folder of both files:
 
