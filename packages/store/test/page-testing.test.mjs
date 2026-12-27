@@ -247,6 +247,24 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   await sees("Loads code from the internet");
   await until(() => kept["tizenshelf.testingSeen"] === "8", "the visit is remembered");
 
+  // apps come in before the focused one: the page goes along, at once
+  const page = () => root.querySelector(".tg").style;
+  focus.set("tg-t-try_7");
+  assert.ok(!page().transform);
+  const glides = [];
+  Object.defineProperty(page(), "transition", {
+    set: (value) => {
+      if (value) glides.push(value);
+    }
+  });
+  const more = Array.from({ length: 12 }, (_, i) => row(30 - i));
+  set([], answer([...more, ...rows]));
+  await until(() => page().transform, "the page moved to the tile's new row");
+  assert.equal(focus.current(), "tg-t-try_7");
+  assert.deepEqual(glides, ["none"], "without a glide");
+  set([], answer(rows));
+  await until(() => !page().transform, "and back");
+
   // Up before the tile's app was shown: the frame still ends at the app that the focus left
   focus.set("tg-t-try_7");
   focus.set("tg-c-all");
