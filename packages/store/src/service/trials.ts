@@ -116,6 +116,11 @@ export interface Trials {
   adopt: (busy: (entryId: string) => boolean, adopted: (from: string, to: string) => void) => void;
 }
 
+/** Whether sdbd's list of installed apps is one, and names no app of the package. */
+export function saysAbsent(list: string, packageId: string): boolean {
+  return /apps? count/i.test(list) && !list.includes(packageId);
+}
+
 function taken(): Error {
   return codedError("TRIAL_NAME_TAKEN", "Another app on this TV has that name");
 }
@@ -150,7 +155,7 @@ export function createTrials(d: TrialsDeps): Trials {
     // The records can miss an app: one that an earlier install of the store left.
     return d.installedList().then(
       function (list) {
-        return /apps? count/i.test(list) && !list.includes(store) ? store : own;
+        return saysAbsent(list, store) ? store : own;
       },
       function () {
         return own;

@@ -346,10 +346,12 @@ test("/ready tries the TV as it is asked, and keeps quiet while a job uses it", 
   let refuses = false;
   let commands = [];
   let hold = null;
+  let installs = false;
   const tv = fakeTv();
   const s = await running({
     sdb: {
       packageCommand: async (command, options) => {
+        installs = command.includes(core.packageIdFor("demo-app"));
         await hold;
         return tv.sdb.packageCommand(command, options);
       },
@@ -376,7 +378,7 @@ test("/ready tries the TV as it is asked, and keeps quiet while a job uses it", 
     let go;
     hold = new Promise((resolve) => (go = resolve));
     assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
-    await s.until(() => s.store.busy());
+    await s.until(() => installs);
     commands = [];
     assert.equal((await ask())[0], 503);
     assert.deepEqual(
@@ -1619,14 +1621,17 @@ test("a development app installs under TsDev, is marked DEV, is never updated an
 
 test("an install that was cut off is told at the next start, and the next one starts clean", async () => {
   const note = (dataDir) => path.join(dataDir, "installing.json");
+  // the TV had said before the cut that it has no such app
+  const absent = (dataDir) => path.join(dataDir, "installing-new.json");
   const asked = [];
   let during;
   const s = await running({
     prepare: (dataDir, _dir, tv) => {
       writeFileSync(note(dataDir), '"demo-app"');
+      writeFileSync(absent(dataDir), '"demo-app"');
       const install = tv.sdb.packageCommand;
       tv.sdb.packageCommand = (...args) => {
-        during = readFileSync(note(dataDir), "utf8");
+        during = [note, absent].map((file) => readFileSync(file(dataDir), "utf8"));
         const [, command, packageId] = args[0].split(" ");
         if (packageId !== "TizenShlfU") asked.push(command);
         return install(...args);
@@ -1641,7 +1646,9 @@ test("an install that was cut off is told at the next start, and the next one st
     await s.call("POST", "/catalog/refresh");
     await s.call("POST", "/install", { entryId: "demo-app" });
     await s.idle();
-    assert.deepEqual([during, readFileSync(note(s.dataDir), "utf8")], ['"demo-app"', "null"]);
+    assert.deepEqual(during, ['"demo-app"', '"demo-app"']);
+    assert.equal(readFileSync(note(s.dataDir), "utf8"), "null");
+    assert.equal(existsSync(absent(s.dataDir)), false);
     // (the TV keeps the cut install's empty files until an uninstall)
     assert.deepEqual(asked, ["vd_appinstall", "vd_appuninstall", "vd_appinstall"]);
     assert.equal(
@@ -1727,7 +1734,8 @@ test("an update that was cut off and took the app is told, and Install brings th
         .map((command) => command.split(" "))
         .filter((words) => words[2] === packageId)
         .map((words) => words[1]),
-      ["vd_appinstall", "vd_appuninstall", "vd_appinstall"]
+      ["vd_appinstall"],
+      "nothing of an app that was on the TV before is uninstalled"
     );
     assert.deepEqual((await s.call("GET", "/state")).body.failures, {});
   } finally {
@@ -1858,7 +1866,7 @@ test("every kind of install is on disk while it runs, and a cut one is told once
     await s.until(() => s.store.state().failures["demo-app"]);
     await s.call("POST", "/catalog/refresh");
     for (const [route, commands] of [
-      ["/install", 3],
+      ["/install", 1],
       ["/update", 1],
       ["/undo", 1]
     ]) {
@@ -3404,5 +3412,50 @@ test("with Developer mode off the apps still open, and a removal that fails keep
     assert.equal(demo().status, "installed");
   } finally {
     again.stop();
+  }
+});
+
+test("an install after a cut one keeps the data of the app that was there all along", async () => {
+  // The TV is too slow to list its apps, so the store does not know that it has this one.
+  const slow = async () => {
+    throw Object.assign(new Error("slow"), { code: "SDB_TIMEOUT" });
+  };
+  let reached;
+  const there = new Promise((resolve) => (reached = resolve));
+  const first = await running({
+    prepare: onTv("1.0.7", "App"),
+    sdb: {
+      sdbShell: slow,
+      packageCommand: () => {
+        reached();
+        return new Promise(() => {});
+      }
+    }
+  });
+  await first.call("POST", "/catalog/refresh");
+  await first.call("POST", "/install", { entryId: "demo-app" });
+  await there;
+  // the power goes before the TV has begun
+  const s = await running({
+    prepare: (dataDir, dir, tv) => {
+      cpSync(first.dataDir, dataDir, { recursive: true });
+      onTv("1.0.7", "App")(dataDir, dir, tv);
+      tv.sdbShell = slow;
+    }
+  });
+  first.store.stop();
+  try {
+    assert.deepEqual(s.store.state().failures, CUT_OFF);
+    await s.call("POST", "/catalog/refresh");
+    assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
+    await s.idle();
+    assert.equal(demoOf(s).counter, 8, "it counts on from the app that is there");
+    assert.deepEqual(
+      packageCommands(s).filter((command) => command === "vd_appuninstall"),
+      [],
+      "the app is uninstalled with its data"
+    );
+  } finally {
+    s.store.stop();
   }
 });

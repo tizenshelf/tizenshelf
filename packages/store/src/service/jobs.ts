@@ -18,6 +18,7 @@ import type { IconCache } from "./icons";
 import { createInstaller, type Installer, type Job, type JobResult } from "./installer";
 import { createQueue, isOwn, type Queue, type QueueDeps } from "./queue";
 import { createSelfUpdate, STORE_ENTRY_ID, type SelfUpdate } from "./self-update";
+import { unlinkQuietly } from "./records";
 import type { SettingsStore } from "./settings";
 import { readJson, writeJsonAtomic } from "./state";
 import type { TizenFacade } from "./tizen-facade";
@@ -130,12 +131,13 @@ export function createJobs(d: JobsDeps): Jobs {
       });
     });
   };
+  const installedList = function (): Promise<string> {
+    return d.sdb.sdbShell("0 vd_applist", { timeoutMs: SDB_MS });
+  };
   const trials = createTrials({
     apps: d.apps,
     catalog: d.catalog,
-    installedList: function () {
-      return d.sdb.sdbShell("0 vd_applist", { timeoutMs: SDB_MS });
-    },
+    installedList: installedList,
     policy: function () {
       return d.settings.get().defaultPolicy;
     }
@@ -144,7 +146,19 @@ export function createJobs(d: JobsDeps): Jobs {
   // at its start was cut off (the TV went off), and says so until that app is installed.
   const installingFile = d.dataDir + "/installing.json";
   let cutOff = readJson<string | null>(installingFile, null);
+  // The same app, once the TV has said that it does not have it: what a cut install leaves of it is
+  // then no app with data. (A file of its own: an older store reads the one above.)
+  const absentFile = d.dataDir + "/installing-new.json";
+  const absentBeforeCut = cutOff !== null && readJson<string | null>(absentFile, null) === cutOff;
+  const noteAbsent = function (entryId: string): void {
+    try {
+      writeJsonAtomic(absentFile, entryId);
+    } catch {
+      // Not known then: nothing is uninstalled for it.
+    }
+  };
   const noteInstalling = function (entryId: string | null): void {
+    unlinkQuietly(absentFile);
     try {
       writeJsonAtomic(installingFile, entryId);
     } catch {
@@ -152,8 +166,10 @@ export function createJobs(d: JobsDeps): Jobs {
     }
   };
   const installer = createInstaller({
-    cutOff: function (entryId) {
-      return entryId === cutOff;
+    installedList: installedList,
+    noteAbsent: noteAbsent,
+    absentBeforeCut: function (entryId) {
+      return absentBeforeCut && entryId === cutOff;
     },
     icon: function (entry) {
       return d.icons.iconOf(entry);
@@ -237,6 +253,7 @@ export function createJobs(d: JobsDeps): Jobs {
     return runInstall(job, report, cancel).then(function (result) {
       if (result.ok && job.entryId === cutOff) cutOff = null;
       noteInstalling(cutOff);
+      if (cutOff !== null && absentBeforeCut) noteAbsent(cutOff);
       return result;
     });
   };

@@ -24,7 +24,7 @@ import { appIdOf, type AppRecord, type AppsStore, type PreviousVersion } from ".
 import { readConfigXml, type ReadConfig } from "@tizenshelf/core/dist/config-xml";
 import { entryVersion, outOfDate, sameVersion, type CatalogSync } from "./catalog-sync";
 import { withPackageKind } from "./community";
-import { trialFacts, type TrialEntry, type TrialFacts, type Trials } from "./trials";
+import { saysAbsent, trialFacts, type TrialEntry, type TrialFacts, type Trials } from "./trials";
 import {
   currentFile,
   dropKept,
@@ -90,8 +90,12 @@ export interface InstallerDeps {
   trialName: Trials["nameFor"];
   /** Ends an app if it runs; `false` when the TV left it running (Tizen 3.0 does). */
   endApp: (appId: string) => Promise<boolean>;
-  /** Whether the TV went off in the middle of this app's last install. */
-  cutOff?: (entryId: string) => boolean;
+  /** The TV's list of installed apps, as sdbd prints it. */
+  installedList?: () => Promise<string>;
+  /** The TV said that it does not have this app, whose install begins now. */
+  noteAbsent?: (entryId: string) => void;
+  /** Whether the TV went off in this app's last install, and had said before it that it had no such app. */
+  absentBeforeCut?: (entryId: string) => boolean;
   /** Free bytes on the TV's app storage; a TV that cannot say installs as before. */
   freeSpace?: () => Promise<number>;
   /** Waits (tests make it instant). */
@@ -390,12 +394,26 @@ function stopper(cancel: Promise<unknown>): () => void {
   };
 }
 
+/** Whether the TV says that nothing of the package is installed; false when it does not say. */
+function notOnTv(d: InstallerDeps, appId: string, packageId: string): Promise<boolean> {
+  if (!d.installedList) return Promise.resolve(false);
+  return Promise.all([d.appInfo(appId), d.installedList()]).then(
+    function (answers) {
+      return answers[0] === null && saysAbsent(answers[1], packageId);
+    },
+    function () {
+      return false;
+    }
+  );
+}
+
 function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): Promise<void> {
   const before = d.apps.get(input.entryId);
   const started = installingRecord(d, input, before);
   d.apps.put(started);
   const digest = sha256Hex(input.signed);
   let staged: string | null = null;
+  let onlyLeftovers = false;
   const unstageAny = function (): void {
     if (staged !== null) unstage(staged);
   };
@@ -444,6 +462,13 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
       return before ? closed(d, before, "Close the app first, then update it") : undefined;
     })
     .then(function () {
+      if (before) return undefined;
+      return notOnTv(d, appIdOf(started), input.packageId).then(function (absent) {
+        onlyLeftovers = absent && d.absentBeforeCut?.(input.entryId) === true;
+        if (absent) d.noteAbsent?.(input.entryId);
+      });
+    })
+    .then(function () {
       input.stopped?.();
       if (input.replace !== true) return undefined;
       // The new package is ready: only now does the old copy go.
@@ -455,8 +480,9 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
     .then(put)
     .then(function () {
       // The TV keeps the empty files of an install that was cut off, also under the next one. Only
-      // an uninstall deletes them, and it needs an installed app.
-      if (before ? !before.cut : !d.cutOff?.(input.entryId)) return undefined;
+      // an uninstall deletes them, and it needs an installed app. It deletes the app's data too:
+      // never where the app may have been on the TV before.
+      if (!onlyLeftovers) return undefined;
       return uninstall(d, input.packageId).then(put);
     })
     .then(function () {

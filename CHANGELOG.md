@@ -82,6 +82,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - The store goes on by itself when the TV has restarted, and says when only the restart is missing
 - When the TV loses power in the middle of an update and the app is gone after it, the store says so
   and **Install** brings the app back. Before, the app left My apps without a word
+- **Install** after an install that lost its power never deletes the data of an app that was on the
+  TV before
 - In the quiet hours TizenShelf updates itself last, and an app that you install or update meanwhile
   waits until that is done. Before, the update of the store could cut the next one off
 - An update in the quiet hours that meets a short fault, such as a network that is not back yet, is
