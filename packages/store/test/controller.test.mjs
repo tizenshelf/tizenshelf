@@ -3282,3 +3282,127 @@ test("first run is done where an earlier store version ran, even without a setti
     }
   }
 });
+
+// ---- a replacement that does not come to its end ----
+
+/** A store whose replacement of the app stops for good at `stopAt`; resolves with what its disk holds then. */
+async function cutReplacement(stopAt) {
+  let reached;
+  const there = new Promise((resolve) => (reached = resolve));
+  const s = await running({
+    prepare: (dataDir, dir, tv) => {
+      otherKey(dataDir, dir, tv);
+      const send = tv.sdb.packageCommand;
+      tv.sdb.packageCommand = async (command, options) => {
+        if (!command.includes(FOUND)) return send(command, options);
+        if (command.includes("vd_appuninstall")) await send(command, options);
+        if (!command.includes(stopAt)) return { ok: true, code: null };
+        reached();
+        return new Promise(() => {});
+      };
+    }
+  });
+  await s.call("POST", "/catalog/refresh");
+  await s.until(() => demoOf(s));
+  await s.call("POST", "/policy", { entryId: "demo-app", policy: "manual" });
+  await s.call("POST", "/update", { entryId: "demo-app", replace: true });
+  await there;
+  assert.equal(s.tv.installed.has(FOUND + ".App"), false, "the old copy is gone");
+  const disk = tempDir("os-ctl-cut-");
+  cpSync(s.dataDir, disk, { recursive: true });
+  s.store.stop();
+  return disk;
+}
+
+for (const stopAt of ["vd_appuninstall", "vd_appinstall"]) {
+  test(`a replacement that the power cut at ${stopAt} is told at the next start, and Install ends it`, async () => {
+    const disk = await cutReplacement(stopAt);
+    const s = await running({
+      prepare: (dataDir) => cpSync(disk, dataDir, { recursive: true })
+    });
+    try {
+      assert.deepEqual(s.store.state().failures, CUT_OFF);
+      assert.equal(demoOf(s), undefined, "it is not shown as installed");
+      await s.call("POST", "/catalog/refresh");
+      assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
+      await s.idle();
+      assert.deepEqual([demoOf(s).status, demoOf(s).version], ["installed", "1.0.0"]);
+      assert.ok(s.tv.installed.has(FOUND + ".App"));
+      assert.deepEqual(s.store.state().failures, {});
+    } finally {
+      s.store.stop();
+    }
+  });
+}
+
+test("an app that the catalog has no more opens and is removed in the store", async () => {
+  const s = await running({
+    prepare: (dataDir, _dir, tv) => {
+      const packageId = core.packageIdFor("gone-app");
+      tv.installed.set(packageId + ".App", { version: core.widgetVersionFor(3) });
+      const record = { ...installed("gone-app", "1.0.0"), packageId, counter: 3 };
+      writeFileSync(
+        path.join(dataDir, "apps.json"),
+        JSON.stringify({ apps: { "gone-app": record } })
+      );
+    }
+  });
+  const gone = () => s.store.state().apps.find((app) => app.entryId === "gone-app");
+  try {
+    await s.call("POST", "/catalog/refresh");
+    assert.deepEqual([gone().unlisted, gone().updateVersion], [true, null]);
+    assert.equal((await s.call("POST", "/open", { entryId: "gone-app" })).status, 200);
+    assert.deepEqual(s.launched, [core.packageIdFor("gone-app") + ".App"]);
+    assert.equal((await s.call("POST", "/remove", { entryId: "gone-app" })).status, 200);
+    await s.idle();
+    assert.equal(gone(), undefined);
+    assert.equal(s.tv.installed.has(core.packageIdFor("gone-app") + ".App"), false);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("with Developer mode off the apps still open, and a removal that fails keeps the app", async () => {
+  const closed = () => Promise.reject(Object.assign(new Error("no"), { code: "SDB_UNREACHABLE" }));
+  let off = false;
+  const s = await running({
+    prepare: (_dataDir, _dir, tv) => {
+      const { sdbShell } = tv;
+      const { packageCommand } = tv.sdb;
+      tv.sdbShell = (...args) => (off ? closed() : sdbShell(...args));
+      tv.sdb.packageCommand = (...args) => (off ? closed() : packageCommand(...args));
+    }
+  });
+  await s.call("POST", "/catalog/refresh");
+  await s.call("POST", "/install", { entryId: "demo-app" });
+  await s.idle();
+  s.store.stop();
+  off = true;
+  const again = await startStore(s.deps);
+  const demo = () => again.state().apps.find((app) => app.entryId === "demo-app");
+  const ask = async (route) => {
+    const token = readFileSync(path.join(s.dataDir, "token"), "utf8");
+    const answer = await fetch("http://127.0.0.1:" + again.api.port + route, {
+      method: "POST",
+      headers: { "X-TizenShelf-Token": token },
+      body: JSON.stringify({ entryId: "demo-app" })
+    });
+    return answer.status;
+  };
+  try {
+    await s.until(() => again.state().tv?.takes === false);
+    assert.equal(demo().status, "installed");
+    assert.equal(await ask("/open"), 200);
+    assert.deepEqual(s.launched, [FOUND + ".App"]);
+    assert.equal(await ask("/remove"), 200);
+    await s.until(() => again.state().failures["demo-app"]);
+    assert.deepEqual(again.state().failures["demo-app"], {
+      kind: "remove",
+      reason: "user",
+      code: "SDB_UNREACHABLE"
+    });
+    assert.equal(demo().status, "installed");
+  } finally {
+    again.stop();
+  }
+});
