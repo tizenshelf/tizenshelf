@@ -22,7 +22,7 @@ import {
   type ImagePin
 } from "@tizenshelf/core";
 import { runCheck } from "./check.js";
-import { parseArgs, target, UsageError, type Parsed } from "../flags.js";
+import { CliError, parseArgs, target, UsageError, type Parsed } from "../flags.js";
 import { readArchive } from "../load.js";
 
 const DEFAULT_CATALOG = "tizenshelf/tizenshelf-catalog";
@@ -251,14 +251,48 @@ interface Listed {
   branch: string;
   previous?: CatalogEntry;
   blob?: string;
+  /** The other id under which the catalog lists this source. */
+  listedAs?: string;
+}
+
+/** The id under which the catalog lists the app of `source`, if it does. */
+async function listedId(
+  github: Github,
+  catalog: string,
+  branch: string,
+  source: CatalogEntry["source"]
+): Promise<string | undefined> {
+  const folder = await github("GET", `/repos/${catalog}/contents/apps?ref=${branch}`);
+  if (folder.status === 404) return undefined;
+  if (folder.status !== 200) {
+    throw new Error(`GitHub could not list the catalog's apps (${String(folder.status)})`);
+  }
+  for (const { name } of folder.body as { name: string }[]) {
+    const file = await must(
+      github("GET", `/repos/${catalog}/contents/apps/${name}?ref=${branch}`),
+      `read apps/${name}`
+    );
+    const entry = JSON.parse(Buffer.from(String(file.content), "base64").toString("utf8")) as {
+      source: CatalogEntry["source"];
+    };
+    if (sameSource(entry.source, source)) return name.replace(/\.json$/, "");
+  }
+  return undefined;
 }
 
 /** The catalog's default branch and, when the catalog lists the id, its entry and the file's blob. */
-async function readListed(github: Github, catalog: string, path: string): Promise<Listed> {
+async function readListed(
+  github: Github,
+  catalog: string,
+  path: string,
+  source?: CatalogEntry["source"]
+): Promise<Listed> {
   const base = await must(github("GET", `/repos/${catalog}`), "read the catalog");
   const branch = String(base.default_branch);
   const existing = await github("GET", `/repos/${catalog}/contents/${path}?ref=${branch}`);
-  if (existing.status === 404) return { branch };
+  if (existing.status === 404) {
+    return { branch, listedAs: source && (await listedId(github, catalog, branch, source)) };
+  }
   if (existing.status !== 200) {
     throw new Error(`GitHub could not say whether ${path} exists (${String(existing.status)})`);
   }
@@ -388,7 +422,9 @@ export async function submitCommand(
   let listed: Listed;
   const notChecked: string[] = [];
   try {
-    listed = await readListed(github, catalog, path);
+    // Without --id, the id comes from the package's name, which need not be the listed one.
+    const source = parsed.flags.has("id") ? undefined : entry.source;
+    listed = await readListed(github, catalog, path, source);
   } catch (error) {
     if (!dryRun) throw error;
     listed = { branch: "main" };
@@ -397,6 +433,13 @@ export async function submitCommand(
     );
   }
   const { branch, previous, blob } = listed;
+  if (listed.listedAs !== undefined) {
+    const other = plain(listed.listedAs);
+    throw new CliError(
+      `The catalog lists this source as "${other}"`,
+      `Run it again with --id ${other} to update it, or another --id for a second app`
+    );
+  }
   if (previous) {
     if (!sameSource(previous.source, entry.source)) {
       throw new Error(
