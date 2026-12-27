@@ -30,8 +30,12 @@ export function createPhones(d: {
     digits: function () {
       if (digits === "") {
         const saved = readJson<{ digits?: unknown } | null>(file, null)?.digits;
-        if (typeof saved === "string" && /^[0-9]{6}$/.test(saved)) digits = saved;
-        else renew();
+        if (typeof saved === "string" && /^[0-9]{6}$/.test(saved)) return (digits = saved);
+        try {
+          renew();
+        } catch {
+          // A full disk: these digits hold until the service ends.
+        }
       }
       return digits;
     },

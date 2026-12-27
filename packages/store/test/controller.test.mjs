@@ -189,6 +189,40 @@ async function running({
   return { dir, dataDir, store, tv, logs, launched, call, idle, until, token, site, deps };
 }
 
+/** Every write below the folder fails, as on a TV with no free space. */
+const fullDisk = (t, dir) => {
+  const fs = require("node:fs");
+  const write = fs.writeFileSync;
+  return t.mock.method(fs, "writeFileSync", (file, ...rest) => {
+    if (!String(file).startsWith(dir)) return write(file, ...rest);
+    throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+  });
+};
+
+test("the store starts on a full disk, with the token of the start before", async (t) => {
+  const token = "ab".repeat(32);
+  const s = await running({
+    prepare: (dataDir) => {
+      writeFileSync(path.join(dataDir, "token"), token);
+      // an earlier version ran here, and nobody changed a setting
+      const own = { entryId: "tizenshelf", packageId: "TizenShelf", version: "0.0.0", counter: 0 };
+      writeFileSync(
+        path.join(dataDir, "apps.json"),
+        JSON.stringify({ apps: { tizenshelf: { ...own, widget: "0.0.0", status: "installed" } } })
+      );
+      fullDisk(t, dataDir);
+    }
+  });
+  try {
+    assert.equal(s.token(), token);
+    const state = await s.call("GET", "/state");
+    assert.equal(state.status, 200);
+    assert.equal(state.body.settings.firstRunDone, true);
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("a store starts, syncs the catalog, installs, changes policy, undoes nothing and removes", async () => {
   const s = await running();
   try {
