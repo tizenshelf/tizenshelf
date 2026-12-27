@@ -16,7 +16,15 @@ import http from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
-import { fakeCatalog, installerDeps, moduleArtifact, NOW, runtime, tempDir } from "./helpers.mjs";
+import {
+  fakeCatalog,
+  installerDeps,
+  moduleArtifact,
+  NOW,
+  runtime,
+  tempDir,
+  testIdentity
+} from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const core = require("@tizenshelf/core");
@@ -1320,6 +1328,7 @@ test("an install the TV refuses over an app without a record does not claim that
 function replacing() {
   const s = setup();
   s.tv.installed.set(PACKAGE_ID + ".App", { version: core.widgetVersionFor(3) });
+  s.tv.certs.set(PACKAGE_ID + ".App", testIdentity().distributor.chain[0]);
   s.apps.put({
     entryId: "demo-app",
     packageId: PACKAGE_ID,
@@ -1335,11 +1344,31 @@ function replacing() {
 
 test("a replaced app that does not install again is gone", async () => {
   const s = replacing();
-  s.tv.failNext = "INSTALL_FAILED";
+  s.queue.onChange((event) => {
+    if (event.step === "remove") s.tv.failNext = "INSTALL_FAILED";
+  });
   assert.equal((await s.replace()).code, "INSTALL_FAILED");
   assert.equal(s.tv.installed.size, 0);
   assert.equal(s.apps.get("demo-app"), null);
   assert.equal((await s.queue.enqueue(job("install"))).ok, true);
+});
+
+test("a yes to replace an app removes it only when the TV refuses the new one for its key", async () => {
+  const taken = replacing();
+  taken.tv.certs.clear();
+  assert.equal((await taken.replace()).ok, true);
+  assert.equal(taken.apps.get("demo-app").otherKey, undefined);
+  const failed = replacing();
+  failed.tv.failNext = "INSTALL_FAILED";
+  assert.equal((await failed.replace()).code, "INSTALL_FAILED");
+  assert.equal(failed.apps.get("demo-app").status, "installed");
+  for (const s of [taken, failed]) {
+    assert.equal(s.tv.installed.has(PACKAGE_ID + ".App"), true);
+    assert.deepEqual(
+      s.tv.commands.map((command) => command.split(" ")[1]),
+      ["vd_appinstall"]
+    );
+  }
 });
 
 test("an app that is open, or that the TV keeps, is not replaced", async () => {
@@ -1356,7 +1385,7 @@ test("an app that is open, or that the TV keeps, is not replaced", async () => {
       ? { ok: false, code: null, line: "refused", output: "", accepted: true }
       : send(command, options);
   assert.equal((await kept.replace()).code, "UNINSTALL_FAILED");
-  assert.deepEqual(kept.tv.commands, []);
+  assert.equal(kept.tv.installed.has(PACKAGE_ID + ".App"), true);
   for (const s of [opened, kept]) {
     const { status, counter, otherKey } = s.apps.get("demo-app");
     assert.deepEqual([status, counter, otherKey], ["installed", 3, true]);
