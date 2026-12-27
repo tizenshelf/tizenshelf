@@ -31,6 +31,8 @@ export interface PhoneWindow {
   streamClosed: () => void;
   /** The store's page shows something else. */
   showing: (view: Showing) => void;
+  /** Whether the store's page is on the screen, on one of the screens that a phone follows. */
+  inFront: () => boolean;
   /** "Forget phones": all of them, and the address. */
   forget: () => void;
   close: () => void;
@@ -209,6 +211,9 @@ export function createPhoneWindow(d: PhoneWindowDeps): PhoneWindow {
       armIdle();
     },
     showing: show,
+    inFront: function () {
+      return view.page !== NOTHING.page;
+    },
     forget: function () {
       if (phone) phone.forget();
       else phones.forget();

@@ -68,6 +68,8 @@ export interface SelfUpdateDeps {
   helperFile: string;
   /** Whether the TV has an app installed. */
   installed(appId: string): Promise<boolean>;
+  /** Whether the store's own page is on the screen: the helper opens over everything. */
+  storeInFront?: () => boolean;
   /** The helper has the store's update: the package this service runs from is about to change. */
   handedOver?: () => void;
   log?: (event: string, detail?: unknown) => void;
@@ -388,7 +390,7 @@ function handOver(
   helper: Helper,
   shared: SharedFiles,
   entry: CatalogEntry,
-  update: { signed: Buffer; version: string; identity: SigningIdentity },
+  update: { signed: Buffer; version: string; identity: SigningIdentity; reason: Job["reason"] },
   report: (event: StepEvent) => void
 ): Promise<void> {
   // A random name, exclusive create; the helper deletes it once it is installed.
@@ -412,6 +414,10 @@ function handOver(
   return Promise.resolve(update.identity)
     .then(helper.ensure)
     .then(function () {
+      // (the person may have left the store during the download)
+      if (update.reason === "quiet-hours" && !deps.storeInFront?.()) {
+        throw codedError("BUSY_APP_RUNNING", "Something else is on the TV");
+      }
       return sendPlan(deps, shared, plan, update.identity);
     })
     .then(function () {
@@ -461,7 +467,7 @@ function updateStore(
         throw codedError("NO_IDENTITY", "The TV has no certificate to sign the update with yet");
       }
       return signCheckedWgt(data, identity).then(function (signed) {
-        const update = { signed: signed, version: version, identity: identity };
+        const update = { signed: signed, version: version, identity: identity, reason: job.reason };
         return handOver(deps, helper, shared, entry, update, report);
       });
     });

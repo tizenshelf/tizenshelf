@@ -76,7 +76,8 @@ function setup({
   identity = testIdentity(),
   release = storeRelease("1.2.3"),
   results = {},
-  ownVersion = "1.2.2"
+  ownVersion = "1.2.2",
+  inFront = () => false
 } = {}) {
   const dir = tempDir("os-self-");
   const stageDir = path.join(dir, "sdk_tools");
@@ -121,13 +122,12 @@ function setup({
     pendingFile,
     helperFile,
     installed: async (appId) => installed.has(appId),
+    storeInFront: () => inFront(),
     log: (event, detail) => logs.push([event, detail])
   });
   const events = [];
-  const run = (kind = "update") =>
-    selfUpdate.run({ kind, entryId: "tizenshelf", reason: "user" }, (event) =>
-      events.push(event.step)
-    );
+  const run = (kind = "update", reason = "user") =>
+    selfUpdate.run({ kind, entryId: "tizenshelf", reason }, (event) => events.push(event.step));
   return {
     dir,
     catalog,
@@ -409,6 +409,16 @@ test("nothing is staged or started when the update cannot be trusted", async () 
     (await missing.run({ kind: "update", entryId: "tizenshelf", reason: "user" }, () => {})).code,
     "UNKNOWN_ENTRY"
   );
+});
+
+test("an update that nobody asked for does not open once the person left the store", async () => {
+  const s = setup();
+  const result = await s.run("update", "quiet-hours");
+  assert.equal(result.code, "BUSY_APP_RUNNING");
+  assert.ok(!s.commands.some((command) => command.includes("was_execute")));
+  assert.equal(existsSync(s.planFile), false);
+  assert.deepEqual(readdirSync(s.stageDir), []);
+  assert.equal((await setup({ inFront: () => true }).run("update", "quiet-hours")).ok, true);
 });
 
 test("a TV that refuses the helper is reported with its code", async () => {
