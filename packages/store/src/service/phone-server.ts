@@ -85,6 +85,8 @@ export interface PhoneTv extends Showing {
 }
 
 export interface PhoneServer {
+  /** The TV's address that it listens on. */
+  readonly address: string;
   /** `http://<tv-ip>:<port>/<six digits>/`, "" until the listener is up. */
   readonly url: string;
   /** The pairing code now valid (a fresh one once it expired or was used). */
@@ -833,6 +835,7 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
   });
 
   const phone: PhoneServer = {
+    address: address,
     get url() {
       return host === "" ? "" : "http://" + host + baseOf(run);
     },
