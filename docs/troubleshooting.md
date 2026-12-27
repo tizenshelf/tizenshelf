@@ -167,6 +167,9 @@ TizenShelf and delete it. Then try again.
 **"The TV refused the certificate."** The certificate may have run out or
 belong to another TV. Make a new one: sign in to Samsung again.
 
+**"The TV has a newer TizenShelf."** This installer has an older version than
+the TV, so it installs nothing. Download the newest installer, then try again.
+
 **"Someone else may have the certificate."** Another device on your network
 may have fetched the certificate before the store did. The installer throws it
 away. Make a new one: sign in to Samsung again.

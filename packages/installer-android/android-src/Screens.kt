@@ -1882,6 +1882,8 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                     } else {
                         Primary(stringResource(R.string.replace_action), { Engine.act("replace") })
                     }
+                    // Another installer has to run: this one can only go back.
+                    "STORE_NEWER" -> Primary(stringResource(R.string.nav_back), { Engine.act("back") })
                     "REMOVE_FAILED" -> Primary(stringResource(R.string.try_again), { Engine.act("replace") })
                     "INSTALL_CANCELLED" -> Primary(stringResource(R.string.install_again), { Engine.act("install") })
                     else -> Primary(stringResource(R.string.try_again), { if (state.step == "handoff") Engine.act("handoff") else Engine.act("install") })
@@ -1922,6 +1924,7 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                         "INSTALL_STAGING_FAILED" -> R.string.fail_space_title to R.string.fail_space_body
                         "INSTALL_REFUSED_AUTHOR" -> R.string.fail_other_cert_title to R.string.fail_other_cert_body
                         "INSTALL_REFUSED_CERT" -> R.string.fail_cert_title to R.string.fail_cert_body
+                        "STORE_NEWER" -> R.string.fail_newer_title to null
                         "INSTALL_REFUSED_PLATFORM" -> R.string.fail_platform_title to R.string.fail_platform_body
                         "REMOVE_FAILED" -> R.string.fail_remove_title to R.string.fail_remove_body
                         "INSTALL_CANCELLED" -> R.string.fail_cancelled_title to R.string.fail_cancelled_body

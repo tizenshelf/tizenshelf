@@ -40,6 +40,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - The Android installer keeps the certificate of your TV, locked with your phone's screen lock. When
   you set up the TV again with that phone, your apps keep their data
 - The installer offers first what deletes nothing when TizenShelf is already on the TV
+- An installer that is older than the TizenShelf on the TV does not install over it. It asks you to
+  update the installer
 - The certificate page has a code that opens the installer on your phone, to renew the certificate
 - Home and the page of an app are one place: the large icon stands still while you open an app and
   go back, and the light of its colours fills the corner. A key pressed on the way takes over at once

@@ -228,6 +228,8 @@
   "replace_action": "Elimina i instal·la",
   "fail_remove_title": "El TizenShelf antic encara és al televisor",
   "fail_remove_body": "Esborra'l al televisor (Apps, mantén premut OK sobre TizenShelf) i torna-ho a provar.",
+  "fail_newer_title": "El televisor té un TizenShelf més nou",
+  "fail_newer_body": "El televisor té la versió {1}, més nova que la d'aquest instal·lador. Actualitza l'instal·lador i torna-ho a provar.",
   "fail_cert_title": "El televisor ha rebutjat el certificat",
   "fail_cert_body": "Pot haver caducat o ser d'un altre televisor. Crea'n un de nou: caldrà tornar a iniciar la sessió a Samsung.",
   "fail_platform_title": "El programari del televisor és massa antic",

@@ -228,6 +228,8 @@
   "replace_action": "Pašalinti ir įdiegti",
   "fail_remove_title": "Televizorius paliko seną TizenShelf",
   "fail_remove_body": "Ištrinkite ją televizoriuje (Apps, palaikykite OK ant TizenShelf) ir bandykite dar kartą.",
+  "fail_newer_title": "Televizoriuje yra naujesnė TizenShelf",
+  "fail_newer_body": "Televizoriuje yra versija {1}, naujesnė nei šioje diegimo programoje. Atnaujinkite diegimo programą ir bandykite dar kartą.",
   "fail_cert_title": "Televizorius atmetė sertifikatą",
   "fail_cert_body": "Jis galėjo baigti galioti arba priklausyti kitam televizoriui. Sukurkite naują: tam reikia vėl prisijungti prie Samsung.",
   "fail_platform_title": "Televizoriaus programinė įranga per sena",

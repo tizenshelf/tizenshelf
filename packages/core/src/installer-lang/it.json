@@ -228,6 +228,8 @@
   "replace_action": "Rimuovi e installa",
   "fail_remove_title": "Il vecchio TizenShelf è ancora sulla TV",
   "fail_remove_body": "Eliminalo sulla TV (Apps, tieni premuto OK su TizenShelf), poi riprova.",
+  "fail_newer_title": "La TV ha un TizenShelf più recente",
+  "fail_newer_body": "Sulla TV c'è la versione {1}, più recente di quella di questo installer. Aggiorna l'installer, poi riprova.",
   "fail_cert_title": "La TV ha rifiutato il certificato",
   "fail_cert_body": "Potrebbe essere scaduto o appartenere a un'altra TV. Creane uno nuovo: dovrai accedere di nuovo a Samsung.",
   "fail_platform_title": "Il software della TV è troppo vecchio",

@@ -42,6 +42,8 @@ const FAILURES: Partial<Record<string, [InstallerString, InstallerString | null]
   INSTALL_REFUSED_AUTHOR: ["fail_other_cert_title", "fail_other_cert_body"],
   REMOVE_FAILED: ["fail_remove_title", "fail_remove_body"],
   INSTALL_REFUSED_CERT: ["fail_cert_title", "fail_cert_body"],
+  // Its words name the version on the TV.
+  STORE_NEWER: ["fail_newer_title", null],
   INSTALL_REFUSED_PLATFORM: ["fail_platform_title", "fail_platform_body"],
   HANDOFF_TIMEOUT: ["fail_handoff_title", null],
   HANDOFF_FAILED: ["fail_handoff_title", "fail_handoff_body"],
@@ -76,6 +78,8 @@ function failureAction(state: InstallerState, code: string): string {
           secondary(say(state, "replace_action"), replace)
       : primary(say(state, "replace_action"), replace);
   }
+  // Another installer has to run: this one can only go back.
+  if (code === "STORE_NEWER") return primary(say(state, "nav_back"), { type: "back" });
   if (code === "REMOVE_FAILED") return primary(say(state, "try_again"), { type: "replace" });
   return primary(say(state, "try_again"), {
     type: state.step === "handoff" ? "handoff" : "install"

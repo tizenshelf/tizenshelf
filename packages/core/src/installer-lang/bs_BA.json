@@ -228,6 +228,8 @@
   "replace_action": "Ukloni i instaliraj",
   "fail_remove_title": "Televizor je zadržao stari TizenShelf",
   "fail_remove_body": "Izbrišite ga na televizoru (Aplikacije, držite OK na TizenShelfu) pa pokušajte ponovo.",
+  "fail_newer_title": "Televizor ima noviji TizenShelf",
+  "fail_newer_body": "Na televizoru je verzija {1}, novija od one u ovom instalacijskom programu. Ažurirajte instalacijski program pa pokušajte ponovo.",
   "fail_cert_title": "Televizor je odbio certifikat",
   "fail_cert_body": "Možda je istekao ili pripada drugom televizoru. Napravite novi: to znači ponovnu prijavu u Samsung.",
   "fail_platform_title": "Softver televizora je prestar",
