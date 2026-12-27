@@ -28,7 +28,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 class InstallService : Service() {
@@ -54,8 +53,13 @@ class InstallService : Service() {
             }
         }
         scope.launch {
-            Engine.state.filterNotNull().combine(signIn) { state, waiting -> state to waiting }.collect { (state, waiting) ->
+            Engine.state.combine(signIn) { state, waiting -> state to waiting }.collect { (state, waiting) ->
                 when {
+                    // The page went, and its engine with it: no work is left to keep the app awake for.
+                    state == null -> {
+                        signIn.value = false
+                        stopSelf()
+                    }
                     state.writing -> {
                         wrote = true
                         hold()
