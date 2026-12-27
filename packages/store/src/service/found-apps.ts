@@ -79,12 +79,13 @@ function recordIfFound(
   });
 }
 
-function findApps(d: FoundAppsDeps): void {
+/** Resolves with whether the TV could be asked. */
+function findApps(d: FoundAppsDeps): Promise<boolean> {
   const wanted = d.shown().filter(function (entry) {
     return entry.id !== STORE_ENTRY_ID && !d.apps.get(entry.id);
   });
-  if (!wanted.length) return;
-  appIds(d)
+  if (!wanted.length) return Promise.resolve(true);
+  return appIds(d)
     .then(function (ids) {
       return Promise.all(
         wanted.map(function (entry) {
@@ -92,23 +93,35 @@ function findApps(d: FoundAppsDeps): void {
         })
       );
     })
-    .then(undefined, function (error: unknown) {
-      d.log("find-apps-failed", String(error));
-    });
+    .then(
+      function () {
+        return true;
+      },
+      function (error: unknown) {
+        d.log("find-apps-failed", String(error));
+        return false;
+      }
+    );
 }
 
 export interface AppFinder {
   /** Looks for the first time. Until then look() does nothing: sdbd is not for use yet. */
   start: () => void;
   look: () => void;
+  /** Looks once more if the TV could not be asked the last time. */
+  lookAgain: () => void;
   /** Looks for one app, as its install begins. */
   find: (entry: CatalogEntry) => Promise<void>;
 }
 
 export function createAppFinder(d: FoundAppsDeps): AppFinder {
   let started = false;
+  let missed = false;
   const look = function (): void {
-    if (started) findApps(d);
+    if (!started) return;
+    void findApps(d).then(function (asked) {
+      missed = !asked;
+    });
   };
   return {
     start: function () {
@@ -116,6 +129,9 @@ export function createAppFinder(d: FoundAppsDeps): AppFinder {
       look();
     },
     look: look,
+    lookAgain: function () {
+      if (missed) look();
+    },
     find: function (entry) {
       return appIds(d)
         .then(function (ids) {

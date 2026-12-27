@@ -237,11 +237,13 @@ function jobWatch(d: JobWatchDeps, tellApps: () => void): (event: JobEvent) => v
 function compareWithTv(
   jobs: Jobs,
   health: StoreHealth,
+  finder: Pick<AppFinder, "lookAgain">,
   failed: (error: unknown) => void
 ): () => void {
   return function () {
     // The TV may not name an app while it installs over it.
     if (jobs.running()) return;
+    finder.lookAgain();
     jobs.installer.reconcile().then(jobs.tellCutOff).then(health.checkTampered, failed);
   };
 }
@@ -314,6 +316,8 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       emit({ type: "tv", data: answer });
       // (its rows say the same of the TV; before the first check there are none)
       if (answer && health.summary()) void health.check();
+      // (after an install from a phone or a computer the TV takes the store only later)
+      if (answer?.takes) finder.look();
     },
     log: log
   });
@@ -591,7 +595,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     timers.push(setTimeout(afterStartDelay, deps.startDelayMs ?? START_DELAY_MS));
     const checkMs = deps.checkMs ?? CHECK_MS;
     if (checkMs > 0) {
-      timers.push(setInterval(compareWithTv(jobs, health, reconcileFailed), checkMs));
+      timers.push(setInterval(compareWithTv(jobs, health, finder, reconcileFailed), checkMs));
     }
     return {
       api: api,

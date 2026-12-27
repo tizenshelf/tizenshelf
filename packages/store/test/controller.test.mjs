@@ -3220,6 +3220,43 @@ test("a start with a saved catalog finds the apps on the TV without a refresh", 
   }
 });
 
+// Right after an install from a phone or a computer the TV refuses the store's own connection.
+test("a TV that takes the store only later is asked for its apps again", async () => {
+  const refuse = () =>
+    Promise.reject(Object.assign(new Error("refused"), { code: "SDB_UNREACHABLE" }));
+  let answer = refuse;
+  const s = await running({ prepare: otherKey, sdb: { sdbShell: (command) => answer(command) } });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => s.logs.some(([event]) => event === "find-apps-failed"));
+    assert.equal(demoOf(s), undefined);
+    answer = s.tv.sdbShell;
+    await s.until(async () => (await s.call("GET", "/tv")) && demoOf(s));
+    assert.equal(demoOf(s).otherKey, true);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("a TV that was too slow to list its apps is asked again at the next comparison", async () => {
+  const slow = () => Promise.reject(Object.assign(new Error("slow"), { code: "SDB_TIMEOUT" }));
+  let answer = slow;
+  const s = await running({
+    prepare: onTv("1.0.7", "App"),
+    sdb: { sdbShell: (command) => answer(command) },
+    checkMs: 10
+  });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => s.logs.some(([event]) => event === "find-apps-failed"));
+    assert.equal(demoOf(s), undefined);
+    answer = s.tv.sdbShell;
+    await s.until(() => demoOf(s));
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("first run is done where an earlier store version ran, even without a settings file", async () => {
   const { readWidgetVersion } = require("../build/service/jobs.js");
   const ownRecord = (widget) => (dataDir) =>
