@@ -18,7 +18,7 @@ import { httpsFetch, integrityMatches } from "./artifact.js";
 import { pictures, type PictureDeps } from "./listing.js";
 import type { SourceResolver } from "./resolve.js";
 import { factsDescription, openLicense } from "./roster.js";
-import { scanPackage } from "./scan.js";
+import { entryPrivileges, scanPackage } from "./scan.js";
 
 const MAX_ARTIFACT_BYTES = 200 * 1024 * 1024;
 
@@ -120,7 +120,10 @@ export async function bumpEntry(
   if (!refresh) return bumped;
   // A widget's privileges are what its own config.xml asks for. The review compares them with the
   // earlier version's package, so a new privilege still needs a person.
-  if (bumped.kind === "wgt") bumped.privileges = scanPackage(await refresh.unpack(data)).privileges;
+  if (bumped.kind === "wgt") {
+    const { privileges } = scanPackage(await refresh.unpack(data));
+    bumped.privileges = entryPrivileges(bumped.id, privileges);
+  }
   return refreshEntry(bumped, refresh, data);
 }
 

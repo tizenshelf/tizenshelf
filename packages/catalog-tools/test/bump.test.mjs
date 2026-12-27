@@ -250,6 +250,24 @@ test("a widget's bump lists the privileges its own config.xml asks for", async (
   ]);
 });
 
+test("only the store's bump may ask for the TV's certificate check, and does not list it", async () => {
+  const bump = (id, ...names) => {
+    const asked = names.map(
+      (name) => `<tizen:privilege name="http://tizen.org/privilege/${name}"/>`
+    );
+    const config = `<widget xmlns:tizen="http://tizen.org/ns/widgets">${asked.join("")}</widget>`;
+    return bumpEntry({ ...current, id }, resolverFor(next), download, undefined, {
+      get: async () => ({}),
+      unpack: async () => new Map([["config.xml", Buffer.from(config)]])
+    });
+  };
+  const store = await bump("tizenshelf", "internet", "appmanager.certificate");
+  assert.deepEqual(store.privileges, ["http://tizen.org/privilege/internet"]);
+  const refused = /is not a public-level privilege/;
+  await assert.rejects(bump("demo-app", "internet", "appmanager.certificate"), refused);
+  await assert.rejects(bump("tizenshelf", "internet", "appmanager.kill"), refused);
+});
+
 test("release notes keep no markup, whatever the project wrote", () => {
   const notes = "a <!-- x --> b <scr<script>ipt>alert(1)</script> c <!-- open";
   assert.equal(plainChanges(notes), "a  b alert(1) c");
