@@ -14,7 +14,7 @@ import {
 } from "@tizenshelf/core/dist/packer";
 import { counterOf, packageIdFor, widgetVersionFor } from "@tizenshelf/core/dist/package-id";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
-import type { PackageResult, SdbOptions } from "@tizenshelf/core/dist/sdb";
+import { uncertain, type PackageResult, type SdbOptions } from "@tizenshelf/core/dist/sdb";
 import { signCheckedWgt, signFiles } from "@tizenshelf/core/dist/sign";
 import { readTarGzChecked } from "@tizenshelf/core/dist/tar";
 import { checkArchive, inflateEntry, readZip, writeZip } from "@tizenshelf/core/dist/zip";
@@ -354,15 +354,6 @@ function installProgress(report: Report): (text: string) => void {
     if (last) report({ step: "install", percent: Math.min(100, Number(last[1])) });
     seen = seen.slice(seen.lastIndexOf("installing["));
   };
-}
-
-// The TV took the package and gave no verdict: a timeout, a dropped link, or an answer it
-// ended before the result line.
-function uncertain(result: PackageResult): boolean {
-  return (
-    result.accepted &&
-    (result.code === "SDB_TIMEOUT" || result.code === "SDB_CLOSED" || result.noResult === true)
-  );
 }
 
 /** Resolves once the TV's answer says the package is installed; rejects with its reason. */

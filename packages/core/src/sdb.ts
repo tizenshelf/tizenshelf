@@ -38,6 +38,17 @@ export interface PackageResult {
   noResult?: true;
 }
 
+/**
+ * The TV took the package and gave no verdict: a timeout, a dropped link, or an answer it ended
+ * before the result line.
+ */
+export function uncertain(result: PackageResult): boolean {
+  return (
+    result.accepted &&
+    (result.code === "SDB_TIMEOUT" || result.code === "SDB_CLOSED" || result.noResult === true)
+  );
+}
+
 interface SessionResult {
   error: CodedError | null;
   output: string;
