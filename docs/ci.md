@@ -30,8 +30,9 @@ The `main` ruleset requires four checks: `required` (from `ci`), `analyze` (from
   pages. `codeql` passes without an analysis. Scripts under `docs/` are code.
   So is `docs/troubleshooting.md`, because tests read its headings.
 - Code: every job, but only the installers whose sources changed, the
-  smoothness parts only for a page change, and only the screen renders whose
-  inputs changed since they last passed.
+  smoothness parts and the check of the start only for a change to the page or
+  to what it is built or judged with, and only the screen renders whose inputs
+  changed since they last passed.
 - `check` fails when a test was skipped. A test without its browser skips and
   passes, so a missing Chromium would hide more than 50 of them.
 - The desktop app's Rust is checked (`cargo fmt`, `clippy`, `cargo test`) in
@@ -97,6 +98,9 @@ service running). Compare two builds by both.
 To see which step of the start became slower, compare your build with another
 checkout: `npm run verify:screens -- --starts 20 --against <checkout>`. It has
 no limit.
+The start of each screen has a limit in `verify-screens.mjs`. `smooth
+update,back,cold` checks it against the start of release v0.10.1 on the same
+machine, because the same page starts up to twice as fast on another one.
 
 The nightly run of `ci` changes nothing. It builds every installer and
 audits the development dependencies too, so a broken registry, runner or

@@ -64,6 +64,10 @@ test("what every installer is built with runs every installer", () => {
   assert.ok(!outputs(["packages/store/scripts/smooth.mjs"]).includes("installer=true"));
 });
 
+test("a new version of what the page is built with has the page measured", () => {
+  assert.ok(outputs(["package-lock.json"]).includes("pictures=true"));
+});
+
 test("the full sweep moves from the release pull request to the release commit", () => {
   const pull = outputs(["CHANGELOG.md"], { branch: "release-next" });
   assert.ok(pull.includes("code=true"));

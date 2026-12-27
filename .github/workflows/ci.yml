@@ -355,8 +355,10 @@ jobs:
 
   # How smooth the page is on the TV profile, in three parts on runners of their own (nothing else
   # may run beside a measurement); required joins them and holds them to the smooth.* budgets.
-  # The second part then draws the site's pictures again: a picture that differs is a notice, not
-  # a fault (the release pull request draws them again, release-pr.yml).
+  # The second part then holds the start of each screen to its limit, against the start of a release
+  # that stays the same (verify-screens.mjs, --judge), and draws the site's pictures again: a
+  # picture that differs is a notice, not a fault (the release pull request draws them again,
+  # release-pr.yml).
   smooth-part:
     name: smooth ${{ matrix.part }}
     needs: changes
@@ -407,7 +409,18 @@ jobs:
           name: smooth-part-${{ strategy.job-index }}
           path: ${{ runner.temp }}/smooth/smooth.json
           retention-days: 1
-      # After the measurement, which needs the runner to itself.
+      - if: strategy.job-index == 1
+        name: starts
+        env:
+          TV_HARNESS: ${{ github.workspace }}/tv-harness
+          PINNED: ${{ runner.temp }}/pinned
+        run: |
+          bash scripts/retry.sh git fetch --depth=1 origin tag v0.10.1
+          git worktree add --detach "$PINNED" v0.10.1
+          cp -al node_modules "$PINNED/node_modules"
+          (cd "$PINNED" && npm run build)
+          npm run verify:screens -- "$RUNNER_TEMP/starts" --no-build --starts 3 --against "$PINNED" --judge
+      # After the measurements, which need the runner to themselves.
       - if: strategy.job-index == 1
         name: pictures
         env:
@@ -426,7 +439,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - if: failure()
-        run: echo "::error::Reproduce with npm run build && node packages/store/scripts/smooth.mjs --art showcase --budget (needs TV_HARNESS), or node docs/screens/pictures.mjs --check"
+        run: echo "::error::Reproduce with npm run build && node packages/store/scripts/smooth.mjs --art showcase --budget (needs TV_HARNESS), with the command that the step starts prints, or with node docs/screens/pictures.mjs --check"
 
   # ClamAV's signatures for the release's scan (scripts/clamscan-dir.sh, release.yml), kept in the
   # Actions cache by the first run of main each day: ClamAV's servers refuse a runner now and then,

@@ -103,6 +103,16 @@ You do not need a Samsung TV for most changes.
   npm run verify:screens -- --starts 20 --against ../tizenshelf-main
   ```
 
+  CI holds the start of each screen to a limit, beside release v0.10.1. To do
+  the same here:
+
+  ```sh
+  git fetch origin tag v0.10.1
+  git worktree add ../tizenshelf-pinned v0.10.1
+  (cd ../tizenshelf-pinned && npm ci)
+  npm run verify:screens -- --starts 3 --against ../tizenshelf-pinned --judge
+  ```
+
 The desktop installer is a native app with a small Rust part. To change it,
 you need Rust and, on Linux, the WebKitGTK 4.1 development files:
 [packages/installer-desktop/README.md](packages/installer-desktop/README.md)
