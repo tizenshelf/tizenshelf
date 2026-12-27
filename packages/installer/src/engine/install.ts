@@ -99,7 +99,7 @@ async function refusedAsOther(
 
 /**
  * Signs the bundled store with the certificate in hand and installs it. True when the TV says it
- * is installed. A TizenShelf already on the TV that this certificate did not install was signed
+ * is installed; the state is then at work still, for the handoff that follows. A TizenShelf already on the TV that this certificate did not install was signed
  * by another author (every certificate here has its own key), and the TV would refuse: the
  * person is asked first, before the wait.
  */
@@ -160,7 +160,8 @@ export async function install(ctx: Context, checked = false): Promise<boolean> {
       ctx.set({ busy: null, problem });
       return false;
     }
-    ctx.set({ busy: null, problem: null, step: "handoff" });
+    // Busy until the handoff ends: a phone keeps the app awake only while there is work.
+    ctx.set({ busy: words("handoff_sending"), problem: null, step: "handoff" });
     return true;
   } catch (error) {
     const code = (error as { code?: unknown }).code;
