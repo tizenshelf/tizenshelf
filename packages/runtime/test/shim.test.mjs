@@ -95,7 +95,8 @@ function run({
       documentElement: { appendChild: (child) => root.push(child) },
       fonts: { add: (face) => calls.push(["font", face.family, face.size, face.weight]) },
       addEventListener: (name, fn) => (listeners[name] ??= []).push(fn),
-      removeEventListener: () => undefined
+      removeEventListener: (name, fn) =>
+        (listeners[name] = (listeners[name] ?? []).filter((one) => one !== fn))
     },
     window,
     navigator: { onLine, language },
@@ -404,6 +405,18 @@ test("a start that cannot go on shows the failure and stays; OK tries again", ()
   const result = run({ storeRefuses: true });
   result.listeners.keydown[0]({ keyCode: 13 });
   assert.equal(startOf(result).length, 2, "the whole start again");
+});
+
+test("two failures in a row, then OK: one new start", () => {
+  const world = {
+    launch: { error: "SDB_NO_PORT" },
+    storage: { "os.start.TsAAAAAAAA": String(Date.now() - 4000) }
+  };
+  const result = run(world);
+  result.listeners["window:appcontrol"].forEach((fn) => fn());
+  const ok = () => result.listeners.keydown.slice().forEach((fn) => fn({ keyCode: 13 }));
+  ok();
+  assert.equal(commands(result).filter((one) => one === "TsAAAAAAAA.Svc cmd=begin").length, 1);
 });
 
 test("an app the service brings back after a failed DevTools start shows the failure on the same screen", () => {
