@@ -3,7 +3,7 @@
 // and Keep, where the focus lands. The updater removes the store, then itself.
 
 import { h, type VNode } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import type { Api, StoreState } from "../../api";
 import { Note, PaneHead, Toggle } from "../../components/settings-parts";
 import { addCss } from "../../css";
@@ -12,7 +12,7 @@ import { addStrings, t } from "../../i18n";
 import { Button } from "../../kit";
 import { failText } from "../../install-problem";
 import { router } from "../../router";
-import type { Failure } from "../../state";
+import { sharedStore, type Failure } from "../../state";
 import { SELF } from "../../updater-host";
 
 addStrings({
@@ -27,30 +27,29 @@ addStrings({
   "settings.remove.stay": "Keep TizenShelf"
 });
 
+const appsOf = (state: StoreState): string[] =>
+  state.apps.map((app) => app.entryId).filter((id) => id !== SELF);
+const busy = (state: StoreState, id: string): boolean =>
+  state.queue.some((job) => job.entryId === id);
+
+/** The apps are being removed, and the store goes after them. */
+let withApps = false;
 /**
  * The apps first, the store last and only once they are gone: its updater comes to the front and
- * removes it. An app that stays (it is open, or the TV keeps it) keeps the store too.
+ * removes it. An app that stays (it is open, or the TV keeps it) keeps the store too. It goes on
+ * when the person leaves this page.
  */
-function useRemoval(state: StoreState, api: Api | null): [boolean, (withApps: boolean) => void] {
-  const [step, setStep] = useState<"" | "apps" | "store">("");
-  const apps = state.apps.filter((app) => app.entryId !== SELF);
-  const busy = (id: string): boolean => state.queue.some((job) => job.entryId === id);
-  const left = apps.length;
-  const working = apps.some((app) => busy(app.entryId));
-  useEffect(() => {
-    if (step !== "apps" || working) return;
-    setStep(left > 0 ? "" : "store");
-    if (left === 0 && api) void api.remove(SELF);
-  }, [step, working, left]);
-  const start = (withApps: boolean): void => {
-    if (!api || step === "apps" || busy(SELF)) return;
-    if (!withApps || left === 0) void api.remove(SELF);
-    else {
-      apps.forEach((app) => void api.remove(app.entryId));
-      setStep("apps");
-    }
-  };
-  return [step === "apps" || busy(SELF), start];
+function removeWithApps(api: Api, state: StoreState): void {
+  withApps = true;
+  appsOf(state).forEach((id) => void api.remove(id));
+  const store = sharedStore();
+  const stop = store.subscribe(() => {
+    const now = store.view().state;
+    if (!now || appsOf(now).some((id) => busy(now, id))) return;
+    stop();
+    withApps = false;
+    if (appsOf(now).length === 0) void api.remove(SELF);
+  });
 }
 
 export function RemovePane(props: {
@@ -60,9 +59,10 @@ export function RemovePane(props: {
   /** Asked for on another page: the focus starts on Keep, which goes back there. */
   ask?: boolean;
 }): VNode {
-  const [withApps, setWithApps] = useState(false);
-  const [removing, start] = useRemoval(props.state, props.api);
-  const apps = props.state.apps.filter((app) => app.entryId !== SELF);
+  const [all, setAll] = useState(false);
+  const { api, state } = props;
+  const apps = appsOf(state);
+  const removing = withApps || busy(state, SELF);
   const message = removing
     ? t("app.step.remove")
     : props.failed?.kind === "remove"
@@ -79,10 +79,10 @@ export function RemovePane(props: {
         <Toggle
           id="rm-apps"
           label={t("settings.remove.apps", { n: apps.length })}
-          hint={t(withApps ? "settings.remove.appsOn" : "settings.remove.appsOff")}
-          on={withApps}
+          hint={t(all ? "settings.remove.appsOn" : "settings.remove.appsOff")}
+          on={all}
           onSelect={() => {
-            setWithApps(!withApps);
+            setAll(!all);
           }}
         />
       ) : null}
@@ -105,7 +105,9 @@ export function RemovePane(props: {
           class=" rm-x"
           label={t("common.remove")}
           onSelect={() => {
-            start(withApps);
+            if (!api || removing) return;
+            if (all && apps.length > 0) removeWithApps(api, state);
+            else void api.remove(SELF);
           }}
         />
       </div>
