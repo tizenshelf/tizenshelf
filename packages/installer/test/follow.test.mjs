@@ -338,3 +338,34 @@ test("a TV with the right id but another duid is refused", async () => {
   const moved = { ...TV, id: "uuid:real-tv-1", ip: "192.0.2.77" };
   assert.equal(await lostThenFound([moved], "OTHERDUID999\n", { duid: "TESTDUID123" }), TV.ip);
 });
+
+test("nothing seen of the last TV is held against the next one", async () => {
+  const first = { ...TV, id: "uuid:first-tv", ip: "192.0.2.5", developerMode: false };
+  const second = { ...TV, id: "uuid:second-tv", ip: "192.0.2.6", developerIp: "192.0.2.99" };
+  const moved = { ...second, ip: "192.0.2.77" };
+  let clock = Date.parse("2026-12-01T10:00:00Z");
+  let lan = [first, second];
+  const d = fakeDeps({
+    now: () => new Date(clock),
+    discover: () => Promise.resolve(lan),
+    probeTv: (ip) => Promise.resolve(lan.find((tv) => tv.ip === ip) ?? null),
+    sdbShell: (_command, { host }) =>
+      host === second.ip
+        ? Promise.reject(Object.assign(new Error("closed"), { code: "SDB_CLOSED" }))
+        : Promise.resolve(host === first.ip ? "FIRSTDUID01\n" : "SECONDDUID1\n")
+  });
+  const engine = createEngine(d);
+  await engine.act({ type: "scan" });
+  await engine.act({ type: "choose", ip: first.ip });
+  assert.equal(engine.state().duid, "FIRSTDUID01");
+  while (engine.state().step !== "find") await engine.act({ type: "back" });
+  await engine.act({ type: "choose", ip: second.ip });
+  assert.equal(engine.state().duid, null);
+  assert.equal(engine.state().problem, null, "another TV's answer is not a restart of this one");
+  lan = [moved];
+  await engine.act({ type: "check" });
+  clock += 40_000;
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().tv.ip, moved.ip);
+  engine.stop();
+});
