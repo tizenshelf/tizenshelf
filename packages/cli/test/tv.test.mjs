@@ -86,3 +86,62 @@ test("--tv takes the address with or without port and phone path", () => {
   assert.equal(tvAddress("http://192.0.2.7:2792/381504/"), "192.0.2.7:2792");
   assert.throws(() => tvAddress("tv.example/x"), /--tv needs/);
 });
+
+/** fakeTv's requests, where `lose` says which answers never reach the computer. */
+function losing(tv, lose) {
+  return {
+    ...tv.deps,
+    send: (method, url, options) =>
+      lose(method, new URL(url).pathname + new URL(url).search)
+        ? Promise.reject(new Error("The TV did not answer"))
+        : defaultSend(method, url, options)
+  };
+}
+
+/** Loses `count` answers in a row, then one gets through, and again. */
+const inRows = (path, count) => {
+  let n = 0;
+  return (_method, asked) => asked.startsWith(path) && (n += 1) % (count + 1) !== 0;
+};
+
+test("up to five lost answers in a row end neither the wait for a yes nor the install", async () => {
+  const waiting = { state: "waiting" };
+  const tv = await fakeTv({
+    answers: [waiting, waiting, { state: "allowed", secret: "5".repeat(64) }],
+    jobs: [{ state: "running" }, { state: "running" }, { state: "done" }]
+  });
+  const ask = inRows("/computer/ask", 5);
+  const job = inRows("/computer/job?id=app", 5);
+  try {
+    const deps = losing(tv, (method, path) => ask(method, path) || job(method, path));
+    const connected = await connectTv({ tv: tv.address }, quiet, deps);
+    assert.equal((await connected.installed("app", quiet)).state, "done");
+  } finally {
+    tv.close();
+  }
+});
+
+test("a sixth lost answer and an answer that says no end it at once", async () => {
+  for (const path of ["/computer/ask", "/computer/job?id=app"]) {
+    const tv = await fakeTv();
+    let asked = 0;
+    try {
+      const deps = losing(tv, (_method, now) => now.startsWith(path) && (asked += 1) > 0);
+      await assert.rejects(
+        connectTv({ tv: tv.address }, quiet, deps).then((c) => c.installed("app", quiet)),
+        /did not answer/
+      );
+      assert.equal(asked, 6, path);
+    } finally {
+      tv.close();
+    }
+  }
+  const tv = await fakeTv({ jobs: [{ state: "failed", code: "JOB_RUNNING" }] });
+  try {
+    const connected = await connectTv({ tv: tv.address }, quiet, tv.deps);
+    await assert.rejects(connected.installed("app", quiet), /busy/);
+    assert.equal(tv.bodies("GET /computer/job").length, 1);
+  } finally {
+    tv.close();
+  }
+});
