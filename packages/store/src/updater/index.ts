@@ -114,6 +114,7 @@ function follow(
 ): void {
   let seen = false;
   let lost = 0;
+  const before = store.view().failed?.[id];
   const finish = (code: string | null): void => {
     stopFollowing(u);
     end(code);
@@ -121,6 +122,7 @@ function follow(
   const look = (): void => {
     const view = store.view();
     const job = view.jobs[id] as StoreView["jobs"][string] | undefined;
+    const failure = view.failed?.[id];
     if (job) {
       seen = true;
       const step = steps.indexOf(job.step);
@@ -128,7 +130,8 @@ function follow(
         u.screen.tiles(step);
         u.screen.line(words(job.step));
       }
-    } else if (seen) finish(view.failed?.[id]?.code ?? null);
+    } else if (seen || (failure && failure !== before)) finish(failure?.code ?? null);
+    // (the second: a job that failed before a frame was drawn is in no view)
   };
   const timer = setInterval(() => {
     const listed = store.view().state?.queue.some((job) => job.entryId === id);

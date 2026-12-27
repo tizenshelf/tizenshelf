@@ -349,6 +349,36 @@ test(
   }
 );
 
+test("a job that failed before a frame was drawn is no lost job", { skip }, async (t) => {
+  const nuvio = { packageId: "TsNuvio123", version: "1.1.0", ask: null };
+  service.state.apps = [app("nuvio", nuvio)];
+  t.after(() => (service.state.apps = []));
+  const own = { caller: "TsNuvio123.NuvioTV", update: "TsNuvio123" };
+  const { page, asked, context } = await open(own);
+  t.after(() => context.close());
+  await line(page, "Getting ready");
+  await page.waitForFunction(() => window.play);
+  await asked(1);
+  // a busy TV: the page hears of the job, and reads the state after its end, before its next frame
+  await page.evaluate(() => {
+    const draw = window.requestAnimationFrame;
+    const held = [];
+    window.requestAnimationFrame = (run) => held.push(run);
+    window.frame = () => {
+      window.requestAnimationFrame = draw;
+      held.forEach((run) => draw(run));
+    };
+  });
+  await job(page, ["queued"], "nuvio");
+  const read = page.waitForResponse("**/state");
+  await play(page, "nuvio", "failed", { code: "HASH_MISMATCH" });
+  await read;
+  await page.waitForFunction(() => !("nuvio" in window.__osHost.store.view().jobs));
+  await page.evaluate(() => window.frame());
+  await page.waitForSelector(".up-btns.on");
+  assert.equal(await page.textContent(".up-t"), "The update did not finish");
+});
+
 test("a second try that the store refuses keeps its one reason", { skip }, async () => {
   const { page, context } = await open({ refuse: "SDB_CLOSED" });
   await atHome(page);
