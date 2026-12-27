@@ -1327,6 +1327,29 @@ test("an app with a version, or none, the store never gives is not installed ove
   assert.deepEqual(s.tv.commands, []);
 });
 
+test("an app that is opened while its update downloads is not installed over", async () => {
+  const s = setup();
+  await s.queue.enqueue(job("install"));
+  s.catalog.publish(moduleArtifact("demo-app", "2.0.0"));
+  const fake = s.catalog.artifact;
+  s.catalog.artifact = async (...args) => {
+    s.tv.running.add(PACKAGE_ID + ".App");
+    return fake(...args);
+  };
+  const quiet = await s.queue.enqueue(job("update", "quiet-hours"));
+  assert.equal(quiet.code, "BUSY_APP_RUNNING");
+  // nobody asked for it, so nobody is told of a failure
+  assert.deepEqual(s.queue.failures(), {});
+  s.tv.running.clear();
+  const asked = await s.queue.enqueue(job("update"));
+  assert.equal(asked.code, "BUSY_APP_RUNNING");
+  assert.equal(s.queue.failures()["demo-app"].code, "BUSY_APP_RUNNING");
+  assert.equal(s.tv.commands.length, 1);
+  assert.deepEqual(readdirSync(s.deps.stageDir), []);
+  const record = s.apps.get("demo-app");
+  assert.deepEqual([record.status, record.version, record.counter], ["installed", "1.0.0", 1]);
+});
+
 test("cancel stops the download, leaves no trace, the next job runs", async (t) => {
   const s = setup();
   s.catalog.publish(moduleArtifact("next-app"));

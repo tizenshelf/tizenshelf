@@ -360,9 +360,10 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
               return deps
                 .enqueue({ kind: item.kind, entryId: entryId, reason: item.reason })
                 .then(function (result) {
-                  // Another job for the app was queued: that is no failure of this update.
-                  const missed = result.code === "JOB_RUNNING";
-                  if (item.upkeep && !missed) noteRepack(entryId, result.ok, now);
+                  // A person's own job for the app came first: that is no failure of this update.
+                  const missed = result.code === "JOB_RUNNING" || result.code === "CANCELLED";
+                  const opened = result.code === "BUSY_APP_RUNNING";
+                  if (item.upkeep && !missed && !opened) noteRepack(entryId, result.ok, now);
                   if (result.ok || missed) failed[entryId] = undefined;
                   else noteFailed(item.entry, result.code, now);
                   return true;

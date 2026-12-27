@@ -478,6 +478,74 @@ test("a store started with a new runtime packs a manual app again unseen, and un
   }
 });
 
+test("a person goes before a repack: Remove and Open stop it, and Open waits out no install", async () => {
+  const serve = {};
+  let release;
+  let holdInstall = null;
+  const s = await running({
+    serve,
+    prepare: (_dataDir, _dir, tv) => {
+      const { packageCommand } = tv.sdb;
+      tv.sdb.packageCommand = async (...args) => {
+        await holdInstall;
+        return packageCommand(...args);
+      };
+    }
+  });
+  const url = moduleArtifact("demo-app", "1.0.0").entry.artifact.url;
+  const { data } = moduleArtifact("demo-app", "1.0.0");
+  const installed = "vd_appinstall " + core.packageIdFor("demo-app");
+  const installs = () => s.tv.commands.filter((line) => line.includes(installed)).length;
+  const repack = () => {
+    serve[url] = new Promise((resolve) => (release = () => resolve(data)));
+    return s.store.queue.enqueue({ kind: "update", entryId: "demo-app", reason: "repack" });
+  };
+  const step = (name) => s.until(() => s.store.queue.list().some((job) => job.step === name));
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/install", { entryId: "demo-app" });
+    await s.idle();
+
+    const first = repack();
+    await step("download");
+    const opening = s.call("POST", "/open", { entryId: "demo-app" });
+    // (the answer waits until the repack has stopped)
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.deepEqual(s.launched, []);
+    release();
+    assert.equal((await opening).status, 200);
+    assert.equal((await first).code, "CANCELLED");
+    assert.deepEqual([s.launched.length, installs()], [1, 1]);
+
+    let done;
+    holdInstall = new Promise((resolve) => (done = resolve));
+    const second = repack();
+    release();
+    await step("install");
+    const refused = await s.call("POST", "/open", { entryId: "demo-app" });
+    assert.deepEqual([refused.status, refused.body.code], [409, "JOB_RUNNING"]);
+    done();
+    assert.equal((await second).ok, true);
+
+    const third = repack();
+    await step("download");
+    assert.equal((await s.call("POST", "/remove", { entryId: "demo-app" })).status, 200);
+    const { queue } = (await s.call("GET", "/state")).body;
+    assert.deepEqual(
+      queue.map((job) => job.kind),
+      ["remove"]
+    );
+    release();
+    assert.equal((await third).code, "CANCELLED");
+    await s.idle();
+    assert.equal(installs(), 2);
+    assert.equal(s.store.state().apps.length, 1);
+    assert.deepEqual(s.store.state().failures, {});
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("an app that needs a newer Tizen says so in the state, and is neither installed nor offered", async () => {
   const s = await running({
     tizenVersion: "5.0",
