@@ -9,7 +9,7 @@ const { zip } = createRequire(import.meta.url)("@tizenshelf/core");
 
 const CATALOG = "tizenshelf/tizenshelf-catalog";
 
-function setup({ existing, open } = {}) {
+function setup({ existing, open, listedAs } = {}) {
   const bytes = readFileSync(tarball(moduleDir({ "app.js": "console.log(1)" })));
   const source = { type: "npm", package: "demo-app", version: "1.0.0", maintainers: ["dev"] };
   const resolver = {
@@ -30,6 +30,15 @@ function setup({ existing, open } = {}) {
     calls.push({ method, path, body });
     const reply = (status, data) => ({ status, body: data });
     if (path === `/repos/${CATALOG}`) return reply(200, { default_branch: "main" });
+    if (listedAs) {
+      const at = `/repos/${CATALOG}/contents/apps`;
+      if (path === `${at}?ref=main`) return reply(200, [{ name: `${listedAs.id}.json` }]);
+      if (path === `${at}/${listedAs.id}.json?ref=main`)
+        return reply(200, {
+          sha: "blob1",
+          content: Buffer.from(JSON.stringify(listedAs)).toString("base64")
+        });
+    }
     if (path.startsWith(`/repos/${CATALOG}/contents/`)) {
       return existing
         ? reply(200, {
@@ -380,4 +389,23 @@ test("a refusal says GitHub's reason, bounded and as plain text", async () => {
   const { errors } = await run(["submit", "npm/demo-app"], { ...deps, github });
   assert.match(errors, /\(422\): Validation Failed: No commits \[31m between x+\.$/);
   assert.ok(errors.length < 400, String(errors.length));
+});
+
+test("a source that is listed under another id is not proposed as a new app", async () => {
+  const listedAs = {
+    id: "demo-player",
+    source: { type: "npm", package: "demo-app", version: "0.9.0", maintainers: ["dev"] }
+  };
+  for (const extra of [[], ["--dry-run"]]) {
+    const { deps, calls } = setup({ listedAs });
+    const { code, errors, text } = await run(["submit", "npm/demo-app", ...extra], deps);
+    assert.equal(code, 2, text);
+    assert.match(errors, /lists this source as "demo-player"/);
+    assert.match(errors, /--id demo-player/);
+    assert.deepEqual(writes(calls), []);
+  }
+  // Another app of the same source is still possible, when the person names it.
+  const { deps } = setup({ listedAs });
+  const { code, errors } = await run(["submit", "npm/demo-app", "--id", "demo-two"], deps);
+  assert.equal(code, 0, errors);
 });
