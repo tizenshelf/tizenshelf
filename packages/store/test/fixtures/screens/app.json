@@ -389,6 +389,7 @@
       "params": {
         "id": "sample-player"
       },
+      "reads": ".ap-tv h3, .ap-tv p, .ap-tv li",
       "state": {
         "health": {
           "ok": false,
@@ -398,6 +399,89 @@
           "takes": false,
           "code": "SDB_CLOSED",
           "restart": false,
+          "address": "10.0.0.50"
+        }
+      }
+    },
+    {
+      "name": "tv-refused-steps",
+      "params": {
+        "id": "sample-player"
+      },
+      "keys": ["ArrowDown"],
+      "focus": "app-tv",
+      "state": {
+        "queue": [],
+        "health": {
+          "ok": false,
+          "problems": 2
+        },
+        "tv": {
+          "takes": false,
+          "code": "SDB_CLOSED",
+          "restart": false,
+          "address": "10.0.0.50"
+        }
+      }
+    },
+    {
+      "name": "tv-refused-restart",
+      "params": {
+        "id": "long-app"
+      },
+      "reads": ".ap-tv h3, .ap-tv p, .ap-tv li",
+      "state": {
+        "queue": [],
+        "health": {
+          "ok": false,
+          "problems": 2
+        },
+        "tv": {
+          "takes": false,
+          "code": "SDB_CLOSED",
+          "restart": true,
+          "address": "10.0.0.50"
+        }
+      }
+    },
+    {
+      "name": "tv-refused-restart-step",
+      "params": {
+        "id": "long-app"
+      },
+      "keys": ["ArrowDown"],
+      "focus": "app-tv",
+      "state": {
+        "queue": [],
+        "health": {
+          "ok": false,
+          "problems": 2
+        },
+        "tv": {
+          "takes": false,
+          "code": "SDB_CLOSED",
+          "restart": true,
+          "address": "10.0.0.50"
+        }
+      }
+    },
+    {
+      "name": "tv-refused-restart-steps",
+      "params": {
+        "id": "long-app"
+      },
+      "keys": ["ArrowDown", "ArrowDown"],
+      "focus": "app-tv-again",
+      "state": {
+        "queue": [],
+        "health": {
+          "ok": false,
+          "problems": 2
+        },
+        "tv": {
+          "takes": false,
+          "code": "SDB_CLOSED",
+          "restart": true,
           "address": "10.0.0.50"
         }
       }
