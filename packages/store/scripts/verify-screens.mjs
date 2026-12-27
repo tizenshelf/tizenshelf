@@ -947,10 +947,14 @@ new MutationObserver(function (ms) {
     }
   });
 }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
-window.__ready = 0;
+// __usable: the screen is there and takes keys, its arrival may still run (start-frame.tsx: a key
+// ends it); __ready: the arrival is over
+window.__usable = window.__ready = 0;
 (function poll() {
-  if (!window.__ready && document.querySelector(".os-frame") && !document.querySelector(".os-start")) window.__ready = performance.now();
-  else if (!window.__ready) requestAnimationFrame(poll);
+  var frame = document.querySelector(".os-frame"), start = document.querySelector(".os-start");
+  if (!window.__usable && frame && (!start || /\\barr/.test(frame.className))) window.__usable = performance.now();
+  if (frame && !start) window.__ready = performance.now();
+  else requestAnimationFrame(poll);
 })();`;
 
 // --snapshot: what a render shows, as text to compare (selection-check.mjs): each element with a
@@ -1957,7 +1961,7 @@ new MutationObserver(function (ms) {
         loads += 1;
         await page.goto(pageBase + "/s100/index.html?r=" + r.id);
         await until(page, "window.__ready > 0", 30000);
-        interactive = Math.min(interactive, await page.evaluate("window.__ready"));
+        interactive = Math.min(interactive, await page.evaluate("window.__usable"));
       }
       await page.evaluate(
         `window.__os.router.go(${JSON.stringify(r.fx.route)}, ${JSON.stringify(r.fx.params ?? {})})`
