@@ -301,6 +301,8 @@ test("a server with a root that Node does not know is reached with the roots a p
     if (request.url === "/moved") response.writeHead(302, { location: "/file" });
     response.end("file");
   });
+  let connections = 0;
+  server.on("connection", () => (connections += 1));
   await new Promise((resolve) => server.listen(0, "localhost", resolve));
   t.after(() => server.close());
   const url = `https://localhost:${server.address().port}`;
@@ -309,6 +311,10 @@ test("a server with a root that Node does not know is reached with the roots a p
   const bring = (pem) => () => ((reads += 1), pem);
 
   await assert.rejects(get(undefined), { code: "FETCH_FAILED" });
+  // Node 4 without any to bring: nothing more to try, so the server is asked once.
+  connections = 0;
+  await assert.rejects(get(createRoots(bring([]), true)), { code: "FETCH_FAILED" });
+  assert.equal(connections, 1);
   await assert.rejects(get(createRoots(bring([]), false)), { code: "FETCH_FAILED" });
   await assert.rejects(get(createRoots(bring([selfSigned().cert]), false)), {
     code: "FETCH_FAILED"
@@ -326,7 +332,6 @@ test("a server with a root that Node does not know is reached with the roots a p
   const old = createRoots(bring([own.cert]), true);
   assert.deepEqual(old.settings(), { ca: [own.cert] });
   assert.equal(await get(old), "file");
-  assert.equal(createRoots(bring([]), true).settings(), undefined);
 });
 
 test("a response without a status fails", async (t) => {
