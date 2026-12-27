@@ -14,7 +14,7 @@ import type { Failure } from "./state";
 addStrings({
   "tv.title": "Point Developer mode back at the TV",
   "tv.body":
-    "TizenShelf installs and updates apps through the TV's own address. Until the TV uses it again, TizenShelf cannot install anything.",
+    "Developer mode has another address, or another program, such as TizenBrew, holds the connection.",
   "tv.step1": "On the TV, open Apps. On newer TVs, open App settings in it.",
   "tv.step2":
     "On the remote, press 1 2 3 4 5. In App settings, press 123, type 1 2 3 4 5, then choose Done.",
@@ -24,7 +24,8 @@ addStrings({
   "tv.again": "Still here after the restart? Set the address again, then restart:",
   "tv.not": "The TV does not allow installs",
   "tv.allow": "Allow installs",
-  "health.needs-restart": "The TV has the right address, but it has not restarted since.",
+  "health.needs-restart":
+    "The TV has the right address, but it has not restarted since. Or another program, such as TizenBrew, holds the connection.",
   "fail.title": "It did not install",
   "fail.remove": "It was not removed",
   "fail.undo": "The update was not undone",

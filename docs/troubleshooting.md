@@ -179,6 +179,10 @@ TV and moves on by itself when both are done.
 4. Restart the TV: hold the power button on the remote until the TV turns off
    and on again, about 5 seconds.
 
+**"… Or another program, such as TizenBrew, holds the connection."** The TV
+gives its install connection to one program at a time. Close the other program.
+A restart of the TV also ends its connection.
+
 **"The TV has … as Host PC IP."** Open Developer Mode on the TV again and
 change the Host PC IP to `127.0.0.1`. Leave Developer mode on.
 
