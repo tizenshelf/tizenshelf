@@ -481,8 +481,7 @@ function ofPendingPlan(
   pending: Pending | null
 ): pending is Pending & { entryVersion: string } {
   return (
-    pending !== null &&
-    pending.planId === parsed.planId &&
+    pending?.planId === parsed.planId &&
     pending.version === parsed.version &&
     typeof pending.entryVersion === "string"
   );

@@ -110,7 +110,7 @@ function draw(card: Card): () => void {
   focus(card.urgent ? 0 : 1);
   // A frame of the page's own has the keys while it has the focus: the card takes it, and gives it back.
   const before = document.activeElement as HTMLElement | null;
-  const framed = asks && before !== null && before.tagName === "IFRAME";
+  const framed = asks && before?.tagName === "IFRAME";
   root.tabIndex = -1;
   document.documentElement.appendChild(root);
   if (framed) root.focus();
