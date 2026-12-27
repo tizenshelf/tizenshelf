@@ -1750,7 +1750,7 @@ private fun ReadyPage(state: EngineState, onAck: () -> Unit) {
     StepFrame(
         actions = {
             Primary(stringResource(R.string.continue_), onAck)
-            if (installNext) Secondary(stringResource(R.string.new_certificate), { Engine.act("new-certificate") })
+            if (installNext || state.keeps) Secondary(stringResource(R.string.new_certificate), { Engine.act("new-certificate") })
         },
     ) {
         Headline(stringResource(R.string.ready_title))
@@ -1758,6 +1758,9 @@ private fun ReadyPage(state: EngineState, onAck: () -> Unit) {
         if (installNext) {
             val until = state.identityValidUntil?.take(10)
             Body(if (until != null) stringResource(R.string.ready_cert_until, until) else stringResource(R.string.ready_cert))
+        } else if (state.keeps) {
+            // Its certificate ran out: the sign-in makes a new one for the kept key.
+            Body(stringResource(R.string.repair_keeps))
         }
     }
 }

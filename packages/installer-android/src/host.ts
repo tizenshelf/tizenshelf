@@ -15,7 +15,7 @@ import {
   signInNonce
 } from "@tizenshelf/installer/build/engine/sign-in";
 import { VERSION } from "@tizenshelf/installer/build/update-check";
-import type { Deps, Device } from "@tizenshelf/installer/build/engine/types";
+import type { Deps, Device, Keys } from "@tizenshelf/installer/build/engine/types";
 import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
 import { sdbPush } from "@tizenshelf/core/dist/sdb-sync";
 import { requestIdentity } from "@tizenshelf/core/dist/samsung-cert";
@@ -69,7 +69,8 @@ export interface Host {
   act: (action: Action) => Promise<void>;
 }
 
-export async function startEngine(device: Device): Promise<Host> {
+/** `keys`: where this device keeps the key of each TV, when it can lock them. */
+export async function startEngine(device: Device, keys?: Keys): Promise<Host> {
   let interfaces = (await Tcp.interfaces()).list;
   // A device changes network: its addresses are read again before every scan and every check.
   const refresh = async (): Promise<void> => {
@@ -82,6 +83,7 @@ export async function startEngine(device: Device): Promise<Host> {
   const deps: Deps = {
     dir: "/tizenshelf-installer",
     device,
+    keys,
     discover: async () => {
       await refresh();
       return discoverTvs({

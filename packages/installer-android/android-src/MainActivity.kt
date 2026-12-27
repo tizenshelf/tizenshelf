@@ -55,6 +55,7 @@ class MainActivity : BridgeActivity() {
         }
         registerPlugin(TcpSocketPlugin::class.java)
         registerPlugin(UiPlugin::class.java)
+        registerPlugin(KeyLockPlugin::class.java)
         super.onCreate(savedInstanceState)
         edgeToEdge()
         val webView = bridge.webView
