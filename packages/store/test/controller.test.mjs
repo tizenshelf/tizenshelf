@@ -3126,6 +3126,51 @@ test("an app the store installed before it was reinstalled is in My apps again, 
   }
 });
 
+test("a tried app is found again: the listed one waits for its approved version, any other opens and goes", async () => {
+  const other = "TsTryAAAAA";
+  const s = await running({
+    prepare: (_dataDir, _dir, tv) => {
+      tv.installed.set(FOUND + ".App", { version: core.widgetVersionFor(2, true) });
+      tv.installed.set(other + ".App", {
+        version: core.widgetVersionFor(3, true),
+        name: "Tried ".repeat(20)
+      });
+      // a tried app that nobody lists yet, and one that the store did not make
+      tv.installed.set("TsBCDEFGHI.App", { version: core.widgetVersionFor(1, true) });
+      tv.installed.set("TsBCDEFGHJ.App", { version: "2.4.0" });
+    }
+  });
+  const app = (packageId) => s.store.state().apps.find((one) => one.packageId === packageId);
+  try {
+    // before the first catalog nobody knows that one of them is listed
+    await s.until(() => app(FOUND) && app(other) && app("TsBCDEFGHI"));
+    assert.equal(app("TsBCDEFGHJ"), undefined);
+    assert.deepEqual([app(FOUND).entryId, app(FOUND).dev], ["try_tv-" + FOUND.toLowerCase(), true]);
+    assert.deepEqual([app(other).name.length, app("TsBCDEFGHI").name], [60, "TsBCDEFGHI"]);
+    await s.call("POST", "/settings", { defaultPolicy: "auto" });
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => demoOf(s));
+    assert.deepEqual(
+      [demoOf(s).packageId, demoOf(s).dev, demoOf(s).policy, demoOf(s).updateVersion],
+      [FOUND, undefined, "ask", "1.0.0"]
+    );
+    assert.equal(s.store.state().apps.filter((one) => one.packageId === FOUND).length, 1);
+    await s.call("POST", "/update", { entryId: "demo-app" });
+    await s.idle();
+    assert.equal(s.tv.installed.get(FOUND + ".App").version, core.widgetVersionFor(3));
+
+    const { entryId } = app(other);
+    assert.equal((await s.call("POST", "/open", { entryId })).status, 200);
+    assert.deepEqual(s.launched, [other + ".App"]);
+    await s.call("POST", "/remove", { entryId });
+    await s.idle();
+    assert.equal(s.tv.installed.has(other + ".App"), false);
+    assert.equal(app(other), undefined);
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("an app found by its own name after the package id is opened by it; its services are not it", async () => {
   const s = await running({
     prepare: (...args) => {

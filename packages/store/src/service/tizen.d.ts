@@ -5,6 +5,7 @@ interface TizenApplicationContext {
 interface TizenApplicationInformation {
   id: string;
   packageId?: string;
+  name?: string;
   version?: string;
   /** False for what has no tile of its own, such as a service. */
   show?: boolean;

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Apps the store installed before it was removed and installed again: on the TV under the store's
 // package id, without a record. Which version they are nobody knows, so the record claims none.
+// A tried app (trials.ts) counts below 1.0.0. One that the catalog lists by now is recorded as the
+// store's own, and its approved version is only offered. For any other the TV has nothing but the
+// tile's name: it stands with the tried apps, to open and to remove.
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { counterOf, packageIdFor } from "@tizenshelf/core/dist/package-id";
@@ -28,6 +31,13 @@ export interface FoundAppsDeps {
 }
 
 const LIST_TIMEOUT_MS = 5000;
+const NAME_MAX = 60;
+/** The entry id of a tried app that was found. */
+const triedId = function (packageId: string): string {
+  return "try_tv-" + packageId.toLowerCase();
+};
+/** The names that the store gives: not those of its own services, should the TV list them. */
+const STORE_APP = /^(Ts(?:[A-Z2-7]{8}|Try[A-Z2-7]{5}))\.(?!(?:Svc|TsNotice)2?$)/;
 
 /**
  * The ids of the apps on the TV that have a tile. Asked of sdbd and not of the Tizen API: its
@@ -49,19 +59,19 @@ function recordIfFound(
 ): Promise<void> {
   const packageId = packageIdFor(entry.id);
   // (a tried app can have the name until the catalog lists it: trials.ts)
-  const held = d.apps.list().some(function (record) {
-    return record.packageId === packageId;
-  });
-  if (held) return Promise.resolve();
+  const held = holderOf(d, packageId);
+  if (held && held.entryId !== triedId(packageId)) return Promise.resolve();
   const own = ids.find(function (id) {
-    // the store's own services beside the app, should the TV list them with a tile
-    return id.startsWith(packageId + ".") && !/\.(Svc|TsNotice)2?$/.test(id);
+    return STORE_APP.exec(id)?.[1] === packageId;
   });
   if (!own) return Promise.resolve();
   // Asked again, for this app alone: the list may be older than a removal that just finished.
   return d.tizen.appInfo(own).then(function (info) {
-    const counter = counterOf(info?.version ?? "");
+    const version = info?.version ?? "";
+    const low = counterOf(version, true);
+    const counter = low ?? counterOf(version);
     if (counter === null || d.apps.get(entry.id) || busy(entry.id)) return;
+    if (held && busy(held.entryId)) return;
     const record: AppRecord = {
       entryId: entry.id,
       packageId: packageId,
@@ -69,13 +79,47 @@ function recordIfFound(
       version: "",
       counter: counter,
       status: "installed",
-      policy: entry.badge === "community" ? "ask" : d.settings.get().defaultPolicy,
+      policy: low !== null || entry.badge === "community" ? "ask" : d.settings.get().defaultPolicy,
       installedAt: d.now().toISOString()
     };
-    if (d.otherKey(own)) record.otherKey = true;
-    d.apps.put(record);
-    d.log("app-found", entry.id);
-    d.emit({ type: "catalog", data: { found: true } });
+    if (low !== null) record.low = true;
+    if (held) d.apps.remove(held.entryId);
+    keep(d, own, record);
+  });
+}
+
+function holderOf(d: FoundAppsDeps, packageId: string): AppRecord | undefined {
+  return d.apps.list().find(function (record) {
+    return record.packageId === packageId;
+  });
+}
+
+function keep(d: FoundAppsDeps, appId: string, record: AppRecord): void {
+  if (d.otherKey(appId)) record.otherKey = true;
+  d.apps.put(record);
+  d.log("app-found", record.entryId);
+  d.emit({ type: "catalog", data: { found: true } });
+}
+
+function recordIfTried(d: FoundAppsDeps, appId: string): Promise<void> {
+  const packageId = STORE_APP.exec(appId)?.[1];
+  if (!packageId || holderOf(d, packageId)) return Promise.resolve();
+  return d.tizen.appInfo(appId).then(function (info) {
+    const counter = counterOf(info?.version ?? "", true);
+    if (counter === null || holderOf(d, packageId)) return;
+    keep(d, appId, {
+      entryId: triedId(packageId),
+      packageId: packageId,
+      appId: appId,
+      version: "",
+      counter: counter,
+      status: "installed",
+      policy: "manual",
+      installedAt: d.now().toISOString(),
+      dev: true,
+      low: true,
+      name: (info?.name ?? packageId).slice(0, NAME_MAX)
+    });
   });
 }
 
@@ -84,14 +128,19 @@ function findApps(d: FoundAppsDeps): Promise<boolean> {
   const wanted = d.shown().filter(function (entry) {
     return entry.id !== STORE_ENTRY_ID && !d.apps.get(entry.id);
   });
-  if (!wanted.length) return Promise.resolve(true);
   return appIds(d)
     .then(function (ids) {
       return Promise.all(
         wanted.map(function (entry) {
           return recordIfFound(d, entry, ids, d.queue.active);
         })
-      );
+      ).then(function () {
+        return Promise.all(
+          ids.map(function (id) {
+            return recordIfTried(d, id);
+          })
+        );
+      });
     })
     .then(
       function () {
