@@ -65,8 +65,8 @@ private val TV_REST = Regex("^http://([0-9.]+):(?:(8001)/api/v2/|(2792)/ready)$"
 private const val READY_PORT = 2792
 private const val MAX_TV_ANSWER = 64 * 1024
 
-/** The apps the TV's REST port may be asked about: TizenShelf (packages/core/src/tv-discovery.ts) and Samsung's Apps. */
-private val TV_APPS = setOf("TizenShelf.App", "com.samsung.tv.store", "org.volt.apps")
+/** The one app the TV's REST port may be asked about (packages/core/src/tv-discovery.ts). */
+private const val STORE_APP = "TizenShelf.App"
 private const val SIGN_IN_PATH = "/signin/callback"
 private val ACK_MAC = Regex("\"mac\"\\s*:\\s*\"([0-9a-f]{64})\"")
 
@@ -207,8 +207,8 @@ internal class SignInListener(private val context: () -> Context, private val on
             val socket = try {
                 ServerSocket(port, 5, InetAddress.getByName(host))
             } catch (busy: Exception) {
-                // A phone without ::1 is fine. A port another app holds is not: it would get Samsung's
-                // redirect with the access token, so the sign-in is refused instead.
+                // A phone without ::1 is fine. A port another app holds is not: that app would get Samsung's
+                // redirect. The sign-in goes on without this listener: the person pastes the answer (host.ts).
                 val reason = busy.message.toString()
                 if (host == "127.0.0.1" || reason.contains("EADDRINUSE") || reason.contains("in use")) {
                     close()
@@ -679,15 +679,14 @@ class TcpSocketPlugin : Plugin() {
         if (rest.isNotEmpty()) tvRest(call, host, "GET", "/api/v2/", timeout) else tvRest(call, host, "GET", "/ready", timeout, READY_PORT)
     }
 
-    // One app on the TV, by the same port: TizenShelf, or Samsung's Apps where Developer Mode opens.
-    // Asked for (GET), opened (POST) or closed (DELETE); no other app and no other path.
+    // TizenShelf on the TV, by the same port: asked for (GET) or opened (POST); no other app and no other path.
     @PluginMethod
     fun tvApp(call: PluginCall) {
         val host = call.getString("host")
         val id = call.getString("id")
         val method = call.getString("method")
-        if (!privateHost(host) || id !in TV_APPS || method !in setOf("GET", "POST", "DELETE")) {
-            call.reject("Only TizenShelf or Apps on a TV on the home network can be asked")
+        if (!privateHost(host) || id != STORE_APP || method !in setOf("GET", "POST")) {
+            call.reject("Only TizenShelf on a TV on the home network can be asked")
             return
         }
         tvRest(call, host!!, method!!, "/api/v2/applications/$id", call.getInt("timeoutMs", 2000)!!)

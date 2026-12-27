@@ -187,16 +187,6 @@ export interface Deps {
    * with `open` the TV is asked to open it. Needs no Developer Mode.
    */
   askForStore(ip: string, open: boolean, timeoutMs: number): Promise<string | null>;
-  /**
-   * The TV's own REST answer about the app `id` (GET), or the TV asked to open (POST) or close
-   * (DELETE) it; null for anything but a whole 200.
-   */
-  askForApp(
-    ip: string,
-    id: string,
-    method: "GET" | "POST" | "DELETE",
-    timeoutMs: number
-  ): Promise<string | null>;
   /** What TizenShelf on the TV answers at READY_PORT, READY_PATH (the core's parseReady reads it), or null. */
   askReady(ip: string, timeoutMs: number): Promise<string | null>;
   /** The version of the TizenShelf this installer carries. */

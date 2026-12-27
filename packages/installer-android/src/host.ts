@@ -95,16 +95,15 @@ export async function startEngine(device: Device): Promise<Host> {
       const text = await httpGet("http://" + ip + ":8001/api/v2/", 2000);
       return text === null ? null : parseTv(ip, text);
     },
-    askForApp: async (host, id, method, timeoutMs) => {
+    askForStore: async (host, open, timeoutMs) => {
       try {
-        const answer = await Tcp.tvApp({ host, id, method, timeoutMs });
+        const method = open ? "POST" : "GET";
+        const answer = await Tcp.tvApp({ host, id: STORE_APP_ID, method, timeoutMs });
         return answer.status === 200 ? answer.body : null;
       } catch {
         return null;
       }
     },
-    askForStore: (host, open, timeoutMs) =>
-      deps.askForApp(host, STORE_APP_ID, open ? "POST" : "GET", timeoutMs),
     askReady: (host, timeoutMs) =>
       httpGet("http://" + host + ":" + String(READY_PORT) + READY_PATH, timeoutMs),
     version: VERSION,

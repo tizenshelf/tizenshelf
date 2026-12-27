@@ -40,10 +40,8 @@ const MAX_CSR: usize = 4096;
 const MAX_ANSWER: usize = 8192;
 const MAX_TV_ANSWER: usize = 64 * 1024;
 const MAX_SAMSUNG_ANSWER: u64 = 1024 * 1024;
-/// The TV's REST address of TizenShelf (packages/core/src/tv-discovery.ts).
-/// The apps on the TV this computer may ask for, open or close: TizenShelf, or Samsung's Apps where
-/// Developer Mode opens.
-const TV_APPS: [&str; 3] = ["TizenShelf.App", "com.samsung.tv.store", "org.volt.apps"];
+/// The one app on the TV that this computer may ask for or open (packages/core/src/tv-discovery.ts).
+const STORE_APP: &str = "TizenShelf.App";
 const SAMSUNG_HOST: &str = "svdca.samsungqbe.com";
 const SIGN_IN_PATH: &str = "/signin/callback";
 
@@ -882,8 +880,8 @@ impl Tcp {
         tv_rest((address, port).into(), "GET", path, timeout_ms)
     }
 
-    /// One app on the TV (TV_APPS), by the same port: asked for (GET), opened (POST) or closed
-    /// (DELETE); no other app and no other path.
+    /// TizenShelf on the TV, by the same port: asked for (GET) or opened (POST); no other app and no
+    /// other path.
     pub fn tv_app(
         &self,
         host: &str,
@@ -894,11 +892,11 @@ impl Tcp {
         let refused = || {
             fail(
                 "EACCES",
-                "Only TizenShelf or Apps on a TV on the home network can be asked",
+                "Only TizenShelf on a TV on the home network can be asked",
             )
         };
         let address = private_host(host).ok_or_else(refused)?;
-        if !TV_APPS.contains(&id) || !["GET", "POST", "DELETE"].contains(&method) {
+        if id != STORE_APP || !["GET", "POST"].contains(&method) {
             return Err(refused());
         }
         let path = format!("/api/v2/applications/{id}");
@@ -1029,7 +1027,11 @@ mod tests {
                 "EACCES"
             );
         }
-        for (id, method) in [("other.App", "GET"), ("TizenShelf.App", "PUT")] {
+        for (id, method) in [
+            ("com.samsung.tv.store", "GET"),
+            ("org.volt.apps", "POST"),
+            ("TizenShelf.App", "DELETE"),
+        ] {
             assert_eq!(
                 tcp.tv_app("10.0.0.1", id, method, 100).unwrap_err().code,
                 "EACCES"
