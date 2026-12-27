@@ -246,8 +246,11 @@ export function httpFetch(
         if (request !== current) return;
         if (options?.roots && !roots && UNKNOWN_ROOT.test(String(error.code))) {
           options.roots.use();
-          get(address, redirects, offset);
-          return;
+          // (none to add: asked again, the server would be refused again)
+          if (options.roots.settings()) {
+            get(address, redirects, offset);
+            return;
+          }
         }
         dropped(codedError("FETCH_FAILED", error.message));
       });
