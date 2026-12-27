@@ -3,11 +3,24 @@
 
 import * as tls from "tls";
 
+type Settings = Pick<tls.ConnectionOptions, "ca" | "secureContext" | "checkServerIdentity">;
+
 export interface Roots {
   /** What an https request takes to know them; undefined while Node's own list does the work. */
-  settings(): { ca: string[] } | { secureContext: tls.SecureContext } | undefined;
+  settings(): Settings | undefined;
   /** Node's own list does not know a server: from now on both lists together check them all. */
   use(): void;
+}
+
+// Node 4 refuses a certificate without a subject, although its alternative names say whose it is.
+// With an empty subject put in, Node's own check reads them.
+function checkName(host: string, cert: tls.PeerCertificate): Error | undefined {
+  const subject = cert.subject as tls.Certificate | undefined;
+  const unnamed = !subject && cert.subjectaltname;
+  return tls.checkServerIdentity(
+    host,
+    unnamed ? { ...cert, subject: { CN: "" } as tls.Certificate } : cert
+  );
 }
 
 /**
@@ -18,12 +31,12 @@ export interface Roots {
  * request, from the first: its `tls.connect` does not take a context made before.
  */
 export function createRoots(read: () => string[], node4: boolean): Roots {
-  let settings: ReturnType<Roots["settings"]>;
+  let settings: Settings | undefined;
   const use = function (): void {
     if (settings) return;
     const brought = read();
     if (node4) {
-      settings = brought.length ? { ca: brought } : undefined;
+      if (brought.length) settings = { ca: brought, checkServerIdentity: checkName };
       return;
     }
     // (Node's list has a name from 12.3 on)

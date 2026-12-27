@@ -5,6 +5,7 @@ import http from "node:http";
 import https from "node:https";
 import { createRequire } from "node:module";
 import test from "node:test";
+import tls from "node:tls";
 
 const require = createRequire(import.meta.url);
 const { httpFetch } = require("../dist/index.js");
@@ -330,8 +331,26 @@ test("a server with a root that Node does not know is reached with the roots a p
   assert.equal(reads, 1);
   // On Node 4 they go with the first request already; without any, its own list serves.
   const old = createRoots(bring([own.cert]), true);
-  assert.deepEqual(old.settings(), { ca: [own.cert] });
+  assert.deepEqual(old.settings().ca, [own.cert]);
   assert.equal(await get(old), "file");
+});
+
+test("on Node 4 a certificate without a subject is checked by its alternative names", (t) => {
+  assert.equal(createRoots(() => ["PEM"], false).settings(), undefined, "a newer Node reads them");
+  const seen = t.mock.method(tls, "checkServerIdentity", () => undefined);
+  const { checkServerIdentity } = createRoots(() => ["PEM"], true).settings();
+  const checked = (cert) => {
+    checkServerIdentity("good.example", cert);
+    const [host, given] = seen.mock.calls.at(-1).arguments;
+    assert.equal(host, "good.example");
+    return given;
+  };
+  const subjectaltname = "DNS:good.example";
+  assert.deepEqual(checked({ subjectaltname }), { subjectaltname, subject: { CN: "" } });
+  // Any other certificate reaches Node's own check as it is.
+  for (const cert of [{}, { subject: { CN: "a" } }, { subject: { CN: "a" }, subjectaltname }]) {
+    assert.equal(checked(cert), cert);
+  }
 });
 
 test("a response without a status fails", async (t) => {
