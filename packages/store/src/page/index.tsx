@@ -15,6 +15,7 @@ import { hostWindow } from "./updater-host";
 import { sharedStore } from "./state";
 import { ev, FRAME } from "./tokens";
 import { askForFullRate } from "./display-rate";
+import { afterLoad } from "./next-part";
 import { watchTvSettings } from "./tv-settings";
 
 /** Pushes the item down for a moment (class "p", css.ts): the key was heard, whatever comes of it. */
@@ -61,10 +62,10 @@ function start(root: HTMLElement): void {
   window.addEventListener("resize", fit);
   render(<Shell />, root);
   watchTvSettings();
-  askForFullRate();
+  afterLoad(askForFullRate);
   const shown = (): void => {
     if (document.hidden) return;
-    askForFullRate();
+    afterLoad(askForFullRate);
     sharedStore()
       .view()
       .api?.look()
