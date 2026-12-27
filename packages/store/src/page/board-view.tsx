@@ -397,7 +397,8 @@ export function Sheet(props: {
                 key={p.id}
                 id={"policy-" + p.id}
                 sub
-                label={t(p.key)}
+                // (the store's own update waits until the store is open, also at night)
+                label={t(r.self && p.id === "auto" ? "myApps.policy.auto" : p.key)}
                 tick={r.policy === p.id}
                 onSelect={() => {
                   if (api && r.policy !== p.id) void api.setPolicy(r.id, p.id);
