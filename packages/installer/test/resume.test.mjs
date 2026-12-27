@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import test from "node:test";
+import test, { mock } from "node:test";
 import { fakeDeps, identityFile, TV } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
@@ -101,6 +101,24 @@ async function kept(duid) {
   await engine.act({ type: "check" });
   return { step: engine.state().step, engine };
 }
+
+test("an installer left open deletes the certificate too", async () => {
+  mock.timers.enable({ apis: ["setInterval"] });
+  const { loadIdentity } = require("../build/engine/store.js");
+  const deps = fakeDeps();
+  save(deps.dir, { step: "install", tv: TV, hostIp: "192.0.2.18" });
+  saveIdentity(deps.dir, TV.ip, fromPlain(identityFile));
+  let now = Date.now();
+  deps.now = () => new Date(now);
+  const engine = createEngine(deps);
+  mock.timers.tick(60 * 60 * 1000);
+  assert.ok(loadIdentity(deps.dir, TV.ip));
+  now += 7 * 60 * 60 * 1000;
+  mock.timers.tick(60 * 60 * 1000);
+  assert.ok(loadIdentity(deps.dir, TV.ip) === null);
+  engine.stop();
+  mock.timers.reset();
+});
 
 test("a certificate left by an abandoned run is deleted after six hours, a newer one is kept", async () => {
   const { cleanOld, KEEP_MS } = require("../build/engine/store.js");
