@@ -13,6 +13,7 @@ const {
   createCatalogSync,
   createFetch,
   fetchLimits,
+  outOfDate,
   entryVersion
 } = require("../build/service/catalog-sync.js");
 const { readCommunity } = require("../build/service/community.js");
@@ -211,6 +212,49 @@ test("a refresh that reaches a late catalog says so; one that reaches nothing do
   );
   await offline.refresh();
   assert.deepEqual([offline.usable(), offline.late()], [false, false]);
+});
+
+test("a TV clock more than an hour off is named as the reason, from the site's own time", async () => {
+  const site = await catalogSite({ "alpha-app": {} });
+  const HOUR = 3600000;
+  const code = (catalog) => outOfDate(catalog, "").code;
+  /** The TV `off` hours from the site, whose answers say `headers`. */
+  const tv = (off, headers = { date: NOW.toUTCString() }, stateDir) =>
+    sync(
+      {
+        ...site,
+        fetch: (url, max, onBytes, cancel, head) => (head?.told?.(headers), site.fetch(url))
+      },
+      stateDir ?? path.join(tempDir(), "catalog"),
+      { now: () => new Date(NOW.getTime() + off * HOUR) }
+    );
+  // Ahead, the signed list has run out; far behind, it runs out too late to be true.
+  for (const off of [72, -24 * 9]) {
+    const wrong = tv(off);
+    await assert.rejects(wrong.refresh(), { code: "CLOCK_WRONG" });
+    assert.equal(code(wrong), "CLOCK_WRONG");
+  }
+  // With a saved list to show, a job still hears the reason.
+  const stateDir = path.join(tempDir(), "catalog");
+  await tv(0, undefined, stateDir).refresh();
+  const later = tv(72, undefined, stateDir);
+  await later.refresh();
+  assert.deepEqual([later.usable(), code(later)], [false, "CLOCK_WRONG"]);
+  // The clock is right: a list kept on the way tells its age, and an hour is no fault.
+  const sent = (hoursAgo) => new Date(NOW.getTime() - hoursAgo * HOUR).toUTCString();
+  for (const headers of [{ date: sent(0.9) }, { date: sent(5), age: "18000" }, {}]) {
+    const right = tv(0, headers);
+    await right.refresh();
+    assert.equal(right.clockWrong(), false);
+  }
+  // A clock off by months: no certificate is valid, so no answer comes to compare with.
+  for (const message of ["certificate is not yet valid", "certificate has expired"]) {
+    const years = sync(
+      { ...site, fetch: () => Promise.reject(new Error(message)) },
+      path.join(tempDir(), "catalog")
+    );
+    await assert.rejects(years.refresh(), { code: "CLOCK_WRONG" });
+  }
 });
 
 test("an old catalog is browsable but not usable: installs need a refresh within two days, undo within one", async () => {
@@ -511,6 +555,9 @@ test("the store's fetch reads a mirror over the network up to the limit it is gi
     const seen = [];
     assert.equal((await fetch(base + "/small", 50, (n) => seen.push(n))).toString(), "hello");
     assert.deepEqual(seen, [5]);
+    const told = (headers) => seen.push(Date.parse(headers.date));
+    await fetch(base + "/small", 50, undefined, undefined, { told });
+    assert.ok(Math.abs(seen[1] - Date.now()) < 60000, "the server's time is told");
     await assert.rejects(fetch(base + "/big", 50));
   } finally {
     server.close();
