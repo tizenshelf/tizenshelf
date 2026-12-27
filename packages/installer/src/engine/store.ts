@@ -232,7 +232,11 @@ export function forgetIdentity(root: string, ip: string): void {
 
 /** Notes that the certificate kept for this TV has installed TizenShelf on it. */
 export function markInstalled(root: string, ip: string): void {
-  fs.writeFileSync(path.join(tvDir(root, ip), "installed"), "", { mode: 0o600 });
+  try {
+    fs.writeFileSync(path.join(tvDir(root, ip), "installed"), "", { mode: 0o600 });
+  } catch {
+    // A full disk: without the note the person is asked before an install over it, no more.
+  }
 }
 
 /** Whether the TizenShelf on this TV was installed with the certificate kept here. */

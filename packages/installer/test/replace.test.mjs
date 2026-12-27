@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { createRequire } from "node:module";
+import path from "node:path";
 import test from "node:test";
 import { atInstall, DONE, REFUSED, TV } from "./helpers.mjs";
 
@@ -182,6 +184,15 @@ test("a TV that goes silent after the removal has not said that the old one is g
   sdbd.close();
   assert.equal(engine.state().step, "install");
   assert.equal(engine.state().problem.code, "SDB_UNREACHABLE");
+});
+
+test("a disk that takes no note of the install does not stop it", async () => {
+  const { engine, sdbd, deps } = await atInstall({ has: false });
+  const [dir] = fs.readdirSync(deps.dir);
+  fs.mkdirSync(path.join(deps.dir, dir, "installed"));
+  await engine.act({ type: "install" });
+  sdbd.close();
+  assert.equal(engine.state().step, "handoff");
 });
 
 test("removal is never run without the question first", async () => {
