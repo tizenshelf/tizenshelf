@@ -32,7 +32,7 @@ export async function packCommand(
   out: (line: string) => void,
   deps: LoadDeps
 ): Promise<number> {
-  const parsed = parseArgs(args);
+  const parsed = parseArgs(args, ["out", "id", "sign"]);
   const outPath = parsed.flags.get("out");
   if (!outPath) throw new UsageError("pack needs --out FILE, the app file to write");
   const files = await loadPackage(target(parsed, "pack"), deps);

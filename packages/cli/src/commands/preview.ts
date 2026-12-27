@@ -15,7 +15,7 @@ export async function previewCommand(
   out: (line: string) => void,
   deps: TvDeps = {}
 ): Promise<number> {
-  const parsed = parseArgs(args);
+  const parsed = parseArgs(args, ["tv", "code"]);
   // the catalog's own check first: a mistake is named here, not after a trip to the TV
   const entry = validateEntry(JSON.parse(readFileSync(target(parsed, "preview"), "utf8")));
   const tv = await connectTv(

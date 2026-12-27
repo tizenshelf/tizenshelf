@@ -78,7 +78,7 @@ export async function checkCommand(
   out: (line: string) => void,
   deps: Deps
 ): Promise<number> {
-  const parsed = parseArgs(args);
+  const parsed = parseArgs(args, ["entry", "previous", "json"]);
   const files = await loadPackage(target(parsed, "check"), deps);
   const entryPath = parsed.flags.get("entry");
   const previousPath = parsed.flags.get("previous");

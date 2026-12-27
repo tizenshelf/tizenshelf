@@ -406,7 +406,7 @@ export async function devCommand(
   out: (line: string) => void,
   deps: DevDeps & { stop?: Promise<void> } = {}
 ): Promise<number> {
-  const parsed = parseArgs(args);
+  const parsed = parseArgs(args, ["tv", "code", "id", "port", "host"]);
   const app = target(parsed, "dev");
   const port = parsed.flags.get("port");
   const start = extname(app).toLowerCase() === ".wgt" ? startWidget : startDev;
