@@ -1437,6 +1437,95 @@ var checks = [
     }
   ],
   [
+    "store handoff, second exchange",
+    function () {
+      var crypto = require("crypto");
+      var service = path.join(__dirname, "..", "packages", "store", "build", "service");
+      var fixtures = path.join(__dirname, "..", "packages", "core", "test", "fixtures");
+      var recorded = JSON.parse(
+        fs.readFileSync(path.join(fixtures, "handoff-exchange.json"), "utf8")
+      );
+      var secretsOf = require("../packages/core/dist/handoff-exchange.js").exchangeSecrets;
+      var installer = crypto.createECDH("prime256v1");
+      installer.setPrivateKey(recorded.installer.private, "hex");
+      var installerKey = new Buffer(recorded.installer.public, "hex");
+      var known = new Buffer(recorded.store.public, "hex");
+      var secrets = secretsOf(
+        recorded.serveId,
+        installer.computeSecret(known),
+        installerKey,
+        known
+      );
+      if (secrets.seal.toString("hex") !== recorded.seal || secrets.number !== recorded.number) {
+        throw new Error("not the recorded exchange");
+      }
+      var dir = tempDir();
+      var name = new Array(33).join("b") + ".json";
+      fs.writeFileSync(
+        path.join(dir, name),
+        JSON.stringify({
+          v: 2,
+          serveId: recorded.serveId,
+          url: "http://10.0.0.2:4000/handoff/" + recorded.serveId,
+          commit: recorded.installer.commit
+        })
+      );
+      fs.writeFileSync(
+        path.join(dir, "tizenshelf-handoff.json"),
+        JSON.stringify({ v: 1, file: name })
+      );
+      var shown = [];
+      var kept = null;
+      var number;
+      var replies = [202, 200];
+      return require(path.join(service, "handoff.js"))
+        .takeHandoff({
+          dir: dir,
+          identity: {
+            status: function () {
+              return { present: false };
+            },
+            loadIdentity: function () {
+              return null;
+            },
+            importFromHandoff: function (body, key) {
+              kept = key;
+            }
+          },
+          sleep: function () {
+            return Promise.resolve();
+          },
+          compare: function (value) {
+            shown.push(value);
+          },
+          request: function (method, url, body) {
+            if (method === "GET") {
+              return Promise.resolve({ status: replies.shift(), body: new Buffer("sealed") });
+            }
+            if (/ack$/.test(url)) return Promise.resolve({ status: 204, body: new Buffer("") });
+            var pub = new Buffer(JSON.parse(body).pub, "hex");
+            var agreed = secretsOf(
+              recorded.serveId,
+              installer.computeSecret(pub),
+              installerKey,
+              pub
+            );
+            number = agreed.number;
+            secrets = agreed;
+            return Promise.resolve({
+              status: 200,
+              body: new Buffer(JSON.stringify({ pub: recorded.installer.public }))
+            });
+          }
+        })
+        .then(function (result) {
+          if (result.state !== "ok") throw new Error(JSON.stringify(result));
+          if (shown[0] !== number || shown[shown.length - 1] !== null) throw new Error("number");
+          if (!kept || !kept.equals(secrets.seal)) throw new Error("key");
+        });
+    }
+  ],
+  [
     "store service bundle",
     function () {
       // The esbuild bundle that ships (built by npm run build), not the tsc modules.
