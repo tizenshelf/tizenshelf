@@ -1,8 +1,10 @@
 // The key kept for a TV: the next set-up of the same TV uses it, so TizenShelf and its apps keep their data.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import fs from "node:fs";
 import http from "node:http";
 import { createRequire } from "node:module";
+import path from "node:path";
 import test from "node:test";
 import {
   DONE,
@@ -393,4 +395,49 @@ test("a renewal that the store cannot give falls back to the key of this phone",
   sdbd.close();
   assert.equal(engine.state().step, "lock");
   assert.ok(!sdbd.seen.some((command) => command.includes("uninstall")));
+});
+
+test("the key shows in no state of the page, no saved progress, no error and no log", async (t) => {
+  const seen = [];
+  for (const name of ["log", "info", "warn", "error", "debug"])
+    t.mock.method(console, name, (...args) => seen.push(args.map(String).join(" ")));
+  // The first line of the base64 of each private key: none of it may leave the engine.
+  const secrets = [identityFile.author.key, identityFile.distributor.key].map(
+    (pem) => pem.split("\n")[1]
+  );
+  const files = (dir) =>
+    fs
+      .readdirSync(dir, { recursive: true })
+      .map((name) => path.join(dir, name))
+      .filter((file) => fs.statSync(file).isFile());
+  const shows = (text) => secrets.some((secret) => text.includes(secret));
+  assert.ok(shows(JSON.stringify(identityFile)), "the test looks for the right thing");
+
+  const keys = await afterFirst();
+  const good = keys.kept.get(DUID);
+  // Each end: taken, a certificate that ran out, a signature that fails, and a kept text that does not parse.
+  const broken = () => Promise.reject(new Error("cannot sign"));
+  const cases = [
+    [good, {}],
+    [good, { now: () => AFTER }],
+    [good, { signWidget: broken }],
+    [[good[0].slice(0, -20)], {}]
+  ];
+  for (const [kept, overrides] of cases) {
+    keys.kept.set(DUID, kept);
+    const { engine, sdbd, deps } = await setUp(keys, {}, overrides);
+    engine.subscribe((state) => seen.push(JSON.stringify(state)));
+    seen.push(JSON.stringify(engine.state()));
+    if (engine.state().step === "sign-in") await engine.act(ANSWER);
+    await engine.act({ type: "install" });
+    sdbd.close();
+    const names = files(deps.dir);
+    assert.ok(names.some((name) => name.endsWith("state.json")));
+    seen.push(...names.map((name) => fs.readFileSync(name, "utf8")));
+    // Nor sealed beside its own key: the working files have no certificate at the end.
+    if (engine.state().step === "lock")
+      assert.ok(!names.some((name) => /identity\.(json|key)$/.test(name)));
+  }
+  assert.ok(seen.length > 20);
+  assert.ok(!seen.some(shows));
 });
