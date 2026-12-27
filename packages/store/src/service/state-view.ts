@@ -93,6 +93,7 @@ export function createStateView(d: StateDeps): () => StoreState {
     const next = offeredUpdate(record, d.catalog);
     const shown: AppRecord = { ...record };
     delete shown.cut;
+    delete shown.broken;
     delete shown.upkeep;
     return {
       ...shown,

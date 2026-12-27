@@ -1735,6 +1735,52 @@ test("an update that was cut off and took the app is told, and Install brings th
   }
 });
 
+// The power went while the TV replaced the app's files: Tizen 3.0 still lists the app at its old
+// version, and its folder is empty.
+for (const [what, nextVersion] of [
+  ["an update", "1.1.0"],
+  ["a repack", "1.0.0"]
+]) {
+  test(`an app that ${what} left on the TV without its files is put back at the next start`, async () => {
+    const first = await running();
+    await first.call("POST", "/catalog/refresh");
+    await first.call("POST", "/install", { entryId: "demo-app" });
+    await first.idle();
+    first.store.stop();
+    const appId = core.packageIdFor("demo-app") + ".App";
+    const s = await running({
+      checkMs: 20,
+      prepare: (dataDir, _dir, tv) => {
+        cpSync(first.dataDir, dataDir, { recursive: true });
+        const file = path.join(dataDir, "apps.json");
+        const kept = JSON.parse(readFileSync(file, "utf8"));
+        Object.assign(kept.apps["demo-app"], {
+          status: "installing",
+          policy: "manual",
+          next: { version: nextVersion, counter: 2 }
+        });
+        writeFileSync(file, JSON.stringify(kept));
+        tv.installed.set(appId, { version: core.widgetVersionFor(1) });
+      }
+    });
+    const demo = () => s.store.state().apps.find((app) => app.entryId === "demo-app");
+    try {
+      await s.until(() => demo().counter === 2 && demo().status === "installed");
+      await s.idle();
+      const { version, policy } = demo();
+      assert.deepEqual([version, policy, s.store.state().failures], ["1.0.0", "manual", {}]);
+      assert.equal(
+        s.tv.commands.filter((command) => command.includes(core.packageIdFor("demo-app"))).length,
+        1,
+        "installed over the app once, which keeps its data, and not again"
+      );
+      assert.ok(!(await s.call("GET", "/health")).body.some((row) => row.id === "tampered"));
+    } finally {
+      s.store.stop();
+    }
+  });
+}
+
 test("the store's own update waits until its page tells that it is on the screen", async () => {
   const s = await running({ entries: { tizenshelf: {} } });
   const downloads = async (view) => {
