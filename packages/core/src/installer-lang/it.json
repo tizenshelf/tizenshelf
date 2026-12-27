@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "Installer di TizenShelf",
-  "nav_close": "Chiudi",
   "nav_back": "Indietro",
   "nav_help": "Aiuto",
   "get_help": "Chiedi aiuto",
@@ -9,7 +7,6 @@
   "continue_": "Continua",
   "cancel": "Annulla",
   "done": "Fatto",
-  "copy_address": "Copia l'indirizzo",
   "tv_model": "Samsung {1}",
   "new_certificate": "Nuovo certificato",
   "step_of": "Passo {1} di {2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "Impostazioni Wi-Fi",
   "dev_title": "Attiva la Developer mode",
-  "dev_address_label": {
-    "computer": "Indirizzo di questo computer",
-    "phone": "Indirizzo di questo telefono"
-  },
   "dev_step_restart": "Riavvia la TV: tieni premuto il tasto di accensione del telecomando finché la TV non si spegne e si riaccende, circa 5 secondi.",
   "dev_waiting": "In attesa della TV",
   "dev_waiting_restart": "In attesa che la TV si riavvii",
@@ -109,10 +102,6 @@
   "dev_late": "Ancora in attesa. La Developer mode è attiva e la TV è stata riavviata?",
   "dev_check_now": "Controlla ora",
   "check_again": "Controlla di nuovo",
-  "dev_address_changed": {
-    "computer": "Questo computer ha un nuovo indirizzo. Inseriscilo sulla TV.",
-    "phone": "Questo telefono ha un nuovo indirizzo. Inseriscilo sulla TV."
-  },
   "dev_still_waiting": "Ancora nessuna risposta. Di solito c'è un errore di battitura nell'indirizzo sulla TV, oppure il tasto di accensione non è stato tenuto premuto per circa 5 secondi.",
   "problem_address_title": "Controlla l'indirizzo della TV",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "Firma",
   "install_phase_signed": "Firmato",
   "install_phase_send": "Invio alla TV",
-  "install_phase_sent": "Inviato alla TV",
   "install_phase_install": "Installazione sulla TV",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "Invio",
   "install_stage_sent": "Inviato",
   "install_stage_installing": "Installazione",

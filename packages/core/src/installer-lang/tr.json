@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "TizenShelf Yükleyici",
-  "nav_close": "Kapat",
   "nav_back": "Geri",
   "nav_help": "Yardım",
   "get_help": "Yardım al",
@@ -9,7 +7,6 @@
   "continue_": "Devam",
   "cancel": "İptal",
   "done": "Bitti",
-  "copy_address": "Adresi kopyala",
   "tv_model": "Samsung {1}",
   "new_certificate": "Yeni sertifika",
   "step_of": "Adım {1} / {2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "Wi-Fi ayarları",
   "dev_title": "Developer mode ayarını açın",
-  "dev_address_label": {
-    "computer": "Bu bilgisayarın adresi",
-    "phone": "Bu telefonun adresi"
-  },
   "dev_step_restart": "TV'yi yeniden başlatın: kumandadaki güç düğmesini TV kapanıp yeniden açılana kadar, yaklaşık 5 saniye basılı tutun.",
   "dev_waiting": "TV'niz bekleniyor",
   "dev_waiting_restart": "TV'nin yeniden başlaması bekleniyor",
@@ -109,10 +102,6 @@
   "dev_late": "Hâlâ bekleniyor. Developer mode açık mı ve TV yeniden başladı mı?",
   "dev_check_now": "Şimdi denetle",
   "check_again": "Yeniden denetle",
-  "dev_address_changed": {
-    "computer": "Bu bilgisayarın adresi değişti. Yeni adresi TV'ye girin.",
-    "phone": "Bu telefonun adresi değişti. Yeni adresi TV'ye girin."
-  },
   "dev_still_waiting": "Hâlâ yanıt yok. Çoğu zaman TV'deki adres yanlış yazılmıştır ya da güç düğmesi yaklaşık 5 saniye basılı tutulmamıştır.",
   "problem_address_title": "TV'deki adresi denetleyin",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "İmzalanıyor",
   "install_phase_signed": "İmzalandı",
   "install_phase_send": "TV'ye gönderiliyor",
-  "install_phase_sent": "TV'ye gönderildi",
   "install_phase_install": "TV'ye yükleniyor",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "Gönderiliyor",
   "install_stage_sent": "Gönderildi",
   "install_stage_installing": "Yükleniyor",
