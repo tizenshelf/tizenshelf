@@ -143,6 +143,7 @@
   "fail.INSTALL_REFUSED_PLATFORM": "Die Software dieses Fernsehers nimmt die App nicht an. Sie braucht einen neueren Fernseher.",
   "fail.INSTALL_STAGING_FAILED": "Der Fernseher konnte die Datei nicht annehmen. Schaffe Platz auf dem Fernseher und versuche es erneut.",
   "fail.INSTALL_UNCONFIRMED": "Der Fernseher hat die App angenommen, aber nicht bestätigt. Sieh unter Apps auf dem Fernseher nach oder versuche es erneut.",
+  "fail.JOB_RUNNING": "Der Fernseher ist noch mit dieser App beschäftigt. Versuche es erneut, wenn er fertig ist.",
   "fail.NEEDS_TIZEN": "Sie braucht einen neueren Fernseher als diesen.",
   "fail.NO_IDENTITY": "TizenShelf hat auf diesem Fernseher noch kein Zertifikat. Führe das Installationsprogramm auf deinem Handy erneut aus.",
   "fail.PACKAGE_NAME_TAKEN": "Eine andere App auf diesem Fernseher hat ihren Namen, daher wurde nichts installiert.",

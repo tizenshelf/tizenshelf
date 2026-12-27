@@ -143,6 +143,7 @@
   "fail.INSTALL_REFUSED_PLATFORM": "This TV's software does not accept the app. It needs a newer TV.",
   "fail.INSTALL_STAGING_FAILED": "The TV could not take the file. Free some space on the TV and try again.",
   "fail.INSTALL_UNCONFIRMED": "The TV took the app but did not confirm it. Check Apps on the TV, or try again.",
+  "fail.JOB_RUNNING": "The TV is still busy with this app. Try again when it is done.",
   "fail.NEEDS_TIZEN": "It needs a newer TV than this one.",
   "fail.NO_IDENTITY": "TizenShelf has no certificate on this TV yet. Run the installer on your phone again.",
   "fail.PACKAGE_NAME_TAKEN": "Another app on this TV has its name, so nothing was installed.",

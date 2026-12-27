@@ -143,6 +143,7 @@
   "fail.INSTALL_REFUSED_PLATFORM": "Softver ovog televizora ne prihvata aplikaciju. Treba noviji televizor.",
   "fail.INSTALL_STAGING_FAILED": "Televizor nije mogao da primi datoteku. Oslobodite prostor na televizoru i pokušajte ponovo.",
   "fail.INSTALL_UNCONFIRMED": "Televizor je primio aplikaciju, ali nije potvrdio instalaciju. Proverite Apps na televizoru ili pokušajte ponovo.",
+  "fail.JOB_RUNNING": "Televizor je još zauzet ovom aplikacijom. Pokušajte ponovo kada završi.",
   "fail.NEEDS_TIZEN": "Treba noviji televizor od ovog.",
   "fail.NO_IDENTITY": "TizenShelf još nema sertifikat na ovom televizoru. Ponovo pokrenite instalater na telefonu.",
   "fail.PACKAGE_NAME_TAKEN": "Druga aplikacija na ovom televizoru ima njeno ime, pa ništa nije instalirano.",

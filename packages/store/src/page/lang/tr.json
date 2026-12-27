@@ -143,6 +143,7 @@
   "fail.INSTALL_REFUSED_PLATFORM": "Bu televizörün yazılımı uygulamayı kabul etmiyor. Daha yeni bir televizör gerekiyor.",
   "fail.INSTALL_STAGING_FAILED": "Televizör dosyayı alamadı. Televizörde yer açın ve yeniden deneyin.",
   "fail.INSTALL_UNCONFIRMED": "TV uygulamayı aldı ama kurulumu onaylamadı. TV'de Apps'e bakın veya yeniden deneyin.",
+  "fail.JOB_RUNNING": "Televizör hâlâ bu uygulamayla meşgul. İşi bitince yeniden deneyin.",
   "fail.NEEDS_TIZEN": "Bu televizörden daha yenisi gerekiyor.",
   "fail.NO_IDENTITY": "TizenShelf'in bu televizörde henüz sertifikası yok. Telefonunuzdaki yükleyiciyi yeniden çalıştırın.",
   "fail.PACKAGE_NAME_TAKEN": "Bu TV'deki başka bir uygulama aynı ada sahip, bu yüzden hiçbir şey yüklenmedi.",
