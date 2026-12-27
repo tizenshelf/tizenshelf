@@ -3576,3 +3576,41 @@ test("Tizen 3.0: an app signed with another certificate on the store's key is re
     s.store.stop();
   }
 });
+
+test("a store that went back a version and forward again offers no update to the version it runs", async () => {
+  const release = storeRelease("0.0.1");
+  const s = await running({
+    entries: { tizenshelf: release.fields },
+    serve: { [release.url]: release.data }
+  });
+  await s.call("POST", "/catalog/refresh");
+  s.store.stop();
+  const appsFile = path.join(s.dataDir, "apps.json");
+  const saved = JSON.parse(readFileSync(appsFile, "utf8"));
+  // what an older store that ran in between has written: its own version, the newest widget kept
+  saved.apps.tizenshelf = { ...saved.apps.tizenshelf, version: "0.0.0", widget: "0.0.1" };
+  writeFileSync(appsFile, JSON.stringify(saved));
+  const again = await startStore(s.deps);
+  try {
+    const own = again.state().apps.find((app) => app.entryId === "tizenshelf");
+    assert.equal(own.updateVersion, null, "it offers the version that runs");
+  } finally {
+    again.stop();
+  }
+});
+
+test("the name that a release of the store was installed by stays at each start", async () => {
+  const s = await running();
+  s.store.stop();
+  const appsFile = path.join(s.dataDir, "apps.json");
+  const saved = JSON.parse(readFileSync(appsFile, "utf8"));
+  saved.apps.tizenshelf.version = "v0.1.0-beta.1";
+  writeFileSync(appsFile, JSON.stringify(saved));
+  const again = await startStore(s.deps);
+  try {
+    const own = again.state().apps.find((app) => app.entryId === "tizenshelf");
+    assert.equal(own.version, "v0.1.0-beta.1");
+  } finally {
+    again.stop();
+  }
+});

@@ -95,5 +95,9 @@ export function settleOwnVersion(d: OwnVersionDeps): void {
     };
     return;
   }
-  if (known.widget !== widget) d.apps.put({ ...known, version: versionName(d), widget: widget });
+  // An older store that ran in between wrote its own number as the version, and kept the widget.
+  // (The name of a release can be no number, "v0.11.0-beta.1": that one stays.)
+  if (known.widget !== widget || olderWidget(known.version, widget)) {
+    d.apps.put({ ...known, version: versionName(d), widget: widget });
+  }
 }
