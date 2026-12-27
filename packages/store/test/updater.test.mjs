@@ -318,13 +318,14 @@ test(
 test("a second try that the store refuses keeps its one reason", { skip }, async () => {
   const { page, context } = await open({ refuse: "SDB_CLOSED" });
   await atHome(page);
+  await page.clock.install();
   await job(page, ["download", "failed"]);
   await page.waitForSelector(".up-btns.on");
-  await page.waitForTimeout(600);
-  await page.clock.install();
-  await page.keyboard.press("Enter");
-  await page.waitForFunction(() => document.querySelectorAll(".up-btns.on").length === 0);
-  await page.clock.runFor(5000);
+  // the buttons take a key once none has come for half a second of the page's time
+  await page.clock.runFor(600);
+  // (the old buttons go with the key, before the store is asked)
+  await Promise.all([page.waitForResponse("**/update"), page.keyboard.press("Enter")]);
+  await page.waitForSelector(".up-btns.on");
   const failure = () =>
     page.evaluate(() => [".up-p", ".up-btns"].map((q) => document.querySelector(q).textContent));
   const [reason, buttons] = await failure();
