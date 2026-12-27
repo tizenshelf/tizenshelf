@@ -34,6 +34,7 @@ export interface WebSocketOptions {
 
 const GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_FRAME_BYTES = 16 * 1024 * 1024;
+const MAX_HEAD_BYTES = 16 * 1024;
 const CLOSE_WAIT_MS = 1000;
 const OP_CONTINUATION = 0;
 const OP_TEXT = 1;
@@ -101,6 +102,8 @@ export function connectWebSocket(
     let connected = false;
     let closed = false;
     let closeSent = false;
+    // The other side broke the protocol: nothing it sends after that is read.
+    let broken = false;
     let fragments: Buffer[] = [];
     let fragmentBytes = 0;
     let fragmentOpcode = 0;
@@ -116,6 +119,7 @@ export function connectWebSocket(
         reject(error);
         return;
       }
+      broken = true;
       errorHandlers.forEach(function (handler) {
         handler(error);
       });
@@ -172,7 +176,11 @@ export function connectWebSocket(
 
     function handleHandshake(): boolean {
       const end = pending.indexOf("\r\n\r\n");
-      if (end < 0) return false;
+      if (end < 0) {
+        if (pending.length > MAX_HEAD_BYTES)
+          fail(codedError("WS_HANDSHAKE", "The server's answer to the handshake is too long"));
+        return false;
+      }
       const head = pending.toString("binary", 0, end).split("\r\n");
       pending = pending.slice(end + 4);
       if (!/^HTTP\/1\.1 101\b/.test(head[0])) {
@@ -242,7 +250,7 @@ export function connectWebSocket(
     }
 
     function parseFrames(): void {
-      while (connected && !closed && !peerClosed && pending.length >= 2) {
+      while (connected && !closed && !peerClosed && !broken && pending.length >= 2) {
         const fin = (pending[0] & 0x80) !== 0;
         const opcode = pending[0] & 0x0f;
         const masked = (pending[1] & 0x80) !== 0;

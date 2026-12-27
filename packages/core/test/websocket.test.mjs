@@ -209,6 +209,33 @@ test("frames that break the rules fail the connection: lone continuation, nested
   await expectProtocolError(Buffer.concat([Buffer.from([0x89, 126, 0, 126]), Buffer.alloc(126)]));
 });
 
+test("nothing is read after a message that breaks the rules", async () => {
+  let connection;
+  const server = await startServer({ onConnection: (value) => (connection = value) });
+  const client = await connectWebSocket(server.url);
+  const seen = [];
+  client.onMessage((text) => seen.push(text));
+  client.onError((error) => seen.push(error.code));
+  const closed = new Promise((resolve) => client.onClose(resolve));
+  connection.sendRaw(
+    Buffer.concat([rawFrame(0x80, "orphan"), rawFrame(0x81, "after"), rawFrame(0x80, "orphan")])
+  );
+  await closed;
+  assert.deepEqual(seen, ["WS_PROTOCOL"]);
+  await server.close();
+});
+
+test("an answer to the handshake that never ends is refused", async () => {
+  const server = await rawServer((socket) => {
+    socket.on("error", () => undefined);
+    socket.write("HTTP/1.1 101 Switching Protocols\r\nX: " + "a".repeat(20 * 1024));
+  });
+  await assert.rejects(connectWebSocket(`ws://127.0.0.1:${server.port}/`), {
+    code: "WS_HANDSHAKE"
+  });
+  await server.close();
+});
+
 test("a binary message is ignored, and a text message after it still arrives", async () => {
   let connection;
   const server = await startServer({ onConnection: (value) => (connection = value) });
