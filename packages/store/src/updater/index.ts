@@ -144,6 +144,8 @@ function follow(
 }
 
 function failed(u: Shown, w: Words, code: string, self: boolean, again: () => void): void {
+  // (an update that the store refused has no job: it would count as lost, a second failure)
+  stopFollowing(u);
   forget();
   if (u.screen)
     u.screen.fail(failWords(w, code, self), say(w, "updater.failed"), [
