@@ -1415,6 +1415,8 @@ async function labelsMoved(page) {
       " var k = e.className + ' ' + e.offsetWidth + 'x' + e.offsetHeight + ' ' + e.textContent.length;" +
       " if (seen[k]) return false; seen[k] = true; return true; }).map(function (e) { return e.id; }); })()"
   );
+  // A tab of the top bar opens its screen once the focus rests on it: this screen stays.
+  await page.evaluate("window.__os.router.go = function () {}");
   const at = (id) => page.evaluate(`(${labelAt.toString()})(${JSON.stringify(id)})`);
   const focus = async (id) => {
     await page.evaluate(`window.__os.focus.set(${JSON.stringify(id.slice(2))})`);
