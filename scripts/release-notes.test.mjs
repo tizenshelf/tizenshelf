@@ -49,7 +49,7 @@ const installers = [
 ];
 const download = "https://github.com/tizenshelf/tizenshelf/releases/download/v0.2.0/";
 
-test("the packages come first, and the single files say they go", () => {
+test("the packages come first, and the single files are named as such", () => {
   const packages = [
     "tizenshelf-installer-windows-x64.msi",
     "tizenshelf-installer-macos-x64.dmg",
@@ -59,7 +59,7 @@ test("the packages come first, and the single files say they go", () => {
   const out = body("v0.2.0", changelog, [...installers, ...packages]);
   for (const file of [...installers, ...packages]) assert.ok(out.includes(download + file), file);
   assert.match(out, /\*\*Windows\*\* \| \[Most PCs\]\([^)]+\.msi\) · \[Single file, Most PCs\]\(/);
-  assert.match(out, /single files are in this release for the last time/);
+  assert.match(out, /A single file needs no installation/);
 });
 
 test("downloads come first, then highlights, then the rest", () => {
