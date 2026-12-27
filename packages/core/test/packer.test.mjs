@@ -430,7 +430,9 @@ test("a start page that only sends the TV on gets no shim; the page it sends it 
   const entry = entryFor("demo-wgt", "wgt", { hosts: [], privileges: [] });
   const files = wgtFiles();
   const refresh = (url) =>
-    Buffer.from('<head><meta http-equiv="refresh" content="0; url=' + url + '"></head>');
+    Buffer.from(
+      '<head><meta charset="utf-8"><meta content="0; url=' + url + '" http-equiv="refresh"></head>'
+    );
   files.set("web/index.html", refresh("www/home.html"));
   files.set("web/www/home.html", Buffer.from("<body>app</body>"));
   const out = repackWgt({ entry, files, counter: 1, runtime });
@@ -444,6 +446,31 @@ test("a start page that only sends the TV on gets no shim; the page it sends it 
     const page = text(repackWgt({ entry, files, counter: 1, runtime }), "web/index.html");
     assert.ok(page.includes("shim.js"), url);
   }
+});
+
+test("a widget made to hold the packer up is packed in a moment", () => {
+  const entry = entryFor("demo-wgt", "wgt", { hosts: [], privileges: [] });
+  const pages = {
+    "a redirect without an end": "<meta http-equiv=refresh ".repeat(1000),
+    "a charset without an end": "<head>" + "<meta charset ".repeat(1800),
+    "a head without an end": "<head ".repeat(40000),
+    "many body ends": "</body>".repeat(40000)
+  };
+  const took = (files) => {
+    const start = performance.now();
+    repackWgt({ entry, files, counter: 1, runtime });
+    return performance.now() - start;
+  };
+  for (const [name, page] of Object.entries(pages)) {
+    const files = wgtFiles();
+    files.set("web/index.html", Buffer.from(page));
+    assert.ok(took(files) < 1500, name);
+  }
+  const privilege = '<tizen:privilege name="http://tizen.org/privilege/internet"/>';
+  const files = wgtFiles();
+  files.set("config.xml", Buffer.from(wgtConfig.replace(privilege, privilege.repeat(20000))));
+  assert.ok(files.get("config.xml").length > 1e6);
+  assert.ok(took(files) < 1500, "many privileges");
 });
 
 test("a catalog widget loses boot start, restarts, app-control hooks and prelaunch", () => {
