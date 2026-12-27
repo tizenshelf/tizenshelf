@@ -11,13 +11,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -190,6 +191,20 @@ internal object EmptyActivity : TestRule {
     }
 }
 
+internal fun ComposeTestRule.scrollWordsToEnd() {
+    onNodeWithTag("words").performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+    waitForIdle()
+}
+
+/**
+ * How far the words of the step run on beneath the actions, in dp; not above 0 when they end over them. The
+ * place, not the bounds: those are empty, so at the top of the screen, for a mark without a size.
+ */
+internal fun ComposeTestRule.wordsUnderActions(): Float {
+    val end = onNodeWithTag("end").fetchSemanticsNode().positionInRoot.y
+    return (end - onNodeWithTag("actions").fetchSemanticsNode().positionInRoot.y) / density.density
+}
+
 abstract class ScreenshotTest(private val android: String) {
     private val compose = createAndroidComposeRule<ComponentActivity>()
 
@@ -236,11 +251,9 @@ abstract class ScreenshotTest(private val android: String) {
 
     /** The words end above the actions: at once when [mustFit], else once scrolled to the end. */
     private fun lastActClear(name: String, mustFit: Boolean) {
-        val bar = compose.onNodeWithTag("actions").getBoundsInRoot().top
-        val end = compose.onNodeWithTag("end")
-        if (!mustFit) end.performScrollTo()
-        val bottom = end.getBoundsInRoot().top
-        assertTrue("$name: the words end at $bottom, under the actions at $bar", bottom <= bar)
+        if (!mustFit) compose.scrollWordsToEnd()
+        val under = compose.wordsUnderActions()
+        assertTrue("$name: the words end $under dp under the actions", under <= 0f)
     }
 
     @Test open fun light() = capture("light", listOf(1f, 2f))
