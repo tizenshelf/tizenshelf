@@ -17,6 +17,8 @@ const ANSWER_MS = 15000;
 /** A large app over a slow Wi-Fi. */
 const UPLOAD_MS = 10 * 60 * 1000;
 const POLL_MS = 1000;
+/** Answers that may be lost in a row while the computer waits for the TV. */
+const LOST_ANSWERS = 5;
 
 export interface Reply {
   status: number;
@@ -172,6 +174,32 @@ function defaultSecretsFile(): string {
   return join(cache, "tizenshelf", "tvs.json");
 }
 
+/**
+ * Asks again each `ms` until `read` returns a value. A lost answer is asked again; an answer that
+ * `read` refuses ends at once.
+ */
+async function poll<T>(
+  ms: number,
+  sleep: (ms: number) => Promise<void>,
+  ask: () => Promise<Reply>,
+  read: (reply: Reply) => T | undefined
+): Promise<T> {
+  let lost = 0;
+  for (;;) {
+    let failed: unknown;
+    const reply = await ask().catch((error: unknown) => {
+      failed = error;
+      return undefined;
+    });
+    if (reply) {
+      lost = 0;
+      const value = read(reply);
+      if (value !== undefined) return value;
+    } else if (++lost > LOST_ANSWERS) throw failed;
+    await sleep(ms);
+  }
+}
+
 /** Finds the TV, or takes `tv`, and gets its yes when it does not know this computer yet. */
 export async function connectTv(
   options: { tv?: string; code?: string },
@@ -214,16 +242,22 @@ export async function connectTv(
     if (asked.status !== 200) throw failure(asked.body, asked.status);
     if (typeof asked.body.secret === "string") return asked.body.secret;
     out(`The TV asks about this computer. Allow it there if it shows ${String(asked.body.code)}`);
-    for (;;) {
-      await sleep(POLL_MS);
-      const now = await send("GET", `${base}/computer/ask`, {
-        headers: { "X-TizenShelf-Ask": String(asked.body.ask) }
-      });
-      if (now.status !== 200) throw failure(now.body, now.status);
-      if (now.body.state === "allowed") return String(now.body.secret);
-      if (now.body.state === "refused") throw new CliError("The TV said no to this computer");
-      if (now.body.state === "gone") throw new CliError("Nobody answered on the TV", WHERE);
-    }
+    await sleep(POLL_MS);
+    return poll(
+      POLL_MS,
+      sleep,
+      () =>
+        send("GET", `${base}/computer/ask`, {
+          headers: { "X-TizenShelf-Ask": String(asked.body.ask) }
+        }),
+      (now) => {
+        if (now.status !== 200) throw failure(now.body, now.status);
+        if (now.body.state === "allowed") return String(now.body.secret);
+        if (now.body.state === "refused") throw new CliError("The TV said no to this computer");
+        if (now.body.state === "gone") throw new CliError("Nobody answered on the TV", WHERE);
+        return undefined;
+      }
+    );
   };
   const secrets = readSecrets(file);
   let secret = secrets[address] as string | undefined;
@@ -237,31 +271,37 @@ export async function connectTv(
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify({ ...secrets, [address]: secret }), { mode: 0o600 });
   }
-  const ask: Tv["ask"] = async (method, path, body) => {
-    const reply = await send(method, base + path, {
+  const request = (method: "GET" | "POST", path: string, body?: object | Buffer): Promise<Reply> =>
+    send(method, base + path, {
       headers: headers(String(secret)),
       body,
       timeoutMs: Buffer.isBuffer(body) ? UPLOAD_MS : undefined
     });
+  const accepted = (reply: Reply): Reply["body"] => {
     if (reply.status !== 200) throw failure(reply.body, reply.status);
     return reply.body;
   };
   return {
     address,
     from: hello.from,
-    ask,
+    ask: async (method, path, body) => accepted(await request(method, path, body)),
     installed: async (id, out) => {
       let last = "";
-      for (;;) {
-        const job = await ask("GET", `/computer/job?id=${id}`);
-        if (job.state === "done") return job;
-        if (job.state === "failed") throw failure(job, 200);
-        if (job.state === "gone") throw new CliError("The app was removed on the TV");
-        const step = typeof job.step === "string" ? job.step : "waiting";
-        if (step !== last) out(`${step}...`);
-        last = step;
-        await sleep(POLL_MS / 2);
-      }
+      return poll(
+        POLL_MS / 2,
+        sleep,
+        () => request("GET", `/computer/job?id=${id}`),
+        (reply) => {
+          const job = accepted(reply);
+          if (job.state === "done") return job;
+          if (job.state === "failed") throw failure(job, 200);
+          if (job.state === "gone") throw new CliError("The app was removed on the TV");
+          const step = typeof job.step === "string" ? job.step : "waiting";
+          if (step !== last) out(`${step}...`);
+          last = step;
+          return undefined;
+        }
+      );
     }
   };
 }
