@@ -153,12 +153,13 @@ such as Tizen Studio or another installer. Close it, then try again.
 TV, then try again.
 
 **"TizenShelf is already on the TV."** A copy installed with another
-certificate is on the TV. The TV takes the new copy only once the old one is
-removed. **Remove and install** removes it first. This deletes the store's
-settings, its list of the apps it installed and the copies kept to undo
-updates. The apps stay on the TV. The new TizenShelf can update one only when
-it removes the app first. It asks you before that. This deletes the app's
-data, such as its sign-ins.
+certificate is on the TV. **Remove and install** first installs the new copy
+over it. The installer removes the old copy only when the TV refuses the new
+one because of its certificate. Removing it deletes the store's settings, its
+list of the apps it installed and the copies kept to undo updates. The apps
+stay on the TV. The new TizenShelf can update one only when it removes the app
+first. It asks you before that. This deletes the app's data, such as its
+sign-ins.
 
 **"The TV kept the old TizenShelf."** On the TV, open **Apps**, hold **OK** on
 TizenShelf and delete it. Then try again.
