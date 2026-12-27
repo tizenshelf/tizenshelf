@@ -353,9 +353,9 @@ jobs:
       args: ${{ needs.changes.outputs.sweep }}
       shards: ${{ needs.changes.outputs.shards }}
 
-  # How smooth the page is on the TV profile, in three parts on runners of their own (nothing else
+  # How smooth the page is on the TV profile, in four parts on runners of their own (nothing else
   # may run beside a measurement); required joins them and holds them to the smooth.* budgets.
-  # The second part then holds the start of each screen to its limit, against the start of a release
+  # "starts" holds the start of each screen to its limit, against the start of a release
   # that stays the same (verify-screens.mjs, --judge), and draws the site's pictures again: a
   # picture that differs is a notice, not a fault (the release pull request draws them again,
   # release-pr.yml).
@@ -368,7 +368,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [warm, "update,back,cold", "testing,page"]
+        part: [warm, "update,back,cold", testing, page, starts]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -399,17 +399,19 @@ jobs:
           key: icons-${{ hashFiles('docs/screens/showcase.json') }}
           restore-keys: icons-
       - run: bash scripts/retry.sh node docs/screens/icons.mjs
-      - name: smooth
+      - if: matrix.part != 'starts'
+        name: smooth
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
           PART: ${{ matrix.part }}
         run: node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --art showcase --runs 3 --part "$PART"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: matrix.part != 'starts'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: smooth-part-${{ strategy.job-index }}
           path: ${{ runner.temp }}/smooth/smooth.json
           retention-days: 1
-      - if: strategy.job-index == 1
+      - if: matrix.part == 'starts'
         name: starts
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
@@ -421,7 +423,7 @@ jobs:
           (cd "$PINNED" && npm run build)
           npm run verify:screens -- "$RUNNER_TEMP/starts" --no-build --starts 3 --against "$PINNED" --judge
       # After the measurements, which need the runner to themselves.
-      - if: strategy.job-index == 1
+      - if: matrix.part == 'starts'
         name: pictures
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
@@ -431,7 +433,7 @@ jobs:
             echo "::notice title=pictures::Pictures differ from these screens: the artifact stale-pictures has each one as committed and as drawn here. The release pull request draws them again."
           }
       # each stale picture as committed and as this runner drew it
-      - if: always() && strategy.job-index == 1
+      - if: always() && matrix.part == 'starts'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: stale-pictures
@@ -568,7 +570,7 @@ jobs:
       - if: needs.smooth-part.result == 'success'
         name: smooth
         run: |
-          node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --merge "$RUNNER_TEMP/parts/smooth-part-0,$RUNNER_TEMP/parts/smooth-part-1,$RUNNER_TEMP/parts/smooth-part-2" --budget || {
+          node packages/store/scripts/smooth.mjs "$RUNNER_TEMP/smooth" --merge "$RUNNER_TEMP/parts/smooth-part-0,$RUNNER_TEMP/parts/smooth-part-1,$RUNNER_TEMP/parts/smooth-part-2,$RUNNER_TEMP/parts/smooth-part-3" --budget || {
             { echo "### Not passed"; echo; echo "- smooth: a budget (the step's log names it)"; } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           }
