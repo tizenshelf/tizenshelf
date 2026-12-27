@@ -2,6 +2,7 @@
 // store's page, one after the other, over a fake service (scripts/bench-store.mjs).
 /* global window, document */
 import assert from "node:assert/strict";
+import { EventEmitter, once } from "node:events";
 import { copyFileSync, cpSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import test, { after } from "node:test";
@@ -87,11 +88,20 @@ async function open(options = {}) {
     options.context ?? (await browser.newContext({ viewport: { width: 1920, height: 1080 } }));
   const page = await context.newPage();
   const posts = [];
+  const posted = new EventEmitter();
+  /** Waits until the store was asked this many times in all, and returns what it asked. */
+  const asked = async (count) => {
+    const signal = AbortSignal.timeout(30000);
+    while (posts.length < count) await once(posted, "post", { signal });
+    return posts;
+  };
   await routeService(page, service.servicePort);
   for (const name of ["update", "open", "asked"])
     await page.route("http://127.0.0.1:2790/" + name, (route) => {
-      if (route.request().method() === "POST")
+      if (route.request().method() === "POST") {
         posts.push(name + " " + JSON.parse(route.request().postData()).entryId);
+        posted.emit("post");
+      }
       const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };
       const code = name === "update" && options.refuse;
       return route.fulfill({
@@ -101,15 +111,22 @@ async function open(options = {}) {
         body: JSON.stringify(code ? { code } : {})
       });
     });
-  // (the card's styles refused: the card cannot show)
+  // The card's styles refused (it cannot show), or held until draw() is called.
+  let draw;
   const styled = new Promise((resolve) => {
     if (options.noStyle)
       page.route("**/offer.css", (route) => (resolve(), route.fulfill({ status: 404 })));
+    else if (options.holdStyle)
+      page.route("**/offer.css", (route) => ((draw = () => route.fallback()), resolve()), {
+        times: 1
+      });
     else resolve();
   });
   await page.addInitScript(world(options));
+  // (the page's clock, from before its first timer: runFor() then stands for a wait)
+  if (options.clock) await page.clock.install();
   await page.goto(service.base + "/index.html");
-  return { page, posts, context, styled };
+  return { page, posts, asked, context, styled, draw: () => draw() };
 }
 
 async function openHelper(step, lang = "en") {
@@ -154,6 +171,16 @@ const job = async (page, steps, id = "tizenshelf") => {
   for (const step of steps) await play(page, id, step);
 };
 const atHome = (page) => page.waitForSelector("#root .os-scr");
+// What slides and fades is the browser's own, not on the page's clock: until only loops still move.
+const settled = (page) =>
+  page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState === "finished" || a.effect.getTiming().iterations === Infinity)
+  );
+/** Until the update's script has run and the page has the store's state. */
+const loaded = (page) =>
+  page.waitForFunction(() => window.__osUpdater && window.__osHost.store?.view().state);
 
 test(
   "the store's update keeps one picture through both app changes, and ends on Home",
@@ -177,7 +204,7 @@ test(
     await landed(page, 3);
     await play(page, "tizenshelf", "done");
     await landed(page, 4);
-    await page.waitForTimeout(700);
+    await settled(page);
     const store = await place(page);
     assert.deepEqual(Object.keys(await page.evaluate(() => window.moved)).sort(), [
       "opacity",
@@ -261,10 +288,12 @@ test(
     service.state.queue = [
       { entryId: "tizenshelf", kind: "update", reason: "user", state: "queued" }
     ];
-    const { page: first } = await open({ context });
+    const { page: first } = await open({ context, clock: true });
     await atHome(first);
     assert.equal(await first.$(".up"), null);
-    await first.waitForTimeout(500);
+    await loaded(first);
+    // longer than the store waits before it looks at its job
+    await first.clock.runFor(500);
     assert.equal(await kept(first), started);
     await first.close();
     service.state.queue = [];
@@ -282,6 +311,7 @@ test(
   async () => {
     const { page, posts, context } = await open();
     await atHome(page);
+    await page.clock.install();
     await job(page, ["download", "verify"]);
     await page.waitForSelector(".up");
     await page.keyboard.down("Enter");
@@ -289,7 +319,7 @@ test(
     await page.waitForSelector(".up-btns.on");
     for (let i = 0; i < 10; i += 1) {
       await page.keyboard.down("Enter");
-      await page.waitForTimeout(80);
+      await page.clock.runFor(80);
     }
     await page.keyboard.up("Enter");
     assert.deepEqual(posts, [], "OK held since before the buttons came");
@@ -298,14 +328,18 @@ test(
       "Try again",
       "Open TizenShelf"
     ]);
-    await page.waitForTimeout(600);
-    await page.keyboard.press("Enter");
+    // the buttons take a key once none has come for half a second of the page's time
+    await page.clock.runFor(600);
+    await Promise.all([page.waitForResponse("**/update"), page.keyboard.press("Enter")]);
     await page.waitForFunction(() => document.querySelectorAll(".up-btns.on").length === 0);
-    await page.waitForTimeout(100);
+    // longer than the store waits before it asks again
+    await page.clock.runFor(600);
     assert.deepEqual(posts, ["update tizenshelf"]);
-    await job(page, ["download", "failed"]);
+    await play(page, "tizenshelf", "download");
+    await line(page, "Downloading");
+    await play(page, "tizenshelf", "failed");
     await page.waitForSelector(".up-btns.on");
-    await page.waitForTimeout(600);
+    await page.clock.runFor(600);
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
     await page.waitForSelector(".up", { state: "detached" });
@@ -319,7 +353,10 @@ test("a second try that the store refuses keeps its one reason", { skip }, async
   const { page, context } = await open({ refuse: "SDB_CLOSED" });
   await atHome(page);
   await page.clock.install();
-  await job(page, ["download", "failed"]);
+  // (the screen's script comes with the first step: a job over before that shows no screen)
+  await play(page, "tizenshelf", "download");
+  await page.waitForSelector(".up");
+  await play(page, "tizenshelf", "failed");
   await page.waitForSelector(".up-btns.on");
   // the buttons take a key once none has come for half a second of the page's time
   await page.clock.runFor(600);
@@ -353,15 +390,17 @@ test(
     service.state.apps = [nuvio];
     t.after(() => (service.state.apps = []));
     const own = { caller: "TsNuvio123.NuvioTV", update: "TsNuvio123" };
-    const { page, posts, context } = await open(own);
+    const { page, posts, asked, context } = await open(own);
     await line(page, "Getting ready");
     assert.equal(await page.textContent(".up-t"), "Updating Nuvio");
     await page.waitForFunction(() => window.play);
-    while (!posts.length) await page.waitForTimeout(50);
+    await asked(1);
     // the app is still closing: the store asks again by itself
-    await job(page, ["queued"], "nuvio");
+    // (the screen shows the job before it fails: one that is over before a frame goes unseen)
+    await play(page, "nuvio", "download");
+    await line(page, "Downloading");
     await play(page, "nuvio", "failed", { code: "BUSY_APP_RUNNING" });
-    while (posts.length < 2) await page.waitForTimeout(50);
+    await asked(2);
     await job(page, ["download", "verify", "pack", "sign", "install"], "nuvio");
     await line(page, "Installing");
     await play(page, "nuvio", "done");
@@ -370,9 +409,13 @@ test(
     assert.deepEqual(posts, ["update nuvio", "update nuvio", "open nuvio"]);
     await context.close();
 
-    const forged = await open({ caller: "Elsewhere1.App", update: "TsNuvio123" });
-    await atHome(forged.page);
-    await forged.page.waitForTimeout(1500);
+    const forged = await open({ caller: "Elsewhere1.App", update: "TsNuvio123", clock: true });
+    // the app's page, which is all that this request leads to
+    await forged.page.waitForFunction(() =>
+      /Catalogs and add-ons in one app/.test(document.querySelector("#root")?.textContent)
+    );
+    // longer than the store takes to ask again for an app that was still closing
+    await forged.page.clock.runFor(1500);
     assert.equal(await forged.page.$(".up"), null);
     assert.match(await forged.page.textContent("#root"), /Catalogs and add-ons in one app/);
     assert.deepEqual(forged.posts, []);
@@ -391,7 +434,7 @@ test(
     service.state.catalogLoading = false;
     await none.page.waitForFunction(() => window.play);
     await play(none.page, "jellyfin", "done");
-    while (!none.posts.length) await none.page.waitForTimeout(50);
+    await none.asked(1);
     assert.deepEqual(none.posts, ["open nuvio"]);
     await none.page.waitForSelector(".up", { state: "detached" });
     await none.context.close();
@@ -423,22 +466,18 @@ const card = (page) =>
 async function asks(t, apps, options) {
   service.state.apps = apps;
   t.after(() => (service.state.apps = []));
-  const opened = await open(options);
+  const opened = await open({ ...options, clock: true });
   t.after(() => opened.context.close());
   await opened.page.waitForSelector(".ts-plate.on");
-  // keys do nothing until none has come for half a second
-  await opened.page.waitForTimeout(600);
+  // keys do nothing until none has come for half a second of the page's time
+  await opened.page.clock.runFor(600);
   return opened;
 }
 const cards = (page) => page.$$eval(".ts-offer", (all) => all.length);
 const gone = (page) => page.waitForSelector(".ts-offer", { state: "detached" });
-const sent = async (page, posts, count) => {
-  for (let i = 0; i < 100 && posts.length < count; i += 1) await page.waitForTimeout(20);
-  return posts;
-};
 
 test("one update: Later has the focus, and the page gets no key", { skip }, async (t) => {
-  const { page, posts } = await asks(t, [app("nuvio"), app("jellyfin", { ask: null })]);
+  const { page, asked } = await asks(t, [app("nuvio"), app("jellyfin", { ask: null })]);
   assert.deepEqual(await card(page), {
     title: "Nuvio 1.2.0 is ready",
     text: "You can also update it later in My apps.",
@@ -451,32 +490,39 @@ test("one update: Later has the focus, and the page gets no key", { skip }, asyn
   assert.equal(await under(), before);
   await page.keyboard.press("Enter");
   await gone(page);
-  assert.deepEqual(await sent(page, posts, 1), ["asked nuvio"]);
+  assert.deepEqual(await asked(1), ["asked nuvio"]);
   // it waits in My apps, with the dot on the tab
   assert.match(await page.getAttribute("#f-rail-my-apps", "aria-label"), /Update available/);
   // the keys are the page's again, and nothing more is asked this time
-  await page.waitForTimeout(900);
+  // (longer than the card keeps the answer's key from the page)
+  await page.clock.runFor(900);
   await page.keyboard.press("ArrowDown");
   await page.waitForFunction((id) => document.querySelector("#root .f")?.id !== id, before);
   service.state.apps = [app("nuvio"), app("tizentube")];
   await play(page, "jellyfin", "done");
-  await page.waitForTimeout(600);
+  await page.waitForFunction(() =>
+    window.__osHost.store.view().state.apps.some((a) => a.entryId === "tizentube")
+  );
+  // longer than a card waits for Home
+  await page.clock.runFor(600);
   assert.equal(await cards(page), 0);
 });
 
 test("an update started elsewhere takes the card about that app away", { skip }, async (t) => {
-  const { page, posts } = await asks(t, [app("nuvio"), app("jellyfin", { ask: null })]);
+  const { page, asked } = await asks(t, [app("nuvio"), app("jellyfin", { ask: null })]);
   // another app's update leaves it up
   await play(page, "jellyfin", "download");
-  await page.waitForTimeout(400);
+  await page.waitForFunction(() => "jellyfin" in window.__osHost.store.view().jobs);
+  // longer than a card takes to leave
+  await page.clock.runFor(600);
   assert.equal(await cards(page), 1);
   // the phone starts this one's
   await play(page, "nuvio", "download");
   await gone(page);
-  assert.deepEqual(await sent(page, posts, 1), ["asked nuvio"]);
+  assert.deepEqual(await asked(1), ["asked nuvio"]);
   // the keys are the page's again
   const before = await page.evaluate(() => document.querySelector("#root .f")?.id);
-  await page.waitForTimeout(900);
+  await page.clock.runFor(900);
   await page.keyboard.press("ArrowDown");
   await page.waitForFunction((id) => document.querySelector("#root .f")?.id !== id, before);
 });
@@ -492,11 +538,11 @@ test("a TV that begins to refuse installs: the card gives way to the step", { sk
 });
 
 test("Update now updates the app and shows its page", { skip }, async (t) => {
-  const { page, posts } = await asks(t, [app("nuvio")]);
+  const { page, asked } = await asks(t, [app("nuvio")]);
   await page.keyboard.press("ArrowLeft");
   assert.equal((await card(page)).focused, "Update now");
   await page.keyboard.press("Enter");
-  assert.deepEqual(await sent(page, posts, 2), ["asked nuvio", "update nuvio"]);
+  assert.deepEqual(await asked(2), ["asked nuvio", "update nuvio"]);
   await page.waitForFunction(() => /Catalogs and add-ons/.test(document.body.textContent));
 });
 
@@ -509,7 +555,7 @@ test("the store's own update says that the store closes", { skip }, async (t) =>
 
 test("several updates: one card; all of them, the store's own last", { skip }, async (t) => {
   const apps = ["tizenshelf", "nuvio", "jellyfin"].map((id) => app(id));
-  const { page, posts } = await asks(t, apps);
+  const { page, asked } = await asks(t, apps);
   assert.deepEqual(await card(page), {
     title: "3 updates are ready",
     text: "Nuvio, Jellyfin, TizenShelf",
@@ -521,21 +567,17 @@ test("several updates: one card; all of them, the store's own last", { skip }, a
   await page.keyboard.press("Enter");
   const ids = ["nuvio", "jellyfin", "tizenshelf"];
   assert.deepEqual(
-    await sent(page, posts, 6),
+    await asked(6),
     ids.flatMap((id) => ["asked " + id, "update " + id])
   );
 });
 
 test("an update that removes the app is never in Update all", { skip }, async (t) => {
   const replaced = app("nuvio", { version: "", otherKey: true });
-  const { page, posts, context } = await asks(t, [replaced, app("jellyfin")]);
+  const { page, asked, context } = await asks(t, [replaced, app("jellyfin")]);
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Enter");
-  assert.deepEqual(await sent(page, posts, 3), [
-    "asked nuvio",
-    "asked jellyfin",
-    "update jellyfin"
-  ]);
+  assert.deepEqual(await asked(3), ["asked nuvio", "asked jellyfin", "update jellyfin"]);
   await context.close();
   // asked about alone, Update now leads to the question
   const alone = await asks(t, [replaced]);
@@ -553,12 +595,19 @@ test(
     const apps = [app("nuvio"), app("jellyfin", { ask: { why } })];
     service.state.apps = apps;
     t.after(() => (service.state.apps = []));
-    const { page, posts, context } = await open();
+    const { page, posts, asked, context, styled, draw } = await open({
+      clock: true,
+      holdStyle: true
+    });
     t.after(() => context.close());
+    // the card is drawn with the page's clock stopped: no rest has passed as the key goes down
+    await styled;
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10000);
+    await draw();
     await page.waitForSelector(".ts-plate.on");
     for (let i = 0; i < 10; i += 1) {
       await page.keyboard.down("Enter");
-      await page.waitForTimeout(80);
+      await page.clock.runFor(80);
     }
     await page.keyboard.up("Enter");
     const shown = await card(page);
@@ -566,12 +615,13 @@ test(
     assert.equal(shown.text.replace(/[\u2068\u2069]/g, ""), why);
     assert.equal(shown.focused, "Update now");
     assert.deepEqual(posts, []);
-    await page.waitForTimeout(600);
+    await page.clock.runFor(600);
     await page.keyboard.press("Escape");
+    await page.clock.resume();
     await gone(page);
-    assert.deepEqual(await sent(page, posts, 1), ["asked jellyfin"]);
-    // not again in this opening; again in the next
-    await page.waitForTimeout(500);
+    assert.deepEqual(await asked(1), ["asked jellyfin"]);
+    // not again in this opening (longer than a card waits for Home); again in the next
+    await page.clock.runFor(600);
     assert.equal(await cards(page), 0);
     await page.reload();
     await page.waitForSelector(".ts-plate.on");
@@ -584,15 +634,20 @@ test(
   async (t) => {
     service.state.apps = [app("nuvio")];
     t.after(() => (service.state.apps = []));
-    const { page, posts, context, styled } = await open({ noStyle: true });
+    const { page, posts, context, styled } = await open({ noStyle: true, clock: true });
     t.after(() => context.close());
+    // (the page is dimmed for the card before its styles are asked for)
     await styled;
-    await page.waitForTimeout(1000);
-    assert.equal(await cards(page), 0);
-    assert.deepEqual(posts, []);
-    // and the page is not left dimmed
     const veils = () =>
       page.$$eval("body > div", (all) => all.filter((d) => d.style.zIndex === "98").length);
+    // the page is not left dimmed
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll("body > div")].every((d) => d.style.zIndex !== "98")
+    );
+    // and nothing comes later
+    await page.clock.runFor(1000);
+    assert.equal(await cards(page), 0);
+    assert.deepEqual(posts, []);
     assert.equal(await veils(), 0);
   }
 );
@@ -600,18 +655,26 @@ test(
 test("no card for a person who has moved on, or who came for an app", { skip }, async (t) => {
   service.state.apps = [app("nuvio", { packageId: "TsNuvio123", updateVersion: null })];
   t.after(() => (service.state.apps = []));
-  const offer = await open({ caller: "Elsewhere1.App", update: "TsNuvio123" });
+  const offer = await open({ caller: "Elsewhere1.App", update: "TsNuvio123", clock: true });
   t.after(() => offer.context.close());
   service.state.apps = [app("jellyfin", { ask: null })];
-  const { page, context } = await open();
+  const { page, context } = await open({ clock: true });
   t.after(() => context.close());
   await atHome(page);
   service.state.apps = [app("jellyfin")];
   await page.keyboard.press("ArrowDown");
+  // (the offer's page has read its request: no card for this opening)
+  await loaded(offer.page);
   for (const opened of [page, offer.page]) {
-    await opened.waitForTimeout(700);
     await play(opened, "nuvio", "done");
-    await opened.waitForTimeout(700);
+    // the state now has something to ask about
+    await opened.waitForFunction(
+      () =>
+        window.__osUpdater &&
+        window.__osHost.store.view().state?.apps.some((a) => a.entryId === "jellyfin" && a.ask)
+    );
+    // longer than a card waits for Home
+    await opened.clock.runFor(700);
     assert.equal(await cards(opened), 0);
   }
 });
