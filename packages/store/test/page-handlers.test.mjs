@@ -110,6 +110,31 @@ test("the app page of an app this TV cannot run says why and has no Install", as
   assert.match(html, /f-app-report-btn/);
 });
 
+test("an app with an update waiting opens from its page, also after the update failed", async () => {
+  const { AppParts } = await import("../build/page/app-view.js");
+  const app = { entryId: "listed", version: "1", status: "installed", updateVersion: "2" };
+  const state = base({ apps: [app] });
+  const a = api();
+  const page = (failed) => {
+    const store = { status: "ready", state, jobs: {}, failed, api: a, dismiss: () => undefined };
+    return h(AppParts, { entry: entry("listed", "reviewed"), state, store });
+  };
+  const seen = await press(page({}), ["app-open", "app-primary"]);
+  assert.deepEqual(a.calls.splice(0), [
+    ["open", "listed"],
+    ["update", "listed"]
+  ]);
+  assert.deepEqual(seen.slice(0, 3), ["app-primary", "app-open", "app-remove"]);
+  assert.ok(!seen.includes("app-report-btn"), "three buttons fit beside the picture");
+  const failed = page({ listed: { kind: "update", code: "HASH_MISMATCH" } });
+  assert.match(render(failed), /f-app-report-end.*Report this failure/s);
+  await press(failed, ["app-open"]);
+  assert.deepEqual(a.calls.splice(0), [["open", "listed"]]);
+  // without an update the main button opens it, and there is one
+  app.updateVersion = null;
+  assert.doesNotMatch(render(page({})), /f-app-open/);
+});
+
 test("home's community tile opens search", async () => {
   const { AllApps } = await import("../build/page/home-tiles.js");
   const { router } = await import("../build/page/router.js");
