@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // No sentence of the installer is cut: every screen state in every language at the largest text, on a
-// small phone; and the words of a step start at their title until something asks for the person.
+// small phone. At the normal size each step ends above its presses. The words of a step start at their
+// title until something asks for the person.
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.content.res.Configuration
@@ -116,6 +117,23 @@ class WholeTextTest {
         assertEquals("", cut.distinct().joinToString("\n"))
     }
 
+    /** At the normal text size on a usual phone nobody has to scroll to read a step to its end. */
+    @Test @Config(qualifiers = "w393dp-h852dp-mdpi") fun everyLanguageEndsAboveTheActions() {
+        start()
+        val under = mutableListOf<String>()
+        for (tag in LANGUAGES) {
+            compose.runOnUiThread { language = tag }
+            for ((name, it) in STATES) {
+                if (it.tap.isNotEmpty() || it.localNetworkRefused) continue
+                show(it.json)
+                if (it.waitMs > 0) compose.mainClock.advanceTimeBy(it.waitMs)
+                // The last line has a gap of its own under it, which may lie beneath the actions.
+                if (compose.wordsUnderActions() > GAP) under += "$tag $name: ${compose.wordsUnderActions()} dp"
+            }
+        }
+        assertEquals("", under.joinToString("\n"))
+    }
+
     @Test fun onlyWhatAsksForThePersonScrollsTheWords() {
         start()
         scale = 2f
@@ -131,6 +149,9 @@ class WholeTextTest {
         assertEquals("a wait asks nothing", 0f, offset().value())
     }
 }
+
+/** Under a sentence (Body in Screens.kt), in dp. */
+private const val GAP = 16f
 
 private val LANGUAGES = listOf(
     "en", "it", "ar", "bs", "ca", "cs", "da", "de", "el", "es", "fi", "fr", "hr", "hu", "ja", "lt", "nl", "pl",
