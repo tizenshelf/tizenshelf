@@ -1188,11 +1188,23 @@ async function ringOf(page) {
  * square or rounded) shows the ground at none of its corners: a pixel 9 px in along the diagonal
  * that is the ground, where 30 % further in is not, is a notch.
  */
-async function cardEdges(page) {
+async function cardEdges(page, name) {
   // (the cards as they come to rest: a lift or a fade still running would be read half way)
   const rest = await page.addStyleTag({ content: "*{transition:none!important}" });
   try {
-    return await edgesNow(page);
+    // A weak edge is looked at again. One that stays weak is what a person sees: the browser kept a
+    // card's drawing from its lift (2026-12-08). One that turns sharp was read too early, and the
+    // log says so: "search-row-end" had one of the two on CI, and its one frame did not tell which.
+    let seen = await edgesNow(page);
+    const first = seen.weak;
+    for (let look = 2; look <= 20 && seen.weak.length > 0; look += 1) {
+      seen = await edgesNow(page);
+      if (seen.weak.length === 0)
+        console.log(
+          name + ": a card's edge was sharp at look " + look + " only: " + first.join("; ")
+        );
+    }
+    return seen;
   } finally {
     await rest.evaluate((el) => el.remove());
   }
@@ -1608,7 +1620,7 @@ async function check(page, r) {
         "]"
     );
   // every card's edge stands out from the ground, and no rounded icon shows a notch of it
-  const cards = await cardEdges(page);
+  const cards = await cardEdges(page, r.name);
   // (the frame a weak edge was read from: the picture taken at the end shows a later one)
   if (cards.weak.length > 0)
     writeFileSync(path.join(outDir, r.file.replace(/\.png$/, "_edges.png")), cards.png);
