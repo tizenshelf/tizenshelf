@@ -72,7 +72,7 @@ test("an update that needs a yes is no failure; one that lost the app is", () =>
   const gone = state([], { failures: { tizentube: { kind: "update", code: "SDB_TIMEOUT" } } });
   const lost = whatEnded(told(["tizentube"]), gone, "", {});
   assert.deepEqual(titles(gone, lost.ended), [
-    ["TizenTube not installed", "Its page in TizenShelf says why"]
+    ["TizenTube not installed", "The TV did not answer in time."]
   ]);
 });
 
@@ -81,12 +81,21 @@ test("a failure always has a box, but not on the failed app's own page", () => {
   const now = state([], { failures });
   const away = whatEnded(told([]), now, "", { jellyfin: "phone" });
   assert.deepEqual(titles(now, away.ended), [
-    ["Jellyfin not installed", "Its page in TizenShelf says why"]
+    ["Jellyfin not installed", "The TV could not take the file."]
   ]);
   assert.equal(boxesOf(away.ended, now)[0].glyph, "warn");
   // told once: the same failure is not told again
   assert.deepEqual(whatEnded(away.told, now, "", {}).ended, []);
   assert.deepEqual(whatEnded(told([]), now, "jellyfin", {}).ended, []);
+});
+
+test("a refused connection is told by what to do about it", () => {
+  const failures = { jellyfin: { kind: "install", code: "SDB_CLOSED" } };
+  const now = state([], { failures });
+  const away = whatEnded(told([]), now, "", { jellyfin: "phone" });
+  assert.deepEqual(titles(now, away.ended), [
+    ["Jellyfin not installed", "The TV does not allow installs"]
+  ]);
 });
 
 test("installs that end together are one box: three by name, more by where they came from", () => {
