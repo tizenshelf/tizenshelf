@@ -59,7 +59,7 @@ import {
   throttle
 } from "../../../scripts/calibrate.mjs";
 import { downloadIcons } from "../../../docs/screens/icons.mjs";
-import { startStore, tizenApis } from "./bench-store.mjs";
+import { TIMERS, rest, startStore, tizenApis, waitFor } from "./bench-store.mjs";
 import { buildPage } from "./build-page.mjs";
 import {
   PAGE,
@@ -299,23 +299,6 @@ function storeContext(browser, store) {
   });
 }
 
-/**
- * Waits until `test` (an expression in the page) holds, asked over the DevTools protocol alone:
- * Playwright's own waits first put its selector script into the page, about 30 ms of script on
- * the page's thread under the throttle, inside the window that is measured.
- */
-async function waitFor(cdp, test, timeout = 60000) {
-  const answer = await cdp.send("Runtime.evaluate", {
-    awaitPromise: true,
-    expression:
-      "new Promise(function (ok, no) { var end = Date.now() + " +
-      String(timeout) +
-      "; (function again() { if (" +
-      test +
-      ") ok(); else if (Date.now() > end) no(new Error('not in time')); else setTimeout(again, 50); })(); })"
-  });
-  if (answer.exceptionDetails) throw new Error("waited " + String(timeout) + " ms for: " + test);
-}
 const there = (selector) => "document.querySelector(" + JSON.stringify(selector) + ")";
 
 /**
@@ -337,13 +320,15 @@ async function run(
   const page = await context.newPage();
   await page.addInitScript(tizenApis("en"));
   await page.addInitScript(PROBE);
+  await page.addInitScript(TIMERS);
   const cdp = await context.newCDPSession(page);
   const slowed = await slowDown(page, cdp, target);
   if (!cold) {
-    // warm: a start before, so the browser has the page and the pictures in its cache
+    // warm: a start before, so the browser has the page and the pictures in its cache, and the store
+    // keeps every drawing
     await page.goto(store.base + "/index.html");
     await page.waitForSelector("#f-home-primary.f", { timeout: 60000 });
-    await page.waitForTimeout(3000);
+    await rest(cdp);
   }
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: slowed.cpuRate });
   const events = [];
@@ -364,7 +349,8 @@ async function run(
   // every visible card shows its art (the icon when kept, else its letter or plate): until then
   const cards = await page.evaluate(VISIBLE_CARDS);
   // the start's window lasts until the pictures are in (cold: over the link) and drawn: each file
-  // once, however many entries show it, and no new drawing kept for 4 s
+  // once, however many entries show it, and no new drawing kept for 4 s. The still seconds after it are
+  // part of the measurement: without them the shares of late frames are of a shorter window, and higher
   const files = new Set(
     store.entries.flatMap((e) =>
       [e.icon, ...(e.screenshots ?? [])].filter(Boolean).map((pin) => pin.url)
@@ -412,7 +398,7 @@ async function run(
       store.turnTestingOn();
       await waitFor(cdp, there("#f-rail-testing"));
       // (the page reads the list and draws the first tiles once its start is over)
-      await page.waitForTimeout(5000);
+      await rest(cdp);
     }
     for (const sc of testing ? TESTING : appPage ? PAGE : SCENARIOS) {
       await play(send, sc.setup ?? [], rtl);
@@ -530,6 +516,7 @@ async function runUpdate(browser, target, refuse = false) {
   const page = await context.newPage();
   await page.addInitScript(tizenApis("en"));
   await page.addInitScript(PROBE);
+  await page.addInitScript(TIMERS);
   // the version the store reads of itself: the new store's is set before it starts
   await page.addInitScript(
     "if (window.tizen) window.tizen.application = { getCurrentApplication: function () {" +
@@ -566,7 +553,7 @@ async function runUpdate(browser, target, refuse = false) {
   const slowed = await slowDown(page, cdp, target);
   await page.goto(store.base + "/index.html");
   await page.waitForSelector(".ts-offer .ts-button.f", { state: "attached", timeout: 60000 });
-  await page.waitForTimeout(3000);
+  await rest(cdp);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: slowed.cpuRate });
   const events = [];
   cdp.on("Tracing.dataCollected", (e) => events.push(...e.value));
@@ -586,22 +573,26 @@ async function runUpdate(browser, target, refuse = false) {
       sm: await page.evaluate("window.__sm")
     });
   const from = await mark("update-start");
-  // Update now (the card has Later in focus)
+  // Update now (the card has Later in focus), OK pressed as fast as a person does
   await page.keyboard.press("ArrowLeft");
+  await waitFor(cdp, there(".ts-offer .ts-button.f:first-child"));
   await page.waitForTimeout(300);
   await page.keyboard.press("Enter");
   await waitFor(cdp, there(".up"), 20000);
   if (refuse) {
-    // refused: the failure's buttons, then Back to the store, the page coming out again
+    // refused: the failure's buttons, once they take keys, then Back to the store, the page coming
+    // out again
     await waitFor(cdp, there(".up-btns.on"), 20000);
-    await page.waitForTimeout(1000);
+    await rest(cdp);
     const backFrom = await mark("update-back-start");
     await page.keyboard.press("Escape");
     await waitFor(cdp, "!" + there(".up"), 20000);
+    // (its first half second counts: a late frame there is one the person sees)
     await page.waitForTimeout(500);
     await probed("update-back", backFrom);
   } else await updated();
   async function updated() {
+    // (the store's four steps, each a tile that lands, take less; a window of one length)
     await page.waitForTimeout(4000);
     await probed("update", from);
     await page.evaluate("localStorage.setItem('smooth.version', '0.8.5')");
@@ -612,6 +603,7 @@ async function runUpdate(browser, target, refuse = false) {
     await page.goto("http://updater.invalid/index.html");
     await waitFor(cdp, there(".up"), 20000);
     const helperFrom = await mark("update-helper-start");
+    // (how long the TV installs, then how long it takes to open the store)
     await page.waitForTimeout(2000);
     opening = true;
     await page.waitForTimeout(2000);
@@ -623,6 +615,7 @@ async function runUpdate(browser, target, refuse = false) {
     const openFrom = await mark("update-open-start");
     await waitFor(cdp, there("#f-home-primary.f"));
     await waitFor(cdp, "!" + there(".up"), 30000);
+    // (as in update-back)
     await page.waitForTimeout(500);
     await probed("update-open", openFrom);
   }

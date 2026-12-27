@@ -31,6 +31,64 @@ export const tizenApis = (lang = "en") =>
   lang +
   "' }); } } };";
 
+/**
+ * Waits until `test` (an expression in the page) holds, asked over the DevTools protocol alone:
+ * Playwright's own waits first put its selector script into the page, about 30 ms of script on
+ * the page's thread under the throttle, inside the window that is measured.
+ */
+export async function waitFor(cdp, test, timeout = 60000) {
+  const answer = await cdp.send("Runtime.evaluate", {
+    awaitPromise: true,
+    expression:
+      "new Promise(function (ok, no) { var end = Date.now() + " +
+      String(timeout) +
+      "; (function again() { if (" +
+      test +
+      ") ok(); else if (Date.now() > end) no(new Error('not in time')); else setTimeout(again, 50); })(); })"
+  });
+  if (answer.exceptionDetails) throw new Error("waited " + String(timeout) + " ms for: " + test);
+}
+
+/** Counts the timers the page has set and that have not run yet (put into the page before it loads). */
+export const TIMERS = `(function () {
+  var set = window.setTimeout, clear = window.clearTimeout, left = {};
+  window.__timersLeft = function () { return Object.keys(left).length; };
+  window.setTimeout = function (run, ms) {
+    var id = set(function () { delete left[id]; run(); }, ms);
+    left[id] = true;
+    return id;
+  };
+  window.clearTimeout = function (id) { delete left[id]; clear(id); };
+})();`;
+
+/**
+ * Waits until the page is at rest: no timer left and nothing moving, for 30 frames in a row. All
+ * that the page does by itself hangs on timers (the pictures it draws one by one, what Home gets
+ * ready for the next screen), and the last of them leaves none. The frames cover a picture that is
+ * on its way between two timers; a slow machine's frames are slower too. Needs TIMERS.
+ */
+export async function rest(cdp) {
+  const answer = await cdp.send("Runtime.evaluate", {
+    awaitPromise: true,
+    expression: `new Promise(function (ok, no) {
+      var end = Date.now() + 60000, still = 0;
+      var moves = function (a) {
+        return a.playState === "running" && a.effect.getComputedTiming().endTime < Infinity;
+      };
+      (function look() {
+        still = window.__timersLeft() || document.getAnimations().some(moves) ? 0 : still + 1;
+        if (still === 30) ok();
+        else if (Date.now() > end) no(new Error("timers left: " + window.__timersLeft()));
+        else requestAnimationFrame(look);
+      })();
+    })`
+  });
+  if (answer.exceptionDetails)
+    throw new Error(
+      "the page did not come to rest: " + answer.exceptionDetails.exception?.description
+    );
+}
+
 const APPS = [
   ["tizentube", "TizenTube", "video", "reviewed", "YouTube on the TV without ads.", "reisxd"],
   ["jellyfin", "Jellyfin", "video", "verified", "Your own server's films and shows.", "Jellyfin"],
