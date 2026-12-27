@@ -165,31 +165,6 @@ test("the tizen facade launches apps, and copes with odd answers from the TV", a
   assert.deepEqual(launched, ["Os.App"]);
   await assert.rejects(facade.launch("Gone.App"), /no/);
   await assert.rejects(createTizenFacade(undefined).launch("Os.App"), /not available/);
-  // A command to another app's service goes as "cmd" app control data.
-  const controls = [];
-  const commanding = createTizenFacade({
-    ApplicationControl: function (operation, a, b, c, data) {
-      this.operation = operation;
-      this.data = data;
-    },
-    ApplicationControlData: function (key, value) {
-      this.key = key;
-      this.value = value;
-    },
-    application: {
-      launchAppControl: (control, id, ok, fail) => {
-        controls.push([id, control.operation, control.data[0].key, control.data[0].value[0]]);
-        if (id === "Os.Svc") ok();
-        else fail(new Error("no service"));
-      }
-    }
-  });
-  await commanding.command("Os.Svc", "relaunch-debug");
-  assert.deepEqual(controls, [
-    ["Os.Svc", "http://tizen.org/appcontrol/operation/service", "cmd", "relaunch-debug"]
-  ]);
-  await assert.rejects(commanding.command("Gone.Svc", "x"), /no service/);
-  await assert.rejects(createTizenFacade(undefined).command("Os.Svc", "x"), /not available/);
   // A record without a version is an installed app of unknown version.
   assert.deepEqual(await facade.appInfo("Bare.App"), {});
   await assert.rejects(facade.appInfo("Odd.App"), /odd/);
@@ -297,6 +272,24 @@ test("a cold start finds the private folder through Tizen when the usual paths d
   };
   assert.equal(await createTizenFacade(api).privateDir(), "/home/owner/apps_rw/TizenShelf/data");
   assert.equal(await createTizenFacade(undefined).privateDir(), null);
+});
+
+test("a question that the TV never answers is a failure, and a late answer changes nothing", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const late = [];
+  const never = (...args) => late.push(args.find((value) => typeof value === "function"));
+  const tizen = createTizenFacade({
+    application: { getAppsContext: never, launch: never },
+    systeminfo: { getPropertyValue: never },
+    filesystem: { resolve: never }
+  });
+  const asked = [tizen.runningApps(), tizen.freeSpace(), tizen.launch("Demo000001.App")];
+  const folder = tizen.privateDir();
+  t.mock.timers.tick(20000);
+  for (const question of asked) await assert.rejects(question, { code: "SDB_TIMEOUT" });
+  assert.equal(await folder, null);
+  assert.equal(late.length, 4);
+  late[0]([]);
 });
 
 test("the store prunes status logs nobody wrote to for a week, and only those", () => {

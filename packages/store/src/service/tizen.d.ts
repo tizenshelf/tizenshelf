@@ -14,21 +14,7 @@ interface TizenAppControlData {
   value: string[];
 }
 interface TizenApi {
-  ApplicationControl: new (
-    operation: string,
-    uri: null,
-    mime: null,
-    category: null,
-    data: TizenAppControlData[]
-  ) => object;
-  ApplicationControlData: new (key: string, value: string[]) => TizenAppControlData;
   application: {
-    launchAppControl(
-      control: object,
-      appId: string,
-      onSuccess?: () => void,
-      onError?: (error: Error) => void
-    ): void;
     getAppsContext(
       onSuccess: (contexts: TizenApplicationContext[]) => void,
       onError?: (error: Error) => void
