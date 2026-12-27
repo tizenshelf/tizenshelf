@@ -143,6 +143,7 @@
   "fail.INSTALL_REFUSED_PLATFORM": "El programari d'aquest televisor no accepta l'app. Necessita un televisor més nou.",
   "fail.INSTALL_STAGING_FAILED": "El televisor no ha pogut rebre el fitxer. Allibera espai al televisor i torna-ho a provar.",
   "fail.INSTALL_UNCONFIRMED": "El televisor ha rebut l'app però no l'ha confirmada. Comprova Apps al televisor o torna-ho a provar.",
+  "fail.JOB_RUNNING": "El televisor encara està ocupat amb aquesta app. Torna-ho a provar quan hagi acabat.",
   "fail.NEEDS_TIZEN": "Necessita un televisor més nou que aquest.",
   "fail.NO_IDENTITY": "TizenShelf encara no té cap certificat en aquest televisor. Torna a executar l'instal·lador al telèfon.",
   "fail.PACKAGE_NAME_TAKEN": "Una altra app d'aquest televisor té aquest nom, així que no s'ha instal·lat res.",

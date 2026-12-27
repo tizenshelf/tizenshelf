@@ -143,6 +143,7 @@
   "fail.INSTALL_REFUSED_PLATFORM": "De software van deze tv accepteert de app niet. Hij heeft een nieuwere tv nodig.",
   "fail.INSTALL_STAGING_FAILED": "De tv kon het bestand niet ontvangen. Maak ruimte vrij op de tv en probeer het opnieuw.",
   "fail.INSTALL_UNCONFIRMED": "De tv heeft de app ontvangen maar niet bevestigd. Kijk bij Apps op de tv, of probeer het opnieuw.",
+  "fail.JOB_RUNNING": "De tv is nog bezig met deze app. Probeer het opnieuw als dat klaar is.",
   "fail.NEEDS_TIZEN": "Hij heeft een nieuwere tv nodig dan deze.",
   "fail.NO_IDENTITY": "TizenShelf heeft nog geen certificaat op deze tv. Voer het installatieprogramma op je telefoon opnieuw uit.",
   "fail.PACKAGE_NAME_TAKEN": "Een andere app op deze tv heeft deze naam, dus er is niets geïnstalleerd.",

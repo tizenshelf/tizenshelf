@@ -56,6 +56,22 @@ test("a notice without words of its own takes those of the failed install", asyn
   store.stop();
 });
 
+test("an Open refused while the TV installs the app says why", async () => {
+  const { Shell } = await import("../build/page/shell.js");
+  const fake = fakeIo();
+  const store = createStore(fake.io);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  const request = fake.io.request;
+  fake.io.request = async (method, path, ...rest) =>
+    path === "/open"
+      ? { status: 409, body: { code: "JOB_RUNNING" } }
+      : request(method, path, ...rest);
+  await store.view().api.open("x");
+  assert.match(render(h(Shell, { store })), /os-notice.*The TV is still busy with this app/);
+  store.stop();
+});
+
 test("a version that is a build date reads as the date, in the page's language", async () => {
   const { versionText } = await import("../build/page/entry-info.js");
   const i18n = await import("../build/page/i18n.js");

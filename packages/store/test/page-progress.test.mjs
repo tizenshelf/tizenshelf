@@ -136,7 +136,6 @@ test("every code a failed job can carry has words, or is named here as one with 
     "CONFIG_INVALID",
     "IMAGE_INVALID",
     "INSTALL_FAILED",
-    "JOB_RUNNING",
     "LAUNCH_FAILED",
     "MODULE_INVALID",
     "MODULE_SPEC_INVALID",
