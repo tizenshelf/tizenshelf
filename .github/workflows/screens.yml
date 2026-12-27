@@ -109,7 +109,18 @@ jobs:
           ARGS: ${{ env.SWEEP_ARGS }}
           SHARD: ${{ matrix.shard }}
           OUT: verdicts-out/screens-${{ strategy.job-index }}.json
-        run: npm run verify:screens -- "$RUNNER_TEMP/screens" --no-build --shard "$SHARD" --jobs 6 --cache "$OUT,verdicts/screens.json" ${ARGS:+"$ARGS"}
+        run: |
+          P="$RUNNER_TEMP/pinned"
+          bash scripts/retry.sh git fetch --depth=1 origin tag v0.10.1
+          git worktree add --detach "$P" v0.10.1
+          cp -al node_modules "$P/node_modules"
+          (cd "$P" && npm run build)
+          grep -m1 "model name" /proc/cpuinfo
+          j() { echo "JUDGE $1"; shift; "$@" || echo "JUDGE red"; }
+          v=(node packages/store/scripts/verify-screens.mjs "$RUNNER_TEMP/starts" --no-build --against "$P" --judge)
+          j real "${v[@]}" --starts 3
+          j slow env SLOWER=180000 "${v[@]}" --starts 3 --only home-default
+          j constant "${v[@]}" --starts 10 --only home-default
       - if: always() && steps.passed.outputs.cache-hit != 'true'
         # (a report: GitHub's storage timing out is no defect of the change)
         continue-on-error: true

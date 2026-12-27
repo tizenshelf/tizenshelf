@@ -2057,6 +2057,15 @@ async function measureStarts(checkout) {
     pathToFileURL(path.join(checkout, "packages", "store", "scripts", "build-page.mjs")).href
   );
   await buildPage(startDirs.this);
+  if (process.env.SLOWER) {
+    // temporary: a copy of the page with more script work at its start
+    const file = path.join(startDirs.this, "page.js");
+    writeFileSync(
+      file,
+      `(function(){var n=0;for(var i=0;i<${process.env.SLOWER};i+=1)n+=JSON.stringify({a:i,b:[i,i*2]}).length;window.__n=n;})();` +
+        readFileSync(file, "utf8")
+    );
+  }
   await other.buildPage(startDirs.against);
   // One page stands beside the other, so nothing is calibrated to the machine. Without the browser's
   // CPU quota: it stops the browser at any moment, and starts in one browser then differ by 15 % in
