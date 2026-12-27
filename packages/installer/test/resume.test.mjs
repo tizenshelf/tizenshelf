@@ -5,6 +5,7 @@ import { fakeDeps, identityFile, TV } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
+const { fromPlain, markInstalled, saveIdentity } = require("../build/engine/store.js");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -92,4 +93,59 @@ test("a certificate left by an abandoned run is deleted after six hours, a newer
   assert.equal(KEEP_MS, 6 * 60 * 60 * 1000);
   assert.deepEqual(fs.readdirSync(path.join(root, "old")), []);
   assert.equal(fs.readdirSync(path.join(root, "new")).length, 3);
+});
+
+test("a TV that was reset is set up again with the certificate still here, and nothing old is promised", async () => {
+  const sent = [];
+  const deps = fakeDeps({
+    allowHost: () => false,
+    packageCommand: (command) => {
+      sent.push(command.split(" ")[1]);
+      return Promise.resolve({ ok: true, code: null, line: "" });
+    }
+  });
+  saveIdentity(deps.dir, TV.ip, fromPlain(identityFile));
+  markInstalled(deps.dir, TV.ip);
+  const engine = createEngine(deps);
+  await engine.act({ type: "scan" });
+  await engine.act({ type: "choose", ip: TV.ip });
+  await engine.act({ type: "check" });
+  const { step, store, keeps } = engine.state();
+  assert.deepEqual([step, store, Boolean(keeps)], ["install", null, false]);
+  await engine.act({ type: "install" });
+  assert.deepEqual(sent, ["vd_appinstall"]);
+  engine.stop();
+});
+
+test("a phone that loses the Wi-Fi in the sign-in goes on with its new address", async () => {
+  let address = "192.0.2.20";
+  let samsung = () => Promise.reject(Object.assign(new Error("offline"), { code: "ENOTFOUND" }));
+  const answer = { type: "answer", text: '{"access_token":"t","userId":"u"}' };
+  const deps = fakeDeps({
+    hostIpFor: () => address,
+    allowHost: () => false,
+    requestIdentity: () => samsung()
+  });
+  const engine = createEngine(deps);
+  await engine.act({ type: "scan" });
+  await engine.act({ type: "choose", ip: TV.ip });
+  await engine.act({ type: "check" });
+  address = null;
+  await engine.act(answer);
+  assert.equal(engine.state().step, "sign-in");
+  assert.ok(engine.state().problem);
+  // mobile data reaches Samsung, not the TV
+  samsung = () => Promise.resolve(identityFile);
+  await engine.act(answer);
+  await engine.act({ type: "install" });
+  assert.deepEqual(
+    [engine.state().step, engine.state().problem.code],
+    ["developer-mode", "NO_HOST_IP"]
+  );
+  address = "192.0.2.21";
+  await engine.act({ type: "check" });
+  assert.deepEqual([engine.state().step, engine.state().hostIp], ["install", address]);
+  await engine.act({ type: "install" });
+  assert.equal(engine.state().step, "handoff");
+  engine.stop();
 });
