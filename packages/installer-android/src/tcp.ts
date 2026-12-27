@@ -42,13 +42,13 @@ export interface TcpPlugin {
   stopSignIn(): Promise<void>;
   httpGet(options: { url: string; timeoutMs: number }): Promise<{ status: number; body: string }>;
   /**
-   * TizenShelf or Samsung's Apps on the TV at `host`, by the TV's REST port: asked for (GET), opened
-   * (POST) or closed (DELETE).
+   * TizenShelf on the TV at `host`, by the TV's REST port: asked for (GET) or opened (POST). No other
+   * app is let through.
    */
   tvApp(options: {
     host: string;
     id: string;
-    method: "GET" | "POST" | "DELETE";
+    method: "GET" | "POST";
     timeoutMs: number;
   }): Promise<{ status: number; body: string }>;
   httpPost(options: {

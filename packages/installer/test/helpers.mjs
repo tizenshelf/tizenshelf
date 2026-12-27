@@ -30,7 +30,6 @@ export function fakeDeps(overrides = {}) {
     askForStore: () => Promise.resolve(null),
     // No TizenShelf that answers.
     askReady: () => Promise.resolve(null),
-    askForApp: () => Promise.resolve(null),
     version: "0.11.0",
     sdbShell: () => Promise.resolve("TESTDUID123\n"),
     readWidget: () => Promise.resolve(Buffer.from("unsigned")),
