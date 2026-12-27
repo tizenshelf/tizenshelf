@@ -8,7 +8,17 @@ import { parseAccessInfo, readAuthorCsr } from "@tizenshelf/core/dist/samsung-ce
 import { askCsr, handoff } from "./handoff";
 import { listed } from "./install";
 import { showRepair } from "./repair";
-import { forgetIdentity, fromPlain, isRenewal, loadIdentity, saveIdentity } from "./store";
+import {
+  authorKey,
+  forgetIdentity,
+  forgetKey,
+  fromPlain,
+  isRenewal,
+  keptKey,
+  loadIdentity,
+  markInstalled,
+  saveIdentity
+} from "./store";
 import { words, type Context, type Problem, type Words } from "./types";
 
 export const CALLBACK_PORT = 4794;
@@ -77,6 +87,7 @@ function toSignIn(ctx: Context, notices: Words[], problem: Problem | null = null
     step: "sign-in",
     busy: null,
     identity: null,
+    keeps: !!ctx.secret.keptKey,
     signInUrl: signInUrl(crypto.randomBytes(16).toString("hex")),
     notices,
     problem
@@ -92,7 +103,8 @@ async function askForSignIn(ctx: Context, host: string): Promise<void> {
   const { repair } = ctx.state();
   ctx.secret.identity = null;
   ctx.secret.authorCsr = null;
-  if (repair === "install") {
+  // With the kept key, TizenShelf installs over the one on the TV: there is nothing to choose.
+  if (repair === "install" || ctx.secret.keptKey) {
     toSignIn(ctx, []);
     return;
   }
@@ -117,6 +129,7 @@ async function askForSignIn(ctx: Context, host: string): Promise<void> {
 
 /** The person read the warning and wants a new certificate. */
 export function signInAnew(ctx: Context): void {
+  forgetKey(ctx);
   ctx.set({ repair: "install" });
   toSignIn(ctx, []);
 }
@@ -129,6 +142,7 @@ export function signInAnew(ctx: Context): void {
 export function certificateLost(ctx: Context, problem: Problem): void {
   const { tv, identity } = ctx.state();
   if (tv) forgetIdentity(ctx.deps.dir, tv.ip);
+  if (problem.code === "HANDOFF_CONTESTED") forgetKey(ctx);
   ctx.secret.identity = null;
   if (identity?.renewal && !ctx.secret.authorCsr) {
     ctx.set({ step: "sign-in", busy: null, identity: null, signInUrl: null, notices: [], problem });
@@ -151,24 +165,58 @@ export function certificateFor(ctx: Context, ip: string): SigningIdentity | null
   return until && until.getTime() <= ctx.deps.now().getTime() ? null : saved;
 }
 
-/** Called once the TV answers: picks up the certificate saved for this TV, or asks for Samsung's sign-in. */
+/**
+ * Asks the person to unlock the key kept for this TV, and goes on with it: to the install while its
+ * certificate is valid, else to a sign-in for a new one. False when there is none, or it stays locked.
+ */
+async function useKeptKey(ctx: Context, ip: string): Promise<boolean> {
+  const { step } = ctx.state();
+  let kept: SigningIdentity | null;
+  ctx.secret.unlocking = true;
+  try {
+    kept = await keptKey(ctx);
+  } finally {
+    ctx.secret.unlocking = false;
+  }
+  // The person went elsewhere meanwhile.
+  if (ctx.state().step !== step || ctx.state().tv?.ip !== ip) return true;
+  if (!kept) return false;
+  const until = validUntil(kept);
+  if (until && until.getTime() > ctx.deps.now().getTime()) {
+    // It installed the TizenShelf that may be there. It stays out of the temp folder, which has no lock.
+    markInstalled(ctx.deps.dir, ip);
+    await useIdentity(ctx, kept);
+    return true;
+  }
+  ctx.secret.keptKey = { privateKeyPem: kept.author.keyPem, publicKeyDer: authorKey(kept) };
+  await askForSignIn(ctx, ip);
+  return true;
+}
+
+/** Called once the TV answers: picks up the certificate for this TV, or asks for Samsung's sign-in. */
 export async function startIdentity(ctx: Context): Promise<void> {
   const { tv, duid, repair } = ctx.state();
-  if (!tv || !duid) return;
+  if (!tv || !duid || ctx.secret.unlocking) return;
   const saved = certificateFor(ctx, tv.ip);
   // A renewed certificate has no key to install with, and one with a key is no renewal.
   if (saved && (repair === null || isRenewal(saved) === (repair === "renew"))) {
     await useIdentity(ctx, saved);
     return;
   }
+  ctx.secret.keptKey = null;
+  // A renewal is for the key that the store on the TV has.
+  if (repair !== "renew" && (await useKeptKey(ctx, tv.ip))) return;
   await askForSignIn(ctx, tv.ip);
 }
 
-/** The person wants a new certificate instead of the one in hand. */
+/** The person wants a new certificate instead of the one in hand, or a new key instead of the kept one. */
 export async function newCertificate(ctx: Context): Promise<void> {
   const { step, tv } = ctx.state();
-  if ((step !== "install" && step !== "handoff") || !tv) return;
+  const wanted =
+    step === "install" || step === "handoff" || (step === "sign-in" && ctx.secret.keptKey);
+  if (!wanted || !tv) return;
   forgetIdentity(ctx.deps.dir, tv.ip);
+  forgetKey(ctx);
   // The person is past the choice: a TizenShelf on the TV now is the one to replace.
   if (!ctx.state().repair) ctx.set({ repair: "install" });
   await askForSignIn(ctx, tv.ip);
@@ -201,12 +249,15 @@ export async function submitAnswer(ctx: Context, text: string): Promise<void> {
   let identity: SigningIdentity;
   try {
     const keys = {
-      author: ctx.secret.authorCsr ?? (await ctx.deps.generateKeyPair()),
+      author: ctx.secret.authorCsr ?? ctx.secret.keptKey ?? (await ctx.deps.generateKeyPair()),
       distributor: await ctx.deps.generateKeyPair()
     };
     const file = await ctx.deps.requestIdentity({ ...info, duid, keys });
     identity = fromPlain(file);
-    saveIdentity(ctx.deps.dir, tv.ip, identity);
+    if (ctx.secret.keptKey) {
+      forgetIdentity(ctx.deps.dir, tv.ip);
+      markInstalled(ctx.deps.dir, tv.ip);
+    } else saveIdentity(ctx.deps.dir, tv.ip, identity);
     ctx.set({ busy: null });
   } catch (error) {
     const code = String((error as { code?: unknown }).code);
