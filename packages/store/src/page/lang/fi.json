@@ -587,7 +587,7 @@
   "settings.phones.yes": "Unohda",
   "settings.remove": "Poista TizenShelf",
   "settings.remove.apps": "Poista myös sen sovellukset ({n})",
-  "settings.remove.appsOff": "Ne jäävät, mutta mikään ei päivitä niitä. Jos asennat TizenShelfin uudelleen, se voi vain korvata ne, ja silloin niiden tiedot katoavat.",
+  "settings.remove.appsOff": "Ne jäävät, mutta mikään ei päivitä niitä. Jos asennat TizenShelfin uudelleen samalla Android-puhelimella, niiden tiedot säilyvät. Muilla tavoilla ne katoavat.",
   "settings.remove.appsOn": "Ne poistetaan tietoineen.",
   "settings.remove.ask": "Poistetaanko TizenShelf tästä televisiosta?",
   "settings.remove.goes": "TizenShelf ja sen asetukset",

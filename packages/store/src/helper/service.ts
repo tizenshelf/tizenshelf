@@ -386,6 +386,8 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
   let pageAt = 0;
   let tried = "";
   let running = false;
+  // a removal took the store: only this package is left
+  let storeGone = false;
   let askedAt = startedAt;
   let installFrom = "";
   let current: Plan | null = null;
@@ -597,11 +599,16 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
         deps.paths.notice,
         lockOf(plan)
       ].forEach(removeFile);
-      running = false;
+      storeGone = true;
       setStep("removed");
-      command("0 vd_appuninstall " + HELPER_PACKAGE_ID, PACKAGE_TIMEOUT_MS, function () {
-        deps.exit();
-      });
+      removeSelf();
+    });
+  };
+  const removeSelf = function (): void {
+    command("0 vd_appuninstall " + HELPER_PACKAGE_ID, PACKAGE_TIMEOUT_MS, function (code) {
+      running = false;
+      if (code) setStep("failed", code);
+      else deps.exit();
     });
   };
   // Two instances of the service (or an app holding the port) must not install at once: whoever
@@ -624,6 +631,13 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
   };
   const run = function (): void {
     if (running) return;
+    if (storeGone) {
+      // The TV kept this package: tried again.
+      running = true;
+      setStep("removing");
+      removeSelf();
+      return;
+    }
     const accepted = keys
       ? acceptPlan(keys, deps.paths, deps.now(), deps.storeVersion(), function (plan) {
           return landUntil[lockOf(plan)] !== undefined;

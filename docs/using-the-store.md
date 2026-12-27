@@ -190,11 +190,14 @@ removed the app from the TV's own menu, the store only removes it from
 1. In **Settings**, open **Remove TizenShelf**.
 2. Turn on **Also remove its apps** to remove the apps that the store
    installed, with their data. With the switch off, they stay on the TV, but
-   nothing updates them after that. If you install TizenShelf again, it can
+   nothing updates them after that. If you install TizenShelf again with the
+   same Android phone, the data of these apps stays: the phone keeps the key
+   that they are signed with. After an install in any other way, the store can
    only replace these apps, and their data goes then.
 3. Choose **Remove**. The store's updater, `TizenShlfU`, comes to the front.
    It removes the store, then itself. The TV deletes the store's certificate
-   and its other data with it.
+   and its other data with it. If the TV keeps the updater, a message says
+   so: choose **Try again**, or delete it as below.
 
 If you deleted the store from the TV's **Apps** screen instead, the updater
 stays. The TV's Apps list does not show it, so the remote cannot delete it.

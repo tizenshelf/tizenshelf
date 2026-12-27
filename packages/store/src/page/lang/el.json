@@ -587,7 +587,7 @@
   "settings.phones.yes": "Διαγραφή",
   "settings.remove": "Αφαίρεση TizenShelf",
   "settings.remove.apps": "Αφαίρεση και των εφαρμογών του ({n})",
-  "settings.remove.appsOff": "Μένουν, αλλά τίποτα δεν τις ενημερώνει. Αν εγκαταστήσετε ξανά το TizenShelf, μπορεί μόνο να τις αντικαταστήσει, και τότε χάνονται τα δεδομένα τους.",
+  "settings.remove.appsOff": "Μένουν, αλλά τίποτα δεν τις ενημερώνει. Αν εγκαταστήσετε ξανά το TizenShelf με το ίδιο τηλέφωνο Android, τα δεδομένα τους μένουν. Με κάθε άλλον τρόπο χάνονται.",
   "settings.remove.appsOn": "Φεύγουν μαζί με τα δεδομένα τους.",
   "settings.remove.ask": "Αφαίρεση του TizenShelf από αυτή την τηλεόραση;",
   "settings.remove.goes": "Το TizenShelf και οι ρυθμίσεις του",
