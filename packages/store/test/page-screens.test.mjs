@@ -270,10 +270,7 @@ test("the page starts, asks Tizen for the colour and number keys and draws Home"
   }
   preact.render(h(Shell), root);
   await until(() => store.view().status === "ready", "the page is ready");
-  assert.deepEqual(launched.shift(), [
-    "keys",
-    ["ColorF0Red", "ColorF1Green", "ColorF2Yellow", "ColorF3Blue", ..."0123456789"]
-  ]);
+  assert.deepEqual(launched.shift(), ["keys", [..."0123456789"]]);
   await has(t("home.emptyTitle"));
 });
 

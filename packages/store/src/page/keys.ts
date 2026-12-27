@@ -1,19 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The remote: key codes to actions, and the handler that drives focus and routes.
 // Back (10009 on Tizen, Escape on a laptop) goes one level up and exits on Home without asking.
-// Colour keys (red 403, green 404, yellow 405, blue 406) are reported to `onColor` for Settings
-// shortcuts; media keys are swallowed so a stray Play never reaches the platform (Search takes Play:
+// Media keys are swallowed so a stray Play never reaches the platform (Search takes Play:
 // it opens the first match).
 
 import type { Dir, Focus } from "./focus";
 import type { Router } from "./router";
 
 export type KeyAction =
-  | { type: "move"; dir: Dir }
-  | { type: "select" }
-  | { type: "back" }
-  | { type: "color"; color: "red" | "green" | "yellow" | "blue" }
-  | { type: "ignore" };
+  { type: "move"; dir: Dir } | { type: "select" } | { type: "back" } | { type: "ignore" };
 
 const MEDIA = [19, 412, 413, 415, 417, 10252];
 /** Play, and the one key for Play and pause of newer remotes. */
@@ -34,14 +29,6 @@ export function keyAction(code: number): KeyAction | null {
     case 10009:
     case 27:
       return { type: "back" };
-    case 403:
-      return { type: "color", color: "red" };
-    case 404:
-      return { type: "color", color: "green" };
-    case 405:
-      return { type: "color", color: "yellow" };
-    case 406:
-      return { type: "color", color: "blue" };
     default:
       return MEDIA.includes(code) ? { type: "ignore" } : null;
   }
@@ -52,7 +39,6 @@ export interface KeyDeps {
   router: Router;
   /** Leaves the app (tizen.application.getCurrentApplication().exit()). */
   exit(): void;
-  onColor?(color: "red" | "green" | "yellow" | "blue"): void;
   /** Runs as OK goes down on the focused item, before what it does. */
   pressed?(id: string | null): void;
   /** Runs before a move; true when it used the key (a scroll region scrolled instead). */
@@ -72,9 +58,6 @@ export function handleKey(code: number, deps: KeyDeps): boolean {
       break;
     case "back":
       if (!deps.router.back()) deps.exit();
-      break;
-    case "color":
-      if (deps.onColor) deps.onColor(action.color);
       break;
     default:
       break;
@@ -107,9 +90,7 @@ export function installKeys(deps: Omit<KeyDeps, "exit">): () => void {
   };
   if (api?.tvinputdevice) {
     // (the number keys are for Search)
-    api.tvinputdevice.registerKeyBatch(
-      ["ColorF0Red", "ColorF1Green", "ColorF2Yellow", "ColorF3Blue"].concat("0123456789".split(""))
-    );
+    api.tvinputdevice.registerKeyBatch("0123456789".split(""));
     // Play and pause on one key, or Play alone on older remotes (each asked for alone: a TV that
     // lacks one key of a batch refuses all of it)
     for (const key of ["MediaPlayPause", "MediaPlay"])
