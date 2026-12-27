@@ -12,6 +12,7 @@ test("the page waits for the TV language's strings, then draws in it, scaled to 
   const root = doc.body.appendChild(doc.createElement("div"));
   root.setAttribute("id", "root");
   const listeners = {};
+  const onLoad = [];
   globalThis.TIZENSHELF_PAGE = true;
   globalThis.requestAnimationFrame = (f) => setTimeout(f, 1);
   globalThis.cancelAnimationFrame = clearTimeout;
@@ -19,7 +20,7 @@ test("the page waits for the TV language's strings, then draws in it, scaled to 
   globalThis.window = {
     innerWidth: 1280,
     innerHeight: 720,
-    addEventListener: (type, fn) => (listeners[type] = fn),
+    addEventListener: (type, fn) => (type === "load" ? onLoad.push(fn) : (listeners[type] = fn)),
     removeEventListener: (type, fn) => {
       if (listeners[type] === fn) delete listeners[type];
     },
@@ -39,11 +40,13 @@ test("the page waits for the TV language's strings, then draws in it, scaled to 
     listeners.resize();
     assert.equal(root.style.transform, "");
 
-    // (and the TV's webapis.js, for its accessibility settings)
-    assert.deepEqual(
-      doc.head.childNodes.map((s) => s.src),
-      ["$WEBAPIS/webapis/webapis.js", "lang-it.js"]
-    );
+    // The TV shows the page after its load event: what a person does not wait for comes later.
+    const scripts = () => doc.head.childNodes.map((s) => s.src);
+    const films = () => doc.body.childNodes.map((el) => el.src).filter(Boolean);
+    assert.deepEqual([scripts(), films()], [["lang-it.js"], []]);
+    onLoad.forEach((then) => then());
+    assert.deepEqual(scripts(), ["lang-it.js", "$WEBAPIS/webapis/webapis.js"]);
+    assert.deepEqual(films(), ["black.mp4"]);
     await until(() => store.view().status === "ready", "the store is ready");
     // Ready, but the strings are not: the start stays, rather than a screen in English.
     assert.match(root.textContent, /^TizenShelf/);

@@ -12,6 +12,7 @@
 // a key the TV does not know, leaves the page as it is.
 
 import { focus } from "./focus";
+import { afterLoad } from "./next-part";
 
 const VOICE = "VOICE_GUIDE_KEY";
 const CONTRAST = "ACCESSIBILITY_HIGH_CONTRAST";
@@ -102,5 +103,7 @@ export function watchTvSettings(): void {
     const info = (window as unknown as { webapis?: { tvinfo?: TvInfo } }).webapis?.tvinfo;
     if (info) watch(info);
   };
-  document.head.appendChild(script);
+  afterLoad(() => {
+    document.head.appendChild(script);
+  });
 }
