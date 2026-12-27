@@ -4,6 +4,7 @@
 import { parseDuid } from "@tizenshelf/core/dist/device";
 import { privateLan } from "./lan";
 import { toLock } from "./lock";
+import { moveTv } from "./store";
 import { beside, findStore, storeOnTv, storeReady } from "./there";
 import { words, type Context, type Problem } from "./types";
 
@@ -141,6 +142,7 @@ export async function followTv(ctx: Context, answered = false): Promise<void> {
     if (parseDuid(said) !== duid) return;
   }
   ctx.secret.lost = undefined;
+  moveTv(ctx.deps.dir, tv.ip, found.ip);
   ctx.set({
     tv: found,
     tvs: tvs.filter((other) => other.ip !== tv.ip).concat([found]),

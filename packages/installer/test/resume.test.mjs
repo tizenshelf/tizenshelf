@@ -5,7 +5,7 @@ import { fakeDeps, identityFile, TV } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
-const { fromPlain, markInstalled, saveIdentity } = require("../build/engine/store.js");
+const { fromPlain, markInstalled, save, saveIdentity } = require("../build/engine/store.js");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -73,6 +73,34 @@ test("a resume at the install and handoff steps finds the certificate again and 
   assert.deepEqual(signed, [identityFile.author.key]);
   assert.equal(third.state().step, "handoff");
 });
+
+test("a certificate made for another TV that had this address is not used", async () => {
+  const { step, engine } = await kept("OTHERDUID999");
+  assert.equal(step, "sign-in");
+  engine.stop();
+  const own = await kept("TESTDUID123");
+  assert.equal(own.step, "install");
+  own.engine.stop();
+});
+
+/** An installer opened again at a TV, with a certificate that names `duid` kept for its address. */
+async function kept(duid) {
+  const deps = fakeDeps();
+  const name = Buffer.from("URN:tizen:deviceid=" + duid);
+  const leaf = Buffer.from(identityFile.distributor.chain[0], "base64");
+  // Where Samsung's certificates have it: a subject alternative name.
+  const named = Buffer.concat([leaf, Buffer.from([0x86, name.length]), name, Buffer.alloc(1)]);
+  const chain = [named.toString("base64"), ...identityFile.distributor.chain.slice(1)];
+  save(deps.dir, { step: "install", tv: TV, hostIp: "192.0.2.18" });
+  saveIdentity(
+    deps.dir,
+    TV.ip,
+    fromPlain({ ...identityFile, distributor: { ...identityFile.distributor, chain } })
+  );
+  const engine = createEngine(deps);
+  await engine.act({ type: "check" });
+  return { step: engine.state().step, engine };
+}
 
 test("a certificate left by an abandoned run is deleted after six hours, a newer one is kept", async () => {
   const { cleanOld, KEEP_MS } = require("../build/engine/store.js");
