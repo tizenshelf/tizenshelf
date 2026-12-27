@@ -12,7 +12,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { readFileSync, realpathSync, statSync, unwatchFile, watch, watchFile } from "node:fs";
 import { extname, join, resolve, sep } from "node:path";
 import { readModuleManifest } from "@tizenshelf/core";
-import { parseArgs, target } from "../flags.js";
+import { parseArgs, target, UsageError } from "../flags.js";
 import { logClient, readLines, widgetWithLog, withScript, type PageLine } from "../page-log.js";
 import { connectTv, type Tv, type TvDeps } from "../tv.js";
 
@@ -409,6 +409,9 @@ export async function devCommand(
   const parsed = parseArgs(args, ["tv", "code", "id", "port", "host"]);
   const app = target(parsed, "dev");
   const port = parsed.flags.get("port");
+  if (port !== undefined && !(/^\d{1,5}$/.test(port) && Number(port) <= 65535)) {
+    throw new UsageError("--port takes a number from 0 to 65535");
+  }
   const start = extname(app).toLowerCase() === ".wgt" ? startWidget : startDev;
   const handle = await start(
     {
