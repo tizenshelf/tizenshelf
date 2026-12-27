@@ -124,15 +124,18 @@ vX.Y.Z", while `main` has changes that no release carries. It takes the
 version from the commit types. It moves the "Unreleased" lines of the
 changelog under that version.
 
-1. The owner installs the build of the release pull request on a real TV,
+1. A maintainer renews the root certificates that the store brings to the TV.
+   Run `node packages/store/ca/renew.mjs` with the newest Node. If
+   `packages/store/ca/roots.pem` changed, merge that to `main` first.
+2. The owner installs the build of the release pull request on a real TV,
    checks it there, and sets the label `tv-pass`. The pull request cannot
    merge without it. A new commit on the pull request takes the label off.
-2. A maintainer approves the pull request. It merges once every check passes.
-3. `ci` runs again on the merged commit on `main`, with the full screen sweep
+3. A maintainer approves the pull request. It merges once every check passes.
+4. `ci` runs again on the merged commit on `main`, with the full screen sweep
    (about 30 minutes). Only when it finishes green does the bot tag that
    commit. If the sweep finds a fault, fix it on `main`, run `ci` there by
    hand, and tag `main` with "Run workflow" on `release-pr`.
-4. The tag starts `release`. It checks again that the tagged commit is on
+5. The tag starts `release`. It checks again that the tagged commit is on
    `main` and passed `ci`, then builds everything. It waits for a maintainer
    to approve the `release` environment before it signs and publishes.
    Before it publishes, ClamAV scans every file (`scripts/clamscan-dir.sh`).
