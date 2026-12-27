@@ -372,6 +372,15 @@ function fail(response: http.ServerResponse, error: unknown, headers: object): v
   send(response, status, { code: code, message: message, args: args }, headers);
 }
 
+/** The parts of the address, or null for one that Node's parser throws for ("http://%@a/"). */
+function addressOf(request: http.IncomingMessage): urlModule.UrlWithParsedQuery | null {
+  try {
+    return urlModule.parse(String(request.url), true);
+  } catch {
+    return null;
+  }
+}
+
 function notFound(response: http.ServerResponse, cors: Headers): void {
   send(response, 404, { code: "NOT_FOUND", message: "No such route" }, cors);
 }
@@ -601,13 +610,13 @@ export function startApi(deps: ApiDeps): RunningApi {
   }
 
   const server = http.createServer(function (request, response) {
-    // Node's parser only lets through a path, "*" or an absolute URL: there is always a path name.
-    const parsed = urlModule.parse(String(request.url), true);
-    const route = String(parsed.pathname);
-    if (!fromStorePage(request, api.port)) {
+    const parsed = addressOf(request);
+    if (!parsed || !fromStorePage(request, api.port)) {
       denied(response);
       return;
     }
+    // Node's parser only lets through a path, "*" or an absolute URL: there is always a path name.
+    const route = String(parsed.pathname);
     const cors = corsHeaders(request.headers.origin);
     if (request.method === "OPTIONS") {
       response.writeHead(204, cors);

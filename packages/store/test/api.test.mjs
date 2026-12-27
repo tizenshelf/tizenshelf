@@ -507,19 +507,20 @@ test("a failing health check is reported without its message", async () => {
   }
 });
 
-test("a request without a Host is refused", async () => {
+test("a request without a Host, or with an address that cannot be read, is refused", async () => {
   const { api } = await start();
-  try {
-    const answer = await new Promise((resolve, reject) => {
-      const socket = net.connect(api.port, "127.0.0.1", () =>
-        socket.end("GET /state HTTP/1.0\r\n\r\n")
-      );
+  const send = (request) =>
+    new Promise((resolve, reject) => {
+      const socket = net.connect(api.port, "127.0.0.1", () => socket.end(request));
       let text = "";
       socket.on("data", (chunk) => (text += chunk));
       socket.on("end", () => resolve(text));
       socket.on("error", reject);
     });
-    assert.match(answer, /^HTTP\/1\.1 403/);
+  try {
+    assert.match(await send("GET /state HTTP/1.0\r\n\r\n"), /^HTTP\/1\.1 403/);
+    const host = "\r\nHost: 127.0.0.1:" + api.port + "\r\nConnection: close\r\n\r\n";
+    assert.match(await send("GET http://%@a/ HTTP/1.1" + host), /^HTTP\/1\.1 403/);
   } finally {
     api.close();
   }
