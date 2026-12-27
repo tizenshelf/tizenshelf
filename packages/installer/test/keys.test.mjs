@@ -237,20 +237,17 @@ test("a new key is one choice away, and the kept one is forgotten", async () => 
     await engine.act({ type: "new-certificate" });
     assert.equal(keys.kept.size, 0);
     assert.equal(engine.state().step, "sign-in");
-    assert.equal(engine.state().keeps, false);
+    assert.equal(engine.state().forKept, false);
+    assert.equal(engine.state().notices[0]?.key, "sign_in_reinstall", "what it costs is said");
     await engine.act(ANSWER);
     sdbd.close();
     assert.equal(requests[0].privateKeyPem, "KEY");
   }
 });
 
-test("a certificate that the TV refused, or that others may have, is forgotten", async () => {
+test("a kept key of another author than the TV's, or that others may have, is forgotten", async () => {
   const cases = [
     [{ has: true, over: REFUSED }, "INSTALL_REFUSED_AUTHOR"],
-    [
-      { install: "install failed[118, -12], reason: Check certificate error\n" },
-      "INSTALL_REFUSED_CERT"
-    ],
     [{ says: () => "wrong" }, "HANDOFF_CONTESTED"]
   ];
   for (const [tv, code] of cases) {
@@ -268,6 +265,94 @@ test("a certificate that the TV refused, or that others may have, is forgotten",
   sdbd.close();
   assert.equal(engine.state().problem.code, "INSTALL_STAGING_FAILED");
   assert.equal(keys.kept.size, 1);
+});
+
+/** The TV's word for a certificate that it does not take, whatever is on it. */
+const BAD_CERT = "install failed[118, -12], reason: Check certificate error\n";
+
+test("the TV refuses a new certificate: the kept key that stayed locked is still there", async () => {
+  const keys = await afterFirst();
+  keys.unlocks = false;
+  const { engine, sdbd } = await setUp(keys, { has: true, over: REFUSED });
+  await engine.act({ type: "set-up-again" });
+  await engine.act(ANSWER);
+  await engine.act({ type: "install" });
+  assert.equal(engine.state().problem.code, "INSTALL_REFUSED_AUTHOR");
+  await engine.act({ type: "new-certificate" });
+  sdbd.close();
+  assert.equal(engine.state().step, "sign-in");
+  assert.equal(keys.kept.size, 1);
+});
+
+test("a refused certificate is made again for the kept key; a new key comes after the warning", async () => {
+  const keys = await afterFirst();
+  const tv = { has: true, over: BAD_CERT };
+  const { engine, sdbd, requests } = await setUp(keys, tv);
+  await engine.act({ type: "install" });
+  assert.equal(engine.state().problem.code, "INSTALL_REFUSED_CERT");
+  assert.equal(keys.kept.size, 1);
+  await engine.act({ type: "new-certificate" });
+  assert.equal(engine.state().step, "sign-in");
+  assert.equal(engine.state().keeps, true);
+  await engine.act(ANSWER);
+  assert.ok(requests[0].privateKeyPem === identityFile.author.key);
+  await engine.act({ type: "install" });
+  assert.equal(engine.state().problem.code, "INSTALL_REFUSED_CERT");
+  await engine.act({ type: "new-certificate" });
+  assert.equal(engine.state().step, "warning");
+  assert.equal(keys.kept.size, 1, "nothing is lost before the yes");
+  await engine.act({ type: "set-up-again" });
+  assert.equal(keys.kept.size, 0);
+  await engine.act(ANSWER);
+  sdbd.close();
+  assert.equal(requests[1].privateKeyPem, "KEY");
+});
+
+test("refused twice on a TV without TizenShelf: a new key, and the kept one goes when the TV takes it", async () => {
+  const keys = await afterFirst();
+  const tv = { install: BAD_CERT };
+  const { engine, sdbd, requests } = await setUp(keys, tv);
+  for (const kept of [true, false]) {
+    await engine.act({ type: "install" });
+    await engine.act({ type: "new-certificate" });
+    assert.equal(engine.state().step, "sign-in");
+    assert.equal(engine.state().forKept, kept);
+    await engine.act(ANSWER);
+  }
+  sdbd.close();
+  assert.equal(engine.state().notices[0]?.key, "sign_in_reinstall");
+  assert.equal(requests[1].privateKeyPem, "KEY");
+  assert.equal(keys.kept.size, 1);
+});
+
+test("Tizen 3.0 takes no new certificate for the kept key: the loss is said before the sign-in", async () => {
+  const keys = await afterFirst();
+  const now = () => AFTER;
+  const there = await setUp(keys, { has: true, year: 2017 }, { now });
+  there.sdbd.close();
+  assert.equal(there.engine.state().step, "repair");
+  assert.equal(there.engine.state().keeps, false);
+  const gone = await setUp(keys, { year: 2017 }, { now });
+  gone.sdbd.close();
+  assert.equal(gone.engine.state().step, "sign-in");
+  assert.equal(gone.engine.state().notices[0]?.key, "sign_in_reinstall");
+  // Refused before it ran out: a new one for the key would be refused too.
+  const { engine, sdbd } = await setUp(keys, { has: true, year: 2017, over: BAD_CERT });
+  await engine.act({ type: "install" });
+  await engine.act({ type: "new-certificate" });
+  sdbd.close();
+  assert.equal(engine.state().step, "warning");
+  assert.equal(keys.kept.size, 1);
+});
+
+test("settings and apps are said to stay only where TizenShelf is on the TV", async () => {
+  for (const has of [true, false]) {
+    const { engine, sdbd } = await setUp(await afterFirst(), { has }, { now: () => AFTER });
+    sdbd.close();
+    assert.equal(engine.state().step, "sign-in");
+    assert.equal(engine.state().keeps, has);
+    assert.equal(engine.state().forKept, true, "a new key stays a choice");
+  }
 });
 
 test("a renewal is kept beside its key, and the next set-up uses both", async () => {

@@ -4,7 +4,7 @@
 import * as crypto from "node:crypto";
 import { SDK_TOOLS } from "./handoff";
 import { addressMoved } from "./developer-mode";
-import { forgetKey, installedHere, keepKey, markInstalled } from "./store";
+import { forgetKey, installedHere, keepKey, markInstalled, onKeptKey } from "./store";
 import { mayRenew } from "./repair";
 import type { InstallerString } from "@tizenshelf/core/dist/installer-strings";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
@@ -121,7 +121,8 @@ async function installStaged(
   const author =
     result.code === "INSTALL_REFUSED_AUTHOR" ||
     (await refusedAsOther(ctx, host, result.code, result.line));
-  if (author || result.code === "INSTALL_REFUSED_CERT") forgetKey(ctx);
+  // A certificate of another key says nothing of the kept one, nor does one that the TV finds bad.
+  if (author && onKeptKey(ctx)) forgetKey(ctx);
   if (!author) return failure(result.code ?? "INSTALL_FAILED", result.line);
   markInstalled(ctx.deps.dir, host, false);
   return failure("INSTALL_REFUSED_AUTHOR", "");
