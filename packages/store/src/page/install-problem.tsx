@@ -27,6 +27,8 @@ addStrings({
   "health.needs-restart":
     "The TV has the right address, but it has not restarted since. Or another program, such as TizenBrew, holds the connection.",
   "fail.title": "It did not install",
+  // (an update: the app is on the TV as it was)
+  "updater.failed": "The update did not finish",
   "fail.remove": "It was not removed",
   "fail.undo": "The update was not undone",
   // an update that had to remove the app first
@@ -94,9 +96,11 @@ export const refusal = (state: StoreState | null): TvRefusal | null =>
 export const notInstalled = (f: Failure | undefined): boolean =>
   f !== undefined && f.kind !== "remove" && f.kind !== "undo";
 
-/** What did not happen, as a title. */
-export const failTitle = (f: Failure | undefined): string =>
-  t(f && !notInstalled(f) ? "fail." + f.kind : "fail.title");
+/** What did not happen, as a title. `there`: the app is on the TV. */
+export function failTitle(f: Failure | undefined, there: boolean): string {
+  if (f && !notInstalled(f)) return t("fail." + f.kind);
+  return t(there && f?.kind === "update" ? "updater.failed" : "fail.title");
+}
 
 /** Whether the health rows say the TV takes the store's own connection. */
 export const tvFromRows = (rows: HealthRow[]): boolean =>

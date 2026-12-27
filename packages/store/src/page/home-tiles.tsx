@@ -15,7 +15,7 @@ import { Focusable } from "./focusable";
 import { addStrings, isRtl, t } from "./i18n";
 import { Icon } from "./icons";
 import { useInSight } from "./in-sight";
-import { notInstalled } from "./install-problem";
+import { failTitle, notInstalled } from "./install-problem";
 import { iconState, Label, Same } from "./kit";
 import { isPreview } from "./entry-info";
 import { router } from "./router";
@@ -230,7 +230,8 @@ interface CardProps {
   id: string;
   group: string;
   far?: boolean;
-  failed?: boolean;
+  /** What did not happen, when its install or update failed. */
+  failed?: string;
   /** The group Up enters from the card (the shelf's: the hero's buttons). */
   up?: string;
   /** The row is entered here until another of its cards has had the focus. */
@@ -249,13 +250,7 @@ function Card(props: CardProps): VNode {
   const ms = usePace(share);
   const warn = !job && (props.failed || isPreview(e));
   const kind = t("common." + (unreviewed(e) ? "community" : e.category));
-  const what = job
-    ? stepLabel(job)
-    : props.failed
-      ? t("fail.title")
-      : isPreview(e)
-        ? t("preview.not")
-        : null;
+  const what = job ? stepLabel(job) : (props.failed ?? (isPreview(e) ? t("preview.not") : null));
   const have = what === null && props.owned !== undefined;
   return (
     <Focusable
@@ -290,6 +285,9 @@ function Card(props: CardProps): VNode {
     </Focusable>
   );
 }
+
+const failedLine = (f: Failure | undefined, owned: string | undefined): string | undefined =>
+  notInstalled(f) ? failTitle(f, owned !== undefined) : undefined;
 
 /** A card that draws again only when what it shows changes: not with the percent of another one. */
 function OneCard(props: CardProps): VNode {
@@ -339,7 +337,7 @@ export function Shelf(props: {
               group="home-cards"
               up="home-actions"
               first={i === 0}
-              failed={notInstalled(props.failed?.[e.id])}
+              failed={failedLine(props.failed?.[e.id], props.owned?.[e.id])}
               owned={props.owned?.[e.id]}
               job={props.jobs?.[e.id]}
               far={far(i)}
@@ -387,7 +385,7 @@ export function AllApps(props: {
             entry={e}
             id={"home-all-" + e.id}
             group="home-all"
-            failed={notInstalled(props.failed?.[e.id])}
+            failed={failedLine(props.failed?.[e.id], props.owned?.[e.id])}
             owned={props.owned?.[e.id]}
             job={props.jobs?.[e.id]}
             far={far(i)}
