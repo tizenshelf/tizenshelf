@@ -419,6 +419,14 @@ function primaryLabel(
   return t("common." + action);
 }
 
+/** Opens the app while an update waits: the main button is the update's. */
+function openBeside(store: StoreView, id: string, action: Action): (() => void) | null {
+  if (action !== "update") return null;
+  return () => {
+    void store.api?.open(id);
+  };
+}
+
 /** What is true of the app now, in one line: on the TV, or how it was checked and what to know. */
 function statusOf(e: CatalogEntry, installed: AppView | null, failed: string | null): StatusPart[] {
   if (failed !== null) return [{ icon: "warn", tone: "w", text: failed }];
@@ -530,6 +538,7 @@ function appSections(
   e: CatalogEntry,
   installed: AppView | null,
   about: { open: boolean; show: () => void },
+  failed: boolean,
   open: (next: View) => void
 ): VNode[] {
   return [
@@ -558,9 +567,9 @@ function appSections(
           id="app-report-end"
           group="app-end"
           kind="secondary"
-          label={t("settings.about.report")}
+          label={t(failed ? "report.title" : "settings.about.report")}
           onSelect={() => {
-            open("report");
+            open(failed ? "failure" : "report");
           }}
         />
       )}
@@ -602,7 +611,8 @@ function problemOf(store: StoreView, e: CatalogEntry, action: Action): Problem {
 
 /**
  * The buttons: the main one with its job's line before it, then Stop, or Remove and the way to a
- * phone (after a failure, and without a phone page, Report).
+ * phone (after a failure, and without a phone page, Report). While an update waits, Open and
+ * Remove: a fourth button would lie on the app's picture, and Report is at the page's end too.
  */
 function appActions(p: {
   installed: AppView | null;
@@ -613,6 +623,7 @@ function appActions(p: {
   control: JobControl;
   label: string | null;
   onPrimary: () => void;
+  onOpen: (() => void) | null;
   open: (next: View) => void;
   failed: Failure | undefined;
   preview: boolean;
@@ -621,7 +632,7 @@ function appActions(p: {
 }): VNode {
   const { installed, control, open } = p;
   const words = p.busy ? control.label : p.label;
-  const rest = p.busy ? "job" : [installed !== null, !!p.failed, !!p.onPhone].join();
+  const rest = p.busy ? "job" : [installed !== null, !!p.onOpen, !!p.failed, !!p.onPhone].join();
   return (
     <Moves class="ap-acts" drawn={[words ?? "", control.stop ? "stop" : "", rest].join("|")}>
       {p.busy ? (
@@ -648,6 +659,15 @@ function appActions(p: {
           onSelect={control.stop}
         />
       ) : null}
+      {p.onOpen && !p.busy ? (
+        <Button
+          id="app-open"
+          group="app-actions"
+          kind="secondary"
+          label={t("common.open")}
+          onSelect={p.onOpen}
+        />
+      ) : null}
       {installed && !p.busy ? (
         <Button
           id="app-remove"
@@ -662,7 +682,7 @@ function appActions(p: {
           }}
         />
       ) : null}
-      {p.onPhone && !p.busy && !p.failed ? (
+      {p.busy || p.onOpen ? null : p.onPhone && !p.failed ? (
         <Button
           id={ON_PHONE}
           group="app-actions"
@@ -670,7 +690,7 @@ function appActions(p: {
           label={t("app.phone")}
           onSelect={p.onPhone}
         />
-      ) : p.preview || p.busy ? null : (
+      ) : p.preview ? null : (
         <Button
           id="app-report-btn"
           group="app-actions"
@@ -816,6 +836,8 @@ export function AppParts(props: {
   const open = views.open;
   // (what went wrong stands where the screenshots are)
   const why = problem !== undefined || (!busy && Boolean(installed?.withdrawn));
+  // (the failure shows, but not while the job runs again)
+  const told = problem ? failed : undefined;
   const primary = {
     entry: e,
     props,
@@ -861,9 +883,9 @@ export function AppParts(props: {
               onPrimary: () => {
                 pressPrimary(primary);
               },
+              onOpen: openBeside(props.store, e.id, action),
               open: open,
-              // the failure shows (not while the job runs again)
-              failed: problem ? failed : undefined,
+              failed: told,
               preview: isPreview(e),
               onPhone: code.press
             })}
@@ -886,7 +908,7 @@ export function AppParts(props: {
             <div class="ap-sh">
               {rest && !why ? <Screenshots entry={e} shas={shots} onOpen={openShot} /> : null}
             </div>
-            {rest ? appSections(e, installed, about, open) : null}
+            {rest ? appSections(e, installed, about, told !== undefined, open) : null}
           </div>
         </ScrollArea>
       </At>
