@@ -3,15 +3,24 @@
 // is gone, opened again with the same address and a new code when the page comes back. A computer
 // that works on an app keeps it open (the app covers the store's page then), and so does an install
 // that a phone started, until it ends. The service outlives the page.
+// A TV that wakes gets its network after the store, or another address: the phone page follows it.
 
 import { createComputerRoutes, type ComputerRoutesDeps } from "./computer-routes";
-import { sixDigits, startPhoneServer, type PhoneDeps, type PhoneServer } from "./phone-server";
+import {
+  lanAddress,
+  sixDigits,
+  startPhoneServer,
+  type PhoneDeps,
+  type PhoneServer
+} from "./phone-server";
 import { createPhones } from "./phones";
 import type { Actions } from "./actions";
 import type { Showing, StoreEvent } from "./api";
 import type { StoreState } from "../page/state-types";
 
 export const PHONE_IDLE_MS = 60 * 1000;
+/** How often the TV's address is looked at while the store page is open. */
+const FOLLOW_MS = 10 * 1000;
 
 export interface PhoneWindow {
   /** The phone page's server, or null while it is closed. */
@@ -84,6 +93,7 @@ export function createPhoneWindow(d: PhoneWindowDeps): PhoneWindow {
   let phone: PhoneServer | null = null;
   let streams = 0;
   let idle: ReturnType<typeof setTimeout> | null = null;
+  let watch: ReturnType<typeof setInterval> | null = null;
   let closed = false;
   let view = NOTHING;
   let name = "";
@@ -141,6 +151,19 @@ export function createPhoneWindow(d: PhoneWindowDeps): PhoneWindow {
     });
     return startPhoneServer(server);
   };
+  const follow = function (): void {
+    const address = lanAddress();
+    if (address === null || address === phone?.address) return;
+    if (phone) phone.close();
+    phone = open();
+    void phone?.ready.then(function () {
+      d.emit({ type: "catalog", data: { phone: true } });
+    });
+  };
+  const unwatch = function (): void {
+    if (watch) clearInterval(watch);
+    watch = null;
+  };
   const phoneInstalls = function (): boolean {
     return d.state().queue.some(function (job) {
       return job.reason === "phone";
@@ -172,6 +195,7 @@ export function createPhoneWindow(d: PhoneWindowDeps): PhoneWindow {
       streams += 1;
       if (idle) clearTimeout(idle);
       idle = null;
+      if (!closed && server && !server.address) watch = watch ?? setInterval(follow, FOLLOW_MS);
       if (!phone && !closed) {
         phone = open();
         d.emit({ type: "catalog", data: { phone: true } });
@@ -180,6 +204,7 @@ export function createPhoneWindow(d: PhoneWindowDeps): PhoneWindow {
     streamClosed: function () {
       streams -= 1;
       if (streams > 0 || closed) return;
+      unwatch();
       show(NOTHING);
       armIdle();
     },
@@ -190,6 +215,7 @@ export function createPhoneWindow(d: PhoneWindowDeps): PhoneWindow {
     },
     close: function () {
       closed = true;
+      unwatch();
       if (idle) clearTimeout(idle);
       if (phone) phone.close();
     }
