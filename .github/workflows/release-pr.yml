@@ -146,6 +146,7 @@ jobs:
         run: |
           bash scripts/retry.sh npm ci --ignore-scripts
           (cd tv-harness && bash ../scripts/retry.sh npm ci --ignore-scripts --omit=dev)
+          bash scripts/retry.sh node docs/screens/icons.mjs
       - if: steps.plan.outputs.mode == 'pr'
         uses: ./.github/actions/chromium # zizmor: ignore[self-repository] (actionlint 1.7.12 does not read $/)
         with:

@@ -42,8 +42,7 @@
 // starts itself again under taskset. The page is built with its functions' names kept (build-page.mjs), so a profile names them; nothing else differs.
 // Writes smooth.json to out-dir (default <tmp>/tizenshelf-smooth). Needs the tv-harness checkout.
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { cpus, tmpdir } from "node:os";
 import path from "node:path";
@@ -55,6 +54,7 @@ import {
   median as medianOf,
   throttle
 } from "../../../scripts/calibrate.mjs";
+import { downloadIcons } from "../../../docs/screens/icons.mjs";
 import { startStore, tizenApis } from "./bench-store.mjs";
 import { buildPage } from "./build-page.mjs";
 import {
@@ -122,27 +122,21 @@ const artDirs = artDir
   : {};
 
 /**
- * The showcase's icons (docs/screens/showcase.json, checked against their sha256 and kept where
- * pictures.mjs keeps them) and three of the site's pictures (their content moves no count): the
- * art CI measures with, the same on every machine.
+ * The showcase's icons (docs/screens/icons.mjs) and three of the site's pictures (their content
+ * moves no count): the art CI measures with, the same on every machine.
  */
 async function showcaseArt(dir) {
-  const cache = path.join(repo, "node_modules", ".cache", "tizenshelf", "icons");
   const showcase = JSON.parse(readFileSync(path.join(repo, "docs/screens/showcase.json"), "utf8"));
-  mkdirSync(cache, { recursive: true });
+  const { entries } = showcase.state.catalog;
+  const kept = await downloadIcons(entries);
   mkdirSync(path.join(dir, "icons"), { recursive: true });
   mkdirSync(path.join(dir, "pics"), { recursive: true });
-  for (const { id, icon } of showcase.state.catalog.entries) {
-    const file = path.join(cache, icon.sha256);
-    if (!existsSync(file)) {
-      const body = Buffer.from(await (await fetch(icon.url)).arrayBuffer());
-      if (createHash("sha256").update(body).digest("hex") !== icon.sha256)
-        throw new Error(id + ": icon does not match its sha256 (" + icon.url + ")");
-      writeFileSync(file, body);
-    }
-    // (bench-store.mjs names its apps without dashes)
-    copyFileSync(file, path.join(dir, "icons", id.replace(/-/g, "") + ".png"));
-  }
+  // (bench-store.mjs names its apps without dashes)
+  for (const { id, icon } of entries)
+    copyFileSync(
+      path.join(kept, icon.sha256),
+      path.join(dir, "icons", id.replace(/-/g, "") + ".png")
+    );
   const pics = { jellyfin: "store-art.jpg", nuvio: "app-1600.jpg", fake08: "install-1600.jpg" };
   for (const [id, name] of Object.entries(pics))
     copyFileSync(path.join(repo, "site/assets/screens", name), path.join(dir, "pics", id));

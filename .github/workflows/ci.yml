@@ -390,6 +390,7 @@ jobs:
         with:
           dir: tv-harness
       - run: npm run build
+      - run: bash scripts/retry.sh node docs/screens/icons.mjs
       - name: smooth
         env:
           TV_HARNESS: ${{ github.workspace }}/tv-harness
