@@ -323,9 +323,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     stageDir: deps.stageDir,
     resultFile: deps.resultFile,
     catalog: catalog,
-    tried: function (entryId) {
-      return testing.entry(entryId);
-    },
+    tried: (entryId) => testing.entry(entryId),
     apps: apps,
     settings: settings,
     icons: icons,
@@ -342,6 +340,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     },
     otherKey: otherKey,
     handedOver: deps.handedOver,
+    refreshCatalog: () => refresher.refresh(),
     refusal: ready.refusal,
     log: log
   });
