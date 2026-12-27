@@ -97,7 +97,7 @@ export function noteOpened(apps: AppsStore, packageId: string, at: number): void
 }
 
 export function createAppsStore(file: string, saveFailed?: (error: unknown) => void): AppsStore {
-  let apps = readJson<{ apps: Record<string, AppRecord> }>(file, { apps: {} }).apps;
+  let apps = readJson<{ apps?: Record<string, AppRecord> | null }>(file, {}).apps ?? {};
   // The records in memory are what the store goes by. A save that fails (a full disk) does not
   // throw into the install, update or check that asked for it: the next save writes every record,
   // and after a restart the store reconciles what the file kept with what the TV has.
