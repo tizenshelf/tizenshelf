@@ -144,6 +144,9 @@ const LOCK_STALE_MS = 15 * 60 * 1000;
 // start, and the previous one is put back. Cold starts on old TVs take tens of seconds.
 export const START_WAIT_MS = 120000;
 const START_POLL_MS = 1000;
+// The updater's page asks every second or so while it is in sight; the new store's first frame covers it.
+const PAGE_ASKS_MS = 3000;
+export const REOPEN_MS = 20000;
 // When the TV loaded this module, for the store's log.
 const moduleAt = new Date().getTime();
 
@@ -494,13 +497,18 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
   };
   // The new store's service deletes the result as it starts. Still there after START_WAIT_MS, the
   // new store did not start: the one installed before goes back, and opens.
-  const awaitStart = function (plan: UpdatePlan, since: number): void {
+  const awaitStart = function (plan: UpdatePlan, since: number, openedAt = since): void {
+    const now = deps.now();
     if (!fs.existsSync(deps.paths.result)) {
       running = false;
       setStep("done");
-    } else if (deps.now() - since < START_WAIT_MS) {
+    } else if (now - since < START_WAIT_MS) {
+      // A TV can give the request to the old store's page, still on its way out, and call it done.
+      // The updater's page leaves once the new store covers it: while it asks, nothing opened.
+      const lost = now - openedAt >= REOPEN_MS && now - askedAt < PAGE_ASKS_MS;
+      if (lost) command("0 was_execute " + plan.appId, LAUNCH_TIMEOUT_MS, () => undefined);
       deps.setTimeout(function () {
-        awaitStart(plan, since);
+        awaitStart(plan, since, lost ? now : openedAt);
       }, START_POLL_MS);
     } else {
       installStaged(plan.previousPath ?? "", plan.previousSha256 ?? "", function (code) {
