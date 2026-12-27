@@ -335,9 +335,8 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     sdb: deps.sdb,
     tizen: deps.tizen,
     now: now,
-    find: function (entry) {
-      return finder.find(entry);
-    },
+    find: (entry) => finder.find(entry),
+    storeInFront: () => phoneWindow.inFront(),
     otherKey: otherKey,
     handedOver: deps.handedOver,
     refreshCatalog: () => refresher.refresh(),
@@ -569,6 +568,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       catalog: catalog,
       settings: settings.get,
       runningApps: deps.tizen.runningApps,
+      storeInFront: phoneWindow.inFront,
       wasAsked: asks.wasAsked,
       enqueue: queue.enqueue,
       refusal: ready.refusal,

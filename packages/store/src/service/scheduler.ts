@@ -16,6 +16,8 @@ export interface SchedulerDeps {
   settings(): Settings;
   /** The ids of the apps that are running now (`tizen.application.getAppsContext`). */
   runningApps(): Promise<string[]>;
+  /** Whether the store's own page is on the screen: its update opens over everything. */
+  storeInFront: () => boolean;
   enqueue(job: Job): Promise<JobResult>;
   /** The code with which the TV refuses every install now: the updates wait, and none counts as failed. */
   refusal?: () => Promise<string | null>;
@@ -357,7 +359,9 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
               });
             })
             .then(function (allowed) {
-              if (!allowed) return false;
+              // The TV does not say what is watched (its viewer always runs). Until the store is
+              // open the person has the offer instead; the store is the last of the updates.
+              if (!allowed || (isStore(item) && !deps.storeInFront())) return false;
               const entryId = item.entry.id;
               return deps
                 .enqueue({ kind: item.kind, entryId: entryId, reason: item.reason })

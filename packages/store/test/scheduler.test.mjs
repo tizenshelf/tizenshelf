@@ -49,12 +49,13 @@ function setup({
   const catalog = fakeCatalog(...offer.map((id) => moduleArtifact(id, "1.1.0")));
   const enqueued = [];
   const notices = [];
-  const state = { running };
+  const state = { running, inFront: true };
   const scheduler = createScheduler({
     apps,
     catalog,
     settings: () => ({ ...DEFAULT_SETTINGS, ...settings }),
     runningApps: async () => state.running,
+    storeInFront: () => state.inFront,
     enqueue: async (job) => {
       enqueued.push(job);
       return { entryId: job.entryId, kind: job.kind, ok: true };
@@ -295,6 +296,22 @@ test("the store updates itself after every other app", async () => {
     s.enqueued.map((job) => job.entryId),
     ["auto-app", "auto-two", "tizenshelf"]
   );
+});
+
+test("the store's own update opens over no film: it waits until its page is on the screen", async () => {
+  const s = setup({ offer: ["tizenshelf", "auto-app"] });
+  s.apps.put({ ...record("tizenshelf", "auto"), packageId: "TizenShelf" });
+  const updated = async () => {
+    s.enqueued.length = 0;
+    await s.scheduler.tick(at(1, 0));
+    return s.enqueued.map((job) => job.entryId);
+  };
+  // The TV's viewer runs all the time: nothing tells the store that a channel is watched.
+  s.state.running = ["org.tizen.tv-viewer"];
+  s.state.inFront = false;
+  assert.deepEqual(await updated(), ["auto-app"]);
+  s.state.inFront = true;
+  assert.deepEqual(await updated(), ["auto-app", "tizenshelf"]);
 });
 
 test("a version that was rolled back is not tried again in the quiet hours", async () => {
