@@ -718,6 +718,16 @@ test("Samsung's redirect is caught only while the sign-in waits, with the nonce,
     // Without data the callback shows a page to paste into, and nothing is taken.
     assert.match((await request(base + "/signin/callback")).text, /<textarea/);
     assert.deepEqual(acted, []);
+    // Any other text, as a link in another page could send, is not taken, and ends nothing.
+    for (const other of [
+      await request(base + "/signin/callback?x=1"),
+      await request(base + "/signin/callback?access_token=T"),
+      await form("code=" + encodeURIComponent('{"error":"access_denied"}'))
+    ]) {
+      assert.equal(other.status, 400);
+      assert.match(other.text, /That is not Samsung[^]*<textarea/);
+    }
+    assert.deepEqual(acted, []);
     // Samsung's answer is a form post with the JSON in `code`.
     const answer = '{"access_token":"T","userId":"U"}';
     const posted = await form("code=" + encodeURIComponent(answer));

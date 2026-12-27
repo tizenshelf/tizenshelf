@@ -3,6 +3,7 @@
 
 import * as http from "node:http";
 import { installerText, type InstallerString } from "@tizenshelf/core/dist/installer-strings";
+import { parseAccessInfo } from "@tizenshelf/core/dist/samsung-cert";
 import type { Action, Engine } from "../engine/index";
 import { CALLBACK_PATH, CALLBACK_PORT, signInNonce } from "../engine/sign-in";
 import {
@@ -204,14 +205,21 @@ function callbackPage(title: InstallerString, text: InstallerString, form = ""):
   );
 }
 
-/** Where Samsung's answer is pasted when the browser came back without it. */
-function pastePage(): string {
-  return callbackPage(
-    "paste_title",
-    "callback_paste",
-    '<form method="post"><textarea name="code" rows="6" cols="60"></textarea><p><button>' +
-      escapeHtml(installerText("paste_send", "computer")) +
-      "</button></p></form>"
+/** Where Samsung's answer is pasted when the browser came back without it, or with another text. */
+function sendPastePage(response: http.ServerResponse, status: number, text: InstallerString): void {
+  response.writeHead(status, {
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "no-store",
+    "content-security-policy": "default-src 'none'; form-action 'self'; base-uri 'none'"
+  });
+  response.end(
+    callbackPage(
+      "paste_title",
+      text,
+      '<form method="post"><textarea name="code" rows="6" cols="60"></textarea><p><button>' +
+        escapeHtml(installerText("paste_send", "computer")) +
+        "</button></p></form>"
+    )
   );
 }
 
@@ -248,6 +256,11 @@ export function watchSignIn(
     ).then(() => undefined);
   };
   const answer = function (response: http.ServerResponse, text: string): void {
+    // Any page can send the browser here: what is not Samsung's answer must not end the wait for it.
+    if (!parseAccessInfo(text)) {
+      sendPastePage(response, 400, "paste_wrong");
+      return;
+    }
     // One answer only: refuse any other at once, but close the servers once this reply is out,
     // or the browser gets a reset connection instead of the page.
     path = "";
@@ -273,12 +286,7 @@ export function watchSignIn(
       if (request.method === "GET" && url.includes("?")) {
         answer(response, "http://localhost:" + String(bound) + url);
       } else if (request.method === "GET") {
-        response.writeHead(200, {
-          "content-type": "text/html; charset=utf-8",
-          "cache-control": "no-store",
-          "content-security-policy": "default-src 'none'; form-action 'self'; base-uri 'none'"
-        });
-        response.end(pastePage());
+        sendPastePage(response, 200, "callback_paste");
       } else if (request.method === "POST") {
         let body = "";
         let tooBig = false;

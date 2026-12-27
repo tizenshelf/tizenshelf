@@ -17,6 +17,7 @@ use rustls::{
     SignatureScheme,
 };
 use serde::Serialize;
+use serde_json::Value;
 use sha2::Sha256;
 use std::collections::HashMap;
 use std::io::{ErrorKind, Read, Write};
@@ -254,6 +255,32 @@ fn hex_bytes(text: &str, length: usize) -> Option<Vec<u8>> {
 
 const SIGNED_IN: &str = "<!doctype html><meta charset=utf-8><title>Signed in</title><p>Signed in. You can close this tab and go back to the TizenShelf installer.</p>";
 const PASTE_PAGE: &str = "<!doctype html><meta charset=utf-8><title>Samsung sign-in</title><p>Paste Samsung's whole answer here, or into the installer.</p><form method=post><textarea name=code rows=6 cols=60></textarea><p><button>Send</button></p></form>";
+const WRONG_PAGE: &str = "<!doctype html><meta charset=utf-8><title>Samsung sign-in</title><p>That is not Samsung's answer. Paste the whole address of the page that Samsung showed after you signed in.</p><form method=post><textarea name=code rows=6 cols=60></textarea><p><button>Send</button></p></form>";
+
+/// Whether the engine can read this as Samsung's answer: JSON, or an address with it in its query
+/// (parseAccessInfo in packages/core/src/samsung-cert.ts).
+fn is_answer(text: &str) -> bool {
+    let named = |has: &dyn Fn(&str) -> bool| {
+        (has("access_token") || has("accessToken")) && (has("userId") || has("user_id"))
+    };
+    let in_json = |json: Value| {
+        named(&|name| match &json[name] {
+            Value::String(text) => !text.is_empty(),
+            value => value.is_number(),
+        })
+    };
+    let text = text.trim();
+    if let Ok(json) = serde_json::from_str(text) {
+        return in_json(json);
+    }
+    let query = text.split_once('?').map_or(text, |(_, query)| query);
+    let fields: HashMap<_, _> = form_urlencoded::parse(query.as_bytes()).collect();
+    let field = |name: &str| fields.get(name).filter(|value| !value.is_empty());
+    match field("code") {
+        Some(code) => serde_json::from_str(code).is_ok_and(in_json),
+        None => named(&|name| field(name).is_some()),
+    }
+}
 
 /**
  * Checks the TV's chain against the one root the page gave. The TV's certificate names no address,
@@ -818,6 +845,13 @@ impl Tcp {
         } else {
             (400, "bad request")
         };
+        // Any page can send the browser here: another text must not end the wait for the answer.
+        let (status, page) = if answer.as_deref().is_some_and(|text| !is_answer(text)) {
+            answer = None;
+            (400, WRONG_PAGE)
+        } else {
+            (status, page)
+        };
         respond(client, status, "text/html; charset=utf-8", page.as_bytes());
         if let Some(answer) = answer {
             self.stop_sign_in();
@@ -1216,20 +1250,52 @@ mod tests {
             &format!("GET {SIGN_IN_PATH} HTTP/1.1\r\nHost: evil:{port}\r\n\r\n")
         )
         .starts_with("HTTP/1.1 404"));
-        let body = "code=%7B%22a%22%3A1%7D+x";
-        let post = format!(
-            "POST {SIGN_IN_PATH} HTTP/1.1\r\n{host}\r\ncontent-length: {}\r\n\r\n{body}",
-            body.len()
-        );
-        assert!(http(at, &post).starts_with("HTTP/1.1 200"));
+        let post = |body: &str| {
+            let head = format!("POST {SIGN_IN_PATH} HTTP/1.1\r\n{host}\r\ncontent-length: ");
+            http(at, &format!("{head}{}\r\n\r\n{body}", body.len()))
+        };
+        // Any other text, as a link in another page could send, is not taken, and ends nothing.
+        let link = format!("GET {SIGN_IN_PATH}?x=1 HTTP/1.1\r\n{host}\r\n\r\n");
+        for page in [http(at, &link), post("code=%7B%22error%22%3A1%7D")] {
+            assert!(page.starts_with("HTTP/1.1 400"), "{page}");
+            assert!(page.contains("That is not Samsung's answer"), "{page}");
+        }
+        let answer = post("code=%7B%22access_token%22%3A%22T%22%2C%22userId%22%3A7%7D+");
+        assert!(answer.starts_with("HTTP/1.1 200"));
         let (event, payload) = next(&events);
         assert_eq!(
             (event.as_str(), payload.data.as_deref()),
-            ("signin", Some("{\"a\":1} x"))
+            ("signin", Some("{\"access_token\":\"T\",\"userId\":7} "))
         );
         // One answer only: the port is free again.
         thread::sleep(Duration::from_millis(100));
         TcpListener::bind(at).expect("the sign-in port is closed after the answer");
+    }
+
+    #[test]
+    fn samsungs_answer_is_known_in_each_form_the_engine_reads() {
+        for text in [
+            r#"{"access_token":"T","userId":"U"}"#,
+            r#" {"accessToken":"T","user_id":7} "#,
+            "http://localhost:4794/signin/callback?access_token=T&userId=U",
+            "access_token=T&user_id=U",
+            "http://localhost:4794/signin/callback?code=%7B%22access_token%22%3A%22T%22%2C%22userId%22%3A%22U%22%7D",
+        ] {
+            assert!(is_answer(text), "{text}");
+        }
+        for text in [
+            "",
+            "null",
+            "7",
+            "[]",
+            r#"{"access_token":"T"}"#,
+            r#"{"access_token":"","userId":"U"}"#,
+            "http://localhost:4794/signin/callback?x=1",
+            "http://localhost:4794/signin/callback?access_token=T&userId=",
+            "http://localhost:4794/signin/callback?code=x&access_token=T&userId=U",
+        ] {
+            assert!(!is_answer(text), "{text}");
+        }
     }
 
     #[test]
