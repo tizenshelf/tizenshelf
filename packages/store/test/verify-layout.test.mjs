@@ -71,6 +71,19 @@ test("rows that stand apart do not overlap", { skip }, async () => {
   assert.deepEqual(await overlaps(340, ""), []);
 });
 
+test("a white box is a slab, a thin white line is none", { skip }, async () => {
+  const slabs = async (height) => {
+    await page.setContent(
+      "<!doctype html><style>*{margin:0}body{background:#000}.os-frame{width:1920px;height:1080px}" +
+        '</style><div class="os-frame"><div class="screen"><div class="line" style="width:800px;' +
+        `background:#fff;height:${height}px"></div></div></div>`
+    );
+    return (await page.evaluate(`(${measure.toString()})(${JSON.stringify(CFG)})`)).white.length;
+  };
+  assert.equal(await slabs(60), 1);
+  assert.equal(await slabs(4), 0);
+});
+
 /** The focused card as the checker reads it, in a frame drawn at `scale`. */
 async function ring(scale) {
   await page.setContent(

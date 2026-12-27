@@ -160,6 +160,8 @@ export function measure(cfg) {
     var b = box(el.getBoundingClientRect());
     if (
       b.r - b.l > 400 &&
+      // a slab has a height: the line that shows how far a download is has 4 px
+      b.b - b.t > 8 &&
       !el.classList.contains("os-btn") &&
       // a tab's pill is a button's plate too (a long label in a long language)
       !el.classList.contains("os-tab") &&
