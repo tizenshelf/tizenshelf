@@ -172,12 +172,10 @@ export const INSTALLER_STRINGS = {
 
   // Before the sign-in: the TizenShelf on the TV gave no request for its key
   warn_title: "Setting it up again deletes its data",
-  warn_body:
-    "The certificate of TizenShelf on this TV cannot be renewed. With a new one, the TV wants the old copy removed.",
+  warn_body: "Its certificate cannot be renewed. A new one needs the old copy removed.",
   warn_settings: "TizenShelf's settings are deleted",
-  warn_apps:
-    "Each app it installed must be installed again to get updates; the app's sign-ins are lost",
-  warn_ask: "Nothing is removed yet. The installer asks again before it removes it.",
+  warn_apps: "Its apps must be installed again to update, and lose their sign-ins",
+  warn_ask: "Nothing is removed yet: the installer asks again.",
   warn_go: "Set it up again",
 
   // 3. Samsung sign-in
