@@ -203,15 +203,17 @@ export async function replace(ctx: Context): Promise<boolean> {
     host,
     timeoutMs: INSTALL_TIMEOUT_MS
   });
-  // Some TVs answer that it went and keep it listed: the list decides.
-  if (!result.ok || (await listed(ctx, host))) {
+  // The list decides: some TVs answer that it went and keep it, others fail as it is gone already.
+  const there = await listed(ctx, host);
+  if (there !== false) {
     const code = result.code ?? "";
+    // A lost connection says more than "the TV kept it".
+    const lost = code.startsWith("SDB_") && KNOWN[code] ? code : "SDB_UNREACHABLE";
     ctx.set({
       busy: null,
-      // A lost connection says more than "the TV kept it".
       problem:
-        code.startsWith("SDB_") && KNOWN[code]
-          ? failure(code, "")
+        there === null || lost === code
+          ? failure(lost, "")
           : { code: "REMOVE_FAILED", words: words("fail_remove_body") }
     });
     return false;
