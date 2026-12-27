@@ -251,17 +251,10 @@ test("restore focuses a group's remembered item, else its first, else nothing", 
   assert.equal(f.current(), "p2");
 });
 
-test("keys: every remote key has its action; colour keys go to onColor when there is one", () => {
+test("keys: every remote key has its action; the colour keys are not the store's", () => {
   assert.deepEqual(keyAction(38), { type: "move", dir: "up" });
   assert.deepEqual(keyAction(40), { type: "move", dir: "down" });
-  const colours = [403, 404, 405, 406].map((code) => keyAction(code).color);
-  assert.deepEqual(colours, ["red", "green", "yellow", "blue"]);
-  const f = createFocus();
-  const deps = { focus: f, router: createRouter("home"), exit: () => undefined };
-  assert.equal(handleKey(403, deps), true); // used even with no Settings shortcut
-  const seen = [];
-  handleKey(406, { ...deps, onColor: (c) => seen.push(c) });
-  assert.deepEqual(seen, ["blue"]);
+  assert.deepEqual([403, 404, 405, 406].map(keyAction), [null, null, null, null]);
 });
 
 test("Back on a screen nobody registered has nowhere to go", () => {
