@@ -453,6 +453,17 @@ test("the store goes only once the apps that go with it are gone", async () => {
   await press("rm-yes");
   await refresh({ apps: [own] });
   await until(() => removed().at(-1) === "tizenshelf", "the store goes last");
+  // also when the person left the page meanwhile
+  await refresh({ apps: [own, app("c")] });
+  await until(() => !text().includes(t("app.step.remove")), "Remove can be pressed again");
+  const more = removed().length;
+  await press("rm-yes");
+  await until(() => removed().length > more, "the app goes first");
+  await refresh({ apps: [own, app("c")], queue: [job("c")] });
+  await go("home");
+  await refresh({ apps: [own] });
+  await until(() => removed().at(-1) === "tizenshelf", "and the store after it");
+  await go("settings", { pane: "remove" });
   // its removal failed: the screen says so
   await refresh({ apps: [own] });
   fake.events().handler({
