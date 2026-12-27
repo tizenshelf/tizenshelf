@@ -77,6 +77,11 @@ function loadImage(url: string, done: (loaded: Image_) => void, small?: number):
     done(known);
     return;
   }
+  const before = lost[url];
+  if (before && performance.now() - before.at < LOST_MS) {
+    done(NOTHING);
+    return;
+  }
   // (asked for again while on its way: loaded once)
   const waiting = loading[id];
   if (waiting) {
@@ -102,6 +107,77 @@ const tagOf = (small?: number): string =>
   !small ? "" : small === SIZE.shot[0] || small === SIZE.lift[0] ? "#" + String(small) : "#s";
 /** A screenshot's copy for the app page's strip, at rest or focused. */
 const strip = (kind: ArtKind): kind is "shot" | "lift" => kind === "shot" || kind === "lift";
+
+// ---- pictures that did not load ----
+
+// The service can be away for a moment (it starts again after an update). So a picture that did not
+// load is not remembered as missing: it is asked for again with the store's next state, and when a
+// screen draws it anew.
+const NOTHING: Image_ = { img: null, readable: false };
+interface Lost {
+  /** When it was last tried. */
+  at: number;
+  small?: number;
+  /** It is about to be tried again. */
+  trying: boolean;
+  /** What waits for it. */
+  then: (() => void)[];
+}
+const lost: Record<string, Lost | undefined> = {};
+/** One address is not tried again sooner. */
+const LOST_MS = 5000;
+let onLost: (() => void)[] = [];
+const lostChanged = (): void => {
+  onLost.forEach((f) => {
+    f();
+  });
+};
+
+/** The picture at `url` did not load. */
+export function lose(url: string, small?: number): void {
+  const before = lost[url];
+  if (before) {
+    before.at = performance.now();
+    return;
+  }
+  lost[url] = { at: performance.now(), small: small, trying: false, then: [] };
+  lostChanged();
+}
+/** Runs `then` once the picture at `url`, which did not load, does. Returns its cancel. */
+export function whenFound(url: string, then: () => void): () => void {
+  const it = lost[url];
+  if (!it) return () => undefined;
+  it.then.push(then);
+  return () => {
+    it.then = it.then.filter((f) => f !== then);
+  };
+}
+function found(url: string): void {
+  const it = lost[url];
+  if (!it) return;
+  lost[url] = undefined;
+  it.then.forEach((f) => {
+    f();
+  });
+  lostChanged();
+}
+/** Tries every lost picture again, each as soon as LOST_MS allows. */
+function tryLost(): void {
+  Object.keys(lost).forEach((url) => {
+    const it = lost[url];
+    if (!it || it.trying) return;
+    it.trying = true;
+    setTimeout(
+      () => {
+        it.trying = false;
+        // (a timer can end a moment early)
+        it.at = -Infinity;
+        loadImage(url, () => undefined, it.small);
+      },
+      Math.max(0, it.at + LOST_MS - performance.now())
+    );
+  });
+}
 
 type MakeBitmap = (blob: Blob, options: object) => Promise<ImageBitmap>;
 interface Scaling {
@@ -177,27 +253,33 @@ function loadOnce(url: string, done: (loaded: Image_) => void, small?: number): 
         (bitmap) => {
           const id = url + tagOf(small);
           images[id] = { img: bitmap, readable: true };
+          found(url);
           done(images[id]);
         },
         () => {
-          loadImage(url, done);
+          loadElement(url, done, small);
         }
       );
     return;
   }
-  const finish = (img: HTMLImageElement | null, readable: boolean): void => {
-    images[url] = { img: img, readable: readable };
-    done(images[url]);
-  };
+  loadElement(url, done, small);
+}
+
+function loadElement(url: string, done: (loaded: Image_) => void, small?: number): void {
   const attempt = (cors: boolean): void => {
     const img = document.createElement("img");
     if (cors) img.crossOrigin = "anonymous";
     img.onload = () => {
-      finish(img, cors);
+      images[url] = { img: img, readable: cors };
+      found(url);
+      done(images[url]);
     };
     img.onerror = () => {
       if (cors) attempt(false);
-      else finish(null, false);
+      else {
+        lose(url, small);
+        done(NOTHING);
+      }
     };
     img.src = url;
   };
@@ -321,11 +403,15 @@ const SAMPLE = 48;
 const sampleOf = (image: Image_ & { img: Pic }): Pic | HTMLCanvasElement =>
   image.sample ?? (image.sample = fitted(image.img, SAMPLE, SAMPLE));
 
+/** What an app's picture is read from: its icon as the page has it, or the letter in its place. */
+const lookOf = (src: Source): string =>
+  src.entry.id + ":" + iconState(src.entry.id) + (src.icon?.img ? "" : ":letter");
+
 /** An app's field, decided once from its icon (or its letter tile) and kept. */
 const fields: Record<string, Field> = {};
 function fieldFor(src: Source): Field {
   const e = src.entry;
-  const fieldKey = e.id + ":" + iconState(e.id);
+  const fieldKey = lookOf(src);
   const known = fields[fieldKey] as Field | undefined;
   if (known) return known;
   // (a letter tile is always read: the category colour is for an icon that cannot be)
@@ -368,8 +454,7 @@ interface Fit {
 }
 const fits: Record<string, Fit> = {};
 function fitFor(src: Source): Fit {
-  const e = src.entry;
-  const key = e.id + ":" + iconState(e.id);
+  const key = lookOf(src);
   const known = fits[key] as Fit | undefined;
   if (known) return known;
   // (the field takes a third of a card's drawing, and most icons fill their card without it)
@@ -648,6 +733,7 @@ let keeper: ((name: string, data: Blob) => void) | null = null;
 /** The drawings the store keeps (its state's `made`). */
 export function setMade(names: string[] | undefined): void {
   made = names ?? [];
+  tryLost();
   // the kept sized icons: shown in place of the whole file (one made since the start stays)
   const end = ".icon" + ART + ".png";
   for (const name of made)
@@ -738,7 +824,14 @@ function keepDrawn(
 /** How each card drew its icon (Fit), for the screen check: a card is never a picture. */
 const fitOf: Record<string, string> = {};
 
-/** The art, kept or drawn now. */
+/** Where the picture that a drawing shows is served; undefined for an app without an icon. */
+export const sourceOf = (entry: CatalogEntry, kind: ArtKind, shot?: string): string | undefined =>
+  strip(kind) ? shot && pictureUrl(shot) : iconSource(entry.id);
+
+/**
+ * The art, kept or drawn now. What is drawn in place of a picture that did not load (a letter, an
+ * empty strip) is given out and not kept: artNow does not know it, and whenFound says when to ask again.
+ */
 function kept(kind: ArtKind, src: Source, done: (art: Art) => void): void {
   const id = src.entry.id;
   const shot = shotKey(kind, src.shotId);
@@ -749,12 +842,14 @@ function kept(kind: ArtKind, src: Source, done: (art: Art) => void): void {
     return;
   }
   const finish = (drawn: HTMLCanvasElement): void => {
+    if (sourceOf(src.entry, kind, shot) && !(strip(kind) ? src.shot : src.icon)?.img) {
+      if (kind === "icon") sizeAsked[iconSource(id) ?? ""] = undefined;
+      done(drawn);
+      return;
+    }
     cache[key] = drawn;
     const name = madeName(kind, src.entry, shot);
-    // (a picture that has not loaded draws the icon's art instead, an icon the letter tile: the
-    // drawing is not kept under the name of what it does not show)
-    const there = (shot ? src.shot : src.icon)?.img ?? (!shot && iconState(id) === "none");
-    const file = name && there ? name + (fitOf[key] ?? "") : null;
+    const file = name ? name + (fitOf[key] ?? "") : null;
     keepDrawn(
       drawn,
       kind,
@@ -919,13 +1014,6 @@ function start(job: Job, then: () => void): void {
       shotUrl,
       (loaded) => {
         shot = loaded;
-        // the screens that asked for it fall back to the icon
-        if (!loaded.img && shotId && !failed[shotId]) {
-          failed[shotId] = true;
-          onFailed.forEach((f) => {
-            f();
-          });
-        }
         ready();
       },
       SIZE[job.kind][0]
@@ -933,25 +1021,22 @@ function start(job: Job, then: () => void): void {
   else ready();
 }
 
-/** Kept pictures that would not load (a download cut short, a file gone): never shown again. */
-const failed: Record<string, true | undefined> = {};
-let onFailed: (() => void)[] = [];
-
-/** `sha` names a picture to show: one there is and that has not failed to load. */
+/** `sha` names a picture to show: one there is and that is not lost. */
 export function pictureOk(sha: string | undefined): sha is string {
-  return sha !== undefined && !failed[sha];
+  return sha !== undefined && !lost[pictureUrl(sha)];
 }
 
-/** How many pictures have failed so far: a screen that uses it draws again when one does. */
+/** A screen that uses it draws again when a picture does not load, and when it does after all. */
 export function useFailedPictures(): number {
   const [n, setN] = useState(0);
   useEffect(() => {
     const changed = (): void => {
       setN((x) => x + 1);
     };
-    onFailed.push(changed);
+    onLost.push(changed);
+    tryLost();
     return () => {
-      onFailed = onFailed.filter((f) => f !== changed);
+      onLost = onLost.filter((f) => f !== changed);
     };
   }, []);
   return n;
@@ -1043,8 +1128,9 @@ export function ArtCanvas(props: {
   useLayoutEffect(() => {
     let live = true;
     let sync = true;
+    let stop = (): void => undefined;
     const box = ref.current as HTMLElement;
-    requestArt(props.entry, props.kind, props.shot, (art) => {
+    const show = (art: Art): void => {
       if (!live) return;
       // a picture kept from before shows at once (a screen coming back), a new one fades in
       const key = keyOf(props.entry.id, props.kind, shotKey(props.kind, props.shot));
@@ -1065,6 +1151,11 @@ export function ArtCanvas(props: {
         const img = document.createElement("img");
         img.alt = "";
         img.className = cls;
+        img.onerror = () => {
+          if (!live) return;
+          lose(art);
+          stop = whenFound(art, ask);
+        };
         img.src = art;
         whenDecoded(img, () => {
           if (!live) return;
@@ -1080,11 +1171,18 @@ export function ArtCanvas(props: {
         const copy = copyOf(art);
         copy.className = on;
         put(copy);
+        const source = sourceOf(props.entry, props.kind, props.shot);
+        if (source && !artNow(props.entry, props.kind, props.shot)) stop = whenFound(source, ask);
       }
-    });
+    };
+    const ask = (): void => {
+      requestArt(props.entry, props.kind, props.shot, show);
+    };
+    ask();
     sync = false;
     return () => {
       live = false;
+      stop();
     };
   }, [props.entry.id, props.kind, props.shot, iconState(props.entry.id)]);
   return <span ref={ref} class="os-art-w" />;

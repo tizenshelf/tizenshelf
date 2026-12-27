@@ -9,6 +9,8 @@ const require = createRequire(import.meta.url);
 const preact = require("preact");
 const { h } = preact;
 
+let away = false; // the service does not answer: no picture of the test's own loads
+const loads = []; // each address asked for
 let tainted = false; // canvases refuse to be read back, as after drawing a picture without CORS
 const doc = fakeDocument((el) => {
   // as in a browser: the class attribute and className are one (the page sets either)
@@ -45,12 +47,13 @@ const doc = fakeDocument((el) => {
     get: () => src,
     set: (value) => {
       src = value;
+      loads.push(value);
       const load = () => {
         // only the test's own addresses fail: a blob: address is a random UUID, which can
         // contain "bad" as well (hex digits), and the page's own drawn pictures always load
         const fails =
           !value.startsWith("blob:") &&
-          (/bad/.test(value) || (/plain/.test(value) && el.crossOrigin === "anonymous"));
+          (away || /bad/.test(value) || (/plain/.test(value) && el.crossOrigin === "anonymous"));
         // the "a" icon is a big picture, drawn small through halvings
         if (/\/a\.png/.test(value)) el.width = el.height = 1024;
         // as a real picture: an event with no handler set is not an error
@@ -87,12 +90,13 @@ const entry = (id, extra = {}) => ({
   rollout: { approvedBy: "human", mergedAt: "2026-11-28T10:00:00Z" },
   ...extra
 });
-// as shown once encoded (a new drawing is shown as its canvas until then)
+// as shown once encoded (a new drawing is shown as its canvas until then; what stands in for a
+// picture that did not load is not kept)
 const asked = (e, kind, shot) =>
   new Promise((resolve) => {
     art.requestArt(e, kind, shot, resolve);
   }).then((drawn) =>
-    tainted
+    tainted || art.artNow(e, kind, shot) === null
       ? drawn
       : until(() => typeof art.artNow(e, kind, shot) === "string", "encoded").then(() =>
           art.artNow(e, kind, shot)
@@ -161,6 +165,47 @@ test("a letter tile drawn for an icon that did not load is never kept as that ic
   }
 });
 
+test("pictures that did not load come once the service answers again", async () => {
+  const icon = "http://x/icon/" + "e".repeat(64);
+  const file = "f".repeat(64) + ".card2-square.png";
+  setIconSources({ ...SOURCES, gone: icon, filed: "http://x/icon/" + "f".repeat(64) });
+  art.setMade([file]);
+  const root = doc.body.appendChild(doc.createElement("div"));
+  const boxes = ["gone", "filed"].map((id) => h(art.ArtCanvas, { entry: entry(id), kind: "card" }));
+  const shown = () => root.querySelectorAll(".os-art-w").map((box) => box.firstChild?.localName);
+  const tries = () => loads.filter((url) => url === icon).length;
+  const real = performance.now;
+  const start = performance.now();
+  performance.now = () => start;
+  away = true;
+  try {
+    preact.render(boxes, root);
+    await until(() => shown()[0] === "canvas", "a letter stands in for the icon");
+    assert.equal(art.artNow(entry("gone"), "card"), null, "and is not kept");
+    assert.equal(shown()[1], undefined, "the store's file of the other card");
+    const letter = root.querySelector(".os-art-w").firstChild;
+    const before = tries();
+    await asked(entry("gone"), "tile");
+    assert.equal(tries(), before, "not tried again at once");
+    // (a browser's timer can end a moment before its time by this clock)
+    performance.now = () => start + 4999.9;
+    away = false;
+    art.setMade([file]);
+    await until(() => shown()[1] === "img", "the store's file");
+    await until(() => root.querySelector(".os-art-w").firstChild !== letter, "the icon's card");
+    assert.notEqual(art.artNow(entry("gone"), "card"), null);
+    // (with and without CORS while it was away, once after it)
+    assert.equal(tries(), before + 1);
+    await new Promise((resolve) => art.afterArt(resolve));
+  } finally {
+    away = false;
+    performance.now = real;
+    preact.render(null, root);
+    art.setMade([]);
+    setIconSources(SOURCES);
+  }
+});
+
 test("a clock set back while the page runs holds no picture up", async () => {
   const real = Date.now;
   try {
@@ -196,7 +241,7 @@ test("an icon beside a name shows its sized copy: one made since the start, or t
     assert.match(shown("i1"), /^blob:/);
     // an icon that will not load has no copy: nothing is kept under its name
     art.sizeIcon(entry("i3"));
-    await asked(entry("i3"), "tile");
+    await new Promise((resolve) => art.afterArt(resolve));
     assert.equal(shown("i3"), "http://x/bad.png");
     assert.equal(sent.length, 1);
   } finally {
