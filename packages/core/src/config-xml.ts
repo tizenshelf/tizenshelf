@@ -27,8 +27,8 @@ export interface WidgetConfig {
   allowNavigation: string[];
   /** tizen:content-security-policy */
   csp?: string;
-  /** The id defaults to `<packageId>.Svc`. */
-  service?: { id?: string; src: string; name: string };
+  /** The id defaults to `<packageId>.Svc`; `more` are other ids that start the same file. */
+  service?: { id?: string; more?: string[]; src: string; name: string };
   /** Defaults to "2.3". */
   requiredVersion?: string;
 }
@@ -128,17 +128,20 @@ export function buildConfigXml(config: WidgetConfig): string {
   config.privileges.forEach(function (privilege) {
     lines.push('  <tizen:privilege name="' + escapeXml(privilege) + '"/>');
   });
-  if (config.service) {
-    lines.push(
-      '  <tizen:service id="' +
-        escapeXml(config.service.id || pkg + ".Svc") +
-        '" type="ui" auto-restart="false" on-boot="false">',
-      '    <tizen:content src="' + escapeXml(config.service.src) + '"/>',
-      "    <tizen:name>" + escapeXml(config.service.name) + "</tizen:name>",
-      "    <tizen:description>" + escapeXml(config.service.name) + "</tizen:description>",
-      '    <tizen:category name="http://tizen.org/category/service"/>',
-      "  </tizen:service>"
-    );
+  const service = config.service;
+  if (service) {
+    [service.id || pkg + ".Svc"].concat(service.more || []).forEach(function (id) {
+      lines.push(
+        '  <tizen:service id="' +
+          escapeXml(id) +
+          '" type="ui" auto-restart="false" on-boot="false">',
+        '    <tizen:content src="' + escapeXml(service.src) + '"/>',
+        "    <tizen:name>" + escapeXml(service.name) + "</tizen:name>",
+        "    <tizen:description>" + escapeXml(service.name) + "</tizen:description>",
+        '    <tizen:category name="http://tizen.org/category/service"/>',
+        "  </tizen:service>"
+      );
+    });
   }
   lines.push(
     '  <tizen:profile name="tv-samsung"/>',

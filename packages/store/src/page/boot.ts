@@ -14,7 +14,7 @@
 // update to ask about.
 
 import { asked, hostWindow, SELF, UPDATING } from "./updater-host";
-import { BASE, freshNonce, SERVICE_ID } from "./address";
+import { BASE, freshNonce, serviceId } from "./address";
 import { afterStart, takeOverStart } from "./app-start";
 
 interface TizenStart {
@@ -37,7 +37,7 @@ function startService(): void {
         null,
         [new api.ApplicationControlData("cmd", ["start"])]
       ),
-      SERVICE_ID,
+      serviceId(),
       function () {
         // started
       },

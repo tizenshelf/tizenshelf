@@ -26,6 +26,8 @@ interface Settings {
   mode: string;
   packageId: string;
   service: string;
+  /** Another id of the same service, or "". */
+  otherService: string;
   name: string;
   version: string;
   appPath: string;
@@ -79,6 +81,7 @@ function readSettings(script: HTMLScriptElement): Settings {
     mode: get("mode"),
     packageId: packageId,
     service: get("service") || packageId + ".Svc",
+    otherService: get("other-service"),
     name: get("name"),
     version: get("version"),
     appPath: get("app-path"),
@@ -104,6 +107,38 @@ function remember(key: string, value?: string): string | null {
     return null;
   }
   return null;
+}
+
+// Tizen 6.0 blocks a service that is started between half a second and a second after it ended
+// itself, until the TV restarts; the block is on its id. So there each start of the app takes the
+// other one of two ids than the start before it. The page DevTools starts belongs to the start of
+// the page before it (`goesOn`): once, and with the same service.
+function chooseService(settings: Settings, goesOn: boolean): void {
+  if (!settings.otherService || !blocksServices()) return;
+  const [last, page] = (remember(serviceKey(settings)) || "").split(" ");
+  const same = goesOn && page !== "2";
+  if ((last === settings.service) !== same) swapService(settings);
+  remember(serviceKey(settings), settings.service + (same ? " 2" : ""));
+}
+
+function swapService(settings: Settings): void {
+  const other = settings.otherService;
+  settings.otherService = settings.service;
+  settings.service = other;
+}
+
+function serviceKey(settings: Settings): string {
+  return "os.service." + settings.packageId;
+}
+
+function blocksServices(): boolean {
+  try {
+    if (typeof tizen === "undefined") return false;
+    const key = "http://tizen.org/feature/platform.version";
+    return String(tizen.systeminfo.getCapability(key)).startsWith("6.0");
+  } catch {
+    return false;
+  }
 }
 
 // The start screen, drawn once (start-screen.ts); none on a page without its root (a catalog
@@ -451,6 +486,8 @@ function watchForFailure(settings: Settings): void {
   window.addEventListener("appcontrol", function () {
     if (!launchData().error) return;
     remember(startKey(settings), "");
+    // its service ended with that start: OK asks the other one
+    chooseService(settings, false);
     showFailure(settings);
   });
 }
@@ -557,13 +594,14 @@ function main(): void {
   const script = ownScript();
   if (!script) return;
   const settings = readSettings(script);
+  const since = Number(remember(startKey(settings)) || 0);
+  chooseService(settings, since > 0 && !launchData().error);
   if (settings.mode === "notice") {
     mapOldPackage(settings);
     offerUpdate(settings);
     return;
   }
   registerKeys(settings);
-  const since = Number(remember(startKey(settings)) || 0);
   if (settings.mode === "mods" && (since || launchData().error)) {
     startWithDevtools(settings, since);
     return;

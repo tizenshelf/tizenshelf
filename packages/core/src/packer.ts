@@ -202,6 +202,12 @@ function shimAttributes(
 // inline script and no data address. The website's own policy holds as well.
 const SITE_POLICY = "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'";
 
+// The page can start the service by either of two ids (runtime shim.ts, chooseService), unless it
+// runs the module's own service for as long as the TV lets it: two of those would run at once.
+function otherServices(packageId: string, isMods: boolean, serviceFile?: string): string[] {
+  return isMods || serviceFile === undefined ? [packageId + ".Svc2"] : [];
+}
+
 /** Packs a TizenBrew module (app, mods or service) as a widget of its own. */
 export function packModule(input: PackInput): Map<string, Buffer> {
   const { entry, files, runtime } = input;
@@ -236,6 +242,7 @@ export function packModule(input: PackInput): Map<string, Buffer> {
   const access = isMods ? union(origins, ["*"]) : origins;
   const sources = ["'self'"].concat(origins).join(" ");
   const colours = startColours(input.icon ? readPng(input.icon) : null);
+  const more = otherServices(packageId, isMods, serviceFile);
   const config = buildConfigXml({
     packageId,
     appName: entry.name,
@@ -251,12 +258,19 @@ export function packModule(input: PackInput): Map<string, Buffer> {
       : manifest.packageType === "app"
         ? `default-src ${sources}; script-src ${sources}`
         : undefined,
-    service: { src: "service/service.js", name: entry.name + " service" }
+    service: {
+      more: more,
+      src: "service/service.js",
+      name: entry.name + " service"
+    }
   });
 
   const out = new Map<string, Buffer>();
   out.set("config.xml", fromString(config));
   const attrs = shimAttributes(entry, manifest, packageId, appPath, main);
+  more.forEach(function (id) {
+    attrs["other-service"] = id;
+  });
   if (input.icon) attrs.icon = "tizenshelf/icon.png";
   if (colours) attrs.colours = colours.join(",");
   out.set("index.html", fill(runtime.startScreen, "tizenshelf/", entry.name, attrs));
@@ -442,18 +456,21 @@ function rewriteConfig(
       `  <tizen:allow-navigation>${htmlEscape(origins.join(" "))}</tizen:allow-navigation>\n`
     );
   }
-  // The notice service: ours, notice-only, next to whatever services the widget has.
+  // The notice service: ours, notice-only, next to whatever services the widget has. Two ids, of
+  // which the page starts one (runtime shim.ts, chooseService).
   const hasWebService = named(elements, "feature").some(function (feature) {
     return attributeOf(feature, "name") === WEB_SERVICE;
   });
   if (!hasWebService) added.push(`  <feature name="${WEB_SERVICE}"/>\n`);
-  added.push(
-    `  <tizen:service id="${packageId}.TsNotice" type="ui" auto-restart="false" on-boot="false">\n` +
-      '    <tizen:content src="tizenshelf-service/service.js"/>\n' +
-      `    <tizen:name>${htmlEscape(entry.name)} notices</tizen:name>\n` +
-      '    <tizen:category name="http://tizen.org/category/service"/>\n' +
-      "  </tizen:service>\n"
-  );
+  ["TsNotice", "TsNotice2"].forEach(function (name) {
+    added.push(
+      `  <tizen:service id="${packageId}.${name}" type="ui" auto-restart="false" on-boot="false">\n` +
+        '    <tizen:content src="tizenshelf-service/service.js"/>\n' +
+        `    <tizen:name>${htmlEscape(entry.name)} notices</tizen:name>\n` +
+        '    <tizen:category name="http://tizen.org/category/service"/>\n' +
+        "  </tizen:service>\n"
+    );
+  });
   edits.push({ start: root.closeStart, end: root.closeStart, text: added.join("") });
   xml = edited(xml, edits);
   checkRewritten(xml, packageId, allowed, origins, policyMode);
@@ -592,6 +609,7 @@ export function repackWgt(input: PackInput): Map<string, Buffer> {
     mode: "notice",
     package: packageId,
     service: `${packageId}.TsNotice`,
+    "other-service": `${packageId}.TsNotice2`,
     name: entry.name,
     version: original.version,
     // The id the widget's own scripts know: the shim maps it to the store's id when they launch.

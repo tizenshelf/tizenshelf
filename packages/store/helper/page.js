@@ -5,7 +5,9 @@
 // four tiles of it on the shelf; after a failure it offers Try again and the old store.
 (function () {
   "use strict";
-  var SERVICE_ID = "TizenShlfU.Svc";
+  // The second one is for Tizen 6.0, which blocks an id that is started between half a second and a
+  // second after its service ended itself, until the TV restarts.
+  var SERVICE_IDS = ["TizenShlfU.Svc", "TizenShlfU.Svc2"];
   var STATE_URL = "http://127.0.0.1:2791/state";
   // The service does only what this package's own page asks: the secret
   // is built into both by the store. As a query, not a header, so the
@@ -185,22 +187,22 @@
     return ["launch", "wrt"];
   }
 
-  // One way of starting the service. The poll decides whether it came
+  // One way of starting the service `id`. The poll decides whether it came
   // up: an acknowledged start may still not have started it.
-  function startWith(method) {
+  function startWith(method, id) {
     var bridge = window.__TIZENSHELF_UPDATER_WRT_SERVICE__;
     try {
       if (method === "launch") {
-        window.tizen.application.launch(SERVICE_ID);
+        window.tizen.application.launch(id);
       } else if (method === "app-control") {
         window.tizen.application.launchAppControl(
           new window.tizen.ApplicationControl("http://tizen.org/appcontrol/operation/default"),
-          SERVICE_ID
+          id
         );
       } else if (bridge && typeof bridge.startService === "function") {
-        bridge.startService(SERVICE_ID);
+        bridge.startService(id);
       } else if (hasServiceClass()) {
-        var started = serviceClass()(SERVICE_ID).start();
+        var started = serviceClass()(id).start();
         if (started && typeof started.catch === "function") started.catch(function () {});
       }
     } catch (_) {
@@ -212,7 +214,9 @@
     var methods = startMethods();
     var method = methods[startIndex % methods.length];
     if (times.length < 200) times += (/=$/.test(times) ? "" : ",") + method + "." + Date.now();
-    startWith(method);
+    // (the other id once each way was tried with the first)
+    var turn = tizenVersion().major === 6 ? Math.floor(startIndex / methods.length) % 2 : 0;
+    startWith(method, SERVICE_IDS[turn]);
     startIndex += 1;
     nextStartAt = silent + START_RETRY_MS;
   }

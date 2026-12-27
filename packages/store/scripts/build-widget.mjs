@@ -211,7 +211,13 @@ export async function buildWidget(options = {}) {
       accessOrigins: ["*"],
       allowNavigation: [],
       csp: CSP,
-      service: { id: PACKAGE_ID + ".Svc", src: "service/service.js", name: "TizenShelf Service" }
+      // (the two others: src/page/address.ts)
+      service: {
+        id: PACKAGE_ID + ".Svc",
+        more: [PACKAGE_ID + ".SvcA", PACKAGE_ID + ".SvcB"],
+        src: "service/service.js",
+        name: "TizenShelf Service"
+      }
     })
   );
 

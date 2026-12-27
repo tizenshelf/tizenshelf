@@ -25,6 +25,8 @@ const sink = createLogSink(function () {
 let store: RunningStore | null = null;
 let starting = false;
 let stopped = false;
+// Counts the starts: one that waits for the port gives up when another start follows it.
+let lastStart = 0;
 // The next request starts the store: its start failed, or the service ended itself (end).
 let startOnRequest = false;
 // The service sits in <widget>/service/; the widget's own files are one folder up.
@@ -77,6 +79,8 @@ export function onStart(): void {
 
 function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): void {
   const widgetDir = WIDGET_DIR;
+  lastStart += 1;
+  const thisStart = lastStart;
   const test = testConfig();
   let started: ReturnType<typeof startStore>;
   try {
@@ -103,8 +107,16 @@ function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): v
       },
       handedOver: watchVersion,
       ...(test ? { mirrors: test.mirrors, root: test.root } : {}),
+      wanted: function () {
+        if (stopped || thisStart !== lastStart) return false;
+        // Waiting code that outlived its package's update must not run the store.
+        const installed = readWidgetVersion(widgetDir);
+        if (!installed || installed === LOADED_VERSION) return true;
+        end();
+        return false;
+      },
       onLate: function (late) {
-        // The port was held by another program and has become free: the store starts then.
+        // The port was held and has become free: the store starts then.
         if (stopped) late.stop();
         else store = late;
       }

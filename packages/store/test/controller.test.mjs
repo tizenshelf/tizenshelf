@@ -7,6 +7,7 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
+  statSync,
   readFileSync,
   rmSync,
   utimesSync,
@@ -756,7 +757,8 @@ test("a second start of the service finds the port taken and leaves the token al
       log: () => {},
       port: s.store.api.port,
       tickMs: 0,
-      refreshMs: 0
+      refreshMs: 0,
+      portRetryMs: 0
     });
     assert.equal(second, null);
     assert.equal(s.token(), before);
@@ -997,6 +999,47 @@ test("another program on the store's port is not taken for a twin, is reported, 
   assert.ok(late, "the store started once the port was free");
   assert.equal(existsSync(path.join(dataDir, "port-problem.json")), false);
   late.stop();
+});
+
+test("a second instance of the service writes nothing, and takes over when the first one ends", async () => {
+  const s = await running();
+  const files = () =>
+    readdirSync(s.dataDir, { recursive: true })
+      .filter((name) => statSync(path.join(s.dataDir, name)).isFile())
+      .sort()
+      .map((name) => [name, core.hash.sha256Hex(readFileSync(path.join(s.dataDir, name)))]);
+  // (the last thing a start writes)
+  await s.until(() => existsSync(path.join(s.dataDir, "self-update-helper.json")));
+  const before = files();
+  let wanted = true;
+  let took;
+  const late = new Promise((resolve) => (took = resolve));
+  const looks = [];
+  const twin = {
+    ...s.deps,
+    port: s.store.api.port,
+    portRetryMs: 10,
+    wanted: () => {
+      looks.push(files());
+      return wanted;
+    },
+    onLate: took
+  };
+  assert.equal(await startStore(twin), null);
+  await s.until(() => looks.length > 2);
+  looks.forEach((look) => assert.deepEqual(look, before));
+  s.store.stop();
+  const next = await late;
+  try {
+    assert.equal(next.api.port, twin.port);
+    // An instance that was stopped while it waited lets the port go by.
+    assert.equal(await startStore({ ...twin, onLate: () => assert.fail("it was stopped") }), null);
+    const seen = looks.length;
+    wanted = false;
+    await s.until(() => looks.length > seen);
+  } finally {
+    next.stop();
+  }
 });
 
 test("the first catalog download is flagged while it runs, and settles even when it fails", async () => {
@@ -3087,7 +3130,9 @@ test("an app found by its own name after the package id is opened by it; its ser
   const s = await running({
     prepare: (...args) => {
       onTv("1.0.1", "Svc")(...args);
+      onTv("1.0.1", "Svc2")(...args);
       onTv("1.0.1", "TsNotice")(...args);
+      onTv("1.0.1", "TsNotice2")(...args);
       onTv("1.0.1")(...args);
     },
     badge: "community"

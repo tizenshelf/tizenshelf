@@ -118,6 +118,8 @@ test("an app module is packed with the layout of a widget of its own", () => {
   const id = packageIdFor("demo-app");
   assert.match(config, new RegExp(`<tizen:application id="${id}\\.App" package="${id}"`));
   assert.match(config, new RegExp(`<tizen:service id="${id}\\.Svc"`));
+  // The module's own service runs on: a second id would start it twice.
+  assert.ok(!config.includes(".Svc2") && !text(files, "index.html").includes("other-service"));
   assert.match(config, /version="1\.0\.3"/);
   assert.match(config, /<name>Demo &lt;App&gt;<\/name>/);
   // Only https hosts become origins; the CSP is the entry's hosts and nothing else.
@@ -370,11 +372,15 @@ test("a catalog widget keeps its files, gets the store's id and version and lose
   assert.ok(!config.includes("appmanager"));
   // The widget gets the store's own notice-only service and its page is told to talk to it.
   assert.match(config, new RegExp(`<tizen:service id="${id}\\.TsNotice"`));
+  assert.match(config, new RegExp(`<tizen:service id="${id}\\.TsNotice2"`));
   assert.match(config, /<feature name="http:\/\/tizen\.org\/feature\/web\.service"\/>/);
   assert.ok(
     files.get("tizenshelf-service/service.js").equals(Buffer.from("/* service runtime */"))
   );
-  assert.match(text(files, "web/index.html"), new RegExp(`data-service="${id}\\.TsNotice"`));
+  assert.match(
+    text(files, "web/index.html"),
+    new RegExp(`data-service="${id}\\.TsNotice" data-other-service="${id}\\.TsNotice2"`)
+  );
   assert.deepEqual(
     names(files).filter((name) => /signature/.test(name)),
     []
@@ -385,7 +391,7 @@ test("a catalog widget keeps its files, gets the store's id and version and lose
   const page = text(files, "web/index.html");
   assert.match(
     page,
-    /<head><script src="\.\.\/tizenshelf\/shim\.js" data-mode="notice" data-package="[^"]+" data-service="[^"]+" data-name="Demo &lt;App&gt;" data-version="9\.9\.9" data-old-package="OldPkg1234" data-icon="\.\.\/icon\.png"><\/script>\n<\/head><body><p>hi/
+    /<head><script src="\.\.\/tizenshelf\/shim\.js" data-mode="notice" data-package="[^"]+" data-service="[^"]+" data-other-service="[^"]+" data-name="Demo &lt;App&gt;" data-version="9\.9\.9" data-old-package="OldPkg1234" data-icon="\.\.\/icon\.png"><\/script>\n<\/head><body><p>hi/
   );
 });
 
@@ -786,6 +792,9 @@ test("an app without a service or runtime assets, open to any host, packs withou
   assert.equal(config.match(/<access origin="\*"/g).length, 1);
   assert.equal(config.match(/<access origin="https:\/\/api\.example\.com"/g).length, 1);
   assert.equal(JSON.parse(text(files, "tizenshelf/app.json")).serviceFile, null);
+  const other = packageIdFor("demo-open") + ".Svc2";
+  assert.ok(config.includes(`<tizen:service id="${other}"`));
+  assert.ok(text(files, "index.html").includes(`data-other-service="${other}"`));
   assert.ok(!files.has("tizenshelf/start.css"));
   assert.ok(!names(files).includes("module/svc.js"));
 });
