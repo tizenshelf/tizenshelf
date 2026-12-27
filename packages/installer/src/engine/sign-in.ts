@@ -9,7 +9,7 @@ import { askCsr, handoff } from "./handoff";
 import { listed } from "./install";
 import { showRepair } from "./repair";
 import { forgetIdentity, fromPlain, isRenewal, loadIdentity, saveIdentity } from "./store";
-import { words, type Context, type Words } from "./types";
+import { words, type Context, type Problem, type Words } from "./types";
 
 export const CALLBACK_PORT = 4794;
 const SAMSUNG_SIGN_IN =
@@ -68,15 +68,18 @@ async function useIdentity(ctx: Context, identity: SigningIdentity): Promise<voi
   if (renewal) await handoff(ctx);
 }
 
-/** The sign-in step; `notices` says what a new certificate costs, where that was not said before it. */
-function toSignIn(ctx: Context, notices: Words[]): void {
+/**
+ * The sign-in step; `notices` says what a new certificate costs, where that was not said before it,
+ * `problem` why the last one is gone.
+ */
+function toSignIn(ctx: Context, notices: Words[], problem: Problem | null = null): void {
   ctx.set({
     step: "sign-in",
     busy: null,
     identity: null,
     signInUrl: signInUrl(crypto.randomBytes(16).toString("hex")),
     notices,
-    problem: null
+    problem
   });
 }
 
@@ -116,6 +119,20 @@ async function askForSignIn(ctx: Context, host: string): Promise<void> {
 export function signInAnew(ctx: Context): void {
   ctx.set({ repair: "install" });
   toSignIn(ctx, []);
+}
+
+/**
+ * The certificate in hand can no longer be used, for the reason in `problem`: it is dropped, and the
+ * sign-in for another one is open. A renewal goes on with the request that the store gave for its
+ * key; after a restart of the installer that request is gone, and the check asks the store again.
+ */
+export function certificateLost(ctx: Context, problem: Problem): void {
+  const { tv, identity } = ctx.state();
+  if (tv) forgetIdentity(ctx.deps.dir, tv.ip);
+  ctx.secret.identity = null;
+  if (identity?.renewal && !ctx.secret.authorCsr) {
+    ctx.set({ step: "sign-in", busy: null, identity: null, signInUrl: null, notices: [], problem });
+  } else toSignIn(ctx, [], problem);
 }
 
 /** The certificate saved for the TV at this address, while it is valid. */

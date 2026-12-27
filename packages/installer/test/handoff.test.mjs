@@ -382,15 +382,49 @@ test("the store takes the certificate, proves it, and only then is Developer Mod
 
 test("a fetch that is never acknowledged means someone else may have the certificate", async () => {
   const setup = await atHandoff({ handoffAckMs: 80 });
+  const seen = [];
+  setup.engine.subscribe((state) => seen.push(state));
   await run(setup, (d) => call(d.url));
   const state = setup.engine.state();
   assert.equal(state.problem.code, "HANDOFF_CONTESTED");
   assert.equal(state.step, "sign-in");
   assert.equal(state.identity, null);
+  // The way to a new certificate is open, and no state between says that all is well.
+  assert.match(state.signInUrl, /^https:\/\/account\.samsung\.com\//);
+  assert.ok(seen.every((one) => one.step !== "sign-in" || one.problem));
   // The descriptor and the pointer were overwritten, so the key is gone from the TV.
   const pushes = setup.log.filter((e) => e[0] === "push");
   assert.equal(setup.files[POINTER], "{}");
   assert.ok(pushes.length >= 4);
+});
+
+test("a renewal refused after a restart of the installer asks the store for its key again", async () => {
+  const { fromPlain, save, saveIdentity } = require("../build/engine/store.js");
+  const files = {};
+  const deps = fakeDeps({
+    probeTv: () => Promise.resolve(TV),
+    hostIpFor: () => "127.0.0.1",
+    allowHost: () => true,
+    handoffAckMs: 50,
+    sdbShell: (command) => Promise.resolve(command === "0 vd_applist" ? LISTED : "TESTDUID123\n"),
+    sdbPush: (data, remote) => {
+      files[remote] = JSON.parse(data.toString());
+      return Promise.resolve();
+    }
+  });
+  save(deps.dir, { step: "handoff", tv: TV, hostIp: "127.0.0.1", repair: "renew" });
+  const renewed = { ...IDENTITY_FILE, author: { ...IDENTITY_FILE.author, key: "" } };
+  saveIdentity(deps.dir, TV.ip, fromPlain(renewed));
+  const engine = createEngine(deps);
+  const checking = engine.act({ type: "check" });
+  while (!files[POINTER]) await new Promise((resolve) => setTimeout(resolve, 5));
+  await call(files[SDK + files[POINTER].file].url);
+  await checking;
+  assert.equal(engine.state().problem.code, "RENEWAL_REFUSED");
+  // A sign-in now would make a new key, and the store on the TV would have to go.
+  assert.equal(engine.state().signInUrl, null);
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().step, "warning", "asked for its key, this store does not answer");
 });
 
 test("a second finished fetch, a wrong MAC and an acknowledgement before any fetch are all refused", async () => {
