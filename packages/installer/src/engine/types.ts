@@ -104,9 +104,11 @@ export interface InstallerState {
   repair: "install" | "renew" | null;
   /**
    * On that page: this device has the certificate that installed it, so its settings and apps stay. On
-   * the sign-in step: the new certificate is for the key kept for this TV, so they stay too.
+   * the sign-in step: the new certificate is for the key kept for this TV, and TizenShelf is there.
    */
   keeps: boolean;
+  /** On the sign-in step: the new certificate is for the key kept for this TV. A new key is a choice. */
+  forKept: boolean;
   /**
    * The TizenShelf on the TV may take a new certificate for the key that it has: the way that deletes
    * nothing, offered before its removal. False once it gave no request, and on a TV that cannot.
@@ -281,8 +283,10 @@ export interface Secret {
   authorCsr?: Buffer | null;
   /** The TizenShelf on this TV gave no certificate request. */
   noCsr?: boolean;
-  /** The key kept for this TV, whose certificate has run out: the next certificate is for it. */
+  /** The key kept for this TV, whose certificate no longer serves: the next certificate is for it. */
   keptKey?: KeyPair | null;
+  /** The certificate on the key kept for this TV, once unlocked or made: `identity` may be another one. */
+  onKept?: SigningIdentity | null;
   /** The person is asked to unlock the key kept for this TV. */
   unlocking?: boolean;
   /** The person asked to stop the install (install.ts, cancel). */
@@ -347,6 +351,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     refused: false,
     repair: null,
     keeps: false,
+    forKept: false,
     renews: false,
     notices: [],
     paused: false,

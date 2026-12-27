@@ -193,11 +193,16 @@ that lost TizenShelf gets it back with the same author
    again as a renewal, which the store takes.
 
 Tizen 3.0 compares the certificate itself. There a certificate that has run out
-cannot be replaced without removing the store.
+cannot be replaced without removing the store: the installer says what is lost
+and makes a new key.
 
-The kept certificate is forgotten when the TV refuses it, when the handoff ends
-with "Someone else may have taken the certificate", and when the person chooses a
-new one. The installer on a computer keeps none.
+The kept certificate is forgotten when the TV says that its store has another
+author than the kept key, when the handoff ends with "Someone else may have taken
+the certificate", and when the person chooses a new one. When the TV refuses a
+certificate that is not on the kept key, the kept one stays. When the TV refuses
+the kept certificate for another reason, the installer first makes a new one on
+the same key. Only when the TV refuses that too, it offers a new key, and says
+first what is lost. The installer on a computer keeps none.
 
 ## Ready
 
