@@ -890,6 +890,20 @@ test("an app removed outside the store is forgotten, and Remove of one succeeds"
   assert.deepEqual(await s.installer.findTampered(), []);
   assert.equal(s.apps.get("demo-app"), null, "no update can bring it back");
   assert.equal(existsSync(s.installer.currentFile(PACKAGE_ID)), false);
+  // One wrong answer, or an app that a job brings back meanwhile, costs nothing.
+  for (const back of ["on the TV", "installed again"]) {
+    const once = setup({ deps: { sleep: async () => meanwhile() } });
+    await once.queue.enqueue(job("install"));
+    const info = once.tv.installed.get(PACKAGE_ID + ".App");
+    const meanwhile = () => {
+      if (back === "on the TV") once.tv.installed.set(PACKAGE_ID + ".App", info);
+      else once.apps.put({ ...once.apps.get("demo-app") });
+    };
+    once.tv.installed.delete(PACKAGE_ID + ".App");
+    await once.installer.findTampered();
+    assert.equal(once.apps.get("demo-app")?.status, "installed", back);
+    assert.ok(existsSync(once.installer.currentFile(PACKAGE_ID)), back);
+  }
   // The same through Remove, which has nothing to uninstall.
   const t = setup();
   await t.queue.enqueue(job("install"));
