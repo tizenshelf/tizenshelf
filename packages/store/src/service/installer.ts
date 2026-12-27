@@ -117,10 +117,12 @@ export interface SignedInstall {
   dev?: { name: string; trial?: TrialFacts };
   /** The entry of a tried app, for the last check of its name. */
   trial?: TrialEntry;
+  /** Throws CANCELLED when the job was stopped: asked last before the TV changes anything. */
+  stopped?: () => void;
 }
 
 export interface Installer {
-  /** install, update and remove; the queue calls this. `cancel` stops the download step. */
+  /** install, update and remove; the queue calls this. `cancel` stops it until the TV has the package. */
   run(job: Job, report: (event: StepEvent) => void, cancel?: Promise<unknown>): Promise<JobResult>;
   /** Installs a signed package and does the bookkeeping of `mode`. */
   installSigned(input: SignedInstall, report: (event: StepEvent) => void): Promise<void>;
@@ -389,6 +391,17 @@ function confirmInstall(
   });
 }
 
+/** A check that throws CANCELLED once `cancel` has resolved. */
+function stopper(cancel: Promise<unknown>): () => void {
+  let stopped = false;
+  void cancel.then(function () {
+    stopped = true;
+  });
+  return function () {
+    if (stopped) throw codedError("CANCELLED", "The job was stopped");
+  };
+}
+
 function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): Promise<void> {
   const before = d.apps.get(input.entryId);
   const started = installingRecord(d, input, before);
@@ -436,19 +449,20 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
       // more check of the content right before the install.
       staged = stageFile(d.stageDir, input.signed);
       verifySha256(fs.readFileSync(staged), digest);
-      if (input.replace !== true) return undefined;
-      // The new package is ready: only now does the old copy go. It may have been opened meanwhile.
-      report({ step: "remove" });
-      return notRunning(d, appIdOf(started), "Close the app first, then update it")
-        .then(function () {
-          return uninstall(d, input.packageId);
-        })
-        .then(function () {
-          d.apps.put({ ...started, counter: 0 });
-        });
+      return checkName(d, input, before);
     })
     .then(function () {
-      return checkName(d, input, before);
+      // The TV closes an app that it installs over, and this one may have been opened meanwhile.
+      return before ? closed(d, before, "Close the app first, then update it") : undefined;
+    })
+    .then(function () {
+      input.stopped?.();
+      if (input.replace !== true) return undefined;
+      // The new package is ready: only now does the old copy go.
+      report({ step: "remove" });
+      return uninstall(d, input.packageId).then(function () {
+        d.apps.put({ ...started, counter: 0 });
+      });
     })
     .then(put)
     .then(function () {
@@ -773,7 +787,8 @@ function install(
               replace: other,
               runtime: built.runtime,
               dev: trial && { name: entry.name, trial: trialFacts(trial) },
-              trial: trial
+              trial: trial,
+              stopped: cancel && stopper(cancel)
             },
             report
           );

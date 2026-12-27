@@ -34,7 +34,7 @@ export interface ActionsDeps {
   tizen: TizenFacade;
   /** Queues a job unless another kind of job for that app waits or runs. */
   submit: (job: Job) => Promise<void>;
-  queue: Pick<Queue, "active" | "cancel">;
+  queue: Pick<Queue, "active" | "cancel" | "giveWay">;
   phones: () => Pick<PhoneWindow, "showing" | "forget">;
   /** Tells the installed apps what the store knows now (the notice file). */
   tellApps: () => void;
@@ -243,11 +243,17 @@ export function createActions(d: ActionsDeps): Actions {
           return installed(entryId);
         },
         function (record) {
-          // A site mod too: its page opens the site itself, and hands over to DevTools only
-          // when it cannot.
-          return d.tizen.launch(appIdOf(record)).then(function () {
-            d.opened(record.packageId);
-          });
+          return d.queue
+            .giveWay(entryId)
+            .then(function (free) {
+              if (!free) throw codedError("JOB_RUNNING", "The TV installs that app now");
+              // A site mod too: its page opens the site itself, and hands over to DevTools only
+              // when it cannot.
+              return d.tizen.launch(appIdOf(record));
+            })
+            .then(function () {
+              d.opened(record.packageId);
+            });
         }
       );
     },

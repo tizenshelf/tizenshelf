@@ -195,6 +195,17 @@ test("a repack that fails stops the others until the next night, and then goes l
   assert.deepEqual([["ask-app", "manual-app"].includes(next), more], [true, []]);
 });
 
+test("a repack that gave way to a person has not failed: it is the next one again", async () => {
+  for (const code of ["CANCELLED", "BUSY_APP_RUNNING"]) {
+    const s = repacks();
+    s.open("auto-app", 2);
+    s.results["auto-app"] = code;
+    assert.deepEqual(await s.night(3), ["auto-app"]);
+    s.results["auto-app"] = undefined;
+    assert.deepEqual(await s.night(3, 5), ["auto-app"]);
+  }
+});
+
 test("while the TV refuses installs the updates wait, and none counts as failed", async () => {
   const s = setup();
   let takes = false;
