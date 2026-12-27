@@ -118,7 +118,11 @@ export async function askCsr(ctx: Context): Promise<string | null> {
 export async function handoff(ctx: Context): Promise<void> {
   const { tv, hostIp, step } = ctx.state();
   const identity = ctx.secret.identity;
-  if (step !== "handoff" || !tv || !hostIp || !identity) return;
+  if (step !== "handoff") return;
+  if (!tv || !hostIp || !identity) {
+    ctx.set({ busy: null });
+    return;
+  }
   if (addressMoved(ctx)) return;
   const host = tv.ip;
   const key = crypto.randomBytes(32);

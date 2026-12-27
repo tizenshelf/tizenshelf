@@ -255,6 +255,38 @@ test("a renewal the person chose takes the store's request for its key: nothing 
   assert.equal(store.loadIdentity().distributor.keyPem, IDENTITY_FILE.author.key);
 });
 
+test("work shows from the install's first line to the handoff's end, or a phone stops keeping the app alive", async () => {
+  const setup = await atHandoff({
+    // Emptying the staged store takes a while on a TV.
+    sdbPush: async (data, remote) => {
+      setup.files[remote] = data.toString();
+      if (!data.length) await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  });
+  const busy = [];
+  setup.engine.subscribe((state) => busy.push(state.busy !== null));
+  await run(setup, async (d) => {
+    await call(d.url);
+    return call(d.ack, goodAck(d));
+  });
+  assert.equal(setup.engine.state().step, "lock");
+  assert.equal(busy.indexOf(false), busy.length - 1, busy.join());
+});
+
+test("a phone whose address changes as the install ends does not stay at work", async () => {
+  let address = "127.0.0.1";
+  const setup = await atHandoff({
+    hostIpFor: () => address,
+    sdbPush: (data) => {
+      if (!data.length) address = "192.0.2.44";
+      return Promise.resolve();
+    }
+  });
+  await setup.engine.act({ type: "install" });
+  assert.equal(setup.engine.state().step, "developer-mode");
+  assert.equal(setup.engine.state().busy, null);
+});
+
 test("a store that already had a certificate says so, and only Developer Mode is left", async () => {
   const setup = await atHandoff();
   await run(setup, (d) =>
