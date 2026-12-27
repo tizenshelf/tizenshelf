@@ -13,3 +13,12 @@ export function nextPart(draw: () => void): () => void {
     if (timer !== undefined) clearTimeout(timer);
   };
 }
+
+/**
+ * Runs `then` once the page's load event is over. A TV shows an app only after that event, and the
+ * event waits for every script and film asked for before it.
+ */
+export function afterLoad(then: () => void): void {
+  if (document.readyState === "complete") then();
+  else window.addEventListener("load", then);
+}
