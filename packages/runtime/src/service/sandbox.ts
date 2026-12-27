@@ -109,7 +109,8 @@ const EXTENSIONS = ["", ".js", ".json", "/index.js"];
 
 export function runModuleService(code: string, options: ServiceOptions): RunningService {
   const servers: { close(): void }[] = [];
-  const timers: { kind: string; handle: unknown }[] = [];
+  const timers = new Map<number, { kind: string; handle: unknown }>();
+  let lastTimer = 0;
   let stopped = false;
   const moduleDir = path.resolve(options.moduleDir);
   const entryFile = options.entryFile ?? path.join(moduleDir, "service.js");
@@ -219,10 +220,6 @@ export function runModuleService(code: string, options: ServiceOptions): Running
     return moduleObject.exports;
   };
 
-  const track = function (kind: string, handle: unknown): number {
-    timers.push({ kind: kind, handle: handle });
-    return timers.length - 1;
-  };
   const host = {
     env: JSON.stringify(process.env),
     version: process.version,
@@ -252,7 +249,9 @@ export function runModuleService(code: string, options: ServiceOptions): Running
     },
     timer: function (kind: string, fn: unknown, args: unknown[]) {
       if (typeof fn !== "function") throw new TypeError("callback must be a function");
+      const id = (lastTimer += 1);
       const callback = function (): void {
+        if (kind !== "interval") timers.delete(id);
         guarded(kind + " callback", function () {
           (fn as AnyFunction)(...args);
         });
@@ -260,17 +259,20 @@ export function runModuleService(code: string, options: ServiceOptions): Running
       const make =
         kind === "interval" ? setInterval : kind === "immediate" ? setImmediate : setTimeout;
       const extra = kind === "immediate" ? [] : [Number(args.shift()) || 0];
-      return track(kind, (make as unknown as AnyFunction)(callback, ...extra));
+      const handle = (make as unknown as AnyFunction)(callback, ...extra);
+      timers.set(id, { kind: kind, handle: handle });
+      return id;
     },
     clear: function (kind: string, id: number) {
-      const entry = timers[id] as (typeof timers)[number] | undefined;
+      const entry = timers.get(id);
       if (entry?.kind !== kind) return;
+      timers.delete(id);
       clearTimeout(entry.handle as NodeJS.Timeout);
       clearInterval(entry.handle as NodeJS.Timeout);
       clearImmediate(entry.handle as NodeJS.Immediate);
     },
     unref: function (id: number) {
-      const entry = timers[id] as (typeof timers)[number] | undefined;
+      const entry = timers.get(id);
       if (entry && typeof (entry.handle as { unref?: unknown }).unref === "function")
         (entry.handle as { unref(): void }).unref();
     },
@@ -297,11 +299,12 @@ export function runModuleService(code: string, options: ServiceOptions): Running
         // Already closed.
       }
     });
-    timers.splice(0).forEach(function (entry) {
+    timers.forEach(function (entry) {
       clearTimeout(entry.handle as NodeJS.Timeout);
       clearInterval(entry.handle as NodeJS.Timeout);
       clearImmediate(entry.handle as NodeJS.Immediate);
     });
+    timers.clear();
   };
 
   const boot = (

@@ -682,6 +682,22 @@ test("timers: no delay means now, cleared and unref'd timers behave, a callback 
   assert.deepEqual(by["not a function"].slice(0, 1), ["TypeError"]);
 });
 
+test("a timer that has run or is cleared is not kept, so a long-running service does not grow", async (t) => {
+  const { captured, service } = run(
+    `for (var i = 0; i < 50; i += 1) {
+       setTimeout(function () {}, 0);
+       setImmediate(function () {});
+       clearTimeout(setTimeout(function () {}, 60000));
+     }
+     setInterval(function () {}, 60000);
+     setTimeout(function () { tizen.cap("done"); }, 5);`
+  );
+  while (!captured.includes("done")) await new Promise((resolve) => setTimeout(resolve, 5));
+  const cleared = t.mock.method(globalThis, "clearTimeout");
+  service.stop();
+  assert.equal(cleared.mock.callCount(), 1, "only the interval was left to stop");
+});
+
 test("after stop() a queued nextTick callback does not run, and a socket the module closed is fine", async () => {
   let later;
   const { captured, service } = run(
