@@ -118,6 +118,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "ready" to Shot(state("sign-in") { atTv().put("duid", "D") }),
     "ready-keeps" to Shot(state("sign-in") { atTv().put("duid", "D").put("keeps", true).put("forKept", true) }),
     "ready-kept-gone" to Shot(state("sign-in") { atTv().put("duid", "D").put("forKept", true) }),
+    "ready-locked" to Shot(state("sign-in") { atTv().put("duid", "D").put("locked", true) }),
     "signin" to Shot(state("sign-in") { atTv().put("duid", "D").put("signInUrl", SIGN_IN) }, tap = listOf("Continue")),
     "signin-paste" to Shot(state("sign-in") { atTv().put("duid", "D").put("signInUrl", SIGN_IN) }, tap = listOf("Continue", "Paste instead")),
     "signin-refused" to Shot(

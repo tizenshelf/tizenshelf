@@ -20,7 +20,7 @@ async function phone() {
     alias: { "@capacitor/core": path.join(here, "fake-capacitor.ts") }
   });
   const storage = new Map();
-  const lock = { secure: true, unlocks: true, prompts: 0 };
+  const lock = { secure: true, unlocks: true, prompts: 0, code: undefined };
   const listeners = [];
   const document = {
     visibilityState: "visible",
@@ -37,7 +37,7 @@ async function phone() {
         ? Promise.resolve({
             texts: sealed.map((one) => Buffer.from(one.slice(7), "hex").toString())
           })
-        : Promise.reject(new Error("cancelled"));
+        : Promise.reject(Object.assign(new Error("cancelled"), { code: lock.code }));
     }
   };
   const module = { exports: {} };
@@ -56,7 +56,10 @@ async function phone() {
     listeners.splice(0).forEach((listener) => listener());
   };
   const { keptKeys } = module.exports;
-  const load = async (duid) => [...(await keptKeys.load(duid))];
+  const load = async (duid) => {
+    const texts = await keptKeys.load(duid);
+    return typeof texts === "string" ? texts : [...texts];
+  };
   return { keptKeys, load, storage, lock, document, back };
 }
 
@@ -79,11 +82,13 @@ test("a key and its latest renewal come back with one prompt, each TV's own", as
   assert.equal(storage.size, 0);
 });
 
-test("a prompt that is cancelled gives nothing, and a phone without a lock keeps nothing", async () => {
+test("a prompt that is cancelled is not a key that ended, and a phone without a lock keeps nothing", async () => {
   const { keptKeys, load, storage, lock } = await phone();
   await keptKeys.save("TV1", "the key");
   lock.unlocks = false;
-  assert.deepEqual(await load("TV1"), []);
+  assert.equal(await load("TV1"), "locked");
+  lock.code = "ended";
+  assert.equal(await load("TV1"), "gone");
   lock.secure = false;
   await assert.rejects(keptKeys.save("TV2", "the key"));
   assert.equal(storage.size, 1);

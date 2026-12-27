@@ -227,7 +227,8 @@ data that we can lose.
     read a first setup (see "Your network" below).
   - The app forgets it when the TV's store has another author, when the handoff
     may have been read by others, and when the person chooses **New
-    certificate**. After any other refusal it stays.
+    certificate** and accepts what that costs. After any other refusal it stays.
+    A cancelled lock never leads to a new key by itself.
   - It is in no log, no error and no state of the screens. The working files
     of a setup never hold a key that was unlocked.
 
@@ -297,7 +298,7 @@ after it checks the signature.
   helps. Recovery means removing every app the store installed and making a
   new certificate. A renewal, or a setup with the certificate that the phone
   kept, uses the stolen key again. So the installer offers **New certificate**
-  wherever it uses a kept one, and forgets the old one then. What reduces the risk today: every app is reviewed or
+  wherever it uses a kept one. The old one is forgotten once the person accepted the loss, at the latest when the TV has the new one. What reduces the risk today: every app is reviewed or
   scanned before it is listed, an unreviewed app installs only after a full warning, and
   community apps are never updated by themselves.
 
