@@ -210,6 +210,7 @@ object Engine {
         if (this.page !== page) return
         this.page = null
         evaluate = null
+        if (!fake) mutable.value = null
         ready = false
         waiting.clear()
     }
