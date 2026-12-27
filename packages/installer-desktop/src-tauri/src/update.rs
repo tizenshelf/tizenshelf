@@ -5,6 +5,8 @@
 //! the file to what installs it. Only files of the project's releases are fetched.
 
 use sha2::{Digest, Sha256};
+use std::collections::hash_map::RandomState;
+use std::hash::{BuildHasher, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -122,8 +124,20 @@ pub fn download(tag: &str, sha256: &str) -> Result<PathBuf, String> {
     if !hash.eq_ignore_ascii_case(sha256) {
         return Err(format!("{name} is not the file of the signed list"));
     }
-    let dir = std::env::temp_dir().join("tizenshelf-installer-update");
-    std::fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
+    save(&std::env::temp_dir(), &name, &bytes)
+}
+
+/// Writes the package into a new folder that only this user can change. In a shared /tmp another
+/// user could make a folder of a known name first, and change the file after its hash was checked.
+fn save(base: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+    let number = RandomState::new().build_hasher().finish();
+    let dir = base.join(format!("tizenshelf-installer-update-{number:016x}"));
+    #[cfg_attr(not(unix), allow(unused_mut))]
+    let mut builder = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    // (fails when the name is taken: nobody else's folder is ever used)
+    builder.create(&dir).map_err(|error| error.to_string())?;
     let file = dir.join(name);
     std::fs::write(&file, bytes).map_err(|error| error.to_string())?;
     Ok(file)
@@ -272,6 +286,27 @@ mod tests {
         .unwrap();
         assert_eq!(std::fs::read_to_string(app.join("binary")).unwrap(), "new");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_package_is_kept_where_only_its_owner_can_change_it() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = folder("save");
+        // Another user of the computer made this folder first.
+        let taken = dir.join("tizenshelf-installer-update");
+        std::fs::create_dir(&taken).unwrap();
+        let first = save(&dir, "package.deb", b"one").unwrap();
+        let second = save(&dir, "package.deb", b"two").unwrap();
+        for file in [&first, &second] {
+            let own = file.parent().unwrap();
+            assert_ne!(own, taken);
+            let mode = std::fs::metadata(own).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o700);
+        }
+        assert_ne!(first, second);
+        assert_eq!(std::fs::read(&first).unwrap(), b"one");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
