@@ -462,6 +462,44 @@ test("the update is installed from a private copy; a refused copy falls back to 
   });
 });
 
+test("an install that the TV took without an answer is waited for, never run twice", async () => {
+  // The new version is in after `lands` ms, or never.
+  const attempt = (result, lands) =>
+    withPlan(basePlan, async (paths) => {
+      let clock = 1000;
+      const timers = [];
+      const sdb = fakeSdb({ vd_appinstall: { ok: false, accepted: true, ...result } });
+      const updater = makeUpdater({
+        sdb,
+        paths,
+        now: () => clock,
+        storeVersion: () => (clock >= 1000 + lands ? basePlan.version : "1.2.2"),
+        setTimeout: (fn) => timers.push(fn)
+      });
+      updater.run();
+      await new Promise((resolve) => setImmediate(resolve));
+      while (updater.state().step === "installing") {
+        assert.ok(existsSync(copyOf(paths)), "the TV may still read the package");
+        clock += 1000;
+        timers.splice(0).forEach((fn) => fn());
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      assert.equal(existsSync(copyOf(paths)), false);
+      const installs = sdb.commands.filter((command) => command.includes("vd_appinstall"));
+      return [installs.length, updater.state().errorCode, clock - 1000];
+    });
+  for (const result of [
+    { code: "SDB_TIMEOUT" },
+    { code: "SDB_CLOSED" },
+    { code: "INSTALL_FAILED", noResult: true }
+  ]) {
+    assert.deepEqual(await attempt(result, 9000), [1, null, 9000]);
+  }
+  const [installs, code, waited] = await attempt({ code: "SDB_CLOSED" }, Infinity);
+  assert.deepEqual([installs, code], [1, "INSTALL_UNCONFIRMED"]);
+  assert.ok(waited < 240000, "the page still asks (STUCK_MS)");
+});
+
 test("the store installed before goes back when the new one does not start", async () => {
   const PREVIOUS = Buffer.from("SIGNED TIZENSHELF 1.2.2");
   const withPrevious = {
