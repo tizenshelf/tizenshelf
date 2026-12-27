@@ -16,7 +16,7 @@ import type { CatalogSync } from "./catalog-sync";
 import { createDevApps, type DevApps } from "./dev-apps";
 import type { IconCache } from "./icons";
 import { createInstaller, type Installer, type Job, type JobResult } from "./installer";
-import { createQueue, type Queue, type QueueDeps } from "./queue";
+import { createQueue, isOwn, type Queue, type QueueDeps } from "./queue";
 import { createSelfUpdate, STORE_ENTRY_ID, type SelfUpdate } from "./self-update";
 import type { SettingsStore } from "./settings";
 import { readJson, writeJsonAtomic } from "./state";
@@ -66,6 +66,8 @@ export interface JobsDeps {
   otherKey: (appId: string) => boolean;
   /** The helper has the store's update: the package this service runs from is about to change. */
   handedOver?: () => void;
+  /** Downloads the catalog again; it never rejects. */
+  refreshCatalog: () => Promise<void>;
   /** The code with which the TV refuses every install now, or null (ready.ts). */
   refusal: () => Promise<string | null>;
   log: (event: string, detail?: unknown) => void;
@@ -222,19 +224,30 @@ export function createJobs(d: JobsDeps): Jobs {
       ? devApps.run(job, report)
       : installer.run(job, report, cancel);
   };
+  const runJob: QueueDeps["run"] = function (job, report, cancel) {
+    if (job.kind === "update" && job.reason !== "repack") d.asks.trying(job.entryId);
+    if (job.entryId === STORE_ENTRY_ID && job.kind !== "undo") {
+      return selfUpdate.run(job, report, cancel);
+    }
+    if (job.kind === "remove") return installer.run(job, report, cancel);
+    noteInstalling(job.entryId);
+    return runInstall(job, report, cancel).then(function (result) {
+      if (result.ok && job.entryId === cutOff) cutOff = null;
+      noteInstalling(cutOff);
+      return result;
+    });
+  };
+  // An old catalog refuses an install. The network may be back since it was last asked for, or the
+  // clock set: a person who tries again does not wait for the next refresh by the timer.
+  const renewed = function (job: Job): Promise<void> {
+    const needs = job.kind === "install" || job.kind === "update";
+    return needs && !isOwn(job) && !d.catalog.usable() ? d.refreshCatalog() : Promise.resolve();
+  };
   const queue = createQueue({
     free: free,
     run: function (job, report, cancel) {
-      if (job.kind === "update" && job.reason !== "repack") d.asks.trying(job.entryId);
-      if (job.entryId === STORE_ENTRY_ID && job.kind !== "undo") {
-        return selfUpdate.run(job, report, cancel);
-      }
-      if (job.kind === "remove") return installer.run(job, report, cancel);
-      noteInstalling(job.entryId);
-      return runInstall(job, report, cancel).then(function (result) {
-        if (result.ok && job.entryId === cutOff) cutOff = null;
-        noteInstalling(cutOff);
-        return result;
+      return renewed(job).then(function () {
+        return runJob(job, report, cancel);
       });
     }
   });

@@ -1386,6 +1386,38 @@ test("the phone page follows the TV's address: a network that comes late, and an
   }
 });
 
+test("an install that an old catalog would refuse looks at it again first; the store's own job does not", async () => {
+  let days = -3;
+  let online = true;
+  let asked = 0;
+  const s = await running({ now: () => new Date(NOW.getTime() + days * 86400000) });
+  const { fetch } = s.site;
+  s.site.fetch = (...args) => {
+    asked += 1;
+    return online ? fetch(...args) : Promise.reject(new Error("offline"));
+  };
+  const install = async (reason) => {
+    const { code } = await s.store.queue.enqueue({ kind: "install", entryId: "demo-app", reason });
+    return code;
+  };
+  try {
+    await s.call("POST", "/catalog/refresh");
+    // Three days without a network: the saved list is too old to install from.
+    days = 0;
+    online = false;
+    assert.equal(await install("user"), "CATALOG_EXPIRED");
+    online = true;
+    assert.equal(await install("user"), undefined);
+    days = 3;
+    asked = 0;
+    const own = { kind: "update", entryId: "demo-app", reason: "quiet-hours" };
+    assert.equal((await s.store.queue.enqueue(own)).code, "CATALOG_EXPIRED");
+    assert.equal(asked, 0);
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("community apps show and install only with the unreviewed switch on, and are never updated", async () => {
   const artifact = moduleArtifact("comm-app", "2.0.0");
   const { entry } = artifact;
