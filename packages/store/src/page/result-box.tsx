@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The box in the top right corner that says what ended where the person could not see it: an app
 // installed from the phone, after they left its page, or while the store was closed (then at the
-// next start); every failure; a phone that paired. Installs that end together are one box ("3
-// apps installed"). The box takes no focus and leaves after five seconds. It never shows while the
-// store is behind another app: what ends then waits until the store shows again. On the app's own
-// page there is no box: its button and its failure view say it there.
+// next start); every failure, with its reason, under the top bar; a phone that paired. Installs that
+// end together are one box ("3 apps installed"). The box takes no focus and leaves after five
+// seconds. It never shows while the store is behind another app: what ends then waits until the
+// store shows again. On the app's own page there is no box: its button and its failure view say it
+// there.
 
 import { Fragment, h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -12,6 +13,7 @@ import type { AppView, StoreState } from "./api";
 import { addCss } from "./css";
 import { installedApp, refusedForKey } from "./entry-info";
 import { focus } from "./focus";
+import { failText, refusedBy } from "./install-problem";
 import { addStrings, isRtl, t } from "./i18n";
 import { Icon } from "./icons";
 import { AppIcon, Spoken } from "./kit";
@@ -33,7 +35,6 @@ addStrings({
   "box.notInstalled": "{name} not installed",
   "box.notUpdated": "{name} not updated",
   "box.notRemoved": "{name} not removed",
-  "box.seeWhy": "Its page in TizenShelf says why",
   "box.android": "Android phone connected",
   "box.iphone": "iPhone connected",
   "box.ipad": "iPad connected",
@@ -126,6 +127,15 @@ function nameOf(state: StoreState, id: string): string {
   return state.apps.find((app) => app.entryId === id)?.name ?? id;
 }
 
+/** Why, in one sentence: what to do about it is on the app's page. */
+function why(code: string): string {
+  // (no advice: it is the Developer mode address, or another program that holds the connection)
+  if (refusedBy(code)) return t("tv.not");
+  const text = failText(code);
+  const stop = /\.\s|\u3002/.exec(text);
+  return stop ? text.slice(0, stop.index + 1) : text;
+}
+
 /** The boxes for what ended: each failure its own, the installs together in one. */
 export function boxesOf(ended: Ended[], state: StoreState): Box[] {
   const boxes: Box[] = [];
@@ -143,7 +153,7 @@ export function boxesOf(ended: Ended[], state: StoreState): Box[] {
       ids: [],
       glyph: "warn",
       title: t(key, { name: nameOf(state, e.id) }),
-      line: t("box.seeWhy")
+      line: why(state.failures?.[e.id].code ?? "")
     });
   });
   if (done.length === 0) return boxes;
@@ -255,6 +265,8 @@ addCss(
       ev.muted +
       ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     ".rb.warn .rb-t span,.rb.warn .rb-g{color:#ffbd6b}",
+    // a failure's box holds a sentence: under the top bar, where it has the room
+    ".rb.warn{top:128px}.rb.warn .rb-t span{max-width:960px;white-space:normal}",
     "@media (prefers-reduced-motion:reduce){.rb{animation:none}.rb.out{transition:none}}"
   ].join("")
 );
@@ -266,17 +278,19 @@ function BoxView(props: { box: Box; out: boolean; state: StoreState | null }): V
   const state = props.state;
   const ref = useRef<HTMLDivElement>(null);
   // beside the top bar's tabs, never under the bar: the box is as wide as the room there
+  // (a failure's box is under the bar)
   const [room, setRoom] = useState(1728);
   // 0: one line; 1: the title on two lines; 2: and no icon
   const [fit, setFit] = useState(0);
   useLayoutEffect(() => {
-    const nav = document.querySelector(".os-nav");
+    const nav = b.glyph === "warn" ? null : document.querySelector(".os-nav");
+    setFit(0);
+    setRoom(1728);
     if (!nav) return;
     const n = nav.getBoundingClientRect();
     const k = window.innerWidth / 1920;
     const edge = (isRtl() ? window.innerWidth - n.left : n.right) / k;
     setRoom(Math.min(1728, 1920 - 96 - 16 - edge));
-    setFit(0);
   }, [b]);
   useLayoutEffect(() => {
     const title = ref.current?.querySelector(".rb-t b");
