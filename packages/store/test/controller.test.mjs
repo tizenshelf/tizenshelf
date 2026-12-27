@@ -3522,3 +3522,57 @@ test("a replaced app that the TV then refused is still told after the next start
     again.stop();
   }
 });
+
+// The last byte belongs to the signature: another certificate, on the same key.
+const reissued = (der) => {
+  const other = Buffer.from(der);
+  other[other.length - 1] ^= 1;
+  return other;
+};
+
+for (const [tizenVersion, asks] of [
+  ["3.0", true],
+  ["4.0", false]
+]) {
+  test(`Tizen ${tizenVersion}: after a renewal an app counts as signed by ${asks ? "another" : "the same"} author`, async () => {
+    const leaf = testIdentity().author.chain[0];
+    const s = await running({
+      tizenVersion,
+      prepare: (dataDir, dir, tv) => {
+        onTv("1.0.7", "App")(dataDir, dir, tv);
+        tv.certs.set(FOUND + ".App", leaf);
+        const file = path.join(dataDir, "identity.json");
+        const saved = JSON.parse(readFileSync(file, "utf8"));
+        saved.plain.author.chain[0] = reissued(leaf).toString("base64");
+        writeFileSync(file, JSON.stringify(saved));
+      }
+    });
+    try {
+      await s.call("POST", "/catalog/refresh");
+      await s.until(() => demoOf(s));
+      assert.equal(demoOf(s).otherKey === true, asks);
+    } finally {
+      s.store.stop();
+    }
+  });
+}
+
+test("Tizen 3.0: an app signed with another certificate on the store's key is replaced after a yes", async () => {
+  const s = await running({
+    tizenVersion: "3.0",
+    prepare: (dataDir, dir, tv) => {
+      onTv("1.0.7", "App")(dataDir, dir, tv);
+      tv.certs.set(FOUND + ".App", reissued(testIdentity().author.chain[0]));
+    }
+  });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => demoOf(s));
+    assert.equal(demoOf(s).otherKey, true, "the TV refuses each update, and the store asks");
+    await s.call("POST", "/update", { entryId: "demo-app", replace: true });
+    await s.idle();
+    assert.deepEqual([demoOf(s).version, demoOf(s).otherKey], ["1.0.0", undefined]);
+  } finally {
+    s.store.stop();
+  }
+});

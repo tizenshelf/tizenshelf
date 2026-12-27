@@ -12,7 +12,7 @@ import { startApi, API_PORT, type RunningApi, type StoreEvent } from "./api";
 import { createAppsStore, noteOpened } from "./apps";
 import { createAsks } from "./asks";
 import { createCatalogRefresh, REFRESH_MS, REFRESH_RETRY_MS } from "./catalog-refresh";
-import { createCatalogSync, MIRRORS, type CatalogSync } from "./catalog-sync";
+import { createCatalogSync, MIRRORS, versionBelow, type CatalogSync } from "./catalog-sync";
 import { createClock } from "./clock";
 import { createAppFinder, type AppFinder } from "./found-apps";
 import { createHandoffWatch, watchPointer, type HandoffDeps } from "./handoff";
@@ -134,11 +134,26 @@ function keyOf(certificate: Buffer | null): Buffer | null {
   }
 }
 
-/** Whether the TV's copy of an app is signed with another key than `own`; false when it does not say. */
-function otherKeyCheck(own: Buffer | null, tizen: TizenFacade): (appId: string) => boolean {
-  const ownKey = keyOf(own);
+/**
+ * Whether the TV would refuse an update of its copy of an app for who signed that one; false when
+ * the TV does not say. It compares the author's key with the one of the certificate that the store
+ * signs with, and below Tizen 4.0 the whole certificate: there a renewed one is another author.
+ */
+function otherKeyCheck(
+  storeCert: Buffer | null,
+  identity: IdentityStore,
+  tizen: TizenFacade
+): (appId: string) => boolean {
   return function (appId) {
-    const key = keyOf(tizen.authorCert(appId));
+    const there = tizen.authorCert(appId);
+    // (after a renewal it is not the one that the store's own package was signed with)
+    const ours = identity.loadIdentity()?.author.chain[0] ?? storeCert;
+    const version = tizen.platformVersion();
+    if (there && ours && version !== null && versionBelow(version, "4.0")) {
+      return !there.equals(ours);
+    }
+    const key = keyOf(there);
+    const ownKey = keyOf(ours);
     return ownKey !== null && key !== null && !key.equals(ownKey);
   };
 }
@@ -307,7 +322,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     now: deps.now,
     signedUntil: now.signedUntil
   });
-  const otherKey = otherKeyCheck(readAuthorCert(deps.widgetDir), deps.tizen);
+  const otherKey = otherKeyCheck(readAuthorCert(deps.widgetDir), identity, deps.tizen);
   const ready = createReady({
     ...deps.sdb,
     busy: () => jobs.usesTv(),
