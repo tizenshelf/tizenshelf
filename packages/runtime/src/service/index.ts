@@ -146,6 +146,11 @@ function startModuleService(app: AppConfig, dir: string): void {
   if (app.serviceFile === null) return;
   const serviceFile = app.serviceFile;
   sink.log("module-service-start", { file: serviceFile });
+  // The sandbox catches what the module throws in a timer. A throw in the callback of a server or a
+  // stream comes here: it costs that request, not the service.
+  process.on("uncaughtException", function (error) {
+    sink.log("module-callback-failed", String(error));
+  });
   try {
     const entry = path.join(__dirname, "..", serviceFile);
     moduleService = runModuleService(fs.readFileSync(entry, "utf8"), {
