@@ -134,6 +134,7 @@
     "computer": "Máy tính này đã có chứng chỉ cho TV này. TizenShelf sẽ được cài đặt bằng chứng chỉ đó.",
     "phone": "Điện thoại này đã có chứng chỉ cho TV này. TizenShelf sẽ được cài đặt bằng chứng chỉ đó."
   },
+  "unlock_reason": "Mở khóa để dùng chứng chỉ của TV này",
   "sign_in_title": "Đăng nhập Samsung",
   "sign_in_body": "Samsung cấp chứng chỉ mà TV dùng để kiểm tra ứng dụng. Mật khẩu của bạn chỉ gửi đến Samsung.",
   "sign_in_reinstall": "Chứng chỉ mới nghĩa là các ứng dụng được cài bằng chứng chỉ khác, như Nuvio hay TizenBrew, phải được cài lại.",
@@ -320,5 +321,5 @@
   "repair_keeps": "Trình cài đặt vẫn còn chứng chỉ của nó. Cài đặt và ứng dụng được giữ nguyên.",
   "repair_new": "Bạn đăng nhập lại vào Samsung. Sau đó trình cài đặt hỏi bạn trước khi gỡ bản cũ.",
   "repair_renew": "Gia hạn chứng chỉ",
-  "repair_renew_hint": "TizenShelf yêu cầu chứng chỉ mới? Hãy gia hạn: không có gì bị xóa."
+  "repair_renew_hint": "Hãy gia hạn chứng chỉ trước: không có gì bị xóa. Chỉ cài đặt lại nếu cách đó không giúp được."
 }
