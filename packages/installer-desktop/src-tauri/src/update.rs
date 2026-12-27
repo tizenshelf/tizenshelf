@@ -192,11 +192,29 @@ fn replace_app(dmg: &Path) -> Result<(), String> {
         return Err("The disk image did not open".into());
     }
     let source = mount.join(app.file_name().ok_or("no app name")?);
-    let copied = run(Command::new("rm").arg("-rf").arg(&app))
-        .and_then(|()| run(Command::new("ditto").arg(&source).arg(&app)));
+    let copied = swap_app(&app, |to| run(Command::new("ditto").arg(&source).arg(to)));
     let _ = run(Command::new("hdiutil").arg("detach").arg(&mount));
     copied?;
     run(Command::new("open").arg("-n").arg(&app))
+}
+
+/// Puts the app that `copy` writes in the place of `app`. A failure leaves an app that opens: the
+/// new one is written beside the old one, which goes only after the new one has its name.
+fn swap_app(app: &Path, copy: impl FnOnce(&Path) -> Result<(), String>) -> Result<(), String> {
+    // (names that end in .app open too, should the computer stop between the two renames)
+    let (new, old) = (app.with_extension("new.app"), app.with_extension("old.app"));
+    // (left over by an update that was cut off)
+    let _ = std::fs::remove_dir_all(&new);
+    let _ = std::fs::remove_dir_all(&old);
+    let swapped = copy(&new).and_then(|()| {
+        std::fs::rename(app, &old).map_err(|error| error.to_string())?;
+        std::fs::rename(&new, app).map_err(|error| {
+            let _ = std::fs::rename(&old, app);
+            error.to_string()
+        })
+    });
+    let _ = std::fs::remove_dir_all(if swapped.is_ok() { &old } else { &new });
+    swapped
 }
 
 #[cfg(test)]
@@ -222,5 +240,38 @@ mod tests {
             file_url("v0.9.0", "SHA256SUMS").unwrap(),
             format!("{RELEASES}download/v0.9.0/SHA256SUMS")
         );
+    }
+
+    /// An empty folder of this test's own.
+    fn folder(test: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("tizenshelf-test-{}-{test}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_failed_update_of_the_app_leaves_the_old_one() {
+        let dir = folder("swap");
+        let app = dir.join("Installer.app");
+        std::fs::create_dir(&app).unwrap();
+        std::fs::write(app.join("binary"), "old").unwrap();
+        // A full disk: the copy stops in the middle.
+        let failed = swap_app(&app, |to| {
+            std::fs::create_dir_all(to).unwrap();
+            std::fs::write(to.join("half"), "").unwrap();
+            Err("no space".into())
+        });
+        assert_eq!(failed, Err("no space".into()));
+        assert_eq!(std::fs::read_to_string(app.join("binary")).unwrap(), "old");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        swap_app(&app, |to| {
+            std::fs::create_dir(to).unwrap();
+            std::fs::write(to.join("binary"), "new").map_err(|error| error.to_string())
+        })
+        .unwrap();
+        assert_eq!(std::fs::read_to_string(app.join("binary")).unwrap(), "new");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
