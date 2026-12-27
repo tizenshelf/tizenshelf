@@ -230,10 +230,12 @@ export function forgetIdentity(root: string, ip: string): void {
   for (const name of SECRET_FILES) fs.rmSync(path.join(tvDir(root, ip), name), { force: true });
 }
 
-/** Notes that the certificate kept for this TV has installed TizenShelf on it. */
-export function markInstalled(root: string, ip: string): void {
+/** Notes that the certificate kept for this TV has installed TizenShelf on it, or that it did not. */
+export function markInstalled(root: string, ip: string, installed = true): void {
+  const file = path.join(tvDir(root, ip), "installed");
   try {
-    fs.writeFileSync(path.join(tvDir(root, ip), "installed"), "", { mode: 0o600 });
+    if (installed) fs.writeFileSync(file, "", { mode: 0o600 });
+    else fs.rmSync(file, { force: true });
   } catch {
     // A full disk: without the note the person is asked before an install over it, no more.
   }
