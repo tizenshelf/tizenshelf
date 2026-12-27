@@ -12,7 +12,17 @@
 import { h, render, type VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { requestArt, copyOf, dither, keysRest, madeName } from "./art";
+import {
+  artNow,
+  copyOf,
+  dither,
+  keysRest,
+  lose,
+  madeName,
+  requestArt,
+  sourceOf,
+  whenFound
+} from "./art";
 import { addCss } from "./css";
 import { artColor } from "./entry-info";
 import { lightOf } from "./field";
@@ -237,11 +247,21 @@ const keyOf = (p: Picture): string => (typeof p === "string" ? p : p.id + ":" + 
 
 /** The colour of each picture's light, read once from the tile as drawn. */
 const colours: Record<string, number[] | undefined> = {};
+/** Those read from the letter that stands in for an icon that did not load. */
+const guessed: Record<string, boolean> = {};
+/** Learns the colour of an app's tile (`own`: it shows its icon). True when it is a new one. */
+function learnColour(p: CatalogEntry, el: HTMLImageElement | HTMLCanvasElement, own: boolean) {
+  const key = keyOf(p);
+  if (colours[key] && !(own && guessed[key])) return false;
+  colours[key] = colourOf(p, el, own);
+  guessed[key] = !own;
+  return true;
+}
 /**
  * localStorage: the same by the name of the tile's drawing (madeName), newest first (JSON), so the
  * next start reads no pixels. The name goes with `lightOf`: another way to choose a colour, another name.
  */
-const KEPT = "tizenshelf.lights-1";
+const KEPT = "tizenshelf.lights-2";
 const KEPT_MAX = 40;
 type Kept = [name: string, rgb: number[]][];
 function keptColours(): Kept {
@@ -251,7 +271,11 @@ function keptColours(): Kept {
     return [];
   }
 }
-function colourOf(p: CatalogEntry, el: HTMLImageElement | HTMLCanvasElement): number[] {
+function colourOf(
+  p: CatalogEntry,
+  el: HTMLImageElement | HTMLCanvasElement,
+  own: boolean
+): number[] {
   const name = madeName("tile", p);
   const kept = name ? keptColours() : [];
   const known = kept.find((k) => k[0] === name);
@@ -264,7 +288,7 @@ function colourOf(p: CatalogEntry, el: HTMLImageElement | HTMLCanvasElement): nu
     const c = contextOf(small);
     c.drawImage(el, 0, 0, n, n);
     const rgb = lightOf(c.getImageData(0, 0, n, n).data, n, fallback);
-    if (name) keepColour([[name, rgb] as Kept[0]].concat(kept).slice(0, KEPT_MAX));
+    if (name && own) keepColour([[name, rgb] as Kept[0]].concat(kept).slice(0, KEPT_MAX));
     return rgb;
   } catch {
     // served without CORS: it cannot be read
@@ -283,34 +307,48 @@ function keepColour(kept: Kept): void {
 const HELD = 8;
 let held: { url: string; img: HTMLImageElement }[] = [];
 
-/** An app's tile as an element that can show now, given to `then`. */
-function tileOf(p: CatalogEntry, then: (el: HTMLImageElement | HTMLCanvasElement) => void): void {
+/**
+ * An app's tile as an element that can show now, given to `then` (`own`: with its icon, not the
+ * letter for one that did not load). `found` runs when a picture that did not load does.
+ */
+function tileOf(
+  p: CatalogEntry,
+  then: (el: HTMLImageElement | HTMLCanvasElement, own: boolean) => void,
+  found: () => void = () => undefined
+): void {
   requestArt(p, "tile", undefined, (art) => {
     if (typeof art !== "string") {
-      then(copyOf(art));
+      const source = sourceOf(p, "tile");
+      const own = !source || artNow(p, "tile") !== null;
+      then(copyOf(art), own);
+      if (source && !own) whenFound(source, found);
       return;
     }
     const known = held.find((x) => x.url === art && !x.img.parentNode);
     const img = known ? known.img : document.createElement("img");
     held = [{ url: art, img: img }].concat(held.filter((x) => x.img !== img)).slice(0, HELD);
     if (known) {
-      then(img);
+      then(img, true);
       return;
     }
     img.alt = "";
     img.crossOrigin = "anonymous";
+    img.onerror = () => {
+      held = held.filter((x) => x.img !== img);
+      lose(art);
+      whenFound(art, found);
+    };
     img.src = art;
     whenDecoded(img, () => {
-      then(img);
+      then(img, true);
     });
   });
 }
 
 /** Has the tile of an app that may come next decoded by then (the focus is on its card). */
 export function warmTile(p: CatalogEntry): void {
-  tileOf(p, (el) => {
-    const key = keyOf(p);
-    colours[key] = colours[key] ?? colourOf(p, el);
+  tileOf(p, (el, own) => {
+    learnColour(p, el, own);
   });
 }
 
@@ -557,12 +595,23 @@ function painter(
         if (mine === turn) there(el);
       });
     else if (typeof p !== "string")
-      tileOf(p, (el) => {
-        if (mine !== turn) return;
-        colours[key] = colours[key] ?? colourOf(p, el);
-        there(el);
-        shine(MS.light);
-      });
+      tileOf(
+        p,
+        (el, own) => {
+          if (mine !== turn) return;
+          // (the light shows the letter's colour: it changes too)
+          if (learnColour(p, el, own) && colour === key) colour = "";
+          there(el);
+          shine(MS.light);
+        },
+        () => {
+          [0, 1].forEach((n) => {
+            if (keys[n] === key) keys[n] = "";
+          });
+          if (loading === key) loading = "";
+          if (placeOf(now) === key) tile();
+        }
+      );
   };
 
   const fill = (share: number, ms: number): void => {
