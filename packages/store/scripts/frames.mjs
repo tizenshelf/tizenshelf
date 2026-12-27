@@ -29,7 +29,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { browserReference, throttle } from "../../../scripts/calibrate.mjs";
 import { buildPage } from "./build-page.mjs";
-import { startStore, tizenApis } from "./bench-store.mjs";
+import { startStore, tizenApis, waitFor } from "./bench-store.mjs";
 import { routeService } from "./service-route.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -98,7 +98,9 @@ async function run(browser) {
   await page.addInitScript(TIZEN);
   await page.goto(base + "/index.html");
   await page.waitForSelector("#f-home-primary.f", { timeout: 20000 });
-  await page.waitForTimeout(2500); // the shelf's art is drawn while nothing happens
+  // A person looks at Home for 3 s. It is part of the measurement: runs that waited here until Home
+  // was at rest painted less in "open", with longer frames.
+  await page.waitForTimeout(2500);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpuRate });
   await page.waitForTimeout(500);
@@ -111,6 +113,7 @@ async function run(browser) {
     transferMode: "ReportEvents"
   });
   const mark = (name) => page.evaluate((n) => performance.mark(n), name);
+  // `gap`: how long the person looks before the next key; it is part of what each window measures
   const press = async (key, gap) => {
     await page.keyboard.press(key);
     await page.waitForTimeout(gap);
@@ -143,7 +146,9 @@ async function run(browser) {
   await enter("f-home-card-", 1200);
   await mark("open-end");
   await mark("install-start");
-  await enter("f-app-primary", 300 + 7 * 300 + 900);
+  await enter("f-app-primary", 0);
+  await waitFor(cdp, "/^Open/.test(document.getElementById('f-app-primary').textContent)");
+  await page.waitForTimeout(900);
   await mark("install-end");
   await mark("back-start");
   await press("Escape", 1200);
