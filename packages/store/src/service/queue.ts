@@ -76,7 +76,7 @@ function noop(): void {
 }
 
 /** A job that nobody asked for. */
-function isOwn(job: Job): boolean {
+export function isOwn(job: Job): boolean {
   return job.reason === "quiet-hours" || job.reason === "repack";
 }
 
