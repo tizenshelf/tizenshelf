@@ -69,7 +69,12 @@ function failureAction(state: InstallerState, code: string): string {
     return primary(say(state, "new_certificate"), { type: "new-certificate" });
   }
   if (code === "INSTALL_REFUSED_AUTHOR") {
-    return primary(say(state, "replace_action"), { type: "replace" });
+    const replace = { type: "replace" } as const;
+    // The way that deletes nothing first, where the TizenShelf on the TV can still take it.
+    return state.renews
+      ? primary(say(state, "repair_renew"), { type: "renew" }) +
+          secondary(say(state, "replace_action"), replace)
+      : primary(say(state, "replace_action"), replace);
   }
   if (code === "REMOVE_FAILED") return primary(say(state, "try_again"), { type: "replace" });
   return primary(say(state, "try_again"), {
@@ -90,7 +95,7 @@ function installFailure(state: InstallerState, code: string): string {
   const content =
     code === "INSTALL_REFUSED_AUTHOR"
       ? // A question, not a failure: what happens, then what it costs.
-        body(escapeHtml(remedy)) +
+        body(escapeHtml(state.renews ? say(state, "repair_renew_hint") : remedy)) +
         mini(say(state, "replace_lost_body")).replace(/&lt;(\/?b)&gt;/g, "<$1>")
       : failure(remedy);
   return (

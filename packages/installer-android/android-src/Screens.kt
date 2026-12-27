@@ -1584,9 +1584,8 @@ private fun TherePage(state: EngineState, leave: () -> Unit) {
 }
 
 /**
- * What installing it again does to the TizenShelf on the TV, before the person chooses it. Where the TV
- * refuses the store, the set-up left over comes first; where the store asks for a certificate, only the
- * person knows, so the renewal is theirs to press.
+ * The ways to repair the TizenShelf on the TV, the one that deletes nothing first: a renewal, unless this
+ * phone has its key. Where the TV refuses the store, the set-up left over comes first.
  */
 @Composable
 private fun RepairPage(state: EngineState) {
@@ -1595,20 +1594,19 @@ private fun RepairPage(state: EngineState) {
             if (state.refused) {
                 Primary(stringResource(R.string.there_finish), { Engine.act("point-back") })
                 Secondary(stringResource(R.string.install_again), { Engine.act("set-up-again") })
+            } else if (state.renews) {
+                Primary(stringResource(R.string.repair_renew), { Engine.act("renew") })
+                Secondary(stringResource(R.string.install_again), { Engine.act("set-up-again") })
             } else {
                 Primary(stringResource(R.string.install_again), { Engine.act("set-up-again") })
-                if (!state.keeps) Secondary(stringResource(R.string.repair_renew), { Engine.act("renew") })
             }
         },
     ) {
         Headline(stringResource(R.string.repair_title))
         if (state.refused) Note(null, stringResource(R.string.there_refused), Icons.error, LocalExtra.current.bad)
+        if (state.renews && !state.refused) Body(stringResource(R.string.repair_renew_hint))
         Body(stringResource(if (state.keeps) R.string.repair_keeps else R.string.repair_new))
         if (!state.keeps) LostByRemoving()
-        if (!state.keeps && !state.refused) {
-            Spacer(Modifier.height(12.dp))
-            Mini(stringResource(R.string.repair_renew_hint))
-        }
     }
 }
 
@@ -1877,8 +1875,13 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
             if (failed) {
                 when (code) {
                     "INSTALL_REFUSED_CERT" -> Primary(stringResource(R.string.new_certificate), { Engine.act("new-certificate") })
-                    // The one yes: the engine removes the old copy and goes on with the install.
-                    "INSTALL_REFUSED_AUTHOR" -> Primary(stringResource(R.string.replace_action), { Engine.act("replace") })
+                    // The way that deletes nothing first; the other yes removes the old copy and installs.
+                    "INSTALL_REFUSED_AUTHOR" -> if (state.renews) {
+                        Primary(stringResource(R.string.repair_renew), { Engine.act("renew") })
+                        Secondary(stringResource(R.string.replace_action), { Engine.act("replace") })
+                    } else {
+                        Primary(stringResource(R.string.replace_action), { Engine.act("replace") })
+                    }
                     "REMOVE_FAILED" -> Primary(stringResource(R.string.try_again), { Engine.act("replace") })
                     "INSTALL_CANCELLED" -> Primary(stringResource(R.string.install_again), { Engine.act("install") })
                     else -> Primary(stringResource(R.string.try_again), { if (state.step == "handoff") Engine.act("handoff") else Engine.act("install") })
@@ -1932,7 +1935,7 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                         Body(stringResource(R.string.fail_cancelled_body))
                     } else if (code == "INSTALL_REFUSED_AUTHOR") {
                         // A question, not a failure: what happens, then what it costs.
-                        Body(stringResource(R.string.fail_other_cert_body))
+                        Body(stringResource(if (state.renews) R.string.repair_renew_hint else R.string.fail_other_cert_body))
                         LostByRemoving()
                     } else {
                         ErrorCard(null, if (body != null) stringResource(body) else say(state.problem?.words))
