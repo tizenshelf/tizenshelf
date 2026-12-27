@@ -764,6 +764,7 @@ test("Try again repeats the job that failed, and the page says which one it was"
   await refresh({ apps: [app("mine")], catalog });
   await go("app", { id: "mine" });
   await press("app-remove");
+  await has(t("replace.lost"));
   await press("app-remove-yes");
   await posted(["/remove", { entryId: "mine" }]);
   await focused("app-primary");
@@ -1278,6 +1279,7 @@ test("My apps: More opens the sheet, Remove asks there, Back puts focus on More"
   await press("sheet-remove");
   await focused("sheet-keep");
   await has(t("myApps.removeAsk", { name: "R" }));
+  await has(t("replace.lost"));
   await press("sheet-remove");
   await posted(["/remove", { entryId: "r" }]);
 });
