@@ -5,6 +5,7 @@ import * as crypto from "node:crypto";
 import { SDK_TOOLS } from "./handoff";
 import { addressMoved } from "./developer-mode";
 import { forgetKey, installedHere, keepKey, markInstalled } from "./store";
+import { mayRenew } from "./repair";
 import type { InstallerString } from "@tizenshelf/core/dist/installer-strings";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { words, type Context, type Problem } from "./types";
@@ -188,7 +189,7 @@ async function put(
       problem = (await remove(ctx, host)) ?? (await installStaged(ctx, host, staged, identity));
     }
     if (problem) {
-      ctx.set({ busy: null, problem });
+      ctx.set({ busy: null, problem, renews: mayRenew(ctx) });
       return false;
     }
     // Busy until the handoff ends: a phone keeps the app awake only while there is work.
@@ -243,7 +244,11 @@ export async function install(ctx: Context): Promise<boolean> {
       return false;
     }
     if (there) {
-      ctx.set({ busy: null, problem: failure("INSTALL_REFUSED_AUTHOR", "") });
+      ctx.set({
+        busy: null,
+        problem: failure("INSTALL_REFUSED_AUTHOR", ""),
+        renews: mayRenew(ctx)
+      });
       return false;
     }
   }

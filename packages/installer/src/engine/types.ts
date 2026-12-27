@@ -107,6 +107,11 @@ export interface InstallerState {
    * the sign-in step: the new certificate is for the key kept for this TV, so they stay too.
    */
   keeps: boolean;
+  /**
+   * The TizenShelf on the TV may take a new certificate for the key that it has: the way that deletes
+   * nothing, offered before its removal. False once it gave no request, and on a TV that cannot.
+   */
+  renews: boolean;
   /** Things the person should read, in order. */
   notices: Words[];
   /**
@@ -274,6 +279,8 @@ export interface Secret {
   identity: SigningIdentity | null;
   /** The certificate request of the store on the TV (handoff.ts, askCsr): the next certificate is a renewal. */
   authorCsr?: Buffer | null;
+  /** The TizenShelf on this TV gave no certificate request. */
+  noCsr?: boolean;
   /** The key kept for this TV, whose certificate has run out: the next certificate is for it. */
   keptKey?: KeyPair | null;
   /** The person is asked to unlock the key kept for this TV. */
@@ -340,6 +347,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     refused: false,
     repair: null,
     keeps: false,
+    renews: false,
     notices: [],
     paused: false,
     firstCheck: false,
