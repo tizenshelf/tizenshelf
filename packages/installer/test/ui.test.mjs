@@ -149,6 +149,11 @@ test("the page of a repair offers first what deletes nothing, and says what a ne
   const asks = (patch) => renderView(at("install", { ...other, ...patch }), NO_UPDATE);
   assert.deepEqual(acts(asks({ renews: true })), ["pri renew", "sec replace"]);
   assert.deepEqual(acts(asks({ renews: false })), ["pri replace"]);
+  // An older installer has nothing to try again: another one has to run.
+  const said = { key: "fail_newer_body", values: ["0.12.0"] };
+  const newer = asks({ problem: { code: "STORE_NEWER", words: said } });
+  assert.match(newer, /The TV has a newer TizenShelf[^]*Version 0\.12\.0[^]*Update the installer/);
+  assert.deepEqual(acts(newer), ["pri back"]);
   assert.match(gone, />Install again</);
   // The certificate that installed it is here: nothing is lost, and there is nothing to renew.
   const kept = repair({ keeps: true });

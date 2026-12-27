@@ -228,6 +228,8 @@
   "replace_action": "Odebrat a nainstalovat",
   "fail_remove_title": "Televizor si starý TizenShelf ponechal",
   "fail_remove_body": "Odstraňte ho na televizoru (Apps, podržte OK na TizenShelf) a zkuste to znovu.",
+  "fail_newer_title": "Na televizoru je novější TizenShelf",
+  "fail_newer_body": "Na televizoru je verze {1}, novější než v tomto instalátoru. Aktualizujte instalátor a zkuste to znovu.",
   "fail_cert_title": "Televizor certifikát odmítl",
   "fail_cert_body": "Možná vypršel nebo patří jinému televizoru. Vytvořte nový: je k tomu potřeba znovu se přihlásit k Samsungu.",
   "fail_platform_title": "Software televizoru je příliš starý",

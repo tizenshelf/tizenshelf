@@ -228,6 +228,8 @@
   "replace_action": "削除してインストール",
   "fail_remove_title": "テレビに古いTizenShelfが残っています",
   "fail_remove_body": "テレビで削除してから（Appsで、TizenShelfの上でOKを長押し）、もう一度お試しください。",
+  "fail_newer_title": "テレビのTizenShelfのほうが新しいです",
+  "fail_newer_body": "テレビにはバージョン{1}があり、このインストーラーのものより新しいです。インストーラーを更新してから、もう一度お試しください。",
   "fail_cert_title": "テレビが証明書を拒否しました",
   "fail_cert_body": "期限切れか、別のテレビ用の証明書かもしれません。新しい証明書を作成してください。そのために、もう一度Samsungにサインインします。",
   "fail_platform_title": "テレビのソフトウェアが古すぎます",

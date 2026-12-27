@@ -228,6 +228,8 @@
   "replace_action": "Verwijderen en installeren",
   "fail_remove_title": "De tv heeft het oude TizenShelf behouden",
   "fail_remove_body": "Verwijder het op de tv (Apps, houd OK ingedrukt op TizenShelf) en probeer het opnieuw.",
+  "fail_newer_title": "De tv heeft een nieuwere TizenShelf",
+  "fail_newer_body": "Op de tv staat versie {1}, nieuwer dan die in dit installatieprogramma. Werk het installatieprogramma bij en probeer het opnieuw.",
   "fail_cert_title": "De tv heeft het certificaat geweigerd",
   "fail_cert_body": "Het is misschien verlopen of hoort bij een andere tv. Maak een nieuw certificaat: daarvoor log je opnieuw in bij Samsung.",
   "fail_platform_title": "De software van de tv is te oud",

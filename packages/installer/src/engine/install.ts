@@ -6,6 +6,7 @@ import { SDK_TOOLS } from "./handoff";
 import { addressMoved } from "./developer-mode";
 import { forgetKey, installedHere, keepKey, markInstalled, onKeptKey } from "./store";
 import { mayRenew } from "./repair";
+import { newerThanHere, storeOnTv } from "./there";
 import type { InstallerString } from "@tizenshelf/core/dist/installer-strings";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { words, type Context, type Problem } from "./types";
@@ -85,6 +86,18 @@ export async function listed(ctx: Context, host: string): Promise<boolean | null
 }
 
 /**
+ * A TizenShelf on the TV that is newer than the one here stays: the TV would take the older one over it,
+ * and the data of the newer one is not made for that. A TV that is silent now may have said it before.
+ */
+export async function newerOnTv(ctx: Context, host: string): Promise<Problem | null> {
+  const before = ctx.state().store?.version;
+  const now = (await storeOnTv(ctx, host))?.version;
+  const version = now ?? (before && (await listed(ctx, host)) !== false ? before : undefined);
+  if (!version || !newerThanHere(ctx, version)) return null;
+  return { code: "STORE_NEWER", words: words("fail_newer_body", version) };
+}
+
+/**
  * Whether a refusal may be about another certificate, though the TV does not say so: Tizen 4.0 answers
  * "install failed[118012]" and 3.0 "install failed[118]", without a reason. With a TizenShelf on the TV
  * the person is asked whether to replace it, as where the TV gives the reason.
@@ -157,6 +170,12 @@ async function put(
   mayRemove: boolean
 ): Promise<boolean> {
   ctx.secret.cancel = false;
+  ctx.set({ busy: words("install_looking"), problem: null, progress: null });
+  const newer = await newerOnTv(ctx, host);
+  if (newer) {
+    ctx.set({ busy: null, problem: newer });
+    return false;
+  }
   let lastTick = 0;
   // Every app can read the shared folder: a fixed name would let one keep a signed store to put back later.
   const staged = SDK_TOOLS + crypto.randomBytes(16).toString("hex") + ".wgt";

@@ -228,6 +228,8 @@
   "replace_action": "Kaldır ve yükle",
   "fail_remove_title": "Eski TizenShelf TV'de kaldı",
   "fail_remove_body": "TV'de silin (Apps, TizenShelf üzerinde OK tuşunu basılı tutun), sonra yeniden deneyin.",
+  "fail_newer_title": "TV'de daha yeni bir TizenShelf var",
+  "fail_newer_body": "TV'de {1} sürümü var; bu yükleyicidekinden daha yeni. Yükleyiciyi güncelleyin, sonra yeniden deneyin.",
   "fail_cert_title": "TV sertifikayı reddetti",
   "fail_cert_body": "Süresi dolmuş ya da başka bir TV'ye ait olabilir. Yeni bir tane oluşturun: bunun için Samsung hesabınızda yeniden oturum açmanız gerekir.",
   "fail_platform_title": "TV'nin yazılımı çok eski",
