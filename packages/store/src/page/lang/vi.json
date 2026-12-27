@@ -616,7 +616,7 @@
   "start.port.body": "Hãy khởi động lại TV hoặc gỡ ứng dụng bạn cài gần đây nhất, rồi thử lại.",
   "start.port.title": "Một ứng dụng khác đang cản TizenShelf",
   "start.retry": "Thử lại",
-  "start.silent.body": "Lần này cửa hàng không khởi động được. Hãy thử lại, nếu vẫn không khởi động được thì khởi động lại TV.",
+  "start.silent.body": "Hãy thử lại. Nếu vẫn không trả lời thì khởi động lại TV.",
   "start.silent.title": "TizenShelf không phản hồi",
   "start.slow": "Việc này lâu hơn bình thường",
   "start.starting": "Đang khởi động",

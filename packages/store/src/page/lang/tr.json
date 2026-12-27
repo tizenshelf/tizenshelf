@@ -616,7 +616,7 @@
   "start.port.body": "TV'yi yeniden başlatın veya en son yüklediğiniz uygulamayı kaldırıp yeniden deneyin.",
   "start.port.title": "Başka bir uygulama TizenShelf'in önünde",
   "start.retry": "Yeniden dene",
-  "start.silent.body": "Mağaza bu sefer başlamadı. Yeniden deneyin; yine başlamazsa TV'yi yeniden başlatın.",
+  "start.silent.body": "Yeniden deneyin. Yine yanıt vermezse TV'yi yeniden başlatın.",
   "start.silent.title": "TizenShelf yanıt vermiyor",
   "start.slow": "Bu, her zamankinden uzun sürüyor",
   "start.starting": "Başlatılıyor",

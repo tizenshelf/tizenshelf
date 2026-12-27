@@ -616,7 +616,7 @@
   "start.port.body": "請重新啟動電視，或移除您最後安裝的應用程式，然後再試一次。",
   "start.port.title": "有其他應用程式妨礙 TizenShelf",
   "start.retry": "再試一次",
-  "start.silent.body": "商店這次沒有啟動。請再試一次；如果仍然無法啟動，請重新啟動電視。",
+  "start.silent.body": "請再試一次。如果仍然沒有回應，請重新啟動電視。",
   "start.silent.title": "TizenShelf 沒有回應",
   "start.slow": "花費的時間比平常久",
   "start.starting": "正在啟動",

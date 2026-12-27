@@ -616,7 +616,7 @@
   "start.port.body": "テレビを再起動するか、最後にインストールしたアプリを削除してから、もう一度お試しください。",
   "start.port.title": "別のアプリがTizenShelfを妨げています",
   "start.retry": "もう一度試す",
-  "start.silent.body": "今回はストアが起動しませんでした。もう一度お試しください。それでも起動しない場合は、テレビを再起動してください。",
+  "start.silent.body": "もう一度お試しください。それでも応答しない場合は、テレビを再起動してください。",
   "start.silent.title": "TizenShelf が応答しません",
   "start.slow": "いつもより時間がかかっています",
   "start.starting": "起動中",

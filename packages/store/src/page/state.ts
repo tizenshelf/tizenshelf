@@ -3,10 +3,11 @@
 //
 //   const { status, state, api, jobs } = useStore();
 //
-// `status` is "starting" until the service answers, then "ready" (never back: a restarting service
-// is retried by the event stream, the last snapshot stays on screen). On the way it can be
-// "impostor", "port" (another program holds the service's port) or "silent" (no answer for 30 s);
-// `retry()` goes back to "starting" and asks the service again. `state` is the /state
+// `status` is "starting" until the service answers, then "ready": a restarting service is retried by
+// the event stream, the last snapshot stays on screen. On the way it can be "impostor", "port"
+// (another program holds the service's port) or "silent" (no answer for 30 s; also a service that
+// was ready and has not answered for a minute, until it answers again). `retry()` asks the service
+// again. `state` is the /state
 // snapshot, refreshed on every event but a job's step (debounced 150 ms); `jobs` maps entryId to the
 // live queue step ({ step, percent }) from "queue" events, told to the screens once per frame, so
 // progress bars move without a refetch; `api` runs
@@ -137,6 +138,28 @@ const READS: (keyof Api)[] = [
 const JOBS: (keyof Api)[] = ["install", "update", "undo", "remove"];
 /** Those that the TV refuses while it does not take the store's connection. */
 const INSTALLS: (keyof Api)[] = ["install", "update"];
+/** How often a service that was there is asked in vain, once a second, before the page says so. */
+const AWAY_TRIES = 60;
+/** No answer at all (no HTTP status): the service is not there, which is not the action's fault. */
+const unanswered = (error: unknown): boolean =>
+  (Object(error) as { status?: unknown }).status === undefined;
+
+/** Calls `tell` once in the next frame, however often it is asked before that. */
+function oncePerFrame(tell: () => void): () => void {
+  let waiting = false;
+  const run = (): void => {
+    waiting = false;
+    tell();
+  };
+  return () => {
+    if (waiting) return;
+    waiting = true;
+    // (tests run without a window)
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(run);
+    else setTimeout(run, 16);
+  };
+}
+
 /** How often a TV that refuses the store is asked again. */
 const TV_MS = 5000;
 // The screen that calls these waits for the answer: a refusal reaches it as a rejection, and it
@@ -256,6 +279,7 @@ export function createStore(io: Io): Store {
       );
       patch = { ...patch, state: { ...patch.state, apps: apps }, restart: true };
     }
+    if (patch.away === false && view.status === "silent") patch = { ...patch, status: "ready" };
     if (patch.state) patch = { ...patch, failed: realFailures(patch) };
     if (patch.state && view.pairedAtStart === undefined)
       patch = { ...patch, pairedAtStart: patch.state.phone?.paired ?? 0 };
@@ -375,9 +399,6 @@ export function createStore(io: Io): Store {
       );
     }, wait);
   };
-  /** No answer at all (no HTTP status): the service is not there, which is not the action's fault. */
-  const unanswered = (error: unknown): boolean =>
-    (Object(error) as { status?: unknown }).status === undefined;
   // A service that restarts itself answers again in a second or two. One that crashed does not:
   // the page starts it, and again every 10 seconds.
   let tries = 0;
@@ -389,9 +410,15 @@ export function createStore(io: Io): Store {
     if (timer !== null) return;
     tries += 1;
     if (tries % 10 === 3) io.startService().catch(() => undefined);
+    // (counted in questions, not in time: a TV suspends the page behind another app)
+    if (tries === AWAY_TRIES) {
+      // (nothing under that screen: Back leaves the store, as at a start)
+      router.go("home");
+      set({ status: "silent" });
+    }
     timer = setTimeout(() => {
       timer = null;
-      refresh(api);
+      refresh(api, 0);
     }, 1000);
   };
   const onEvent = (api: Api, event: StoreEvent): void => {
@@ -446,18 +473,9 @@ export function createStore(io: Io): Store {
     // (a kept picture is shown at once: a burst of them arrives within a few tens of ms)
     refresh(api, event.type === "catalog" ? 30 : 150);
   };
-  let frame = false;
-  const soon = (): void => {
-    if (frame) return;
-    frame = true;
-    const tell = (): void => {
-      frame = false;
-      set({});
-    };
-    // (tests run without a window)
-    if (typeof requestAnimationFrame === "function") requestAnimationFrame(tell);
-    else setTimeout(tell, 16);
-  };
+  const soon = oncePerFrame(() => {
+    set({});
+  });
   return {
     view: () => view,
     subscribe: function (listener) {
@@ -586,6 +604,12 @@ export function createStore(io: Io): Store {
     },
     retry: function () {
       if (view.status === "ready") return;
+      if (view.away) {
+        tries = 0;
+        io.startService().catch(() => undefined);
+        set({ status: "ready" });
+        return;
+      }
       again();
       set({ status: "starting" });
     },

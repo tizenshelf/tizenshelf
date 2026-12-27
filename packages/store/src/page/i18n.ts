@@ -349,8 +349,7 @@ addStrings({
   "start.port.body": "Restart the TV, or remove the app you installed last, then try again.",
   // nothing answered for 30 s
   "start.silent.title": "TizenShelf is not answering",
-  "start.silent.body":
-    "The store did not start this time. Try again, and if it still does not start, restart the TV.",
+  "start.silent.body": "Try again. If it still does not answer, restart the TV.",
   // the one button on those two screens
   "start.retry": "Try again",
   "notice.failed": "That did not work. Try again in a moment.",
