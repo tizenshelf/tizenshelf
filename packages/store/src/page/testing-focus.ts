@@ -43,6 +43,18 @@ export function sameStart(now: { id: string }[], next: { id: string }[]): number
   return n;
 }
 
+/** The page's next move, in this frame, is no glide. */
+function jump(): void {
+  const page = document.querySelector<HTMLElement>(".tg");
+  if (!page) return;
+  page.style.transition = "none";
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      page.style.transition = "";
+    });
+  });
+}
+
 export function useFollow(now: {
   pick: Choice;
   apps: TestApp[];
@@ -99,6 +111,24 @@ export function useFollow(now: {
     registerDrawn();
     toFirst();
   }, [now.pick]);
+  // Apps came in before the tile with the focus, or left: the page goes where the tile now stands,
+  // in the same drawing (its new row may not have been drawn yet, and the focus would be lost).
+  const list = now.apps.map((a) => a.id).join();
+  const listed = useRef({ pick: now.pick, list: list });
+  const here = focus.current() ?? "";
+  let place = { row: row, near: near };
+  if (listed.current.list !== list && listed.current.pick === now.pick && !now.page) {
+    const all = here === "tg-all";
+    const i = all ? now.apps.length : now.apps.findIndex((a) => "tg-t-" + a.id === here);
+    if (i >= 0) place = { row: rowOf(i), near: rowOf(i) };
+  }
+  useLayoutEffect(() => {
+    listed.current = { pick: now.pick, list: list };
+    if (place.row === row) return;
+    jump();
+    setRow(place.row);
+    setNear(place.near);
+  }, [now.pick, list]);
   useLayoutEffect(() => {
     let was: string | null = null;
     let settle: ReturnType<typeof setTimeout> | undefined;
@@ -173,8 +203,8 @@ export function useFollow(now: {
     out: out,
     setOut: setOut,
     veil: veil,
-    row: row,
-    near: near,
+    row: place.row,
+    near: place.near,
     enter: enter,
     toTile: (i) => {
       setRow(rowOf(i));
