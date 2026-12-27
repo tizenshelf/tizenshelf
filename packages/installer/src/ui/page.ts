@@ -952,21 +952,24 @@ function bar(state: InstallerState, extras: ViewExtras, first: boolean, lang: st
         : line(number ?? 6)) +
       "</div>";
   const install = extras.update?.install;
-  const update = !extras.update
-    ? ""
-    : install === "ready" || install === "busy"
-      ? '<button class="btn sec" data-update' +
-        (install === "busy" ? " disabled" : "") +
-        ">" +
-        escapeHtml(
-          say(state, install === "busy" ? "update_busy" : "update_now", extras.update.version)
-        ) +
-        "</button>"
-      : '<a class="btn ref" href="' +
-        escapeHtml(extras.update.url) +
-        '" target="_blank" rel="noopener noreferrer">' +
-        escapeHtml(say(state, "update_out", extras.update.version)) +
-        "</a>";
+  // The app's own update ends the app: not offered while an install is under way.
+  const mayEnd = state.step === "find" || state.step === "done";
+  const update =
+    !extras.update || (install && !mayEnd)
+      ? ""
+      : install
+        ? '<button class="btn sec" data-update' +
+          (install === "busy" ? " disabled" : "") +
+          ">" +
+          escapeHtml(
+            say(state, install === "busy" ? "update_busy" : "update_now", extras.update.version)
+          ) +
+          "</button>"
+        : '<a class="btn ref" href="' +
+          escapeHtml(extras.update.url) +
+          '" target="_blank" rel="noopener noreferrer">' +
+          escapeHtml(say(state, "update_out", extras.update.version)) +
+          "</a>";
   const helpLink =
     state.step === "done"
       ? ""
