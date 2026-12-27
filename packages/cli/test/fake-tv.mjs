@@ -51,11 +51,10 @@ export async function fakeTv(change = {}) {
       const body = data[0] === 0x7b ? JSON.parse(data) : data;
       if (id !== "dev-none") tv.seen.push([key, body]);
       const secret = String(request.headers.authorization).replace("TizenShelf ", "");
-      const known = tv.known.has(secret) ? forKnown[key] : undefined;
-      const [status, answer] = (routes[key] ?? known ?? (() => [401, { code: "NOT_PAIRED" }]))(
-        body,
-        id
-      );
+      const answers = { ...(tv.known.has(secret) ? forKnown : {}), ...routes };
+      const [status, answer] = Object.hasOwn(answers, key)
+        ? answers[key](body, id)
+        : [401, { code: "NOT_PAIRED" }];
       response.writeHead(status).end(JSON.stringify(answer));
     });
   });
