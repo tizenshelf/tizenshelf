@@ -21,6 +21,8 @@ export interface Tampered {
   entryId: string;
   expected: string;
   found: string;
+  /** Not an older copy: an install over it was cut off (AppRecord.broken). */
+  broken?: true;
 }
 
 // Short: until then an app that is gone still stands in the list of a store just opened.
@@ -85,9 +87,9 @@ function cutRecord(record: AppRecord): AppRecord {
  * The state of one app after an install that may or may not have happened. It looks at the
  * record again when the TV has answered, and leaves it alone when something else changed it
  * meanwhile (a job finished, the app was removed). A TV answer that is an error, not "no such
- * app", changes nothing: the next reconcile asks again.
+ * app", changes nothing: the next reconcile asks again. `cut`: no install reported its end.
  */
-export function reconcileOne(d: RecordsDeps, snapshot: AppRecord): Promise<void> {
+export function reconcileOne(d: RecordsDeps, snapshot: AppRecord, cut = false): Promise<void> {
   return d.appInfo(appIdOf(snapshot)).then(function (info) {
     const record = d.apps.get(snapshot.entryId);
     const next = record?.next;
@@ -111,9 +113,10 @@ export function reconcileOne(d: RecordsDeps, snapshot: AppRecord): Promise<void>
       // The install finished without the store seeing it: the files it keeps no longer match.
       delete settled.sha256;
       delete settled.previous;
+      delete settled.broken;
       unlinkQuietly(currentFile(d, record.packageId));
       unlinkQuietly(keptFile(d, record.packageId));
-    }
+    } else if (cut && record.sha256 !== undefined) settled.broken = true;
     delete settled.next;
     delete settled.cut;
     d.apps.put(settled);
@@ -128,12 +131,12 @@ export function reconcile(d: RecordsDeps): Promise<void> {
     })
     .reduce(function (chain, record) {
       return chain.then(function () {
-        return reconcileOne(d, record);
+        return reconcileOne(d, record, true);
       });
     }, Promise.resolve());
 }
 
-/** The apps that the TV says it does not have; `found` gets those at an older version. */
+/** The apps that the TV says it does not have; `found` gets those to put back. */
 function missing(d: RecordsDeps, records: AppRecord[], found: Tampered[]): Promise<AppRecord[]> {
   const gone: AppRecord[] = [];
   return records
@@ -146,9 +149,15 @@ function missing(d: RecordsDeps, records: AppRecord[], found: Tampered[]): Promi
           function (info) {
             const expected = widgetVersionFor(record.counter, record.low);
             if (info === null) gone.push(record);
-            else if (lowerOrUnknown(info.version ?? "", expected)) {
+            else if (record.broken || lowerOrUnknown(info.version ?? "", expected)) {
               const version = info.version ?? "";
-              found.push({ entryId: record.entryId, expected: expected, found: version });
+              const item: Tampered = {
+                entryId: record.entryId,
+                expected: expected,
+                found: version
+              };
+              if (record.broken) item.broken = true;
+              found.push(item);
             }
           },
           function () {
@@ -162,7 +171,8 @@ function missing(d: RecordsDeps, records: AppRecord[], found: Tampered[]): Promi
 }
 
 /**
- * The apps whose copy on the TV is older than the recorded one. An app that was uninstalled
+ * The apps to put back: the TV's copy is older than the recorded one, or an install over it was cut
+ * off. An app that was uninstalled
  * outside the store is forgotten, so that no update brings it back. The TV is asked twice: a wrong
  * answer would take the person's rule for the app and the copies kept for an undo.
  */

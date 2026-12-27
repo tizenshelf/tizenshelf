@@ -55,6 +55,11 @@ export interface AppRecord {
    * store brings the app back by itself.
    */
   cut?: "update" | "repack";
+  /**
+   * An install over the app was cut off, and the TV still lists the version before it. Its files may
+   * be gone (Tizen 3.0 empties the folder first): the store puts the package it kept back.
+   */
+  broken?: true;
   upkeep?: Upkeep;
   /** The version the person undid: not offered again until the catalog offers another. */
   skip?: string;

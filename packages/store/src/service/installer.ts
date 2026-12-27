@@ -297,6 +297,7 @@ function installingRecord(d: InstallerDeps, input: SignedInstall, before: AppRec
     if (before.previous) record.previous = before.previous;
     if (before.otherKey) record.otherKey = true;
     if (before.cut) record.cut = before.cut;
+    if (before.broken) record.broken = true;
     if (before.upkeep) record.upkeep = before.upkeep;
   }
   return record;

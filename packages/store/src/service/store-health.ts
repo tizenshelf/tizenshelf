@@ -98,7 +98,8 @@ export function createStoreHealth(d: StoreHealthDeps): StoreHealth {
   const found = function (list: Tampered[]): void {
     tampered.clear();
     list.forEach(function (item) {
-      tampered.set(item.entryId, item);
+      // (nobody put an older copy there when an install was cut off: the page does not say so)
+      if (!item.broken) tampered.set(item.entryId, item);
       const attempts = repairs.get(item.entryId) ?? 0;
       d.log("tampered", { entry: item.entryId, found: item.found, expected: item.expected });
       d.mirror("tampered", { entry: item.entryId });
