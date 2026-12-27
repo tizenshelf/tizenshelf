@@ -104,10 +104,17 @@ test("the app page of an app this TV cannot run says why and has no Install", as
   // (an install tried before the TV's version was known: "Try again" would fail the same way)
   const failed = { listed: { kind: "install", code: "NEEDS_TIZEN" } };
   const store = { status: "ready", state, jobs: {}, failed, api: api() };
-  const html = render(h(AppParts, { entry: refused, state, store }));
-  assert.match(html, /It needs a 2020 TV/);
-  assert.doesNotMatch(html, /f-app-primary/);
-  assert.match(html, /f-app-report-btn/);
+  const { router } = await import("../build/page/router.js");
+  router.go("search");
+  router.push("app", { id: "listed" });
+  const page = h(AppParts, { entry: refused, state, store });
+  const seen = await press(page, ["app-more"]);
+  assert.equal(router.current().name, "search", "it leads back to the other apps");
+  assert.match(render(page), /It needs a 2020 TV.*f-app-report-end/s);
+  assert.deepEqual(
+    seen.filter((id) => /^app-(primary|report-btn)$/.test(id)),
+    []
+  );
 });
 
 test("an app with an update waiting opens from its page, also after the update failed", async () => {

@@ -161,7 +161,7 @@
           }
         }
       ],
-      "focus": "app-report-btn"
+      "focus": "app-more"
     },
     {
       "name": "update-open",
