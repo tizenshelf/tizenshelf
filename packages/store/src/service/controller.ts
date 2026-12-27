@@ -259,7 +259,7 @@ function compareWithTv(
     // The TV may not name an app while it installs over it.
     if (jobs.running()) return;
     finder.lookAgain();
-    jobs.installer.reconcile().then(jobs.tellCutOff).then(health.checkTampered, failed);
+    jobs.installer.reconcile().then(jobs.tellFailures).then(health.checkTampered, failed);
   };
 }
 
@@ -658,7 +658,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       apps: apps,
       catalog: catalog,
       widget: widget,
-      outcome: selfUpdate.collectResult(),
+      outcome: jobs.ownResult(),
       now: now,
       log: log,
       mirror: mirror,
@@ -670,7 +670,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     lookForHandoff();
     void ready.look();
     // Installs the TV never confirmed are settled before the scheduler may start new ones.
-    return installer.reconcile().then(jobs.tellCutOff, reconcileFailed).then(startScheduler);
+    return installer.reconcile().then(jobs.tellFailures, reconcileFailed).then(startScheduler);
   };
 
   return api.ready.then(function () {

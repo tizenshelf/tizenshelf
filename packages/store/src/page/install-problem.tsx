@@ -78,6 +78,8 @@ addStrings({
   "fail.PREVIEW_INVALID": "Its entry has a mistake. Its maker must correct it first.",
   "fail.TESTING_OFF": "Testing is off. Turn it on in Settings, For developers.",
   "fail.DEVTOOLS_FAILED": "The TV opened no DevTools. Close the app, then try again.",
+  // TizenShelf's own update
+  "fail.UPDATE_ROLLED_BACK": "The new version did not start. The previous version is back.",
   "fail.UNDO_REVOKED": "The earlier version was withdrawn. Update the app instead.",
   "withdrawn.title": "This version was withdrawn",
   "withdrawn.update": "Update it now, or remove it from the TV.",

@@ -2944,6 +2944,9 @@ test("a rolled-back store version is kept in the store's record", async () => {
   try {
     const own = JSON.parse(readFileSync(appsFile, "utf8")).apps.tizenshelf;
     assert.equal(own.rolledBack, "v0.0.2");
+    assert.deepEqual(s.store.state().failures, {
+      tizenshelf: { kind: "update", reason: "user", code: "UPDATE_ROLLED_BACK" }
+    });
   } finally {
     s.store.stop();
   }
