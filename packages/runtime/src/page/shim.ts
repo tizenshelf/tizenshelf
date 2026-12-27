@@ -427,17 +427,22 @@ function handToStore(settings: Settings, icon: string): void {
   }
 }
 
+let retry: ((event: KeyboardEvent) => void) | null = null;
+
 function showFailure(settings: Settings): void {
+  // (one failure can follow another before OK: one start is enough)
+  if (retry) document.removeEventListener("keydown", retry);
   driven = false;
   const shown = startScreen(settings);
   if (shown) shown.failed(true);
-  const retry = function (event: KeyboardEvent): void {
+  const again = function (event: KeyboardEvent): void {
     if (event.keyCode !== OK_KEY) return;
-    document.removeEventListener("keydown", retry);
+    document.removeEventListener("keydown", again);
     if (shown) shown.starting();
     beginDebug(settings);
   };
-  document.addEventListener("keydown", retry);
+  document.addEventListener("keydown", again);
+  retry = again;
 }
 
 // The service brings the app back, or tells the running page, with an error when it could not
