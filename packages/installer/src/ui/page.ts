@@ -477,12 +477,12 @@ function there(state: InstallerState, extras: ViewExtras): Page {
 }
 
 /**
- * What installing it again does to the TizenShelf on the TV, before the person chooses it. Where the TV
- * refuses the store, the set-up left over comes first; where the store asks for a certificate, only the
- * person knows, so the renewal is theirs to press.
+ * The ways to repair the TizenShelf on the TV, the one that deletes nothing first: a renewal, unless this
+ * computer has its key. Where the TV refuses the store, the set-up left over comes first.
  */
 function repair(state: InstallerState): Page {
   const { refused, keeps } = state;
+  const renews = state.renews && !refused;
   const again = { type: "set-up-again" } as const;
   return {
     art: "done",
@@ -491,19 +491,21 @@ function repair(state: InstallerState): Page {
       '<div class="content">' +
       headline(say(state, "repair_title")) +
       (refused ? failure(say(state, "there_refused")) : "") +
+      (renews ? body(sayHtml(state, "repair_renew_hint")) : "") +
       body(sayHtml(state, keeps ? "repair_keeps" : "repair_new")) +
       (keeps ? "" : mini(say(state, "replace_lost_body")).replace(/&lt;(\/?b)&gt;/g, "<$1>")) +
-      (keeps || refused ? "" : mini(say(state, "repair_renew_hint"))) +
       "</div>" +
       (refused
         ? actions(
             secondary(say(state, "install_again"), again),
             primary(say(state, "there_finish"), { type: "point-back" })
           )
-        : actions(
-            keeps ? "" : secondary(say(state, "repair_renew"), { type: "renew" }),
-            primary(say(state, "install_again"), again)
-          ))
+        : renews
+          ? actions(
+              secondary(say(state, "install_again"), again),
+              primary(say(state, "repair_renew"), { type: "renew" })
+            )
+          : actions("", primary(say(state, "install_again"), again)))
   };
 }
 

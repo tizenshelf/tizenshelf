@@ -18,6 +18,7 @@ const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
 const { ackMac } = require("../build/engine/handoff-server.js");
 const { POINTER_PATH, SDK_TOOLS } = require("../build/engine/handoff.js");
+const { authorCsrPem, buildAuthorCsr } = require("@tizenshelf/core/dist/samsung-cert");
 const { certificateNotAfter } = require("@tizenshelf/core/dist/device");
 
 // The TV fetches the certificate from this computer's own address.
@@ -38,6 +39,8 @@ const ANSWER = { type: "answer", text: '{"access_token":"t","userId":"u"}' };
 const AFTER = new Date(
   1000 + Number(certificateNotAfter(Buffer.from(identityFile.distributor.chain[0], "base64")))
 );
+
+const spkiOf = (pem) => crypto.createPublicKey(pem).export({ type: "spki", format: "der" });
 
 /** What a phone has: texts by the TV's id, given out while `unlocks`. */
 function fakeKeys() {
@@ -95,7 +98,7 @@ async function setUp(keys, tv = {}, overrides = {}) {
   const deps = fakeDeps({
     ...sdbd.deps,
     keys,
-    discover: () => Promise.resolve([TV]),
+    discover: () => Promise.resolve([{ ...TV, year: tv.year }]),
     probeTv: () => Promise.resolve(TV),
     hostIpFor: () => "127.0.0.1",
     allowHost: () => true,
@@ -117,7 +120,17 @@ async function setUp(keys, tv = {}, overrides = {}) {
     packageCommand: async (command, options) => {
       if (!command.startsWith("0 was_execute")) return sdbd.deps.packageCommand(command, options);
       const d = JSON.parse(files[SDK_TOOLS + JSON.parse(files[POINTER_PATH]).file]);
-      if (d.want) return { ok: false, code: null, line: "" };
+      if (d.want) {
+        // A store without a request says so with an empty body; one that is silent sends none.
+        if (tv.csr === undefined) return { ok: false, code: null, line: "" };
+        const word = "csr" + d.serveId + tv.csr;
+        const mac = crypto
+          .createHmac("sha256", Buffer.from(d.key, "hex"))
+          .update(word)
+          .digest("hex");
+        await call(d.url + "/csr/" + mac, "POST", tv.csr);
+        return { ok: true, code: null, line: "" };
+      }
       const sealed = JSON.parse(await call(d.url));
       const key = Buffer.from(d.key, "hex");
       const open = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(sealed.iv, "base64"));
@@ -200,10 +213,7 @@ test("a certificate that ran out is made again for the kept key, and the store t
   assert.equal(engine.state().keeps, true, "the page says so and offers a new one");
   await engine.act(ANSWER);
   assert.ok(requests[0].privateKeyPem === identityFile.author.key);
-  const spki = crypto
-    .createPublicKey(identityFile.author.key)
-    .export({ type: "spki", format: "der" });
-  assert.ok(requests[0].publicKeyDer.equals(spki));
+  assert.ok(requests[0].publicKeyDer.equals(spkiOf(identityFile.author.key)));
   await engine.act({ type: "install" });
   sdbd.close();
   assert.equal(engine.state().step, "lock");
@@ -314,4 +324,73 @@ test("the person is asked once while the background check goes on", async () => 
   unlock();
   await first;
   assert.equal(state.step, "install");
+});
+
+/** What the store on the TV gives when it is asked for a certificate request on its own key. */
+const CSR = authorCsrPem(
+  buildAuthorCsr({
+    privateKeyPem: identityFile.author.key,
+    publicKeyDer: spkiOf(identityFile.author.key)
+  })
+);
+
+test("a store of another device is renewed on its own key before its removal is offered", async () => {
+  const tv = { has: true, csr: CSR };
+  const { engine, sdbd, requests, signedWith, given } = await setUp(fakeKeys(), tv);
+  assert.equal(engine.state().step, "repair");
+  assert.equal(engine.state().renews, true);
+  // "Install again" gets as far as the TV's old copy: the renewal is the first way out there too.
+  await engine.act({ type: "set-up-again" });
+  await engine.act(ANSWER);
+  await engine.act({ type: "install" });
+  assert.equal(engine.state().problem.code, "INSTALL_REFUSED_AUTHOR");
+  assert.equal(engine.state().renews, true);
+  await engine.act({ type: "renew" });
+  assert.equal(engine.state().step, "sign-in");
+  assert.equal(engine.state().problem, null);
+  await engine.act(ANSWER);
+  sdbd.close();
+  assert.equal(engine.state().step, "lock");
+  assert.ok(Buffer.isBuffer(requests.at(-1)), "Samsung got the store's own request");
+  assert.ok(given.length === 1 && given[0].renewal && !given[0].author.key);
+  assert.equal(signedWith.length, 0, "nothing was installed");
+  assert.ok(!sdbd.seen.some((command) => command.includes("uninstall")));
+});
+
+test("a store that gives no request costs its data: said before the sign-in, and not offered again", async () => {
+  // It does not answer, or it is on Tizen 3.0 and answers with nothing.
+  for (const csr of [undefined, ""]) {
+    const { engine, sdbd } = await setUp(fakeKeys(), { has: true, csr });
+    await engine.act({ type: "renew" });
+    assert.equal(engine.state().step, "warning");
+    await engine.act({ type: "set-up-again" });
+    assert.equal(engine.state().step, "sign-in");
+    await engine.act(ANSWER);
+    await engine.act({ type: "install" });
+    sdbd.close();
+    assert.equal(engine.state().problem.code, "INSTALL_REFUSED_AUTHOR");
+    assert.equal(engine.state().renews, false);
+  }
+});
+
+test("a TV older than Tizen 4.0 is not offered a renewal", async () => {
+  const { engine, sdbd } = await setUp(fakeKeys(), { has: true, year: 2017 });
+  sdbd.close();
+  assert.equal(engine.state().step, "repair");
+  assert.equal(engine.state().renews, false);
+});
+
+test("a renewal that the store cannot give falls back to the key of this phone", async () => {
+  const keys = await afterFirst();
+  keys.unlocks = false;
+  const tv = { has: true };
+  const { engine, sdbd } = await setUp(keys, tv);
+  assert.equal(engine.state().step, "repair");
+  keys.unlocks = true;
+  await engine.act({ type: "renew" });
+  assert.equal(engine.state().step, "install");
+  await engine.act({ type: "install" });
+  sdbd.close();
+  assert.equal(engine.state().step, "lock");
+  assert.ok(!sdbd.seen.some((command) => command.includes("uninstall")));
 });

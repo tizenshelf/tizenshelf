@@ -91,7 +91,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "there-current" to Shot(state("there") { there(old = false) }),
     "there-unreleased" to Shot(state("there") { there(old = false).put("store", JSONObject().put("version", "0.0.1").put("before", "0.0.1").put("old", false)) }),
     "there-refused" to Shot(state("there") { there().put("opening", "open").put("refused", true) }),
-    "repair" to Shot(state("repair") { there() }),
+    "repair" to Shot(state("repair") { there().put("renews", true) }),
     "repair-keeps" to Shot(state("repair") { there().put("keeps", true) }),
     "repair-refused" to Shot(state("repair") { there().put("refused", true) }),
     "there-updated" to Shot(state("done") { there(now = "0.11.0") }),
@@ -149,7 +149,8 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "install-tv-lost" to Shot(state("install") { signed().problem("SDB_UNREACHABLE") }),
     "install-no-space" to Shot(state("install") { signed().problem("INSTALL_STAGING_FAILED") }),
     "cancelled" to Shot(state("install") { signed().problem("INSTALL_CANCELLED") }),
-    "other-cert" to Shot(state("install") { signed().problem("INSTALL_REFUSED_AUTHOR") }),
+    "other-cert" to Shot(state("install") { signed().problem("INSTALL_REFUSED_AUTHOR").put("renews", true) }),
+    "other-cert-tried" to Shot(state("install") { signed().problem("INSTALL_REFUSED_AUTHOR") }),
     "lock" to Shot(
         state("lock") {
             signed().problem("LOCK_NOT_SET", "192.0.2.24")

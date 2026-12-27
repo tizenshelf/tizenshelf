@@ -8,7 +8,7 @@ import { cancel, install, replace } from "./install";
 import { linkedTv } from "./lan";
 import { backToRestart, checkLocked, lockedByHand, pointBack, stillAsks } from "./lock";
 import { noDialog, pressOnTv, resumeOnTv } from "./remote";
-import { showRepair, startRepair } from "./repair";
+import { mayRepair, showRepair, startRepair } from "./repair";
 import { newCertificate, signInAnew, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
 import { cleanOld, forgetIdentity, resume, save } from "./store";
 import { checkUpdated, openOnTv, showStore, within } from "./there";
@@ -175,7 +175,7 @@ async function setUpAgain(context: Context): Promise<void> {
 }
 
 async function repairWith(context: Context, repair: "install" | "renew"): Promise<void> {
-  if (context.state().step !== "repair") return;
+  if (!mayRepair(context.state())) return;
   startRepair(context, repair);
   await checkChosen(context);
 }

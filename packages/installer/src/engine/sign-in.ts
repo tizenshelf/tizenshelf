@@ -110,21 +110,29 @@ async function askForSignIn(ctx: Context, host: string): Promise<void> {
   }
   ctx.set({ busy: words("install_looking") });
   const there = await listed(ctx, host);
-  if (there === false) {
-    toSignIn(ctx, []);
+  if (repair === null && there) {
+    showRepair(ctx);
     return;
   }
-  if (repair === null) {
-    if (there) showRepair(ctx);
-    else toSignIn(ctx, [REINSTALL_NOTICE]);
-    return;
+  if (repair === "renew") {
+    if (there !== false) {
+      const answer = await askCsr(ctx);
+      // Only a request for TizenShelf, signed by its own key, goes to Samsung.
+      ctx.secret.authorCsr = answer === null ? null : readAuthorCsr(answer);
+      if (ctx.secret.authorCsr) {
+        toSignIn(ctx, []);
+        return;
+      }
+      ctx.secret.noCsr = true;
+    }
+    // Before a new key: the one that this device kept for the TV.
+    if (await useKeptKey(ctx, host)) return;
+    if (there) {
+      ctx.set({ step: "warning", busy: null, identity: null, problem: null });
+      return;
+    }
   }
-  const answer = await askCsr(ctx);
-  // Only a request for TizenShelf, signed by its own key, goes to Samsung.
-  ctx.secret.authorCsr = answer === null ? null : readAuthorCsr(answer);
-  if (ctx.secret.authorCsr) toSignIn(ctx, []);
-  else if (there) ctx.set({ step: "warning", busy: null, identity: null, problem: null });
-  else toSignIn(ctx, [REINSTALL_NOTICE]);
+  toSignIn(ctx, there === false ? [] : [REINSTALL_NOTICE]);
 }
 
 /** The person read the warning and wants a new certificate. */
@@ -181,6 +189,8 @@ async function useKeptKey(ctx: Context, ip: string): Promise<boolean> {
   // The person went elsewhere meanwhile.
   if (ctx.state().step !== step || ctx.state().tv?.ip !== ip) return true;
   if (!kept) return false;
+  // It installs, also where the person asked for a renewal that the store could not give.
+  if (ctx.state().repair) ctx.set({ repair: "install" });
   const until = validUntil(kept);
   if (until && until.getTime() > ctx.deps.now().getTime()) {
     // It installed the TizenShelf that may be there. It stays out of the temp folder, which has no lock.
@@ -204,6 +214,7 @@ export async function startIdentity(ctx: Context): Promise<void> {
     return;
   }
   ctx.secret.keptKey = null;
+  ctx.secret.noCsr = false;
   // A renewal is for the key that the store on the TV has.
   if (repair !== "renew" && (await useKeptKey(ctx, tv.ip))) return;
   await askForSignIn(ctx, tv.ip);
