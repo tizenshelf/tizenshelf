@@ -28,7 +28,8 @@ const {
   start,
   onStop,
   PLAN_LIFE_MS,
-  START_WAIT_MS
+  START_WAIT_MS,
+  REOPEN_MS
 } = require("../build/helper/service.js");
 
 const STAGED = Buffer.from("SIGNED TIZENSHELF 1.2.3");
@@ -572,6 +573,41 @@ test("the store installed before goes back when the new one does not start", asy
       assert.deepEqual(sdb.commands, []);
     });
   }
+});
+
+test("the new store is opened again while the updater's page is still the one in sight", async () => {
+  const opened = (pageAsks) =>
+    withPlan(basePlan, async (paths, plan) => {
+      const previousPath = path.join(paths.staging, "TizenShelf-previous.wgt");
+      writeFileSync(previousPath, "SIGNED TIZENSHELF 1.2.2");
+      const previousSha256 = crypto
+        .createHash("sha256")
+        .update(readFileSync(previousPath))
+        .digest("hex");
+      writePlan(paths, { ...plan, previousPath, previousSha256, previousVersion: "1.2.2" });
+      let clock = 1000;
+      const timers = [];
+      const sdb = fakeSdb();
+      const updater = makeUpdater({
+        sdb,
+        paths,
+        now: () => clock,
+        setTimeout: (fn) => timers.push(fn)
+      });
+      updater.run();
+      await settle(updater, "opening");
+      const launches = () => sdb.commands.filter((c) => c.includes("was_execute")).length;
+      while (clock < 1000 + REOPEN_MS + 5000) {
+        if (pageAsks) call(updater, { url: "/state" });
+        await new Promise((resolve) => setImmediate(resolve));
+        clock += 1000;
+        timers.splice(0).forEach((fn) => fn());
+      }
+      return launches();
+    });
+  assert.equal(await opened(true), 2);
+  // Another app may be in sight then: it is left alone.
+  assert.equal(await opened(false), 1);
 });
 
 test("the state answers loopback pages only, and Retry and Close need the page's token", () =>
