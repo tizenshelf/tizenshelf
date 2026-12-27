@@ -966,6 +966,9 @@ test("while the TV fetches its certificate, a system that asks first is told to 
   });
   assert.match(renderView(waiting, { update: null, firewall: true }), /allow them: the TV fetches/);
   assert.doesNotMatch(renderView(waiting, NO_UPDATE), /allow them/);
+  // Once the TV did not come, a firewall may be the reason on any computer.
+  const problem = { code: "HANDOFF_TIMEOUT", words: { key: "fail_handoff_never", values: [] } };
+  assert.match(renderView({ ...waiting, busy: null, problem }, NO_UPDATE), /allow them/);
 });
 
 test("the installer ends after Done once its page is gone, or after a grace, and never before Done", async () => {
