@@ -330,3 +330,19 @@ test("a widget's minTizen comes from its config.xml, and --min-tizen still wins"
   assert.equal(entryOf(silent.text).minTizen, "3.0");
   assert.match(silent.text, /minTizen 3\.0: not stated by the package/);
 });
+
+test("a mistyped option is named, and GitHub is asked nothing", async () => {
+  for (const [wrong, message] of [
+    [["--sumary", "Plays demos"], /unknown option --sumary\. Did you mean --summary\?/],
+    [["--min-tizn", "5.5"], /unknown option --min-tizn\. Did you mean --min-tizen\?/],
+    [["--dryrun", "yes"], /unknown option --dryrun\. Did you mean --dry-run\?/],
+    [["--json"], /unknown option --json\./],
+    [["--summary", "--dry-run"], /--summary needs a value/]
+  ]) {
+    const { deps, calls } = setup();
+    const { code, errors } = await run(["submit", "npm/demo-app", ...wrong], deps);
+    assert.equal(code, 2, errors);
+    assert.match(errors, message);
+    assert.deepEqual(calls, []);
+  }
+});
