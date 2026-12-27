@@ -1332,6 +1332,60 @@ test("the phone page closes a minute after the store page's last stream and open
   }
 });
 
+test("the phone page follows the TV's address: a network that comes late, and another one", async (t) => {
+  const os = require("node:os");
+  let addresses = [];
+  t.mock.method(os, "networkInterfaces", () => ({
+    eth0: addresses.map((address) => ({ address, family: "IPv4", internal: false }))
+  }));
+  const looks = [];
+  const every = globalThis.setInterval;
+  t.mock.method(globalThis, "setInterval", (fn, ms, ...rest) => {
+    if (ms === 10000) looks.push(fn);
+    return every(fn, ms, ...rest);
+  });
+  const s = await running({ phone: { port: 0 } });
+  const link = async () => (await s.call("GET", "/state")).body.phone;
+  const answers = async (url) => (await fetch(url).catch(() => null))?.status ?? null;
+  try {
+    const events = [];
+    const request = http.get({
+      host: "127.0.0.1",
+      port: s.store.api.port,
+      path: "/events?token=" + s.token()
+    });
+    await new Promise((resolve) =>
+      request.on("response", (response) => {
+        response.on("data", (chunk) => events.push(String(chunk)));
+        resolve();
+      })
+    );
+    assert.equal(await link(), null, "no network yet");
+    assert.equal(looks.length, 1);
+    addresses = ["127.0.0.1"];
+    looks[0]();
+    await s.until(async () => (await link()) !== null);
+    await s.until(() => events.join("").includes('"phone":true'));
+    const first = await link();
+    assert.equal(await answers(first.url), 200);
+    looks[0]();
+    assert.deepEqual(await link(), first, "the same address: nothing changes");
+    addresses = [];
+    looks[0]();
+    assert.deepEqual(await link(), first, "a short loss of the network ends nothing");
+    addresses = ["127.0.0.2"];
+    looks[0]();
+    await s.until(async () => (await link())?.url.startsWith("http://127.0.0.2:"));
+    const second = await link();
+    assert.equal(await answers(second.url), 200);
+    assert.equal(await answers(first.url), null, "the old address is closed");
+    assert.equal(new URL(second.url).pathname, new URL(first.url).pathname);
+    request.destroy();
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("community apps show and install only with the unreviewed switch on, and are never updated", async () => {
   const artifact = moduleArtifact("comm-app", "2.0.0");
   const { entry } = artifact;
