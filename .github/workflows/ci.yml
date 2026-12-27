@@ -390,6 +390,12 @@ jobs:
         with:
           dir: tv-harness
       - run: npm run build
+      # The icons come from the apps' own servers, which refuse now and then. Each is checked against its sha256.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/tizenshelf/icons
+          key: icons-${{ hashFiles('docs/screens/showcase.json') }}
+          restore-keys: icons-
       - run: bash scripts/retry.sh node docs/screens/icons.mjs
       - name: smooth
         env:
