@@ -140,7 +140,7 @@
   "fail.DEVTOOLS_FAILED": "TV, DevTools'u açmadı. Uygulamayı kapatıp yeniden deneyin.",
   "fail.INSTALL_REFUSED_AUTHOR": "Televizörde bu uygulama zaten başka bir sertifikayla imzalı olarak var. Televizörde silin (Apps, üzerinde OK'ye basılı tutun), sonra buradan yükleyin.",
   "fail.INSTALL_REFUSED_CERT": "Televizyon TizenShelf'in sertifikasını reddetti. Yükleyiciyi telefonunuzda veya bilgisayarınızda yeniden çalıştırın.",
-  "fail.INSTALL_REFUSED_PLATFORM": "Bu televizörün yazılımı uygulamayı kabul etmiyor. Televizörü güncelleyin ve yeniden deneyin.",
+  "fail.INSTALL_REFUSED_PLATFORM": "Bu televizörün yazılımı uygulamayı kabul etmiyor. Daha yeni bir televizör gerekiyor.",
   "fail.INSTALL_STAGING_FAILED": "Televizör dosyayı alamadı. Televizörde yer açın ve yeniden deneyin.",
   "fail.INSTALL_UNCONFIRMED": "TV uygulamayı aldı ama kurulumu onaylamadı. TV'de Apps'e bakın veya yeniden deneyin.",
   "fail.NO_IDENTITY": "TizenShelf'in bu televizörde henüz sertifikası yok. Telefonunuzdaki yükleyiciyi yeniden çalıştırın.",

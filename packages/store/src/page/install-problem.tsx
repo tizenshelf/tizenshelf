@@ -42,7 +42,7 @@ addStrings({
   "fail.INSTALL_REFUSED_CERT":
     "The TV refused TizenShelf's certificate. Run the installer on your phone or computer again.",
   "fail.INSTALL_REFUSED_PLATFORM":
-    "This TV's software does not accept the app. Update the TV and try again.",
+    "This TV's software does not accept the app. It needs a newer TV.",
   "fail.INSTALL_STAGING_FAILED":
     "The TV could not take the file. Free some space on the TV and try again.",
   "fail.NO_IDENTITY":

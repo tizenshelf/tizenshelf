@@ -140,7 +140,7 @@
   "fail.DEVTOOLS_FAILED": "TV không mở DevTools. Đóng ứng dụng rồi thử lại.",
   "fail.INSTALL_REFUSED_AUTHOR": "TV đã có ứng dụng này được ký bằng chứng chỉ khác. Hãy xóa nó trên TV (Apps, giữ OK trên ứng dụng), rồi cài đặt ở đây.",
   "fail.INSTALL_REFUSED_CERT": "TV đã từ chối chứng chỉ của TizenShelf. Hãy chạy lại trình cài đặt trên điện thoại hoặc máy tính.",
-  "fail.INSTALL_REFUSED_PLATFORM": "Phần mềm của TV này không chấp nhận ứng dụng. Hãy cập nhật TV rồi thử lại.",
+  "fail.INSTALL_REFUSED_PLATFORM": "Phần mềm của TV này không chấp nhận ứng dụng. Cần TV mới hơn.",
   "fail.INSTALL_STAGING_FAILED": "TV không nhận được tệp. Hãy giải phóng dung lượng trên TV rồi thử lại.",
   "fail.INSTALL_UNCONFIRMED": "TV đã nhận ứng dụng nhưng không xác nhận cài đặt. Hãy kiểm tra Apps trên TV hoặc thử lại.",
   "fail.NO_IDENTITY": "TizenShelf chưa có chứng chỉ trên TV này. Hãy chạy lại trình cài đặt trên điện thoại.",

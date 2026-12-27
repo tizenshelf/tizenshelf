@@ -140,7 +140,7 @@
   "fail.DEVTOOLS_FAILED": "A tévé nem nyitotta meg a DevToolst. Zárd be az alkalmazást, és próbáld újra.",
   "fail.INSTALL_REFUSED_AUTHOR": "A tévén már megvan ez az alkalmazás egy másik tanúsítvánnyal aláírva. Töröld a tévén (Apps, tartsd lenyomva rajta az OK gombot), majd telepítsd itt.",
   "fail.INSTALL_REFUSED_CERT": "A tévé elutasította a TizenShelf tanúsítványát. Futtasd újra a telepítőt a telefonodon vagy a számítógépeden.",
-  "fail.INSTALL_REFUSED_PLATFORM": "A tévé szoftvere nem fogadja el az alkalmazást. Frissítsd a tévét, majd próbáld újra.",
+  "fail.INSTALL_REFUSED_PLATFORM": "A tévé szoftvere nem fogadja el az alkalmazást. Újabb tévé kell hozzá.",
   "fail.INSTALL_STAGING_FAILED": "A tévé nem tudta átvenni a fájlt. Szabadíts fel helyet a tévén, majd próbáld újra.",
   "fail.INSTALL_UNCONFIRMED": "A tévé átvette az alkalmazást, de nem erősítette meg. Nézd meg az Apps menüt a tévén, vagy próbáld újra.",
   "fail.NO_IDENTITY": "A TizenShelfnek még nincs tanúsítványa ezen a tévén. Futtasd újra a telepítőt a telefonodon.",
