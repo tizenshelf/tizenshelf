@@ -228,6 +228,8 @@
   "replace_action": "Usuń i zainstaluj",
   "fail_remove_title": "Telewizor zachował stary TizenShelf",
   "fail_remove_body": "Usuń go na telewizorze (Apps, przytrzymaj OK na TizenShelf) i spróbuj ponownie.",
+  "fail_newer_title": "Telewizor ma nowszy TizenShelf",
+  "fail_newer_body": "Na telewizorze jest wersja {1}, nowsza niż w tym instalatorze. Zaktualizuj instalator i spróbuj ponownie.",
   "fail_cert_title": "Telewizor odrzucił certyfikat",
   "fail_cert_body": "Mógł wygasnąć albo należeć do innego telewizora. Utwórz nowy: wymaga to ponownego zalogowania się na konto Samsung.",
   "fail_platform_title": "Oprogramowanie telewizora jest za stare",

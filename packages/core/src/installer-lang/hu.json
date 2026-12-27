@@ -228,6 +228,8 @@
   "replace_action": "Eltávolítás és telepítés",
   "fail_remove_title": "A régi TizenShelf a tévén maradt",
   "fail_remove_body": "Töröld a tévén (Apps, tartsd lenyomva az OK gombot a TizenShelf ikonján), majd próbáld újra.",
+  "fail_newer_title": "A tévén újabb TizenShelf van",
+  "fail_newer_body": "A tévén a(z) {1} verzió van, amely újabb, mint ebben a telepítőben. Frissítsd a telepítőt, majd próbáld újra.",
   "fail_cert_title": "A tévé elutasította a tanúsítványt",
   "fail_cert_body": "Lehet, hogy lejárt, vagy másik tévéhez tartozik. Készíts újat: ehhez újra be kell jelentkezned a Samsung-fiókodba.",
   "fail_platform_title": "A tévé szoftvere túl régi",

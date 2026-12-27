@@ -228,6 +228,8 @@
   "replace_action": "移除並安裝",
   "fail_remove_title": "舊的 TizenShelf 還在電視上",
   "fail_remove_body": "請在電視上刪除它（Apps，在 TizenShelf 上長按 OK），然後再試一次。",
+  "fail_newer_title": "電視上的 TizenShelf 較新",
+  "fail_newer_body": "電視上是版本 {1}，比這個安裝程式的版本新。請更新安裝程式，然後再試一次。",
   "fail_cert_title": "電視拒絕了憑證",
   "fail_cert_body": "它可能已過期，或屬於另一台電視。請建立新的憑證：這需要再登入一次 Samsung。",
   "fail_platform_title": "電視的軟體太舊",

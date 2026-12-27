@@ -6,7 +6,7 @@ import { certificateDeviceIds, certificateNotAfter } from "@tizenshelf/core/dist
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { parseAccessInfo, readAuthorCsr, type KeyPair } from "@tizenshelf/core/dist/samsung-cert";
 import { askCsr, handoff } from "./handoff";
-import { listed } from "./install";
+import { listed, newerOnTv } from "./install";
 import { comparesKey, showRepair } from "./repair";
 import {
   authorKey,
@@ -231,6 +231,16 @@ function unlocking(ctx: Context): boolean {
 export async function startIdentity(ctx: Context): Promise<void> {
   const { tv, duid, repair } = ctx.state();
   if (!tv || !duid || unlocking(ctx)) return;
+  if (repair !== "renew") {
+    const { step } = ctx.state();
+    const newer = await newerOnTv(ctx, tv.ip);
+    // The person went elsewhere meanwhile, or another check got further.
+    if (ctx.state().step !== step || ctx.state().tv?.ip !== tv.ip || unlocking(ctx)) return;
+    if (newer) {
+      ctx.set({ step: "install", busy: null, identity: null, problem: newer });
+      return;
+    }
+  }
   const saved = certificateFor(ctx, tv.ip);
   // A renewed certificate has no key to install with, and one with a key is no renewal.
   if (saved && (repair === null || isRenewal(saved) === (repair === "renew"))) {

@@ -228,6 +228,8 @@
   "replace_action": "Gỡ và cài đặt",
   "fail_remove_title": "TV vẫn giữ TizenShelf cũ",
   "fail_remove_body": "Hãy xóa bản đó trên TV (vào Ứng dụng, giữ OK trên TizenShelf), rồi thử lại.",
+  "fail_newer_title": "TV có TizenShelf mới hơn",
+  "fail_newer_body": "TV có phiên bản {1}, mới hơn bản trong trình cài đặt này. Hãy cập nhật trình cài đặt rồi thử lại.",
   "fail_cert_title": "TV đã từ chối chứng chỉ",
   "fail_cert_body": "Chứng chỉ có thể đã hết hạn hoặc thuộc về TV khác. Hãy tạo chứng chỉ mới: bạn sẽ phải đăng nhập Samsung lại.",
   "fail_platform_title": "Phần mềm của TV quá cũ",

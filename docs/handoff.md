@@ -204,6 +204,12 @@ the kept certificate for another reason, the installer first makes a new one on
 the same key. Only when the TV refuses that too, it offers a new key, and says
 first what is lost. The installer on a computer keeps none.
 
+## A newer store
+
+The installer does not install its store over a newer one. It asks the TV for the
+version (`GET http://<tv>:8001/api/v2/applications/TizenShelf.App`) before the
+sign-in and again before the install. A build without a release version (0.0.x) does not compare.
+
 ## Ready
 
 The installer's last step needs to know one thing: does the TV take the

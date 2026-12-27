@@ -67,6 +67,11 @@ export async function findStore(ctx: Context, ip: string): Promise<boolean> {
 /** The version a store built without a release has: it says nothing about its age. */
 export const UNRELEASED = "0.0.1";
 
+/** Whether a TizenShelf of this version is newer than the one here; a build without a release does not know. */
+export function newerThanHere(ctx: Context, version: string): boolean {
+  return !ctx.deps.version.startsWith("0.0.") && isNewer(version, ctx.deps.version);
+}
+
 /** The version on the TV, beside the one that this installer carries. */
 export function beside(ctx: Context, version: string): NonNullable<InstallerState["store"]> {
   const old = version !== UNRELEASED && isNewer(ctx.deps.version, version);

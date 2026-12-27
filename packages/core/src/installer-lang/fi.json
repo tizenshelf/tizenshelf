@@ -228,6 +228,8 @@
   "replace_action": "Poista ja asenna",
   "fail_remove_title": "Vanha TizenShelf jäi televisioon",
   "fail_remove_body": "Poista se televisiosta (Apps, pidä OK painettuna TizenShelfin kohdalla) ja yritä sitten uudelleen.",
+  "fail_newer_title": "Televisiossa on uudempi TizenShelf",
+  "fail_newer_body": "Televisiossa on versio {1}, joka on uudempi kuin tässä asennusohjelmassa. Päivitä asennusohjelma ja yritä sitten uudelleen.",
   "fail_cert_title": "Televisio hylkäsi varmenteen",
   "fail_cert_body": "Se on voinut vanhentua, tai se kuuluu toiselle televisiolle. Tee uusi: sitä varten on kirjauduttava Samsung-tilille uudelleen.",
   "fail_platform_title": "Television ohjelmisto on liian vanha",

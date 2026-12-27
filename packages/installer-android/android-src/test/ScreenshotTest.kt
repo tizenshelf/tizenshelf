@@ -152,6 +152,9 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "cancelled" to Shot(state("install") { signed().problem("INSTALL_CANCELLED") }),
     "other-cert" to Shot(state("install") { signed().problem("INSTALL_REFUSED_AUTHOR").put("renews", true) }),
     "other-cert-tried" to Shot(state("install") { signed().problem("INSTALL_REFUSED_AUTHOR") }),
+    "store-newer" to Shot(
+        state("install") { there().put("problem", JSONObject().put("code", "STORE_NEWER").put("words", words("fail_newer_body", "0.12.0"))) },
+    ),
     "lock" to Shot(
         state("lock") {
             signed().problem("LOCK_NOT_SET", "192.0.2.24")

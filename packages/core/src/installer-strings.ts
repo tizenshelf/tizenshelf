@@ -279,6 +279,9 @@ export const INSTALLER_STRINGS = {
   replace_action: "Remove and install",
   fail_remove_title: "The TV kept the old TizenShelf",
   fail_remove_body: "Delete it on the TV (Apps, hold OK on TizenShelf), then try again.",
+  fail_newer_title: "The TV has a newer TizenShelf",
+  fail_newer_body:
+    "Version {1} is on the TV, newer than the one in this installer. Update the installer, then try again.",
   fail_cert_title: "The TV refused the certificate",
   fail_cert_body:
     "It may have run out or belong to another TV. Make a new one: that means signing in to Samsung again.",

@@ -340,3 +340,43 @@ test("the last step says the version the TV has, when it says one", async () => 
   assert.equal(unsaid.state().store, null);
   assert.equal(unsaid.state().identity.renewal, true, "known again after the installer was closed");
 });
+
+test("an installer older than the TizenShelf on the TV does not put its own over it", async () => {
+  const tv = storeTv({ ...CLOSED, version: "0.12.0" });
+  const sent = [];
+  const deps = fakeDeps({
+    askForStore: tv.askForStore,
+    now: () => new Date(tv.clock),
+    allowHost: () => false,
+    version: "0.11.0",
+    sdbShell: (command) =>
+      Promise.resolve(command !== "0 vd_applist" ? "TESTDUID123\n" : tv.app ? LISTED : ""),
+    packageCommand: (command) => {
+      sent.push(command.split(" ")[1]);
+      return Promise.resolve({ ok: true, code: null, line: "" });
+    }
+  });
+  saveIdentity(deps.dir, TV.ip, fromPlain(identityFile));
+  markInstalled(deps.dir, TV.ip);
+  const engine = createEngine(deps);
+  await engine.act({ type: "scan" });
+  await engine.act({ type: "choose", ip: TV.ip });
+  await engine.act({ type: "set-up-again" });
+  await engine.act({ type: "set-up-again" });
+  await engine.act({ type: "install" });
+  assert.deepEqual(sent, [], "0.11.0 went over 0.12.0 with no word");
+  assert.equal(engine.state().problem.code, "STORE_NEWER");
+  assert.deepEqual(engine.state().problem.words.values, ["0.12.0"]);
+  // It went from the TV: the next check goes on.
+  tv.app = null;
+  await engine.act({ type: "back" });
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().step, "install");
+  assert.equal(engine.state().problem, null);
+  // A newer one came while the person was on the page before the install.
+  tv.app = { ...CLOSED, version: "0.12.0" };
+  await engine.act({ type: "install" });
+  engine.stop();
+  assert.equal(engine.state().problem.code, "STORE_NEWER");
+  assert.deepEqual(sent, []);
+});
