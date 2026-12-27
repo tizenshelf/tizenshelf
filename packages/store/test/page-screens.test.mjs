@@ -179,9 +179,22 @@ const posts = () =>
 let prevented = 0;
 /** A remote key: the window's capturing listeners first, then the page's own on the document. */
 function hit(code) {
+  goesDown(code);
+  doc.dispatch("keyup", { keyCode: code });
+}
+/** A key held for a second, on a remote that marks its repeats or on one that does not. */
+async function hold(code, marked) {
+  for (let i = 0; i < 7; i += 1) {
+    goesDown(code, marked && i > 0);
+    await settle();
+  }
+  doc.dispatch("keyup", { keyCode: code });
+}
+function goesDown(code, repeat = false) {
   let stopped = false;
   const event = {
     keyCode: code,
+    repeat,
     stopPropagation: () => (stopped = true),
     preventDefault: () => (prevented += 1)
   };
@@ -852,6 +865,43 @@ test("Back returns to the item that had focus, and on Home it leaves the app", a
   const used = prevented;
   await key(65); // a key the page has no use for goes to the platform
   assert.equal(prevented, used);
+});
+
+test("a held OK or Back does one thing; a held Delete takes the word away", async () => {
+  await refresh({
+    catalog: { entries: [entry("plain", "verified")], fetchedAt: "", expires: "", stale: false },
+    certificate: {
+      present: true,
+      deviceIds: [],
+      signsApps: true,
+      validUntil: "2030-01-01T00:00:00Z",
+      sharedCopyPresent: true
+    }
+  });
+  for (const marked of [true, false]) {
+    const before = posts().length;
+    await go("search");
+    await until(() => focus.set("hit-plain"), "the app is listed");
+    await hold(13, marked);
+    await on("app");
+    assert.equal(posts().length, before, "its page is open and nothing is installed");
+    const exitsBefore = exits;
+    await go("home");
+    await press("home-details");
+    await on("app");
+    await hold(10009, marked);
+    await on("home");
+    assert.equal(exits, exitsBefore, "the store stays open");
+    await go("settings", { pane: "cert" });
+    await until(() => focus.set("set-cert-remove"), "the copy can be removed");
+    await hold(13, marked);
+    await has(t("settings.cert.removeWarn"));
+    assert.equal(posts().length, before, "the question is still open");
+    await go("search", { q: "plain" });
+    await until(() => focus.set("kb-delete"), "the keys are drawn");
+    await hold(13, marked);
+    await until(() => !router.current().params.q, "all of the word is gone");
+  }
 });
 
 test("Settings: the pane follows the list, OK enters it, each row shows its value", async () => {
