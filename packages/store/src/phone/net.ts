@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The phone page's calls to the store's phone server (relative URLs: the page is under six digits).
 
-import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import type { ListedEntry } from "../page/state-types";
 
 export interface PhoneJob {
   entryId: string;
@@ -22,7 +22,7 @@ export interface PhoneState {
   queue: PhoneJob[];
   /** Entry id to the code of its last job's failure, until its next job. */
   failures: Record<string, string>;
-  catalog: { entries: CatalogEntry[] } | null;
+  catalog: { entries: ListedEntry[] } | null;
   /** Entry id to the SHA-256 of its icon, for the apps whose icon the TV keeps. */
   icons: Record<string, string>;
   /** Entry id to the SHA-256 of its screenshots that the TV keeps. */

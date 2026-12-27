@@ -89,6 +89,22 @@
       "still": true
     },
     {
+      "name": "needs-newer-tv",
+      "state": {
+        "queue": [],
+        "apps": []
+      },
+      "entries": [
+        {
+          "id": "tizentube",
+          "minTizen": "5.5",
+          "refuse": {
+            "tizen": "5.5"
+          }
+        }
+      ]
+    },
+    {
       "name": "one-app-down",
       "only": ["tizentube"],
       "state": {

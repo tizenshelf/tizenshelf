@@ -147,6 +147,10 @@ export interface TestingState {
   };
   log: LogLine[];
 }
+/** An entry of the catalog. `refuse`: this TV's Tizen is older than `tizen`, which the app needs. */
+export interface ListedEntry extends CatalogEntry {
+  refuse?: { tizen: string } | null;
+}
 /** A community row: a catalog entry nobody reviewed, with what the last scan of its file found. */
 export interface CommunityView extends CatalogEntry {
   scan: { privileges: string[]; hosts: string[]; findings: number; rules: string[] };
@@ -228,7 +232,7 @@ export interface StoreState {
   /** True while the service downloads its first catalog (none is saved yet). */
   catalogLoading?: boolean;
   catalog: {
-    entries: CatalogEntry[];
+    entries: ListedEntry[];
     fetchedAt: string;
     /** The signed catalog version, once the service has fetched one that says it. */
     version?: number;

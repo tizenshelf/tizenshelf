@@ -99,6 +99,10 @@ test("an app stands where the TV's queue, its apps and its last failure say", as
   const { standingOf } = await import("../build/phone/views.js");
   const at = (extra, ...more) => standingOf(state(extra), "demo-app", ...more);
   const job = (extra) => ({ queue: [{ entryId: "demo-app", kind: "install", ...extra }] });
+  const refused = { catalog: { entries: [entry({ refuse: { tizen: "5.5" } })] } };
+  assert.deepEqual(at(refused), { is: "none", why: "It needs a 2020 TV" });
+  const on = [{ entryId: "demo-app", status: "installed", version: "1" }];
+  assert.deepEqual(at({ ...refused, apps: on }), { is: "on" });
   assert.deepEqual(at({}), { is: "free" });
   assert.deepEqual(at(job({ state: "running", step: "download", percent: 42 })), {
     is: "down",
@@ -219,6 +223,9 @@ test("the bottom of an app's page says what is true and offers the one thing to 
   assert.match(await bar(down), /More apps/);
   assert.doesNotMatch(await bar({ is: "wait", words: "phone.sign" }, { mine: true }), />Stop</);
   assert.match(await bar({ is: "on" }), /On your TV.*remote.*More apps/s);
+  const needs = await bar({ is: "none", why: "It needs a 2020 TV" });
+  assert.match(needs, /It needs a 2020 TV.*More apps/s);
+  assert.doesNotMatch(needs, /Install/);
   assert.match(
     await bar({ is: "failed", code: "INSTALL_REFUSED_AUTHOR" }),
     /Not installed.*another certificate.*Try again/s
