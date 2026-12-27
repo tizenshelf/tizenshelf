@@ -165,7 +165,7 @@ test("a letter tile drawn for an icon that did not load is never kept as that ic
   }
 });
 
-test("pictures that did not load come once the service answers again", async () => {
+test("pictures that did not load come once the service answers again", async (t) => {
   const icon = "http://x/icon/" + "e".repeat(64);
   const file = "f".repeat(64) + ".card2-square.png";
   setIconSources({ ...SOURCES, gone: icon, filed: "http://x/icon/" + "f".repeat(64) });
@@ -174,9 +174,8 @@ test("pictures that did not load come once the service answers again", async () 
   const boxes = ["gone", "filed"].map((id) => h(art.ArtCanvas, { entry: entry(id), kind: "card" }));
   const shown = () => root.querySelectorAll(".os-art-w").map((box) => box.firstChild?.localName);
   const tries = () => loads.filter((url) => url === icon).length;
-  const real = performance.now;
   const start = performance.now();
-  performance.now = () => start;
+  const clock = t.mock.method(performance, "now", () => start);
   away = true;
   try {
     preact.render(boxes, root);
@@ -188,7 +187,7 @@ test("pictures that did not load come once the service answers again", async () 
     await asked(entry("gone"), "tile");
     assert.equal(tries(), before, "not tried again at once");
     // (a browser's timer can end a moment before its time by this clock)
-    performance.now = () => start + 4999.9;
+    clock.mock.mockImplementation(() => start + 4999.9);
     away = false;
     art.setMade([file]);
     await until(() => shown()[1] === "img", "the store's file");
@@ -199,7 +198,7 @@ test("pictures that did not load come once the service answers again", async () 
     await new Promise((resolve) => art.afterArt(resolve));
   } finally {
     away = false;
-    performance.now = real;
+    clock.mock.restore();
     preact.render(null, root);
     art.setMade([]);
     setIconSources(SOURCES);

@@ -213,6 +213,8 @@ test("a phone locked again as its wait ends waits again", async (t) => {
     removeEventListener: () => undefined,
     fetch: async () => ({ ok: false, status: 429, json: async () => ({ seconds: waits.shift() }) })
   };
+  // (Node 18 has no navigator)
+  if (!globalThis.navigator) env.navigator = { language: "en-GB" };
   const before = Object.fromEntries(Object.keys(env).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, env);
   t.after(() => {

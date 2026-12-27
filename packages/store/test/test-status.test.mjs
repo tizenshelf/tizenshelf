@@ -12,7 +12,7 @@ import {
 import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
-import { tempDir } from "./helpers.mjs";
+import { fakeClock, tempDir } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const {
@@ -275,7 +275,7 @@ test("a cold start finds the private folder through Tizen when the usual paths d
 });
 
 test("a question that the TV never answers is a failure, and a late answer changes nothing", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const clock = fakeClock(t, ["setTimeout"]);
   const late = [];
   const never = (...args) => late.push(args.find((value) => typeof value === "function"));
   const tizen = createTizenFacade({
@@ -285,7 +285,7 @@ test("a question that the TV never answers is a failure, and a late answer chang
   });
   const asked = [tizen.runningApps(), tizen.freeSpace(), tizen.launch("Demo000001.App")];
   const folder = tizen.privateDir();
-  t.mock.timers.tick(20000);
+  clock.tick(20000);
   for (const question of asked) await assert.rejects(question, { code: "SDB_TIMEOUT" });
   assert.equal(await folder, null);
   assert.equal(late.length, 4);
