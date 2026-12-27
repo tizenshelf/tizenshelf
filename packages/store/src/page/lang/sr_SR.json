@@ -140,7 +140,7 @@
   "fail.DEVTOOLS_FAILED": "Televizor nije otvorio DevTools. Zatvorite aplikaciju, pa pokušajte ponovo.",
   "fail.INSTALL_REFUSED_AUTHOR": "Televizor već ima ovu aplikaciju potpisanu drugim sertifikatom. Obrišite je na televizoru (Apps, zadržite OK na njoj), pa je instalirajte ovde.",
   "fail.INSTALL_REFUSED_CERT": "Televizor je odbio sertifikat TizenShelf-a. Ponovo pokrenite instalater na telefonu ili računaru.",
-  "fail.INSTALL_REFUSED_PLATFORM": "Softver ovog televizora ne prihvata aplikaciju. Ažurirajte televizor i pokušajte ponovo.",
+  "fail.INSTALL_REFUSED_PLATFORM": "Softver ovog televizora ne prihvata aplikaciju. Treba noviji televizor.",
   "fail.INSTALL_STAGING_FAILED": "Televizor nije mogao da primi datoteku. Oslobodite prostor na televizoru i pokušajte ponovo.",
   "fail.INSTALL_UNCONFIRMED": "Televizor je primio aplikaciju, ali nije potvrdio instalaciju. Proverite Apps na televizoru ili pokušajte ponovo.",
   "fail.NO_IDENTITY": "TizenShelf još nema sertifikat na ovom televizoru. Ponovo pokrenite instalater na telefonu.",

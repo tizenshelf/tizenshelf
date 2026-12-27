@@ -140,7 +140,7 @@
   "fail.DEVTOOLS_FAILED": "電視沒有開啟 DevTools。請關閉應用程式後再試一次。",
   "fail.INSTALL_REFUSED_AUTHOR": "電視上已有以另一張憑證簽署的這個 App。請先在電視上刪除（Apps，在它上面長按 OK），再從這裡安裝。",
   "fail.INSTALL_REFUSED_CERT": "電視拒絕了 TizenShelf 的憑證。請在手機或電腦上再執行一次安裝程式。",
-  "fail.INSTALL_REFUSED_PLATFORM": "這台電視的軟體不接受這個 App。請更新電視後再試一次。",
+  "fail.INSTALL_REFUSED_PLATFORM": "這台電視的軟體不接受這個 App。需要更新的電視。",
   "fail.INSTALL_STAGING_FAILED": "電視無法接收檔案。請釋出電視的空間後再試一次。",
   "fail.INSTALL_UNCONFIRMED": "电视已收到该应用，但没有确认安装。请在电视的 Apps 中查看，或重试。",
   "fail.NO_IDENTITY": "TizenShelf 在這台電視上還沒有憑證。請在手機上再次執行安裝程式。",

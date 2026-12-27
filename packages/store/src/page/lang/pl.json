@@ -140,7 +140,7 @@
   "fail.DEVTOOLS_FAILED": "Telewizor nie otworzył DevTools. Zamknij aplikację i spróbuj ponownie.",
   "fail.INSTALL_REFUSED_AUTHOR": "Telewizor ma już tę aplikację podpisaną innym certyfikatem. Usuń ją z telewizora (Apps, przytrzymaj na niej OK), a potem zainstaluj ją tutaj.",
   "fail.INSTALL_REFUSED_CERT": "Telewizor odrzucił certyfikat TizenShelf. Uruchom ponownie instalator na telefonie lub komputerze.",
-  "fail.INSTALL_REFUSED_PLATFORM": "Oprogramowanie tego telewizora nie przyjmuje aplikacji. Zaktualizuj telewizor i spróbuj ponownie.",
+  "fail.INSTALL_REFUSED_PLATFORM": "Oprogramowanie tego telewizora nie przyjmuje aplikacji. Wymaga nowszego telewizora.",
   "fail.INSTALL_STAGING_FAILED": "Telewizor nie mógł przyjąć pliku. Zwolnij miejsce na telewizorze i spróbuj ponownie.",
   "fail.INSTALL_UNCONFIRMED": "Telewizor przyjął aplikację, ale jej nie potwierdził. Sprawdź Apps w telewizorze lub spróbuj ponownie.",
   "fail.NO_IDENTITY": "TizenShelf nie ma jeszcze certyfikatu na tym telewizorze. Uruchom ponownie instalator na telefonie.",
