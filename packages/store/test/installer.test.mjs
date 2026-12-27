@@ -72,6 +72,37 @@ test("too little free space fails before the download; a TV that cannot say inst
   assert.equal((await run(async () => 0)).result.ok, true);
 });
 
+test("the oldest copies kept for an undo make room for an install, and only when that is enough", async () => {
+  const need = 3 * moduleArtifact("demo-app", "1.0.0").entry.artifact.size;
+  const kept = Math.ceil(need / 4);
+  const run = async (count) => {
+    const numbers = [3, 1, 2].slice(0, count);
+    // room for half of it, and what is deleted counts
+    const freeSpace = async () => Math.floor(need / 2) + (count - left().length) * kept;
+    const s = setup({ deps: { freeSpace } });
+    const file = (n) => s.installer.keptFile("Kept00000" + n);
+    const left = () => numbers.filter((n) => existsSync(file(n))).sort();
+    mkdirSync(path.dirname(file(1)), { recursive: true });
+    for (const n of numbers) {
+      writeFileSync(file(n), Buffer.alloc(kept));
+      s.apps.put({
+        entryId: "kept-" + n,
+        packageId: "Kept00000" + n,
+        version: "2.0.0",
+        counter: 2,
+        status: "installed",
+        policy: "ask",
+        previous: { version: "1.0.0", counter: 1, sha256: "", expires: "2027-01-0" + n }
+      });
+    }
+    const { code } = await s.queue.enqueue(job("install"));
+    const undo = numbers.filter((n) => s.apps.get("kept-" + n).previous).sort();
+    return { code, left: left(), undo };
+  };
+  assert.deepEqual(await run(3), { code: undefined, left: [3], undo: [3] });
+  assert.deepEqual(await run(1), { code: "INSTALL_STAGING_FAILED", left: [3], undo: [3] });
+});
+
 test("a repack packs the installed version again with the store's new runtime", async () => {
   let shim = runtime.pageShim;
   const s = setup({ deps: { runtime: () => ({ ...runtime, pageShim: shim }) } });

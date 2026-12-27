@@ -161,13 +161,43 @@ export function findTampered(d: RecordsDeps): Promise<Tampered[]> {
     });
 }
 
+/**
+ * Deletes the oldest packages kept for an undo until `bytes` more are free; true when they are.
+ * None is deleted when all of them together are too small.
+ */
+export function dropKept(d: RecordsDeps, bytes: number): boolean {
+  const sizeOf = function (record: AppRecord): number {
+    const file = keptFile(d, record.packageId);
+    return fs.existsSync(file) ? fs.statSync(file).size : 0;
+  };
+  const oldestFirst = d.apps.list().sort(function (a, b) {
+    return (a.previous?.expires ?? "") < (b.previous?.expires ?? "") ? -1 : 1;
+  });
+  const all = oldestFirst.reduce(function (sum, record) {
+    return sum + sizeOf(record);
+  }, 0);
+  if (all < bytes) return false;
+  let freed = 0;
+  oldestFirst.forEach(function (record) {
+    const size = sizeOf(record);
+    if (size === 0 || freed >= bytes) return;
+    dropPrevious(d, record);
+    freed += size - sizeOf(record);
+  });
+  return freed >= bytes;
+}
+
+function dropPrevious(d: RecordsDeps, record: AppRecord): void {
+  unlinkQuietly(keptFile(d, record.packageId));
+  const rest: AppRecord = { ...record };
+  delete rest.previous;
+  d.apps.put(rest);
+}
+
 export function purgeKept(d: RecordsDeps): void {
   d.apps.list().forEach(function (record) {
     const previous = record.previous;
     if (!previous || Date.parse(previous.expires) > d.now().getTime()) return;
-    unlinkQuietly(keptFile(d, record.packageId));
-    const rest: AppRecord = { ...record };
-    delete rest.previous;
-    d.apps.put(rest);
+    dropPrevious(d, record);
   });
 }
