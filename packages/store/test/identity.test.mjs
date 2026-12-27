@@ -229,3 +229,35 @@ test("a renewal replaces the certificate and keeps the author key, only for that
   const again = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
   assert.equal(again.loadIdentity().distributor.keyPem, identity.author.keyPem);
 });
+
+test("a renewal under another Samsung account is taken, and a full disk leaves the certificate before it", (t) => {
+  const dir = tempDir("os-id-");
+  const identity = testIdentity();
+  const key = crypto.randomBytes(32);
+  const store = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
+  store.importFromHandoff(handoff(identity, key), key);
+  // The same key in a certificate for another name, as Samsung makes it for another account.
+  const leaf = identity.author.chain[0].toString("binary");
+  const other = Buffer.from(leaf.replaceAll("Nuvio Test author", "Another person   "), "binary");
+  assert.equal(other.equals(identity.author.chain[0]), false);
+  const sent = handoff(identity, key, (plain) => ({
+    renewal: true,
+    author: { chain: [other.toString("base64")] },
+    distributor: plain.distributor
+  }));
+  const saved = () =>
+    createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") }).loadIdentity().author;
+
+  const full = t.mock.method(require("node:fs"), "writeFileSync", () => {
+    throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+  });
+  assert.throws(() => store.importFromHandoff(sent, key), { code: "ENOSPC" });
+  full.mock.restore();
+  for (const author of [store.loadIdentity().author, saved()]) {
+    assert.ok(author.chain[0].equals(identity.author.chain[0]), "the one before still signs");
+  }
+
+  store.importFromHandoff(sent, key);
+  assert.ok(saved().chain[0].equals(other));
+  assert.equal(saved().keyPem, identity.author.keyPem);
+});
