@@ -134,6 +134,7 @@
     "computer": "Dieser Computer hat schon ein Zertifikat für diesen Fernseher. TizenShelf wird damit installiert.",
     "phone": "Dieses Handy hat schon ein Zertifikat für diesen Fernseher. TizenShelf wird damit installiert."
   },
+  "unlock_reason": "Entsperre, um das Zertifikat dieses Fernsehers zu verwenden",
   "sign_in_title": "Bei Samsung anmelden",
   "sign_in_body": "Samsung stellt das Zertifikat aus, mit dem dein Fernseher Apps prüft. Dein Passwort geht nur an Samsung.",
   "sign_in_reinstall": "Ein neues Zertifikat bedeutet: Apps, die mit einem anderen installiert wurden, etwa Nuvio oder TizenBrew, müssen neu installiert werden.",
@@ -320,5 +321,5 @@
   "repair_keeps": "Der Installer hat noch das Zertifikat. Einstellungen und Apps bleiben.",
   "repair_new": "Du meldest dich erneut bei Samsung an. Dann fragt dich der Installer, bevor er die alte Kopie entfernt.",
   "repair_renew": "Zertifikat erneuern",
-  "repair_renew_hint": "TizenShelf verlangt ein neues Zertifikat? Erneuere es: Nichts wird gelöscht."
+  "repair_renew_hint": "Erneuere zuerst das Zertifikat: Nichts wird gelöscht. Installiere nur dann erneut, wenn das nicht hilft."
 }

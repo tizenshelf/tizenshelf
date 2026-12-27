@@ -134,6 +134,7 @@
     "computer": "Šiame kompiuteryje jau yra šio televizoriaus sertifikatas. TizenShelf bus įdiegta su juo.",
     "phone": "Šiame telefone jau yra šio televizoriaus sertifikatas. TizenShelf bus įdiegta su juo."
   },
+  "unlock_reason": "Atrakinkite, kad būtų naudojamas šio televizoriaus sertifikatas",
   "sign_in_title": "Prisijunkite prie Samsung",
   "sign_in_body": "Samsung išduoda sertifikatą, pagal kurį televizorius tikrina programas. Slaptažodis keliauja tik Samsung.",
   "sign_in_reinstall": "Naujas sertifikatas reiškia, kad programas, įdiegtas su kitu sertifikatu, pavyzdžiui, Nuvio ar TizenBrew, reikės įdiegti iš naujo.",
@@ -320,5 +321,5 @@
   "repair_keeps": "Diegimo programa dar turi jos sertifikatą. Nustatymai ir programos lieka.",
   "repair_new": "Dar kartą prisijungiate prie Samsung. Tada diegimo programa paklaus jūsų prieš pašalindama seną kopiją.",
   "repair_renew": "Atnaujinti sertifikatą",
-  "repair_renew_hint": "TizenShelf prašo naujo sertifikato? Atnaujinkite jį: niekas neištrinama."
+  "repair_renew_hint": "Pirmiausia atnaujinkite sertifikatą: niekas neištrinama. Diekite dar kartą tik tada, jei tai nepadeda."
 }

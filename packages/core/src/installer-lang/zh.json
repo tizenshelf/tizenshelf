@@ -134,6 +134,7 @@
     "computer": "這台電腦已有這台電視的憑證。TizenShelf 會用它來安裝。",
     "phone": "這支手機已有這台電視的憑證。TizenShelf 會用它來安裝。"
   },
+  "unlock_reason": "解鎖以使用這台電視的憑證",
   "sign_in_title": "登入 Samsung",
   "sign_in_body": "電視會用 Samsung 核發的憑證來檢查應用程式。你的密碼只會傳給 Samsung。",
   "sign_in_reinstall": "換用新憑證後，以其他憑證安裝的應用程式（例如 Nuvio 或 TizenBrew）必須重新安裝。",
@@ -320,5 +321,5 @@
   "repair_keeps": "安裝程式仍有它的憑證。設定和應用程式會保留。",
   "repair_new": "你要再次登入 Samsung。之後，安裝程式會先問你，再移除舊副本。",
   "repair_renew": "續期憑證",
-  "repair_renew_hint": "TizenShelf 要求新憑證嗎？續期即可，不會刪除任何東西。"
+  "repair_renew_hint": "請先續期憑證，不會刪除任何東西。只有在這樣沒有用時才重新安裝。"
 }

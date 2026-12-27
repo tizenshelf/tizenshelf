@@ -134,6 +134,7 @@
     "computer": "Ovo računalo već ima certifikat za ovaj televizor. TizenShelf se instalira pomoću njega.",
     "phone": "Ovaj telefon već ima certifikat za ovaj televizor. TizenShelf se instalira pomoću njega."
   },
+  "unlock_reason": "Otključajte da biste upotrijebili certifikat ovog televizora",
   "sign_in_title": "Prijavite se u Samsung",
   "sign_in_body": "Samsung izdaje certifikat prema kojem televizor provjerava aplikacije. Lozinka ide samo Samsungu.",
   "sign_in_reinstall": "Novi certifikat znači da aplikacije instalirane s drugim certifikatom, na primjer Nuvio ili TizenBrew, treba instalirati ponovno.",
@@ -320,5 +321,5 @@
   "repair_keeps": "Instalacijski program još ima njegov certifikat. Postavke i aplikacije ostaju.",
   "repair_new": "Ponovno se prijavljujete na Samsung. Zatim vas instalacijski program pita prije nego što ukloni staru kopiju.",
   "repair_renew": "Obnovi certifikat",
-  "repair_renew_hint": "TizenShelf traži novi certifikat? Obnovite ga: ništa se ne briše."
+  "repair_renew_hint": "Najprije obnovite certifikat: ništa se ne briše. Instalirajte ponovno samo ako to ne pomogne."
 }

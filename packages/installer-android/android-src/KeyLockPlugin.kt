@@ -111,7 +111,7 @@ class KeyLockPlugin : Plugin() {
     @Suppress("DEPRECATION")
     @PluginMethod
     fun open(call: PluginCall) {
-        val prompt = keyguard.createConfirmDeviceCredentialIntent(context.getString(R.string.ready_title), context.getString(R.string.repair_keeps))
+        val prompt = keyguard.createConfirmDeviceCredentialIntent(context.getString(R.string.ready_title), context.getString(R.string.unlock_reason))
         // Null without a screen lock: Android ended the key with it.
         if (prompt == null) call.reject("No screen lock") else startActivityForResult(call, prompt, "unlocked")
     }

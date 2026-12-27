@@ -134,6 +134,7 @@
     "computer": "Aquest ordinador ja té un certificat per a aquest televisor. TizenShelf s'instal·la amb aquest.",
     "phone": "Aquest telèfon ja té un certificat per a aquest televisor. TizenShelf s'instal·la amb aquest."
   },
+  "unlock_reason": "Desbloqueja per fer servir el certificat d'aquest televisor",
   "sign_in_title": "Inicia la sessió a Samsung",
   "sign_in_body": "Samsung crea el certificat amb què el teu televisor comprova les apps. La contrasenya només va a Samsung.",
   "sign_in_reinstall": "Amb un certificat nou, les apps instal·lades amb un altre, com Nuvio o TizenBrew, s'han de tornar a instal·lar.",
@@ -320,5 +321,5 @@
   "repair_keeps": "L'instal·lador encara en té el certificat. La configuració i les apps es queden.",
   "repair_new": "Tornes a iniciar la sessió a Samsung. Després l'instal·lador et pregunta abans d'eliminar la còpia antiga.",
   "repair_renew": "Renova el certificat",
-  "repair_renew_hint": "TizenShelf demana un certificat nou? Renova'l: no s'esborra res."
+  "repair_renew_hint": "Primer renova el certificat: no s'esborra res. Torna a instal·lar només si això no ho resol."
 }

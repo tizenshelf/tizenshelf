@@ -139,7 +139,7 @@ test("the page of a repair offers first what deletes nothing, and says what a ne
   const gone = repair({ renews: true });
   assert.match(gone, /<h1[^>]*>Repair TizenShelf</);
   assert.match(gone, /asks you before it removes[^]*<b>Removing it deletes<\/b> TizenShelf/);
-  assert.match(gone, /Renew it: nothing is deleted/);
+  assert.match(gone, /Renew the certificate first: nothing is deleted/);
   assert.deepEqual(acts(gone), ["pri renew", "sec set-up-again"]);
   // A TV that compares the certificate, not its key: Tizen 3.0.
   assert.deepEqual(acts(repair()), ["pri set-up-again"]);
