@@ -200,6 +200,31 @@ test("the way back from an app that the address opened shows the list", async (t
   await until(() => list.style.opacity === "1", "the list is back");
 });
 
+test("a phone locked again as its wait ends waits again", async (t) => {
+  const doc = fakeDocument();
+  const root = doc.documentElement;
+  doc.getElementById = () => root;
+  const waits = [1, 30];
+  const env = {
+    document: doc,
+    location: { hash: "", pathname: "/" },
+    history: { state: null },
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+    fetch: async () => ({ ok: false, status: 429, json: async () => ({ seconds: waits.shift() }) })
+  };
+  const before = Object.fromEntries(Object.keys(env).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, env);
+  t.after(() => {
+    require("preact").render(null, root);
+    Object.assign(globalThis, before);
+  });
+  require("../build/phone/index.js");
+  await until(() => root.textContent.includes("1 second"), "locked");
+  await until(() => waits.length === 0, "the TV is asked again");
+  await until(() => root.textContent.includes("30 seconds"), "the new wait counts");
+});
+
 test("the bottom of an app's page says what is true and offers the one thing to press", async () => {
   const bar = (standing, extra = {}) =>
     view("AppBar", {

@@ -190,6 +190,8 @@ function App(): VNode {
         <CodePage wrong={wrong} busy={busy} onCode={(code) => void enter(code)} />
       ) : door.is === "locked" ? (
         <LockedPage
+          // (locked again as the wait ended: a new wait)
+          key={door}
           seconds={door.seconds}
           onOver={() => {
             setWrong("");
