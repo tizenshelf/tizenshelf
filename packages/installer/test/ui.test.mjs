@@ -481,6 +481,24 @@ test("what comes from the TV or the network is escaped", () => {
   assert.equal(escapeHtml("a&b"), "a&amp;b");
 });
 
+test("the app's own update is offered before an install and after it, not during it", () => {
+  const extras = { update: { version: "v9", url: "https://github.com/a/b", install: "ready" } };
+  for (const step of [
+    "find",
+    "there",
+    "repair",
+    "developer-mode",
+    "sign-in",
+    "install",
+    "handoff",
+    "lock",
+    "done"
+  ]) {
+    const view = renderView({ ...initialState(), step, tv: TV, hostIp: "192.0.2.18" }, extras);
+    assert.equal(view.includes("data-update"), step === "find" || step === "done", step);
+  }
+});
+
 test("every colour and size comes from the tokens module", () => {
   for (const name of ["style.ts", "page.ts", "art.ts", "client.ts", "server.ts"]) {
     const source = fs.readFileSync(path.join(here, "..", "src", "ui", name), "utf8");
