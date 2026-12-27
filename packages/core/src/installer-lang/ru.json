@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "Установщик TizenShelf",
-  "nav_close": "Закрыть",
   "nav_back": "Назад",
   "nav_help": "Справка",
   "get_help": "Получить помощь",
@@ -9,7 +7,6 @@
   "continue_": "Продолжить",
   "cancel": "Отмена",
   "done": "Готово",
-  "copy_address": "Копировать адрес",
   "tv_model": "Samsung {1}",
   "new_certificate": "Новый сертификат",
   "step_of": "Шаг {1} из {2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "Настройки Wi-Fi",
   "dev_title": "Включите режим разработчика",
-  "dev_address_label": {
-    "computer": "Адрес этого компьютера",
-    "phone": "Адрес этого телефона"
-  },
   "dev_step_restart": "Перезагрузите телевизор: удерживайте кнопку питания на пульте, пока телевизор не выключится и снова не включится, около 5 секунд.",
   "dev_waiting": "Ждём ваш телевизор",
   "dev_waiting_restart": "Ждём перезапуска телевизора",
@@ -109,10 +102,6 @@
   "dev_late": "Всё ещё ждём. Режим разработчика включён, телевизор перезагружен?",
   "dev_check_now": "Проверить сейчас",
   "check_again": "Проверить снова",
-  "dev_address_changed": {
-    "computer": "У этого компьютера новый адрес. Введите новый адрес на телевизоре.",
-    "phone": "У этого телефона новый адрес. Введите новый адрес на телевизоре."
-  },
   "dev_still_waiting": "Ответа всё нет. Чаще всего в адресе на телевизоре опечатка или кнопку питания удерживали меньше 5 секунд.",
   "problem_address_title": "Проверьте адрес на телевизоре",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "Подписываем",
   "install_phase_signed": "Подписано",
   "install_phase_send": "Отправляем на телевизор",
-  "install_phase_sent": "Отправлено на телевизор",
   "install_phase_install": "Устанавливаем на телевизор",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "Отправка",
   "install_stage_sent": "Отправлено",
   "install_stage_installing": "Установка",

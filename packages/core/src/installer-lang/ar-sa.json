@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "مثبّت TizenShelf",
-  "nav_close": "إغلاق",
   "nav_back": "رجوع",
   "nav_help": "مساعدة",
   "get_help": "الحصول على مساعدة",
@@ -9,7 +7,6 @@
   "continue_": "متابعة",
   "cancel": "إلغاء",
   "done": "تم",
-  "copy_address": "نسخ العنوان",
   "tv_model": "Samsung {1}",
   "new_certificate": "شهادة جديدة",
   "step_of": "الخطوة {1} من {2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "إعدادات Wi-Fi",
   "dev_title": "فعّل وضع Developer mode",
-  "dev_address_label": {
-    "computer": "عنوان هذا الكمبيوتر",
-    "phone": "عنوان هذا الهاتف"
-  },
   "dev_step_restart": "أعد تشغيل التلفزيون: اضغط مطولًا على زر التشغيل في جهاز التحكم حتى ينطفئ التلفزيون ويعمل من جديد، نحو 5 ثوانٍ.",
   "dev_waiting": "في انتظار تلفزيونك",
   "dev_waiting_restart": "في انتظار إعادة تشغيل التلفزيون",
@@ -109,10 +102,6 @@
   "dev_late": "لا يزال الانتظار مستمرًا. هل وضع Developer mode مفعّل، وهل أُعيد تشغيل التلفزيون؟",
   "dev_check_now": "افحص الآن",
   "check_again": "افحص مرة أخرى",
-  "dev_address_changed": {
-    "computer": "صار لهذا الكمبيوتر عنوان جديد. أدخل العنوان الجديد على التلفزيون.",
-    "phone": "صار لهذا الهاتف عنوان جديد. أدخل العنوان الجديد على التلفزيون."
-  },
   "dev_still_waiting": "لا ردّ حتى الآن. في الغالب يكون في العنوان المُدخل على التلفزيون خطأ كتابي، أو لم يُضغط زر التشغيل مدة 5 ثوانٍ تقريبًا.",
   "problem_address_title": "تحقق من عنوان التلفزيون",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "جارٍ التوقيع",
   "install_phase_signed": "تم التوقيع",
   "install_phase_send": "جارٍ الإرسال إلى التلفزيون",
-  "install_phase_sent": "تم الإرسال إلى التلفزيون",
   "install_phase_install": "جارٍ التثبيت على التلفزيون",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "جارٍ الإرسال",
   "install_stage_sent": "تم الإرسال",
   "install_stage_installing": "جارٍ التثبيت",

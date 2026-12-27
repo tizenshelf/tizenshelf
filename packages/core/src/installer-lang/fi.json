@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "TizenShelf-asennusohjelma",
-  "nav_close": "Sulje",
   "nav_back": "Takaisin",
   "nav_help": "Ohje",
   "get_help": "Hae apua",
@@ -9,7 +7,6 @@
   "continue_": "Jatka",
   "cancel": "Peruuta",
   "done": "Valmis",
-  "copy_address": "Kopioi osoite",
   "tv_model": "Samsung {1}",
   "new_certificate": "Uusi varmenne",
   "step_of": "Vaihe {1} / {2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "Wi-Fi-asetukset",
   "dev_title": "Ota Developer mode käyttöön",
-  "dev_address_label": {
-    "computer": "Tämän tietokoneen osoite",
-    "phone": "Tämän puhelimen osoite"
-  },
   "dev_step_restart": "Käynnistä televisio uudelleen: pidä kaukosäätimen virtapainiketta painettuna, kunnes televisio sammuu ja käynnistyy uudelleen, noin 5 sekuntia.",
   "dev_waiting": "Odotetaan televisiotasi",
   "dev_waiting_restart": "Odotetaan, että televisio käynnistyy uudelleen",
@@ -109,10 +102,6 @@
   "dev_late": "Odotetaan yhä. Onko Developer mode päällä, ja käynnistyikö televisio uudelleen?",
   "dev_check_now": "Tarkista nyt",
   "check_again": "Tarkista uudelleen",
-  "dev_address_changed": {
-    "computer": "Tällä tietokoneella on uusi osoite. Kirjoita uusi osoite televisioon.",
-    "phone": "Tällä puhelimella on uusi osoite. Kirjoita uusi osoite televisioon."
-  },
   "dev_still_waiting": "Vastausta ei vieläkään tule. Useimmiten televisioon kirjoitetussa osoitteessa on virhe tai virtapainiketta ei pidetty painettuna noin 5 sekuntia.",
   "problem_address_title": "Tarkista television osoite",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "Allekirjoitetaan",
   "install_phase_signed": "Allekirjoitettu",
   "install_phase_send": "Lähetetään televisioon",
-  "install_phase_sent": "Lähetetty televisioon",
   "install_phase_install": "Asennetaan televisioon",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "Lähetetään",
   "install_stage_sent": "Lähetetty",
   "install_stage_installing": "Asennetaan",

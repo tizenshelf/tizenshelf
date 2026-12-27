@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "TizenShelf telepítő",
-  "nav_close": "Bezárás",
   "nav_back": "Vissza",
   "nav_help": "Súgó",
   "get_help": "Segítség kérése",
@@ -9,7 +7,6 @@
   "continue_": "Tovább",
   "cancel": "Mégse",
   "done": "Kész",
-  "copy_address": "Cím másolása",
   "tv_model": "Samsung {1}",
   "new_certificate": "Új tanúsítvány",
   "step_of": "{1}/{2}. lépés",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "Wi-Fi-beállítások",
   "dev_title": "Kapcsold be a Developer mode beállítást",
-  "dev_address_label": {
-    "computer": "Ennek a számítógépnek a címe",
-    "phone": "Ennek a telefonnak a címe"
-  },
   "dev_step_restart": "Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol, majd újra be nem kapcsol, nagyjából 5 másodpercig.",
   "dev_waiting": "Várakozás a tévédre",
   "dev_waiting_restart": "Várakozás a tévé újraindulására",
@@ -109,10 +102,6 @@
   "dev_late": "Még tart a várakozás. Be van kapcsolva a Developer mode, és újraindult a tévé?",
   "dev_check_now": "Ellenőrzés most",
   "check_again": "Ellenőrzés újra",
-  "dev_address_changed": {
-    "computer": "Ennek a számítógépnek új címe van. Add meg az új címet a tévén.",
-    "phone": "Ennek a telefonnak új címe van. Add meg az új címet a tévén."
-  },
   "dev_still_waiting": "Még mindig nincs válasz. Legtöbbször elírás van a tévén megadott címben, vagy a bekapcsológomb nem volt nagyjából 5 másodpercig lenyomva.",
   "problem_address_title": "Ellenőrizd a címet a tévén",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "Aláírás",
   "install_phase_signed": "Aláírva",
   "install_phase_send": "Küldés a tévére",
-  "install_phase_sent": "Elküldve a tévére",
   "install_phase_install": "Telepítés a tévére",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "Küldés",
   "install_stage_sent": "Elküldve",
   "install_stage_installing": "Telepítés",

@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "TizenShelf Installer",
-  "nav_close": "Luk",
   "nav_back": "Tilbage",
   "nav_help": "Hjælp",
   "get_help": "Få hjælp",
@@ -9,7 +7,6 @@
   "continue_": "Fortsæt",
   "cancel": "Annuller",
   "done": "Færdig",
-  "copy_address": "Kopiér adresse",
   "tv_model": "Samsung {1}",
   "new_certificate": "Nyt certifikat",
   "step_of": "Trin {1} af {2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "Wi-Fi-indstillinger",
   "dev_title": "Slå Developer mode til",
-  "dev_address_label": {
-    "computer": "Adressen på denne computer",
-    "phone": "Adressen på denne telefon"
-  },
   "dev_step_restart": "Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen nede, til tv'et slukker og tænder igen, cirka 5 sekunder.",
   "dev_waiting": "Venter på dit tv",
   "dev_waiting_restart": "Venter på, at tv'et genstarter",
@@ -109,10 +102,6 @@
   "dev_late": "Venter stadig. Er Developer mode slået til, og er tv'et genstartet?",
   "dev_check_now": "Tjek nu",
   "check_again": "Tjek igen",
-  "dev_address_changed": {
-    "computer": "Denne computer har en ny adresse. Indtast den nye på tv'et.",
-    "phone": "Denne telefon har en ny adresse. Indtast den nye på tv'et."
-  },
   "dev_still_waiting": "Stadig intet svar. Oftest er der en tastefejl i adressen på tv'et, eller tænd/sluk-knappen blev ikke holdt nede i cirka 5 sekunder.",
   "problem_address_title": "Tjek tv'ets adresse",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "Signerer",
   "install_phase_signed": "Signeret",
   "install_phase_send": "Sender til tv'et",
-  "install_phase_sent": "Sendt til tv'et",
   "install_phase_install": "Installerer på tv'et",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "Sender",
   "install_stage_sent": "Sendt",
   "install_stage_installing": "Installerer",

@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "Instalater TizenShelf",
-  "nav_close": "Zatvori",
   "nav_back": "Nazad",
   "nav_help": "Pomoć",
   "get_help": "Potraži pomoć",
@@ -9,7 +7,6 @@
   "continue_": "Nastavi",
   "cancel": "Otkaži",
   "done": "Gotovo",
-  "copy_address": "Kopiraj adresu",
   "tv_model": "Samsung {1}",
   "new_certificate": "Novi sertifikat",
   "step_of": "Korak {1} od {2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "Wi-Fi podešavanja",
   "dev_title": "Uključite režim za programere",
-  "dev_address_label": {
-    "computer": "Adresa ovog računara",
-    "phone": "Adresa ovog telefona"
-  },
   "dev_step_restart": "Ponovo pokrenite televizor: držite dugme za uključivanje na daljinskom upravljaču dok se televizor ne isključi i ponovo uključi, oko 5 sekundi.",
   "dev_waiting": "Čekanje na televizor",
   "dev_waiting_restart": "Čekanje da se televizor ponovo pokrene",
@@ -109,10 +102,6 @@
   "dev_late": "Čekanje još traje. Da li je režim za programere uključen i da li se televizor ponovo pokrenuo?",
   "dev_check_now": "Proveri sada",
   "check_again": "Proveri ponovo",
-  "dev_address_changed": {
-    "computer": "Ovaj računar ima novu adresu. Unesite novu adresu na televizoru.",
-    "phone": "Ovaj telefon ima novu adresu. Unesite novu adresu na televizoru."
-  },
   "dev_still_waiting": "I dalje nema odgovora. Najčešće je adresa na televizoru pogrešno uneta ili dugme za uključivanje nije držano oko 5 sekundi.",
   "problem_address_title": "Proverite adresu na televizoru",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "Potpisivanje",
   "install_phase_signed": "Potpisano",
   "install_phase_send": "Slanje na televizor",
-  "install_phase_sent": "Poslato na televizor",
   "install_phase_install": "Instaliranje na televizor",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "Slanje",
   "install_stage_sent": "Poslato",
   "install_stage_installing": "Instaliranje",

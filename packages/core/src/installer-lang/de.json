@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "TizenShelf Installer",
-  "nav_close": "Schließen",
   "nav_back": "Zurück",
   "nav_help": "Hilfe",
   "get_help": "Hilfe erhalten",
@@ -9,7 +7,6 @@
   "continue_": "Weiter",
   "cancel": "Abbrechen",
   "done": "Fertig",
-  "copy_address": "Adresse kopieren",
   "tv_model": "Samsung {1}",
   "new_certificate": "Neues Zertifikat",
   "step_of": "Schritt {1} von {2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "WLAN-Einstellungen",
   "dev_title": "Developer mode einschalten",
-  "dev_address_label": {
-    "computer": "Adresse dieses Computers",
-    "phone": "Adresse dieses Handys"
-  },
   "dev_step_restart": "Starte den Fernseher neu: Halte die Ein-/Aus-Taste der Fernbedienung gedrückt, bis sich der Fernseher aus- und wieder einschaltet, etwa 5 Sekunden lang.",
   "dev_waiting": "Warten auf deinen Fernseher",
   "dev_waiting_restart": "Warten, bis der Fernseher neu startet",
@@ -109,10 +102,6 @@
   "dev_late": "Der Installer wartet noch. Ist Developer mode an, und wurde der Fernseher neu gestartet?",
   "dev_check_now": "Jetzt prüfen",
   "check_again": "Erneut prüfen",
-  "dev_address_changed": {
-    "computer": "Dieser Computer hat eine neue Adresse. Gib die neue am Fernseher ein.",
-    "phone": "Dieses Handy hat eine neue Adresse. Gib die neue am Fernseher ein."
-  },
   "dev_still_waiting": "Noch keine Antwort. Meist hat die Adresse am Fernseher einen Tippfehler, oder die Ein-/Aus-Taste wurde nicht etwa 5 Sekunden lang gedrückt gehalten.",
   "problem_address_title": "Prüfe die Adresse des Fernsehers",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "Wird signiert",
   "install_phase_signed": "Signiert",
   "install_phase_send": "Wird an den Fernseher gesendet",
-  "install_phase_sent": "An den Fernseher gesendet",
   "install_phase_install": "Wird auf dem Fernseher installiert",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "Senden",
   "install_stage_sent": "Gesendet",
   "install_stage_installing": "Installieren",

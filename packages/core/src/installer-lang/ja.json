@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "TizenShelfインストーラー",
-  "nav_close": "閉じる",
   "nav_back": "戻る",
   "nav_help": "ヘルプ",
   "get_help": "ヘルプを見る",
@@ -9,7 +7,6 @@
   "continue_": "続ける",
   "cancel": "キャンセル",
   "done": "完了",
-  "copy_address": "アドレスをコピー",
   "tv_model": "Samsung {1}",
   "new_certificate": "新しい証明書",
   "step_of": "ステップ {1}/{2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "Wi-Fi設定",
   "dev_title": "Developer modeをオンにする",
-  "dev_address_label": {
-    "computer": "このパソコンのアドレス",
-    "phone": "このスマートフォンのアドレス"
-  },
   "dev_step_restart": "テレビを再起動します。リモコンの電源ボタンを、テレビの電源が切れてまた入るまで（約5秒）長押ししてください。",
   "dev_waiting": "テレビを待っています",
   "dev_waiting_restart": "テレビの再起動を待っています",
@@ -109,10 +102,6 @@
   "dev_late": "まだ待っています。Developer modeはオンですか？テレビは再起動しましたか？",
   "dev_check_now": "今すぐ確認",
   "check_again": "もう一度確認",
-  "dev_address_changed": {
-    "computer": "このパソコンのアドレスが変わりました。新しいアドレスをテレビに入力してください。",
-    "phone": "このスマートフォンのアドレスが変わりました。新しいアドレスをテレビに入力してください。"
-  },
   "dev_still_waiting": "まだ応答がありません。多くの場合、テレビに入力したアドレスの間違いか、電源ボタンの長押しが約5秒に足りなかったことが原因です。",
   "problem_address_title": "テレビのアドレスを確認してください",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "署名中",
   "install_phase_signed": "署名済み",
   "install_phase_send": "テレビに送信中",
-  "install_phase_sent": "テレビに送信済み",
   "install_phase_install": "テレビにインストール中",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "送信中",
   "install_stage_sent": "送信済み",
   "install_stage_installing": "インストール中",

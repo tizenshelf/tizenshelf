@@ -1,7 +1,5 @@
 {
-  "app_short_name": "TizenShelf",
   "page_title": "Trình cài đặt TizenShelf",
-  "nav_close": "Đóng",
   "nav_back": "Quay lại",
   "nav_help": "Trợ giúp",
   "get_help": "Nhận trợ giúp",
@@ -9,7 +7,6 @@
   "continue_": "Tiếp tục",
   "cancel": "Hủy",
   "done": "Xong",
-  "copy_address": "Sao chép địa chỉ",
   "tv_model": "Samsung {1}",
   "new_certificate": "Chứng chỉ mới",
   "step_of": "Bước {1}/{2}",
@@ -98,10 +95,6 @@
   },
   "wifi_settings": "Cài đặt Wi-Fi",
   "dev_title": "Bật Developer mode",
-  "dev_address_label": {
-    "computer": "Địa chỉ của máy tính này",
-    "phone": "Địa chỉ của điện thoại này"
-  },
   "dev_step_restart": "Hãy khởi động lại TV: giữ nút nguồn trên điều khiển cho đến khi TV tắt rồi bật lại, khoảng 5 giây.",
   "dev_waiting": "Đang chờ TV của bạn",
   "dev_waiting_restart": "Đang chờ TV khởi động lại",
@@ -109,10 +102,6 @@
   "dev_late": "Vẫn đang chờ. Developer mode đã bật chưa, và TV đã khởi động lại chưa?",
   "dev_check_now": "Kiểm tra ngay",
   "check_again": "Kiểm tra lại",
-  "dev_address_changed": {
-    "computer": "Máy tính này có địa chỉ mới. Hãy nhập địa chỉ mới trên TV.",
-    "phone": "Điện thoại này có địa chỉ mới. Hãy nhập địa chỉ mới trên TV."
-  },
   "dev_still_waiting": "Vẫn chưa có phản hồi. Thường là do địa chỉ trên TV bị gõ sai, hoặc nút nguồn chưa được giữ đủ khoảng 5 giây.",
   "problem_address_title": "Kiểm tra địa chỉ của TV",
   "problem_address_has": {
@@ -188,9 +177,7 @@
   "install_phase_signing": "Đang ký",
   "install_phase_signed": "Đã ký",
   "install_phase_send": "Đang gửi tới TV",
-  "install_phase_sent": "Đã gửi tới TV",
   "install_phase_install": "Đang cài đặt trên TV",
-  "install_sending_share": "{1} {2}",
   "install_stage_sending": "Đang gửi",
   "install_stage_sent": "Đã gửi",
   "install_stage_installing": "Đang cài đặt",
