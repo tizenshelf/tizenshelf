@@ -123,8 +123,8 @@ export function createSettings(file: string, earlierVersionRan: boolean): Settin
           change[key]
         );
       });
+      writeJsonAtomic(file, next);
       current = next;
-      writeJsonAtomic(file, current);
       return { ...current };
     }
   };
