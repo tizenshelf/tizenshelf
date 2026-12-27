@@ -72,6 +72,7 @@ async function running({
   serve = {},
   listing = {},
   identity = true,
+  tizenVersion = "9.0",
   ...extra
 } = {}) {
   const dir = tempDir("os-ctl-");
@@ -113,7 +114,7 @@ async function running({
     fetch,
     tizen: {
       runningApps: async () => [...tv.running],
-      platformVersion: () => "9.0",
+      platformVersion: () => tizenVersion,
       appInfo: tv.appInfo,
       authorCert: tv.authorCert,
       freeSpace: async () => 500 * 1024 * 1024,
@@ -474,6 +475,54 @@ test("a store started with a new runtime packs a manual app again unseen, and un
     assert.deepEqual(shimOf(s.tv.staged.at(-1)), files.pageShim);
   } finally {
     again.stop();
+  }
+});
+
+test("an app that needs a newer Tizen says so in the state, and is neither installed nor offered", async () => {
+  const s = await running({
+    tizenVersion: "5.0",
+    listing: { minTizen: "5.5" },
+    entries: { "new-app": { minTizen: "6.0" }, "old-app": { minTizen: "5.0" } },
+    prepare: (dataDir, _dir, tv) => {
+      const packageId = core.packageIdFor("demo-app");
+      const demo = {
+        entryId: "demo-app",
+        packageId,
+        version: "0.9.0",
+        counter: 1,
+        status: "installed",
+        policy: "auto",
+        installedAt: NOW.toISOString()
+      };
+      writeFileSync(
+        path.join(dataDir, "apps.json"),
+        JSON.stringify({ apps: { "demo-app": demo } })
+      );
+      tv.installed.set(packageId + ".App", { version: core.widgetVersionFor(1) });
+    }
+  });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    const { apps, catalog } = (await s.call("GET", "/state")).body;
+    assert.deepEqual(Object.fromEntries(catalog.entries.map((entry) => [entry.id, entry.refuse])), {
+      "demo-app": { tizen: "5.5" },
+      "new-app": { tizen: "6.0" },
+      "old-app": null
+    });
+    assert.equal(apps.find((app) => app.entryId === "demo-app").updateVersion, null);
+    await s.call("POST", "/install", { entryId: "new-app" });
+    await s.call("POST", "/update", { entryId: "demo-app" });
+    await s.idle();
+    const { failures } = (await s.call("GET", "/state")).body;
+    assert.equal(failures["new-app"].code, "NEEDS_TIZEN");
+    assert.equal(failures["demo-app"].code, "NEEDS_TIZEN");
+    // (the start installs the store's own update helper)
+    assert.deepEqual(
+      s.tv.commands.map((command) => command.split(" ").slice(1, 3)),
+      [["vd_appinstall", "TizenShlfU"]]
+    );
+  } finally {
+    s.store.stop();
   }
 });
 
@@ -1779,7 +1828,7 @@ test("a store older than one this TV already ran is a health fault, and its upda
     assert.notEqual(own.version, "v99.0.0");
     const { offeredUpdate } = require("../build/service/scheduler.js");
     const v99 = { id: "tizenshelf", source: { type: "npm", version: "99.0.0" } };
-    assert.equal(offeredUpdate(own, { entry: () => v99 }), v99);
+    assert.equal(offeredUpdate(own, { entry: () => v99, refuses: () => null }), v99);
   } finally {
     s.store.stop();
   }

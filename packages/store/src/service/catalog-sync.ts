@@ -89,6 +89,8 @@ export interface CatalogSync {
    * by the signed revocation list), or null: the person is told when the version they run is.
    */
   withdrawn(entryId: string, version: string): string | null;
+  /** The Tizen an entry needs when this TV's is older; null when it runs, or the TV does not say. */
+  refuses: (entry: CatalogEntry) => { tizen: string } | null;
   /** The signed metadata has not run out and verified within two days: installs, updates and undo need this. */
   usable(): boolean;
   /** The last successful refresh is less than a day old: undo needs this (revocations must be recent). */
@@ -126,6 +128,8 @@ export interface CatalogSyncDeps {
   /** Told the expiry of each timestamp that verified: a signed bound on the time (see clock.ts). */
   verified?(timestampExpires: number): void;
   earlyGroup(): boolean;
+  /** The TV's Tizen version; null when it does not say. */
+  platformVersion?: () => string | null;
   /** Sigstore's trusted root (trusted_root.json); the bundled one when left out. */
   root?: object;
 }
@@ -160,6 +164,13 @@ export function entryVersion(entry: CatalogEntry): string {
 /** Whether two version names are the same release: a tag's "v" and the widget's bare number are. */
 export function sameVersion(a: string, b: string): boolean {
   return a.replace(/^v/, "") === b.replace(/^v/, "");
+}
+
+/** Whether Tizen `have` is older than `needs`. */
+export function versionBelow(have: string, needs: string): boolean {
+  const a = have.split(".").map(Number);
+  const b = needs.split(".").map(Number);
+  return a[0] !== b[0] ? a[0] < b[0] : (a[1] || 0) < (b[1] || 0);
 }
 
 function versionNumbers(text: string): number[] {
@@ -531,6 +542,10 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
         });
       // An app the catalog no longer lists is still named by the signed revocation list.
       return revocationReason(listed ?? { id: entryId }, version, saved.revocations);
+    },
+    refuses: function (entry) {
+      const have = deps.platformVersion ? deps.platformVersion() : null;
+      return have !== null && versionBelow(have, entry.minTizen) ? { tizen: entry.minTizen } : null;
     },
     artifact: function (entry, onBytes, cancel) {
       const url = entry.artifact.url;

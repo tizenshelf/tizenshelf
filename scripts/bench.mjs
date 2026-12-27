@@ -747,6 +747,7 @@ async function benchInstall() {
       installable: () => entry,
       knownEntry: () => entry,
       usable: () => true,
+      refuses: () => null,
       fresh: () => true,
       revoked: () => false,
       artifact: () =>

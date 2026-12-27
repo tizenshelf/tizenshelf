@@ -53,10 +53,16 @@ function phoneView(phone: PhoneServer | null): PhoneLink | null {
     : null;
 }
 
-function catalogView(view: CatalogView | null, unreviewed: boolean): StoreState["catalog"] {
+function catalogView(
+  view: CatalogView | null,
+  unreviewed: boolean,
+  refuses: CatalogSync["refuses"]
+): StoreState["catalog"] {
   if (!view) return null;
   return {
-    entries: view.entries,
+    entries: view.entries.map(function (entry) {
+      return { ...entry, refuse: refuses(entry) };
+    }),
     fetchedAt: view.fetchedAt,
     version: view.version,
     expires: view.expires,
@@ -125,7 +131,7 @@ export function createStateView(d: StateDeps): () => StoreState {
       // The last failure per app, until it is tried again: also for a page that was not listening.
       failures: shownFailures(d.queue.failures()),
       devtools: d.devApps.devtools(),
-      catalog: catalogView(view, d.settings.get().unreviewed),
+      catalog: catalogView(view, d.settings.get().unreviewed, d.catalog.refuses),
       // apart from the catalog: nobody approved them
       previews: d.testing.entries(),
       pulls: d.testing.pulls(),

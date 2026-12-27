@@ -701,6 +701,11 @@ function checkInstall(
   if (job.kind === "install" && before && !before.cut) {
     throw codedError("JOB_RUNNING", "That app is already installed");
   }
+  // The version that is on the TV may be packed again: it is there already.
+  const needs = d.catalog.refuses(entry);
+  if (needs && !(before && sameVersion(entryVersion(entry), before.version))) {
+    throw codedError("NEEDS_TIZEN", "The app needs a TV with Tizen " + needs.tizen + " or newer");
+  }
   if (!trialOf(entry)) checkHolder(d, entry.id, packageIdFor(entry.id));
   // A repack packs the version installed: the author's newer one waits for the person's rule.
   if (job.reason === "repack" && !sameVersion(entryVersion(entry), before?.version ?? "")) {

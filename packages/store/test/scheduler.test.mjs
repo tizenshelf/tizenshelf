@@ -70,7 +70,7 @@ test("only a later version is offered: never a lower or the same one", () => {
   const offered = (installed, version) => {
     const entry = { id: "demo", source: { type: "npm", version } };
     const app = { ...record("demo", "ask", installed), status: "installed" };
-    return offeredUpdate(app, { entry: () => entry }) !== null;
+    return offeredUpdate(app, { entry: () => entry, refuses: () => null }) !== null;
   };
   // seen on a TV: after the catalog went back, 4.0.3 was offered over 4.0.8
   assert.equal(offered("4.0.8", "4.0.3"), false);
