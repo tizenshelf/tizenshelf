@@ -130,7 +130,8 @@ export const INSTALLER_STRINGS = {
   repair_new:
     "You sign in to Samsung again. Then the installer asks you before it removes the old copy.",
   repair_renew: "Renew the certificate",
-  repair_renew_hint: "Does TizenShelf ask for a new certificate? Renew it: nothing is deleted.",
+  repair_renew_hint:
+    "Renew the certificate first: nothing is deleted. Install again only if that does not help.",
   update_title: "Update TizenShelf on the TV",
   update_body: "TizenShelf is open on the TV. Take the remote: the rest happens there.",
   update_list: "Open <b>My apps</b>, then <b>Updates</b>.",
@@ -166,6 +167,8 @@ export const INSTALLER_STRINGS = {
   ready_cert_until:
     "{Here} already has a certificate for this TV, valid until {1}. TizenShelf is installed with it.",
   ready_cert: "{Here} already has a certificate for this TV. TizenShelf is installed with it.",
+  // In Android's own prompt for the screen lock
+  unlock_reason: "Unlock to use the certificate of this TV",
 
   // Before the sign-in: the TizenShelf on the TV gave no request for its key
   warn_title: "Setting it up again deletes its data",

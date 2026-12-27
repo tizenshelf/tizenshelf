@@ -134,6 +134,7 @@
     "computer": "Ezen a számítógépen már van tanúsítvány ehhez a tévéhez. A TizenShelf ezzel települ.",
     "phone": "Ezen a telefonon már van tanúsítvány ehhez a tévéhez. A TizenShelf ezzel települ."
   },
+  "unlock_reason": "Oldd fel a zárat a tévé tanúsítványának használatához",
   "sign_in_title": "Jelentkezz be a Samsung-fiókodba",
   "sign_in_body": "A Samsung készíti azt a tanúsítványt, amellyel a tévéd ellenőrzi az alkalmazásokat. A jelszavad csak a Samsunghoz jut el.",
   "sign_in_reinstall": "Új tanúsítvány esetén a másik tanúsítvánnyal telepített alkalmazásokat (például: Nuvio, TizenBrew) újra kell telepíteni.",
@@ -320,5 +321,5 @@
   "repair_keeps": "A telepítőnek még megvan a tanúsítványa. A beállítások és az appok megmaradnak.",
   "repair_new": "Újra bejelentkezel a Samsungnál. Ezután a telepítő megkérdez, mielőtt eltávolítja a régi példányt.",
   "repair_renew": "Tanúsítvány megújítása",
-  "repair_renew_hint": "A TizenShelf új tanúsítványt kér? Újítsd meg: semmi sem törlődik."
+  "repair_renew_hint": "Először újítsd meg a tanúsítványt: semmi sem törlődik. Csak akkor telepítsd újra, ha ez nem segít."
 }

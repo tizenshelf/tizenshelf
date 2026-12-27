@@ -134,6 +134,7 @@
     "computer": "Deze computer heeft al een certificaat voor deze tv. TizenShelf wordt ermee geïnstalleerd.",
     "phone": "Deze telefoon heeft al een certificaat voor deze tv. TizenShelf wordt ermee geïnstalleerd."
   },
+  "unlock_reason": "Ontgrendel om het certificaat van deze tv te gebruiken",
   "sign_in_title": "Log in bij Samsung",
   "sign_in_body": "Samsung maakt het certificaat waarmee je tv apps controleert. Je wachtwoord gaat alleen naar Samsung.",
   "sign_in_reinstall": "Een nieuw certificaat betekent dat apps die met een ander certificaat zijn geïnstalleerd, zoals Nuvio of TizenBrew, opnieuw moeten worden geïnstalleerd.",
@@ -320,5 +321,5 @@
   "repair_keeps": "Het installatieprogramma heeft het certificaat nog. Instellingen en apps blijven.",
   "repair_new": "Je logt opnieuw in bij Samsung. Daarna vraagt het installatieprogramma het je voordat het de oude kopie verwijdert.",
   "repair_renew": "Certificaat vernieuwen",
-  "repair_renew_hint": "Vraagt TizenShelf om een nieuw certificaat? Vernieuw het: er wordt niets gewist."
+  "repair_renew_hint": "Vernieuw eerst het certificaat: er wordt niets gewist. Installeer alleen opnieuw als dat niet helpt."
 }

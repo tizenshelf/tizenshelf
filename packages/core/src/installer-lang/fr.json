@@ -134,6 +134,7 @@
     "computer": "Cet ordinateur a déjà un certificat pour ce téléviseur. TizenShelf sera installé avec ce certificat.",
     "phone": "Ce téléphone a déjà un certificat pour ce téléviseur. TizenShelf sera installé avec ce certificat."
   },
+  "unlock_reason": "Déverrouillez pour utiliser le certificat de ce téléviseur",
   "sign_in_title": "Connectez-vous à Samsung",
   "sign_in_body": "Samsung crée le certificat avec lequel votre téléviseur vérifie les apps. Votre mot de passe n'est envoyé qu'à Samsung.",
   "sign_in_reinstall": "Avec un nouveau certificat, les apps installées avec un autre, comme Nuvio ou TizenBrew, doivent être réinstallées.",
@@ -320,5 +321,5 @@
   "repair_keeps": "L'installateur a encore son certificat. Ses réglages et ses apps restent.",
   "repair_new": "Vous vous reconnectez à Samsung. Ensuite, l'installateur vous demande avant de supprimer l'ancienne copie.",
   "repair_renew": "Renouveler le certificat",
-  "repair_renew_hint": "TizenShelf demande un nouveau certificat ? Renouvelez-le : rien n'est effacé."
+  "repair_renew_hint": "Renouvelez d'abord le certificat : rien n'est effacé. Réinstallez seulement si cela ne suffit pas."
 }

@@ -134,6 +134,7 @@
     "computer": "Tällä tietokoneella on jo tämän television varmenne. TizenShelf asennetaan sillä.",
     "phone": "Tällä puhelimella on jo tämän television varmenne. TizenShelf asennetaan sillä."
   },
+  "unlock_reason": "Avaa lukitus, jotta tämän television varmennetta voi käyttää",
   "sign_in_title": "Kirjaudu Samsung-tilille",
   "sign_in_body": "Samsung tekee varmenteen, jonka avulla televisiosi tarkistaa sovellukset. Salasanasi menee vain Samsungille.",
   "sign_in_reinstall": "Uusi varmenne tarkoittaa, että toisella varmenteella asennetut sovellukset, kuten Nuvio tai TizenBrew, on asennettava uudelleen.",
@@ -320,5 +321,5 @@
   "repair_keeps": "Asennusohjelmalla on yhä sen varmenne. Asetukset ja sovellukset säilyvät.",
   "repair_new": "Kirjaudut Samsungille uudelleen. Sitten asennusohjelma kysyy sinulta, ennen kuin se poistaa vanhan kopion.",
   "repair_renew": "Uusi varmenne",
-  "repair_renew_hint": "Pyytääkö TizenShelf uutta varmennetta? Uusi se: mitään ei poisteta."
+  "repair_renew_hint": "Uusi varmenne ensin: mitään ei poisteta. Asenna uudelleen vain, jos se ei auta."
 }

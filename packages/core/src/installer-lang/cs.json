@@ -134,6 +134,7 @@
     "computer": "Tento počítač už má certifikát pro tento televizor. TizenShelf se nainstaluje s ním.",
     "phone": "Tento telefon už má certifikát pro tento televizor. TizenShelf se nainstaluje s ním."
   },
+  "unlock_reason": "Odemkněte, aby se použil certifikát tohoto televizoru",
   "sign_in_title": "Přihlaste se k účtu Samsung",
   "sign_in_body": "Samsung vydává certifikát, podle kterého televizor kontroluje aplikace. Heslo dostane jen Samsung.",
   "sign_in_reinstall": "Nový certifikát znamená, že aplikace nainstalované s jiným certifikátem, například Nuvio nebo TizenBrew, je nutné nainstalovat znovu.",
@@ -320,5 +321,5 @@
   "repair_keeps": "Instalátor má stále jeho certifikát. Nastavení a aplikace zůstanou.",
   "repair_new": "Znovu se přihlásíte k Samsungu. Než instalátor odebere starou kopii, zeptá se vás.",
   "repair_renew": "Obnovit certifikát",
-  "repair_renew_hint": "TizenShelf chce nový certifikát? Obnovte ho: nic se nesmaže."
+  "repair_renew_hint": "Nejdřív obnovte certifikát: nic se nesmaže. Znovu instalujte, jen když to nepomůže."
 }
