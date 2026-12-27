@@ -111,10 +111,11 @@ app. A new author key means that each app must be removed and installed again,
 and its data is lost. So the author key stays on the TV, and a renewal makes a
 new certificate for that key.
 
-The installer renews only when the person chooses **Renew the certificate**: the
-store says on the TV when it needs a certificate. **Install again** never asks
-for a request: it installs with a new key, or with the certificate that the
-installer still has.
+The installer renews only when the person chooses **Renew the certificate**. It
+is the first choice for a TV that has TizenShelf, and again where the TV wants
+the old copy removed. It is not offered on a TV from before 2018 (Tizen 3.0), or
+after the store gave no request. **Install again** never asks for a request: it
+installs with the key that this phone kept, or with a new key.
 
 The installer first reads the TV's list of apps (`0 vd_applist`). When
 TizenShelf is not in it, there is nothing to renew: the installer asks nothing
@@ -144,7 +145,8 @@ from `tizen.systeminfo.getCapability("http://tizen.org/feature/platform.version"
 The installer uses the answer only when it is a request with that subject and
 nothing else, signed by its own key. It sends the request to Samsung instead
 of one for a new key. If there is no usable answer (a store older than 0.9, or
-an empty body), the installer says what a new key deletes on the TV. Only when
+an empty body), the installer uses the key that this phone kept for the TV. If
+there is none, it says what a new key deletes on the TV. Only when
 the person agrees does it make a new key and continue as at a first setup.
 
 After Samsung's answer, the installer gives the certificate to the store with
@@ -171,6 +173,31 @@ After the restart the installer asks the TV for the version of TizenShelf
 (`GET http://<tv>:8001/api/v2/applications/TizenShelf.App`). When it is older
 than the version in the installer, the installer opens the store (`POST` to
 the same address), and the store installs its own update.
+
+## The next set-up
+
+The Android installer keeps the certificate of a TV with its author key, so a TV
+that lost TizenShelf gets it back with the same author
+(`packages/installer-android/src/kept-keys.ts`).
+
+1. When the TV has installed the store, the installer seals the certificate and
+   keeps it by the TV's duid. After a renewal it keeps the new certificate
+   beside the key that it has: the renewal itself has no author key.
+2. At the next set-up, when the TV gives that duid over sdb, the phone asks for
+   its screen lock. Cancelled, or nothing kept: a first set-up.
+3. While the certificate is valid, the installer signs the store with it. Samsung
+   is not asked.
+4. When it has run out, the installer makes a certificate request on the kept key
+   and the person signs in once. A store that was on the TV all along has the old
+   certificate and answers `notneeded`. The installer then does the exchange
+   again as a renewal, which the store takes.
+
+Tizen 3.0 compares the certificate itself. There a certificate that has run out
+cannot be replaced without removing the store.
+
+The kept certificate is forgotten when the TV refuses it, when the handoff ends
+with "Someone else may have taken the certificate", and when the person chooses a
+new one. The installer on a computer keeps none.
 
 ## Ready
 

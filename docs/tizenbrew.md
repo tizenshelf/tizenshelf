@@ -20,7 +20,7 @@ TizenShelf installs each one as an app of its own:
 
 You do not have to choose. TizenShelf and TizenBrew can stay on the same TV.
 
-- **The certificate.** The installer always makes a new certificate for
+- **The certificate.** The installer makes a certificate of its own for
   TizenShelf. It does not use the one that TizenBrew Installer made.
   TizenBrew and the apps it installed keep working, and TizenBrew stays
   installed until you remove it. To have the store update one of those

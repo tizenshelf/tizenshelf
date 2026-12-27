@@ -88,16 +88,16 @@ take some days until the update shows.
 update, or asks you to run the installer again. The page **Repair TizenShelf**
 opens:
 
-- **Install again** always installs TizenShelf. When the installer still has
-  the certificate of the TizenShelf on the TV, its settings and apps stay. The
-  installer keeps a certificate only until the store has it, so most often you
-  sign in to Samsung again. The TV takes the new copy only after the old one is
-  removed. The installer says what this deletes and asks you first.
-- **Renew the certificate** installs nothing. Choose it when the store asks for
-  a new certificate. You sign in to Samsung, and your apps and settings stay.
+- **Renew the certificate** is the first choice, because it deletes nothing. You
+  sign in to Samsung, your apps and settings stay, and the store updates itself.
   When the store does not answer, or the TV has Tizen 3.0, **"Setting it up
   again deletes its data"** says what is lost, before you sign in. **Back**
   leaves the TV as it is.
+- **Install again** always installs TizenShelf. The Android phone that set up
+  this TV has its certificate: unlock the phone when it asks, and the settings
+  and apps stay. With a computer or another phone, the TV takes the new copy only
+  after the old one is removed. The installer says what this deletes and asks
+  you first. There too, **Renew the certificate** is the first choice.
 - **Finish the set-up** shows when the TV does not let the store install yet.
   Try this first: it deletes nothing.
 
@@ -516,6 +516,21 @@ that file.
 **"The installer could not hand over the certificate."** The installer sent
 a certificate to the store, and the store could not take it. Open TizenShelf
 on the TV, then run the installer again.
+
+### Kept certificate
+
+The Android installer keeps the certificate of each TV that it set up, so the
+next setup keeps your apps and their data. It asks for the phone's screen lock,
+then says that it has a certificate for this TV.
+
+**You cancelled the lock, or you use another phone.** The installer makes a new
+certificate. Apps from the setup before keep working, but their next update
+deletes their data. If you cancelled by mistake, go **Back** to Developer Mode before you
+sign in: the installer asks again.
+
+**You think that somebody has the certificate**, for example after a bad app.
+Choose **New certificate**. The installer forgets the old one. Then remove every
+app that the old TizenShelf installed, and install it again.
 
 ## The phone page
 
