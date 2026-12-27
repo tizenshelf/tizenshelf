@@ -13,6 +13,7 @@
 //       [--locales it,de] [--sizes 1920,1280] [--scale 100,130] [--shard 1/4] [--jobs 8] [--shots fail|all|none] [--no-perf]
 //       [--full-speed] [--calibrate] [--profile tizen-9] [--fixtures dir] [--icons dir] [--key]
 //       [--contrast]
+//   npm run verify:screens -- --starts 20 --against <checkout> [--only my-apps-default] [--no-build]
 //
 // Builds the page and serves it with a fake store service answering the states in
 // test/fixtures/screens/*.json. For each render it checks text (cut off, outside its box), sibling
@@ -48,6 +49,11 @@
 // --contrast renders with the TV's high contrast on (each render's name ends in "hc"): the focus
 // ring is then one solid white edge, and a tab at rest has white words as the open one has.
 //
+// --starts measures no layout: it times that many throttled starts of one state in this build and as
+// many in the build of another checkout (a path from the repository's root), five of each in turn,
+// and prints when each step of the start came (ms, medians). It has no limit and never fails on a
+// number. Both builds get this script, its fixtures and one throttle, so only the page differs.
+//
 // Also: [--cache file[,more]] [--no-build] [--snapshot] (the report gets each render's DOM and
 // style digest: selection-check.mjs compares them).
 import { execFileSync, spawn } from "node:child_process";
@@ -59,7 +65,12 @@ import { cpus, tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
-import { BROWSER_REFERENCE_MS, browserReference, throttle } from "../../../scripts/calibrate.mjs";
+import {
+  BROWSER_REFERENCE_MS,
+  browserReference,
+  median,
+  throttle
+} from "../../../scripts/calibrate.mjs";
 import { buildPage, bundlePage } from "./build-page.mjs";
 import { buildWidget } from "./build-widget.mjs";
 import {
@@ -130,7 +141,9 @@ const VALUED = [
   "--jobs",
   "--shots",
   "--fixtures",
-  "--icons"
+  "--icons",
+  "--starts",
+  "--against"
 ];
 const flag = (name) => args.includes(name);
 const contrast = args.includes("--contrast");
@@ -144,6 +157,11 @@ if (!path.relative(repo, outDir).startsWith("..")) {
 }
 const fixtureDir = path.resolve(option("--fixtures", ownFixtures));
 const iconDir = option("--icons");
+const starts = Number(option("--starts", "0"));
+if (flag("--starts") && !(starts > 0 && option("--against"))) {
+  console.error("usage: --starts <number> --against <checkout>");
+  process.exit(2);
+}
 const harness = path.resolve(process.env.TV_HARNESS ?? path.join(repo, "..", "tv-harness"));
 const harnessRequire = createRequire(path.join(harness, "package.json"));
 const { chromium } = harnessRequire("playwright-core");
@@ -811,8 +829,10 @@ const service = createServer((req, res) => {
 });
 const servicePort = await listenFree(service);
 const cssByScale = new Map(SCALES.map((s) => [String(s), scaledCss(s)]));
+const startDirs = { this: path.join(outDir, "this"), against: path.join(outDir, "against") };
 const pageServer = createServer((req, res) => {
-  // /s<scale>/<file>: page.css with that text scale, every other file as built
+  // /s<scale>/<file>: page.css with that text scale, every other file as built;
+  // /this/<file> and /against/<file>: the two builds that --starts compares
   const parts = req.url.split("?")[0].split("/").filter(Boolean);
   const scale = (parts[0] ?? "").replace(/^s/, "");
   const name = parts[parts.length - 1] ?? "index.html";
@@ -826,7 +846,7 @@ const pageServer = createServer((req, res) => {
     const body =
       name === "page.css" && cssByScale.has(scale)
         ? cssByScale.get(scale)
-        : readFileSync(path.join(dist, path.basename(name)));
+        : readFileSync(path.join(startDirs[parts[0]] ?? dist, path.basename(name)));
     res.writeHead(200, {
       "Content-Type": types[path.extname(name)] ?? "application/octet-stream",
       ...(path.extname(name) === ".html" ? { "Content-Security-Policy": POLICY } : {})
@@ -840,10 +860,10 @@ await new Promise((resolve) => pageServer.listen(0, "127.0.0.1", resolve));
 const pageBase = "http://127.0.0.1:" + pageServer.address().port;
 
 // ---- the matrix ----
-const only = option("--only");
+const only = option("--only", starts ? "my-apps-default" : undefined);
 const screens = list("--screens");
 const picked = (s) => (!only || s.id.includes(only)) && (!screens || screens.includes(s.screen));
-const full = flag("--full");
+const full = flag("--full") || starts > 0;
 const sweep = matrix(flag("--pr") && !full, {
   langs: LANGUAGES.map((l) => l.code),
   sizes: Object.keys(SIZES).reverse(),
@@ -1832,6 +1852,10 @@ const startBrowser = (performance) =>
     ]
   });
 const profile = loadProfile(option("--profile", "tizen-9"));
+if (starts) {
+  await compareStarts(path.resolve(repo, option("--against")));
+  process.exit(0);
+}
 // The phone page, in the same languages (the pseudo-language is the TV page's alone), each on one
 // shard, unless the sweep is narrowed to some TV screens or states. It mostly waits for its pages
 // to load, so it runs beside the TV screens, and ends before the budgets are measured.
@@ -1952,6 +1976,98 @@ async function calibrated(browser, performance, print) {
   return { ...performance, cpuSlowdown, startupCpuSlowdown };
 }
 
+/** A page of its own on `performance`'s slowed CPU (null: full speed), that notes its key latency. */
+async function slowPage(slow, performance) {
+  const context = await slow.newContext({
+    viewport: SIZES[1920],
+    userAgent: profile.userAgent,
+    deviceScaleFactor: 1,
+    timezoneId: "UTC"
+  });
+  await context.addInitScript(CLOCK);
+  await routeService(context, servicePort);
+  await context.addInitScript(
+    initScript("en") +
+      `
+window.__t = { lat: [], start: 0 };
+document.addEventListener("keydown", function (e) { window.__t.start = e.timeStamp; }, true);
+new MutationObserver(function (ms) {
+  if (!window.__t.start) return;
+  var hit = ms.some(function (m) { return m.type === "attributes" && /\\bf\\b/.test(String(m.target.className)) !== /\\bf\\b/.test(m.oldValue || ""); });
+  if (!hit) return;
+  var s = window.__t.start; window.__t.start = 0;
+  requestAnimationFrame(function () { requestAnimationFrame(function () { window.__t.lat.push(performance.now() - s); }); });
+}).observe(document, { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });`
+  );
+  const page = await context.newPage();
+  const session = performance
+    ? await applyToPage(context, page, performance, (url) => url.startsWith(pageBase))
+    : null;
+  const cdp = session ?? (await context.newCDPSession(page));
+  return { context, page, cdp };
+}
+
+/** --starts: the steps of the throttled start, in this build and in `checkout`'s. */
+async function compareStarts(checkout) {
+  const r = todo.find(
+    (x) => x.fx.id === only && x.lang === "en" && x.size === 1920 && x.scale === 100
+  );
+  if (!r) throw new Error("no fixture state " + only + " in en, 1920, 100 %");
+  if (!flag("--no-build"))
+    execFileSync("npm", ["run", "build", "--silent"], { cwd: checkout, stdio: "inherit" });
+  const other = await import(
+    pathToFileURL(path.join(checkout, "packages", "store", "scripts", "build-page.mjs")).href
+  );
+  await buildPage(startDirs.this);
+  await other.buildPage(startDirs.against);
+  const slow = await startBrowser(profile.performance);
+  const performance = await calibrated(slow, profile.performance, true);
+  const seen = { this: [], against: [] };
+  const block = 5;
+  for (let done = 0; done < starts; done += block)
+    for (const build of ["this", "against"])
+      for (let i = done; i < Math.min(done + block, starts); i += 1) {
+        const { context, page } = await slowPage(slow, performance);
+        await page.goto(pageBase + "/" + build + "/index.html?r=" + r.id);
+        await until(
+          page,
+          "window.__ready > 0 && performance.getEntriesByName('first-contentful-paint').length > 0",
+          30000
+        );
+        seen[build].push(
+          await page.evaluate(`(function () {
+            var file = function (name) {
+              return performance.getEntriesByType("resource").filter(function (e) {
+                return e.name.split("?")[0].split("/").pop() === name;
+              })[0];
+            };
+            return {
+              "page.js asked": file("page.js").startTime,
+              "page.js answered": file("page.js").responseEnd,
+              "/state asked": file("state").startTime,
+              "/state answered": file("state").responseEnd,
+              "first contentful paint": performance.getEntriesByName("first-contentful-paint")[0].startTime,
+              "usable": window.__usable
+            };
+          })()`)
+        );
+        await context.close();
+      }
+  await slow.close();
+  const row = (name, mine, theirs) =>
+    console.log(name.padEnd(24) + String(mine).padStart(20) + String(theirs).padStart(20));
+  const times = (build, step) => seen[build].map((x) => Math.round(x[step]));
+  console.log("\n" + only + ", " + starts + " starts of each build, ms (medians)");
+  row("", "this build", "against");
+  for (const step of Object.keys(seen.this[0]))
+    row(step, median(times("this", step)), median(times("against", step)));
+  const range = (build) => {
+    const all = times(build, "usable");
+    return [Math.min(...all), median(all), Math.max(...all)].join(" / ");
+  };
+  row("usable low/middle/high", range("this"), range("against"));
+}
+
 // ---- budgets: the base render of each fixture's first state, on the profile's throttled CPU ----
 const percentile = (xs, p) =>
   xs.length ? xs.slice().sort((a, b) => a - b)[Math.ceil(xs.length * p) - 1] : 0;
@@ -1964,32 +2080,7 @@ if (!flag("--no-perf") && perfRenders.length > 0) {
     ? null
     : await calibrated(slow, profile.performance, flag("--calibrate"));
   for (const r of perfRenders) {
-    const context = await slow.newContext({
-      viewport: SIZES[1920],
-      userAgent: profile.userAgent,
-      deviceScaleFactor: 1,
-      timezoneId: "UTC"
-    });
-    await context.addInitScript(CLOCK);
-    await routeService(context, servicePort);
-    await context.addInitScript(
-      initScript("en") +
-        `
-window.__t = { lat: [], start: 0 };
-document.addEventListener("keydown", function (e) { window.__t.start = e.timeStamp; }, true);
-new MutationObserver(function (ms) {
-  if (!window.__t.start) return;
-  var hit = ms.some(function (m) { return m.type === "attributes" && /\\bf\\b/.test(String(m.target.className)) !== /\\bf\\b/.test(m.oldValue || ""); });
-  if (!hit) return;
-  var s = window.__t.start; window.__t.start = 0;
-  requestAnimationFrame(function () { requestAnimationFrame(function () { window.__t.lat.push(performance.now() - s); }); });
-}).observe(document, { subtree: true, attributes: true, attributeFilter: ["class"], attributeOldValue: true });`
-    );
-    const page = await context.newPage();
-    const session = performance
-      ? await applyToPage(context, page, performance, (url) => url.startsWith(pageBase))
-      : null;
-    const cdp = session ?? (await context.newCDPSession(page));
+    const { context, page, cdp } = await slowPage(slow, performance);
     try {
       // A shared CI runner only ever adds time, so a load over budget is measured again: the
       // best of up to three loads is the page's own cost. A page that is really slow stays

@@ -95,6 +95,14 @@ You do not need a Samsung TV for most changes.
 
   A render whose inputs passed before is skipped.
 
+- **The start** of the store, against another checkout of this repository
+  with its packages installed (`npm ci`). It prints when each step came in both
+  builds:
+
+  ```sh
+  npm run verify:screens -- --starts 20 --against ../tizenshelf-main
+  ```
+
 The desktop installer is a native app with a small Rust part. To change it,
 you need Rust and, on Linux, the WebKitGTK 4.1 development files:
 [packages/installer-desktop/README.md](packages/installer-desktop/README.md)
