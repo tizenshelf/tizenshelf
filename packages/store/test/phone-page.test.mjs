@@ -68,7 +68,7 @@ test("the phone page builds for modern browsers and is served by the phone serve
     log: () => {}
   });
   await phone.ready;
-  for (const name of ["", "phone.js", "phone.css", "overpass.woff2"]) {
+  for (const name of ["", "phone.js", "phone.css", "overpass.woff2", "overpass-vi.woff2"]) {
     const url = new URL(phone.url);
     const status = await new Promise((resolve) =>
       http.get({ host: "127.0.0.1", port: phone.port, path: url.pathname + name }, (r) => {
