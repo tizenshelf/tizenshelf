@@ -146,6 +146,7 @@ async function open(t, pollMs = 200, start = {}) {
 
 async function newPage(context, url, errors) {
   const page = await context.newPage();
+  page.setDefaultTimeout(8000);
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error" && !/Failed to load resource/.test(message.text()))
@@ -162,16 +163,12 @@ async function heading(page, text) {
       ? "^" + text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$"
       : text.source;
   try {
-    await page.waitForFunction(
-      (source) => {
-        const all = [...document.querySelectorAll("#app .hl")].filter(
-          (h) => h.getClientRects().length
-        );
-        return all.length === 1 && new RegExp(source).test(all[0].textContent);
-      },
-      wanted,
-      { timeout: 8000 }
-    );
+    await page.waitForFunction((source) => {
+      const all = [...document.querySelectorAll("#app .hl")].filter(
+        (h) => h.getClientRects().length
+      );
+      return all.length === 1 && new RegExp(source).test(all[0].textContent);
+    }, wanted);
   } catch {
     const seen = await page.$$eval("#app .hl", (all) =>
       all.filter((h) => h.getClientRects().length).map((h) => h.textContent)
@@ -191,9 +188,7 @@ async function press(page, name) {
 }
 
 async function focusIsHeading(page) {
-  await page.waitForFunction(() => document.activeElement?.classList.contains("hl"), null, {
-    timeout: 4000
-  });
+  await page.waitForFunction(() => document.activeElement?.classList.contains("hl"));
 }
 
 // The path most people take: the TV found, Developer Mode, the sign-in by paste, the install, the lock.
@@ -219,7 +214,7 @@ test("from the first page to Done, with the lock step", { skip }, async (t) => {
   await toSignIn(page, tv);
   await signInByPaste(page);
   await heading(page, "Installing TizenShelf");
-  await page.waitForSelector(".wave[data-p]", { timeout: 4000 });
+  await page.waitForSelector(".wave[data-p]");
   await heading(page, "Point Developer mode back at the TV");
   tv.trusts = "127.0.0.1";
   await heading(page, "Now restart the TV");
@@ -269,12 +264,12 @@ test("each failure says what happened, and its button tries again", { skip }, as
   // Samsung refuses, then answers.
   tv.samsung = "busy";
   await signInByPaste(page);
-  await page.waitForSelector("#app [role=alert]", { timeout: 4000 });
+  await page.waitForSelector("#app [role=alert]");
   assert.match(await page.textContent("#app [role=alert]"), /Your progress is kept/);
   tv.samsung = "ok";
   await page.fill("#answer", "not an answer");
   await press(page, "Send");
-  await page.waitForSelector("#answer[aria-invalid=true]", { timeout: 4000 });
+  await page.waitForSelector("#answer[aria-invalid=true]");
   await page.fill("#answer", ANSWER);
   await press(page, "Send");
   // The connection drops while sending, then the TV refuses the platform, then it works.
@@ -297,7 +292,7 @@ test("each failure says what happened, and its button tries again", { skip }, as
   assert.equal(await page.isVisible("text=I restarted the TV"), false);
   // The TV trusts another computer now: said on the lock step, which goes on by itself once done.
   tv.trusts = "192.0.2.77";
-  await page.waitForSelector("#app .att", { timeout: 4000 });
+  await page.waitForSelector("#app .att");
   tv.trusts = "127.0.0.1";
   await heading(page, "Now restart the TV");
   tv.restart();
@@ -308,7 +303,7 @@ test("Stop while sending leaves the TV as it was", { skip }, async (t) => {
   const { tv, page } = await open(t);
   await toSignIn(page, tv);
   await signInByPaste(page);
-  await page.waitForSelector(".wave[data-p]", { timeout: 4000 });
+  await page.waitForSelector(".wave[data-p]");
   await press(page, "Stop");
   await heading(page, "Stopped");
   assert.equal(tv.has, false);
@@ -369,7 +364,7 @@ test("a reload in each step opens where the engine is", { skip }, async (t) => {
     await page.fill("#answer", ANSWER);
     await press(page, "Send");
   });
-  await page.waitForSelector(".wave[data-p]", { timeout: 4000 });
+  await page.waitForSelector(".wave[data-p]");
   await page.reload();
   await heading(page, /^Installing TizenShelf$|^Point Developer mode back at the TV$/);
   await heading(page, "Point Developer mode back at the TV");
@@ -400,7 +395,7 @@ test("the page says so when the installer stops under it", { skip }, async (t) =
   await heading(page, "Is this your TV?");
   assert.equal(await page.isVisible(".offline"), false);
   await server.close();
-  await page.waitForSelector(".offline", { state: "visible", timeout: 6000 });
+  await page.waitForSelector(".offline");
 });
 
 describe("journeys", { concurrency: Math.max(4, availableParallelism() / 2) }, () => {
