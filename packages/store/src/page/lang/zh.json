@@ -283,6 +283,7 @@
   "offer.note": "你可以在 TizenShelf 的「我的應用程式」中更新。",
   "offer.now": "立即更新",
   "offer.text": "{name} 將關閉、更新，然後重新開啟。",
+  "offer.title": "TizenShelf 有 {name} 的更新",
   "pc.allow": "允許",
   "pc.allowed": "已允許。正在等待應用程式",
   "pc.ask": "這是您的電腦嗎？",

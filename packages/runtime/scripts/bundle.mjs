@@ -42,7 +42,7 @@ await build({
   platform: "browser",
   charset: "utf8",
   minify: true,
-  define: { TIZENSHELF_WORDS: words((key) => /^offer\.|^app\.ready$/.test(key)) }
+  define: { TIZENSHELF_WORDS: words((key) => /^offer\./.test(key)) }
 });
 await build({
   ...common,

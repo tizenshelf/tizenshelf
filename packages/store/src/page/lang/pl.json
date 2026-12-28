@@ -283,6 +283,7 @@
   "offer.note": "Możesz ją zaktualizować w TizenShelf, w sekcji Moje aplikacje.",
   "offer.now": "Zaktualizuj",
   "offer.text": "{name} zamknie się, zaktualizuje i otworzy ponownie.",
+  "offer.title": "TizenShelf ma aktualizację: {name}",
   "pc.allow": "Zezwól",
   "pc.allowed": "Zezwolono. Czekam na aplikację",
   "pc.ask": "Czy to twój komputer?",

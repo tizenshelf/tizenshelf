@@ -283,6 +283,7 @@
   "offer.note": "TizenShelfの「マイアプリ」から更新できます。",
   "offer.now": "今すぐ更新",
   "offer.text": "{name}はいったん閉じ、更新後にもう一度開きます。",
+  "offer.title": "TizenShelf に {name} のアップデートがあります",
   "pc.allow": "許可",
   "pc.allowed": "許可しました。アプリを待っています",
   "pc.ask": "あなたのパソコンですか？",

@@ -22,6 +22,7 @@ addStrings({
   "updater.notRemoved": "{name} was not removed",
   // the store's update was installed but did not start, so the store put back the version before it
   "fail.UPDATE_ROLLED_BACK": "The new version did not start. The previous version is back.",
+  "offer.title": "TizenShelf has an update for {name}",
   "offer.text": "{name} closes, updates and opens again.",
   // the offer when a key was pressed before it came: it has no buttons, and nothing happens by itself
   "offer.note": "You can update it in TizenShelf, in My apps.",

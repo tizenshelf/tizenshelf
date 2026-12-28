@@ -95,7 +95,7 @@ test("it asks with Later focused, keeps every key, and gives them back", { skip 
   const page = await open({ answers: [["stale"], ["ask", "1.2.0", "en"]] });
   await page.evaluate(() => document.querySelector("iframe").focus());
   await rested(page);
-  assert.equal(await page.textContent(".ts-title"), "Demo 1.2.0 is ready");
+  assert.equal(await page.textContent(".ts-title"), "TizenShelf has an update for Demo");
   assert.equal(await page.textContent(".ts-text"), "Demo closes, updates and opens again.");
   assert.equal(await page.textContent(".ts-button.f"), "Later");
   assert.ok(await page.$eval(".ts-icon", (icon) => icon.naturalWidth > 0));
@@ -157,7 +157,7 @@ test("after a key was pressed it says so for six seconds and takes no key", { sk
   const page = await open({ answers: [["stale"], ["ask", "1.2.0", "de"]], stopped: true });
   await page.keyboard.press("ArrowDown");
   await comes(page);
-  assert.equal(await page.textContent(".ts-title"), "Demo 1.2.0 ist bereit");
+  assert.equal(await page.textContent(".ts-title"), "TizenShelf hat ein Update für Demo");
   assert.deepEqual(await page.$$(".ts-button"), []);
   // nothing happens by itself: it says how to get the update, not that the app closes
   assert.equal(
@@ -179,7 +179,7 @@ test("a 1280 page shows it as large on the TV, and Arabic mirrors it", { skip },
   await rested(page);
   const box = await page.$eval(".ts-plate", (e) => e.getBoundingClientRect().toJSON());
   assert.deepEqual([box.left, box.top, Math.round(box.width)], [64, 36, 467]);
-  assert.match(await page.textContent(".ts-title"), /جاهز/);
+  assert.match(await page.textContent(".ts-title"), /لدى TizenShelf تحديث/);
   await page.keyboard.press("ArrowRight");
   assert.equal(await page.textContent(".ts-button.f"), "حدّث الآن");
   await page.close();

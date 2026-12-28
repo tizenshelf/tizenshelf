@@ -283,6 +283,7 @@
   "offer.note": "La pots actualitzar a TizenShelf, a Les meves apps.",
   "offer.now": "Actualitza ara",
   "offer.text": "{name} es tanca, s'actualitza i es torna a obrir.",
+  "offer.title": "TizenShelf té una actualització per a {name}",
   "pc.allow": "Permet",
   "pc.allowed": "Permès. Esperant l'app",
   "pc.ask": "És el teu ordinador?",

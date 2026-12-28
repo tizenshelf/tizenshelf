@@ -283,6 +283,7 @@
   "offer.note": "Vous pouvez la mettre à jour dans TizenShelf, dans Mes apps.",
   "offer.now": "Mettre à jour",
   "offer.text": "{name} se ferme, se met à jour et se rouvre.",
+  "offer.title": "TizenShelf a une mise à jour pour {name}",
   "pc.allow": "Autoriser",
   "pc.allowed": "Autorisé. En attente de l'app",
   "pc.ask": "Est-ce votre ordinateur ?",

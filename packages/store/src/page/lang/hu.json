@@ -283,6 +283,7 @@
   "offer.note": "A TizenShelf Alkalmazásaim lapján frissítheti.",
   "offer.now": "Frissítés most",
   "offer.text": "A(z) {name} bezárul, frissül, majd újra megnyílik.",
+  "offer.title": "A TizenShelf frissítést talált ehhez: {name}",
   "pc.allow": "Engedélyezés",
   "pc.allowed": "Engedélyezve. Várakozás az alkalmazásra",
   "pc.ask": "Ez a te számítógéped?",

@@ -283,6 +283,7 @@
   "offer.note": "Du kan opdatere den i TizenShelf under Mine apps.",
   "offer.now": "Opdater nu",
   "offer.text": "{name} lukker, opdaterer og åbner igen.",
+  "offer.title": "TizenShelf har en opdatering til {name}",
   "pc.allow": "Tillad",
   "pc.allowed": "Tilladt. Venter på appen",
   "pc.ask": "Er det din computer?",

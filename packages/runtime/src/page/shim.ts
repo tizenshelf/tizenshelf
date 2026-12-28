@@ -203,7 +203,6 @@ function showOffer(settings: Settings, update: Update, keys: Keys, later: () => 
     icon: settings.icon,
     name: settings.name,
     packageId: settings.packageId,
-    version: update.version,
     language: update.language,
     keys: keys,
     later: later

@@ -283,6 +283,7 @@
   "offer.note": "Můžete ji aktualizovat v TizenShelf, v sekci Moje aplikace.",
   "offer.now": "Aktualizovat",
   "offer.text": "{name} se zavře, aktualizuje a znovu otevře.",
+  "offer.title": "TizenShelf má aktualizaci pro {name}",
   "pc.allow": "Povolit",
   "pc.allowed": "Povoleno. Čeká se na aplikaci",
   "pc.ask": "Je to váš počítač?",
