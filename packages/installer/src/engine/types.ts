@@ -226,10 +226,13 @@ export type ServeExchange = (options: {
 export interface Keys {
   /** Whether a key is kept for the TV. Asks the person nothing. */
   has(duid: string): boolean;
-  /** Keeps `text` in the place of all that was kept for the TV. Asks the person nothing. */
-  save(duid: string, text: string): Promise<void>;
-  /** Keeps `text` beside the key that is there, in the place of an earlier renewal; without a key it does nothing. */
-  renew(duid: string, text: string): Promise<void>;
+  /** Keeps `text` in the place of all that was kept for the TV. `author`: the hash of its author key. */
+  save(duid: string, text: string, author: string): Promise<void>;
+  /**
+   * Keeps `text` beside the key that is there, in the place of an earlier renewal; without a key, or with
+   * one of another `author`, it does nothing: the TV can ask for a certificate on any key.
+   */
+  renew(duid: string, text: string, author: string): Promise<void>;
   /**
    * The key's text, then the renewal's, once the person unlocked them; empty when none are kept.
    * "locked": the person did not pass the lock. "gone": what is kept can never be opened again.
@@ -334,6 +337,8 @@ export interface Secret {
   keptKey?: KeyPair | null;
   /** The certificate on the key kept for this TV, once unlocked or made: `identity` may be another one. */
   onKept?: SigningIdentity | null;
+  /** The TV refused the key kept for it, or the person wants a new one: not used in this set-up. */
+  notKept?: boolean;
   /** The person is asked to unlock the key kept for this TV. */
   unlocking?: boolean;
   /** The person asked to stop the install (install.ts, cancel). */

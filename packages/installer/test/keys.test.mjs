@@ -52,12 +52,13 @@ function fakeKeys() {
     asked: 0,
     unlocks: true,
     has: (duid) => kept.has(duid),
-    save(duid, text) {
+    save(duid, text, author) {
       kept.set(duid, [text]);
+      this.author = author;
       return Promise.resolve();
     },
-    renew(duid, text) {
-      if (kept.has(duid)) kept.set(duid, [kept.get(duid)[0], text]);
+    renew(duid, text, author) {
+      if (kept.has(duid) && author === this.author) kept.set(duid, [kept.get(duid)[0], text]);
       return Promise.resolve();
     },
     load(duid) {
@@ -241,11 +242,10 @@ test("a kept key gives way to one of another author only after the loss was said
       assert.equal(keys.kept.get(DUID), old, "said, not yet done");
       if (has) {
         await engine.act({ type: "set-up-again" });
-        assert.equal(keys.kept.size, 0);
       } else assert.equal(engine.state().notices[0]?.key, "sign_in_reinstall");
       await engine.act(ANSWER);
       assert.equal(requests[0].privateKeyPem, "KEY");
-      if (!has) assert.equal(keys.kept.get(DUID), old, "until the TV took the new one");
+      assert.equal(keys.kept.get(DUID), old, "until the TV took the new one");
       await engine.act({ type: "install" });
       // The TizenShelf of the old key goes only after its own yes.
       if (has) await engine.act({ type: "replace" });
@@ -297,26 +297,63 @@ test("a certificate that ran out is made again for the kept key, and the store t
   assert.ok(!sdbd.seen.some((command) => command.includes("uninstall")));
 });
 
-test("a kept key of another author than the TV's, or that others may have, is forgotten", async () => {
-  const cases = [
-    [{ has: true, over: REFUSED }, "INSTALL_REFUSED_AUTHOR"],
-    [{ store: { ack: "0".repeat(64) } }, "HANDOFF_CONTESTED"]
-  ];
-  for (const [tv, code] of cases) {
+test("one answer of a TV does not cost the kept key; a hand-over that others may have read does", async () => {
+  const contested = await afterFirst();
+  const read = await setUp(contested, { store: { ack: "0".repeat(64) } });
+  await read.engine.act({ type: "install" });
+  read.sdbd.close();
+  assert.equal(read.engine.state().problem.code, "HANDOFF_CONTESTED");
+  assert.equal(contested.kept.size, 0);
+
+  // "Another author", and any other failure: the TV can say what it likes.
+  for (const [install, code] of [
+    [REFUSED, "INSTALL_REFUSED_AUTHOR"],
+    ["download failed[16]\n", "INSTALL_STAGING_FAILED"]
+  ]) {
     const keys = await afterFirst();
-    const { engine, sdbd } = await setUp(keys, tv);
+    const { engine, sdbd } = await setUp(keys, { has: true, over: install });
     await engine.act({ type: "install" });
     sdbd.close();
     assert.equal(engine.state().problem.code, code);
-    assert.equal(keys.kept.size, 0, code);
+    assert.equal(keys.kept.size, 1, code);
   }
-  // Any other failure says nothing about the key.
+});
+
+test("a key that the TV refused is not taken out again in this set-up, and goes when the TV took a new one", async () => {
   const keys = await afterFirst();
-  const { engine, sdbd } = await setUp(keys, { install: "download failed[16]\n" });
+  const old = keys.kept.get(DUID);
+  const { engine, sdbd, requests } = await setUp(keys, { has: true, over: REFUSED });
   await engine.act({ type: "install" });
+  const { asked } = keys;
+  await engine.act({ type: "new-certificate" });
+  if (engine.state().step === "warning") await engine.act({ type: "set-up-again" });
+  assert.equal(engine.state().step, "sign-in");
+  assert.equal(keys.asked, asked);
+  await engine.act(ANSWER);
+  assert.equal(requests[0].privateKeyPem, "KEY");
+  await engine.act({ type: "install" });
+  assert.equal(keys.kept.get(DUID), old);
+  await engine.act({ type: "replace" });
   sdbd.close();
-  assert.equal(engine.state().problem.code, "INSTALL_STAGING_FAILED");
-  assert.equal(keys.kept.size, 1);
+  assert.equal(engine.state().step, "lock");
+  assert.notEqual(keys.kept.get(DUID), old);
+});
+
+test("a TV that says it has version 99 cannot stop the removal that the person agreed to", async () => {
+  let version = "0.11.0";
+  const askForStore = async () => JSON.stringify({ id: "TizenShelf.App", version });
+  const tv = { has: true, over: REFUSED };
+  const { engine, sdbd } = await setUp(fakeKeys(), tv, { askForStore });
+  await engine.act({ type: "set-up-again" });
+  if (engine.state().step === "repair") await engine.act({ type: "set-up-again" });
+  await engine.act(ANSWER);
+  await engine.act({ type: "install" });
+  assert.equal(engine.state().problem.code, "INSTALL_REFUSED_AUTHOR");
+  version = "99.0.0";
+  await engine.act({ type: "replace" });
+  sdbd.close();
+  assert.equal(engine.state().problem, null);
+  assert.equal(engine.state().step, "lock");
 });
 
 /** The TV's word for a certificate that it does not take, whatever is on it. */
@@ -353,10 +390,10 @@ test("a refused certificate is made again for the kept key; a new key comes afte
   assert.equal(engine.state().step, "warning");
   assert.equal(keys.kept.size, 1, "nothing is lost before the yes");
   await engine.act({ type: "set-up-again" });
-  assert.equal(keys.kept.size, 0);
   await engine.act(ANSWER);
   sdbd.close();
   assert.equal(requests[1].privateKeyPem, "KEY");
+  assert.equal(keys.kept.size, 1, "until the TV took the new one");
 });
 
 test("refused twice on a TV without TizenShelf: a new key, and the kept one goes when the TV takes it", async () => {
@@ -419,9 +456,9 @@ test("a renewal is kept beside its key, and the next set-up uses both", async ()
   const both = await keptKey(ctx);
   assert.ok(both.author.keyPem === identityFile.author.key);
   assert.equal(both.distributor.keyPem, "NEW");
-  // One for a key that another device gave the TV since is not for the kept key.
+  // One for another key, which anybody on the TV can ask for, does not take its place.
   await keepKey(ctx, renewal(fixture.distributor));
-  assert.ok((await keptKey(ctx)).distributor.keyPem === identityFile.distributor.key);
+  assert.equal((await keptKey(ctx)).distributor.keyPem, "NEW");
   // Without a key, a renewal is not kept.
   keys.kept.clear();
   await keepKey(ctx, renewal(identityFile.author));
@@ -521,19 +558,16 @@ test("a TV older than Tizen 4.0 is not offered a renewal", async () => {
 test("a store that does not answer to a renewal gets the kept key only after the person chose that", async () => {
   // Someone on the network kept the store from answering, or answers in its place.
   const keys = await afterFirst();
-  keys.gone = true;
-  const good = keys.kept.get(DUID);
-  const { engine, sdbd, given, taken, person } = await setUp(keys, { has: true });
-  assert.equal(engine.state().step, "repair");
-  keys.kept.set(DUID, good);
-  keys.gone = false;
-  const asked = keys.asked;
+  const askForStore = async () => JSON.stringify({ id: "TizenShelf.App", version: "0.11.0" });
+  const { engine, sdbd, given, taken, person } = await setUp(keys, { has: true }, { askForStore });
+  assert.equal(engine.state().step, "there");
+  await engine.act({ type: "set-up-again" });
   await engine.act({ type: "renew" });
   assert.equal(engine.state().step, "repair");
   assert.equal(engine.state().problem.code, "RENEWAL_NO_ANSWER");
   assert.equal(engine.state().renews, false);
   assert.equal(engine.state().keeps, true);
-  assert.equal(keys.asked, asked, "the lock was not even asked");
+  assert.equal(keys.asked, 0, "the lock was not even asked");
   await engine.act({ type: "set-up-again" });
   assert.equal(engine.state().step, "install");
   await engine.act({ type: "install" });

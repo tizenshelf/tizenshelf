@@ -65,18 +65,19 @@ async function phone() {
 
 test("a key and its latest renewal come back with one prompt, each TV's own", async () => {
   const { keptKeys, load, storage, lock } = await phone();
-  await keptKeys.renew("TV1", "a renewal without a key");
+  await keptKeys.renew("TV1", "a renewal without a key", "A");
   assert.equal(storage.size, 0);
-  await keptKeys.save("TV1", "the key");
-  await keptKeys.renew("TV1", "renewal 1");
-  await keptKeys.renew("TV1", "renewal 2");
+  await keptKeys.save("TV1", "the key", "A");
+  await keptKeys.renew("TV1", "renewal 1", "A");
+  await keptKeys.renew("TV1", "renewal 2", "A");
+  await keptKeys.renew("TV1", "one for a key that somebody else asked for", "B");
   assert.ok(![...storage.values()].some((value) => value.includes("the key")));
   assert.equal(lock.prompts, 0, "to keep a key asks nothing");
   assert.deepEqual(await load("TV1"), ["the key", "renewal 2"]);
   assert.equal(lock.prompts, 1);
   assert.deepEqual(await load("TV2"), []);
   assert.equal(lock.prompts, 1, "nothing to unlock for another TV");
-  await keptKeys.save("TV1", "a new key");
+  await keptKeys.save("TV1", "a new key", "B");
   assert.deepEqual(await load("TV1"), ["a new key"]);
   keptKeys.forget("TV1");
   assert.equal(storage.size, 0);
@@ -84,19 +85,19 @@ test("a key and its latest renewal come back with one prompt, each TV's own", as
 
 test("a prompt that is cancelled is not a key that ended, and a phone without a lock keeps nothing", async () => {
   const { keptKeys, load, storage, lock } = await phone();
-  await keptKeys.save("TV1", "the key");
+  await keptKeys.save("TV1", "the key", "A");
   lock.unlocks = false;
   assert.equal(await load("TV1"), "locked");
   lock.code = "ended";
   assert.equal(await load("TV1"), "gone");
   lock.secure = false;
-  await assert.rejects(keptKeys.save("TV2", "the key"));
+  await assert.rejects(keptKeys.save("TV2", "the key", "A"));
   assert.equal(storage.size, 1);
 });
 
 test("the prompt waits for the person to come back to the app", async () => {
   const { keptKeys, load, lock, document, back } = await phone();
-  await keptKeys.save("TV1", "the key");
+  await keptKeys.save("TV1", "the key", "A");
   document.visibilityState = "hidden";
   const loading = load("TV1");
   await new Promise(setImmediate);
