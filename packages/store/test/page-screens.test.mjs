@@ -1484,6 +1484,12 @@ test("My apps: More opens the sheet, Remove asks there, Back puts focus on More"
   await has(t("replace.lost"));
   await press("sheet-remove");
   await posted(["/remove", { entryId: "r" }]);
+  // an app that the TV lost stands in My apps: its tab says so
+  const tab = () => doc.getElementById("f-rail-my-apps").getAttribute("aria-label");
+  const without = tab();
+  await refresh({ apps: [app("u")], lost: [app("r")] });
+  assert.notEqual(tab(), without);
+  assert.equal(tab(), "My apps, " + t("fail.title"));
 });
 
 test("Back to a screen whose item has gone lands on the screen's own first item", async () => {
