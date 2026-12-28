@@ -182,7 +182,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
 )
 
 /** The steps with the most words: their last line must never sit under the actions. */
-private val LONGEST = listOf("dev", "dev-problem", "lock", "warning", "repair", "repair-refused", "repair-no-renewal")
+private val LONGEST = listOf("dev", "dev-problem", "lock", "warning", "repair", "repair-refused", "repair-no-renewal", "compare", "compare-differs", "handoff-other-cert", "other-cert", "other-cert-tried")
 
 /** Robolectric knows only the manifest's activities: the compose rule's empty one joins them. */
 internal object EmptyActivity : TestRule {
