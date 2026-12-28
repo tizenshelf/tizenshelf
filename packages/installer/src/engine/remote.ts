@@ -122,6 +122,9 @@ export async function pressOnTv(ctx: Context, what: "set-up" | "type"): Promise<
     }
   }
   // The keys changed the dialog: what the TV started with before them is over, the next restart counts.
-  if (ctx.secret.boot) ctx.secret.boot.restarted = false;
+  if (ctx.secret.boot?.step === step) {
+    ctx.secret.boot.restarted = false;
+    ctx.secret.boot.asked = true;
+  }
   say({ remote: what === "set-up" ? "on" : "sent" });
 }
