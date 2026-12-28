@@ -51,6 +51,7 @@ function fakeKeys() {
     kept,
     asked: 0,
     unlocks: true,
+    has: (duid) => kept.has(duid),
     save(duid, text) {
       kept.set(duid, [text]);
       return Promise.resolve();
@@ -517,23 +518,30 @@ test("a TV older than Tizen 4.0 is not offered a renewal", async () => {
   assert.equal(engine.state().renews, false);
 });
 
-test("a renewal that the store cannot give falls back to the key of this phone", async () => {
+test("a store that does not answer to a renewal gets the kept key only after the person chose that", async () => {
+  // Someone on the network kept the store from answering, or answers in its place.
   const keys = await afterFirst();
   keys.gone = true;
   const good = keys.kept.get(DUID);
-  const { engine, sdbd } = await setUp(keys, { has: true });
+  const { engine, sdbd, given, taken, person } = await setUp(keys, { has: true });
   assert.equal(engine.state().step, "repair");
   keys.kept.set(DUID, good);
   keys.gone = false;
-  keys.unlocks = false;
+  const asked = keys.asked;
   await engine.act({ type: "renew" });
-  assert.equal(engine.state().locked, true);
-  keys.unlocks = true;
-  await engine.act({ type: "check" });
+  assert.equal(engine.state().step, "repair");
+  assert.equal(engine.state().problem.code, "RENEWAL_NO_ANSWER");
+  assert.equal(engine.state().renews, false);
+  assert.equal(engine.state().keeps, true);
+  assert.equal(keys.asked, asked, "the lock was not even asked");
+  await engine.act({ type: "set-up-again" });
   assert.equal(engine.state().step, "install");
   await engine.act({ type: "install" });
+  await taken();
   sdbd.close();
   assert.equal(engine.state().step, "lock");
+  assert.equal(person.compared, 1);
+  assert.equal(given.length, 1);
   assert.ok(!sdbd.seen.some((command) => command.includes("uninstall")));
 });
 

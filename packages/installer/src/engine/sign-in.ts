@@ -7,11 +7,12 @@ import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { parseAccessInfo, readAuthorCsr, type KeyPair } from "@tizenshelf/core/dist/samsung-cert";
 import { askCsr, handoff } from "./handoff";
 import { listed, newerOnTv } from "./install";
-import { comparesKey, showRepair } from "./repair";
+import { comparesKey, showNoRenewal, showRepair } from "./repair";
 import {
   authorKey,
   forgetIdentity,
   forgetKey,
+  hasKey,
   fromPlain,
   isRenewal,
   keptKey,
@@ -139,10 +140,11 @@ async function askForSignIn(ctx: Context, host: string, lost = false): Promise<v
       }
       ctx.secret.noCsr = true;
     }
-    // Before a new key: the one that this device kept for the TV.
-    const kept = await useKeptKey(ctx, host);
-    if (kept === "used") return;
-    lost ||= kept === "lost";
+    // Before a new key: the one that this device kept for the TV, if the person wants that.
+    if (hasKey(ctx)) {
+      showNoRenewal(ctx);
+      return;
+    }
     if (there) {
       ctx.set({ step: "warning", busy: null, identity: null, problem: null });
       return;
