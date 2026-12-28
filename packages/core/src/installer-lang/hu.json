@@ -138,6 +138,7 @@
   "sign_in_title": "Jelentkezz be a Samsung-fiókodba",
   "sign_in_body": "A Samsung készíti azt a tanúsítványt, amellyel a tévéd ellenőrzi az alkalmazásokat. A jelszavad csak a Samsunghoz jut el.",
   "sign_in_reinstall": "Új tanúsítvány esetén a másik tanúsítvánnyal telepített alkalmazásokat (például: Nuvio, TizenBrew) újra kell telepíteni.",
+  "sign_in_no_lock": "Ezen a telefonon nincs képernyőzár, ezért nem tudja megőrizni a tanúsítványt. Képernyőzárral az appjaid megtartják az adataikat, ha a TizenShelfet egyszer újra be kell állítani.",
   "sign_in_asking": "Tanúsítvány kérése a Samsungtól",
   "sign_in_paste_instead": "Inkább beillesztem",
   "sign_in_go": "Bejelentkezés",

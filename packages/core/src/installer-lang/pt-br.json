@@ -138,6 +138,7 @@
   "sign_in_title": "Entre na sua conta Samsung",
   "sign_in_body": "A Samsung cria o certificado que a sua TV usa para verificar os apps. Sua senha vai só para a Samsung.",
   "sign_in_reinstall": "Com um certificado novo, os apps instalados com outro, como o Nuvio ou o TizenBrew, precisam ser instalados de novo.",
+  "sign_in_no_lock": "Este celular não tem bloqueio de tela, então não pode guardar o certificado. Com um bloqueio, seus apps mantêm os dados se o TizenShelf for configurado de novo algum dia.",
   "sign_in_asking": "Pedindo o certificado à Samsung",
   "sign_in_paste_instead": "Colar manualmente",
   "sign_in_go": "Entrar",

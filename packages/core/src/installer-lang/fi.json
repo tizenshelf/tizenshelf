@@ -138,6 +138,7 @@
   "sign_in_title": "Kirjaudu Samsung-tilille",
   "sign_in_body": "Samsung tekee varmenteen, jonka avulla televisiosi tarkistaa sovellukset. Salasanasi menee vain Samsungille.",
   "sign_in_reinstall": "Uusi varmenne tarkoittaa, että toisella varmenteella asennetut sovellukset, kuten Nuvio tai TizenBrew, on asennettava uudelleen.",
+  "sign_in_no_lock": "Tässä puhelimessa ei ole näytön lukitusta, joten se ei voi säilyttää varmennetta. Lukituksen kanssa sovelluksesi säilyttävät tietonsa, jos TizenShelf joskus otetaan käyttöön uudelleen.",
   "sign_in_asking": "Pyydetään varmennetta Samsungilta",
   "sign_in_paste_instead": "Liitä itse",
   "sign_in_go": "Kirjaudu",
