@@ -17,7 +17,7 @@ const GONE_MS = 400;
 
 export interface Asker {
   start(store: Store): void;
-  /** No card this time. */
+  /** No card this time; one that is up goes at once: an app opened the store for something else. */
   skip(): void;
 }
 
@@ -273,6 +273,9 @@ export function createAsker(options: AskerOptions): Asker {
       look(store);
     },
     skip: () => {
+      asking?.away();
+      const card = document.querySelector<HTMLElement>(".ts-offer");
+      if (card) card.style.display = "none";
       over = true;
       skipped = true;
     }

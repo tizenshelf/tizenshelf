@@ -1,6 +1,6 @@
 // The update screen as Chromium draws it: the built page, the updater app's page and the new
 // store's page, one after the other, over a fake service (scripts/bench-store.mjs).
-/* global window, document */
+/* global window, document, MutationObserver */
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
 import { copyFileSync, cpSync, mkdirSync } from "node:fs";
@@ -584,6 +584,46 @@ test("an update started elsewhere takes the card about that app away", { skip },
   await page.keyboard.press("ArrowDown");
   await page.waitForFunction((id) => document.querySelector("#root .f")?.id !== id, before);
 });
+
+test(
+  "an app that opens the store takes the store's own card's place at once",
+  { skip },
+  async (t) => {
+    const nuvio = app("nuvio", { packageId: "TsNuvio123", otherKey: true });
+    const { page } = await asks(t, [nuvio]);
+    const seen = await page.evaluate(() => {
+      window.request = {
+        callerAppId: "TsNuvio123.NuvioTV",
+        appControl: { data: [{ key: "update", value: ["TsNuvio123"] }] }
+      };
+      // a slow TV: the page that asks takes 400 ms to build (the events' clock is not the test's)
+      const real = () => new Event("now").timeStamp;
+      const make = document.createElementNS;
+      let opens = false;
+      window.__osHost.router.subscribe(() => (opens = true));
+      document.createElementNS = function (...args) {
+        const until = opens ? real() + 400 : 0;
+        opens = false;
+        while (real() < until);
+        return make.apply(document, args);
+      };
+      // what stands where the screen was, as it goes
+      new MutationObserver(() => {
+        if (document.querySelector(".up")) return;
+        window.uncovered ??= {
+          asks: !!document.querySelector("#f-app-replace-no"),
+          home: document.querySelector(".hm-low").getBoundingClientRect().right > 0
+        };
+      }).observe(document.body, { childList: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      return [".ts-offer", ".up"].map((name) => document.querySelector(name)?.offsetHeight > 0);
+    });
+    assert.deepEqual(seen, [false, true]);
+    // its update removes it first: the screen stays until Home has faded under the page that asks
+    await page.waitForSelector(".up", { state: "detached" });
+    assert.deepEqual(await page.evaluate(() => window.uncovered), { asks: true, home: false });
+  }
+);
 
 test("a TV that begins to refuse installs: the card gives way to the step", { skip }, async (t) => {
   const { page } = await asks(t, [app("nuvio")]);

@@ -148,6 +148,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - An app with a part in the background is said to be able to open by itself, which is what it can
   do. Before, the page said that it comes back when you close another app
 - The certificate page promises that your apps stay only on TVs where they do: not on Tizen 3.0
+- The question before an update that removes the app first opens without the tiles of Home behind it
 
 ## [0.10.1] - 2026-12-16
 
