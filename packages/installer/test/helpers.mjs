@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -7,6 +9,8 @@ import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const { serveHandoff } = require("../build/engine/handoff-server.js");
+const { serveExchange } = require("../build/engine/exchange-server.js");
+const { exchangeSecrets } = require("@tizenshelf/core/dist/handoff-exchange.js");
 
 export const TV = {
   ip: "192.0.2.9",
@@ -20,6 +24,91 @@ export function tempDir(prefix = "tizenshelf installer è ") {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   process.on("exit", () => fs.rmSync(dir, { recursive: true, force: true }));
   return dir;
+}
+
+/** One HTTP request: its status and its body as text. */
+export function httpCall(url, { method = "GET", body } = {}) {
+  return new Promise((resolve, reject) => {
+    const request = http.request(url, { method, agent: false }, (response) => {
+      let text = "";
+      response.on("data", (chunk) => (text += chunk));
+      response.on("end", () => resolve({ status: response.statusCode, body: text }));
+    });
+    request.on("error", reject);
+    request.end(body);
+  });
+}
+
+/**
+ * The store's side of the second exchange (docs/handoff.md), from the descriptor to its acknowledgement.
+ * `has`: the certificate that it says it has. `ack`: what it answers instead of the right MAC (null:
+ * nothing). `twice`: it reads the certificate again instead. `wire` gets all that crosses the network.
+ */
+export function storeThatAsks({ has = "", ack, twice = false, wire = [] } = {}) {
+  return async (descriptor) => {
+    const own = crypto.createECDH("prime256v1");
+    const pub = own.generateKeys();
+    const send = async (url, method, value) => {
+      const body = value && JSON.stringify(value);
+      const answer = await httpCall(url, { method, body });
+      wire.push(method + " " + url, body ?? "", answer.body);
+      return answer;
+    };
+    const first = await send(descriptor.url, "POST", { pub: pub.toString("hex"), has });
+    const theirs = Buffer.from(JSON.parse(first.body).pub, "hex");
+    assert.equal(crypto.createHash("sha256").update(theirs).digest("hex"), descriptor.commit);
+    const { seal, number } = exchangeSecrets(
+      descriptor.serveId,
+      own.computeSecret(theirs),
+      theirs,
+      pub
+    );
+    let answer = await send(descriptor.url, "GET");
+    while (answer.status === 202) answer = await send(descriptor.url, "GET");
+    if (answer.status !== 200) return { status: answer.status, given: null, number, seal };
+    const box = JSON.parse(answer.body);
+    const open = crypto.createDecipheriv("aes-256-gcm", seal, Buffer.from(box.iv, "base64"));
+    open.setAuthTag(Buffer.from(box.tag, "base64"));
+    const given = JSON.parse(open.update(box.data, "base64", "utf8") + open.final("utf8"));
+    if (twice) await send(descriptor.url, "GET");
+    else if (ack !== null) {
+      const mac = crypto
+        .createHmac("sha256", seal)
+        .update("ack" + descriptor.serveId)
+        .digest("hex");
+      await send(descriptor.url + "/ack", "POST", { mac: ack ?? mac });
+    }
+    return { status: 200, given, number, seal };
+  };
+}
+
+/**
+ * What the native host of an app does for the second exchange, with the Node server behind it on this
+ * computer: `serve`, `answer` and `stop` as the Tcp plugin has them, its events given to `send`, and
+ * `take(descriptor)`, a store that asks it.
+ */
+export function exchangeHost(send) {
+  let server = null;
+  return {
+    serve: async (options) => {
+      server = await serveExchange({
+        ...options,
+        host: "127.0.0.1",
+        tvIp: "127.0.0.1",
+        pub: options.public
+      });
+      void server.asked.then((question) => send("asked", { id: 1, ...question }));
+      for (const event of ["acked", "contested", "told"])
+        void server[event].then(() => send(event, { id: 1 }));
+      return { id: 1, port: server.port };
+    },
+    answer: ({ status, body, ack }) => server.answer({ status, body, ack }),
+    stop: () => server.close(),
+    take: (descriptor) => {
+      const { port, pathname } = new URL(descriptor.url);
+      return storeThatAsks()({ ...descriptor, url: "http://127.0.0.1:" + port + pathname });
+    }
+  };
 }
 
 export function fakeDeps(overrides = {}) {
@@ -39,6 +128,7 @@ export function fakeDeps(overrides = {}) {
     generateKeyPair: () => Promise.resolve({ privateKeyPem: "KEY", publicKeyDer: Buffer.alloc(1) }),
     requestIdentity: () => Promise.reject(new Error("not expected")),
     serveHandoff,
+    serveExchange,
     handoffWaitMs: 2000,
     handoffAckMs: 400,
     // A TizenShelf on the fake TV never answers the ask for its certificate request.

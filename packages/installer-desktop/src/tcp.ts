@@ -5,7 +5,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { NetworkInterfaceInfo, TcpPlugin } from "../../installer-android/src/tcp";
+import type { NetworkInterfaceInfo, Payload, TcpPlugin } from "../../installer-android/src/tcp";
 
 export interface PluginListenerHandle {
   remove(): Promise<void>;
@@ -38,9 +38,11 @@ const Tcp: TcpPlugin = {
     queues.delete(id);
   },
   serveOnce: (options) => invoke("tcp_serve_once", { ...options }),
-  stopServing: async ({ id }) => {
-    await invoke("tcp_stop_serving", { id });
+  serveExchange: (options) => invoke("tcp_serve_exchange", { ...options }),
+  answerExchange: async (options) => {
+    await invoke("tcp_answer_exchange", { ...options });
   },
+  stopServing: async ({ id }) => ({ fetched: await invoke<boolean>("tcp_stop_serving", { id }) }),
   listenSignIn: async ({ path, port }) => {
     await invoke("tcp_listen_sign_in", { path, port });
   },
@@ -52,12 +54,9 @@ const Tcp: TcpPlugin = {
   httpPost: ({ url, headers, body }) => invoke("tcp_http_post", { url, headers, body }),
   interfaces: async () => ({ list: await invoke<NetworkInterfaceInfo[]>("tcp_interfaces") }),
   addListener: async (event, handler) => {
-    const stop = await listen<{ id: number; data?: string; code?: string; message?: string }>(
-      "tcp:" + event,
-      (message) => {
-        handler(message.payload);
-      }
-    );
+    const stop = await listen<Payload>("tcp:" + event, (message) => {
+      handler(message.payload);
+    });
     return {
       remove: () => {
         stop();

@@ -52,6 +52,30 @@ test("the crypto shim gives the bytes of Node's crypto", async (t) => {
     assert.throws(() => shim.createHash("md5"));
   });
 
+  await t.test("HMAC, and the recorded handoff exchange", () => {
+    const file = path.join(fixtures, "handoff-exchange.json");
+    const recorded = JSON.parse(fs.readFileSync(file, "utf8"));
+    const own = shim.createECDH("prime256v1");
+    own.setPrivateKey(recorded.installer.private, "hex");
+    assert.equal(hex(own.getPublicKey()), recorded.installer.public);
+    // Its first byte is a zero, which stays.
+    const shared = own.computeSecret(Buffer.from(recorded.store.public, "hex"));
+    assert.equal(hex(shared), recorded.shared);
+    assert.equal(
+      shim
+        .createHmac("sha256", Buffer.from(recorded.seal, "hex"))
+        .update("ack" + recorded.serveId)
+        .digest("hex"),
+      recorded.ack
+    );
+    const theirs = crypto.createECDH("prime256v1");
+    theirs.generateKeys();
+    const pub = own.generateKeys();
+    assert.equal(hex(own.computeSecret(theirs.getPublicKey())), hex(theirs.computeSecret(pub)));
+    assert.throws(() => own.computeSecret(Buffer.alloc(65, 4)), "a point off the curve");
+    assert.throws(() => shim.createECDH("secp256k1"));
+  });
+
   await t.test("pbkdf2", () => {
     for (const digest of ["sha1", "sha256"]) {
       for (const [password, salt, rounds, length] of [

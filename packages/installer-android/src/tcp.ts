@@ -10,6 +10,17 @@ export interface NetworkInterfaceInfo {
   netmask: string;
 }
 
+/** What an event brings: the socket or server, and what it is about. */
+export interface Payload {
+  id: number;
+  data?: string;
+  code?: string;
+  message?: string;
+  csr?: string;
+  pub?: string;
+  has?: string;
+}
+
 export interface TcpPlugin {
   /**
    * The TV's sdb port; or its remote control: port 8001, or 8002 with `ca`, a TLS connection that
@@ -33,7 +44,22 @@ export interface TcpPlugin {
     body: string;
     ackWaitMs: number;
   }): Promise<{ id: number; port: number }>;
-  stopServing(options: { id: number }): Promise<void>;
+  /**
+   * Serves the second exchange of docs/handoff.md at /handoff/<serveId> to `tvIp` only: gives it `public`
+   * (hex), and what `answerExchange` set at each question after it. Reports "asked" with the TV's
+   * `pub` and `has`, "told" when it got a 204 or a 410, "acked" and "contested".
+   */
+  serveExchange(options: {
+    host: string;
+    tvIp: string;
+    serveId: string;
+    public: string;
+    ackWaitMs: number;
+  }): Promise<{ id: number; port: number }>;
+  /** `body` and `ack` with a 200 only; else empty. */
+  answerExchange(options: { id: number; status: number; body: string; ack: string }): Promise<void>;
+  /** `fetched`: a certificate of the second exchange was read, or a part of it. */
+  stopServing(options: { id: number }): Promise<{ fetched: boolean }>;
   /**
    * Catches Samsung's sign-in redirect on 127.0.0.1 and ::1, port `port`, on `path` only; reports "signin" once.
    * Rejects when another app holds the port, since that app would get the redirect.
@@ -67,15 +93,11 @@ export interface TcpPlugin {
       | "contested"
       | "notneeded"
       | "csr"
+      | "asked"
+      | "told"
       | "signin"
       | "network",
-    handler: (payload: {
-      id: number;
-      data?: string;
-      code?: string;
-      message?: string;
-      csr?: string;
-    }) => void
+    handler: (payload: Payload) => void
   ): Promise<PluginListenerHandle>;
 }
 

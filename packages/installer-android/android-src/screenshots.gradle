@@ -30,6 +30,7 @@ android {
                 systemProperty 'robolectric.offline', 'true'
                 systemProperty 'robolectric.dependency.dir', robolectricDir.get().asFile.path
                 systemProperty 'screenshots.dir', file('../../android-src/screenshots').path
+                systemProperty 'core.fixtures', file('../../../core/test/fixtures').path
                 maxHeapSize = '2g'
             }
         }
