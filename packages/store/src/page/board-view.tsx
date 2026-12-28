@@ -82,6 +82,10 @@ export function Board(props: {
   const current = useCurrent();
   // an update that ends while the person looks keeps its row and its place until they leave
   const ended = useRef<Record<string, "runs" | "done">>({}).current;
+  const choose = (next: Filter): void => {
+    for (const id of Object.keys(ended)) if (ended[id] === "done") delete ended[id];
+    setFilter(next);
+  };
   const rows = boardRows(props.state, props.jobs).filter((r) => {
     if (r.status === "running" && r.job?.kind === "update") ended[r.id] = "runs";
     else if (ended[r.id] === "runs") {
@@ -181,7 +185,7 @@ export function Board(props: {
                   initial={rows.length === 0 && i === 0}
                   class={"os-btn ma-f" + (filter === f ? " on" : "")}
                   onSelect={() => {
-                    setFilter(f);
+                    choose(f);
                   }}
                 >
                   <span class="os-mq">
@@ -411,10 +415,6 @@ export function Sheet(props: {
                 }}
               />
             ))}
-            {r.undoUntil !== null && !lost ? (
-              <SheetRow
-                id="undo"
-                label={t("myApps.undo")}
             {r.undone ? (
               <SheetRow
                 id="update"
@@ -426,6 +426,10 @@ export function Sheet(props: {
                 }}
               />
             ) : null}
+            {r.undoUntil !== null && !lost ? (
+              <SheetRow
+                id="undo"
+                label={t("myApps.undo")}
                 end={undo ?? undefined}
                 onSelect={() => {
                   if (api) void api.undo(r.id);
