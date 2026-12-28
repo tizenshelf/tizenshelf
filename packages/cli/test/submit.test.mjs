@@ -56,6 +56,7 @@ function setup({ existing, open, listedAs } = {}) {
     if (path.startsWith("/repos/dev/fork/contents/") && method === "GET")
       return open ? reply(200, { sha: "branch-blob" }) : reply(404, { message: "Not Found" });
     if (method === "PUT") return reply(201, {});
+    if (method === "PATCH" && path === `/repos/${CATALOG}/pulls/7`) return reply(200, open);
     if (path === `/repos/${CATALOG}/pulls`)
       return reply(201, { html_url: "https://github.invalid/pull/7" });
     return reply(500, { message: "unexpected " + method + " " + path });
@@ -359,18 +360,26 @@ test("a mistyped option is named, and GitHub is asked nothing", async () => {
   }
 });
 
-test("a second submit writes onto the open pull request's branch and prints its address", async () => {
-  const { deps, calls } = setup({ open: { html_url: "https://github.invalid/pull/7" } });
+test("a second submit renews the open pull request and prints its address", async () => {
+  const open = { number: 7, html_url: "https://github.invalid/pull/7" };
+  const { deps, calls } = setup({ open });
   const { code, text, errors } = await run(["submit", "npm/demo-app"], deps);
   assert.equal(code, 0, errors);
   assert.match(text, /^https:\/\/github\.invalid\/pull\/7\nNext: /);
   const asked = calls.find((c) => c.path.startsWith(`/repos/${CATALOG}/pulls?`));
   assert.match(asked.path, /state=open&head=dev%3Atizenshelf%2Fadd-demo-app$/);
-  // No reset of the branch and no second pull request: only the entry is written.
+  // No reset of the branch and no second pull request: only the entry and the text are written.
   assert.deepEqual(
     writes(calls).map((c) => `${c.method} ${c.path}`),
-    [`POST /repos/${CATALOG}/forks`, "PUT /repos/dev/fork/contents/apps/demo-app.json"]
+    [
+      `POST /repos/${CATALOG}/forks`,
+      "PUT /repos/dev/fork/contents/apps/demo-app.json",
+      `PATCH /repos/${CATALOG}/pulls/7`
+    ]
   );
+  const renewed = calls.find((c) => c.method === "PATCH").body;
+  assert.equal(renewed.title, "Add demo-app");
+  assert.match(renewed.body, /^## Decision/);
   assert.equal(calls.find((c) => c.method === "PUT").body.sha, "branch-blob");
 });
 

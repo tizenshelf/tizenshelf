@@ -383,17 +383,15 @@ async function propose(
     }),
     "write the entry"
   );
-  const pull =
-    open ??
-    (await must(
-      github("POST", `/repos/${catalog}/pulls`, {
-        title,
-        head,
-        base: branch,
-        body
-      }),
-      "open the pull request"
-    ));
+  const pull = open
+    ? await must(
+        github("PATCH", `/repos/${catalog}/pulls/${String(open.number)}`, { title, body }),
+        "renew the pull request's text"
+      )
+    : await must(
+        github("POST", `/repos/${catalog}/pulls`, { title, head, base: branch, body }),
+        "open the pull request"
+      );
   return String(pull.html_url);
 }
 
