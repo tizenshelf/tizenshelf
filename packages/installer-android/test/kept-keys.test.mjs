@@ -20,20 +20,22 @@ async function phone() {
     alias: { "@capacitor/core": path.join(here, "fake-capacitor.ts") }
   });
   const storage = new Map();
-  const lock = { secure: true, unlocks: true, prompts: 0, code: undefined };
+  const lock = { secure: true, unlocks: true, prompts: 0, code: undefined, keys: new Set() };
   const listeners = [];
   const document = {
     visibilityState: "visible",
     addEventListener: (event, listener) => listeners.push(listener)
   };
   const KeyLock = {
-    seal: ({ text }) =>
-      lock.secure
-        ? Promise.resolve({ sealed: "sealed " + Buffer.from(text).toString("hex") })
-        : Promise.reject(new Error("no lock")),
-    open: ({ sealed }) => {
+    seal: ({ duid, text }) => {
+      if (!lock.secure) return Promise.reject(new Error("no lock"));
+      lock.keys.add(duid);
+      return Promise.resolve({ sealed: "sealed " + Buffer.from(text).toString("hex") });
+    },
+    forget: ({ duid }) => Promise.resolve(void lock.keys.delete(duid)),
+    open: ({ duid, sealed }) => {
       lock.prompts += 1;
-      return lock.unlocks
+      return lock.unlocks && lock.keys.has(duid)
         ? Promise.resolve({
             texts: sealed.map((one) => Buffer.from(one.slice(7), "hex").toString())
           })
@@ -79,8 +81,11 @@ test("a key and its latest renewal come back with one prompt, each TV's own", as
   assert.equal(lock.prompts, 1, "nothing to unlock for another TV");
   await keptKeys.save("TV1", "a new key", "B");
   assert.deepEqual(await load("TV1"), ["a new key"]);
+  await keptKeys.save("TV2", "another key", "C");
   keptKeys.forget("TV1");
-  assert.equal(storage.size, 0);
+  assert.equal(storage.size, 1);
+  assert.deepEqual([...lock.keys], ["TV2"], "the lock of a TV goes with its key, and no other");
+  assert.deepEqual(await load("TV2"), ["another key"]);
 });
 
 test("a prompt that is cancelled is not a key that ended, and a phone without a lock keeps nothing", async () => {

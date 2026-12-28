@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The key of each TV that this phone set up, for its next set-up (docs/handoff.md, "The next set-up").
-// Each text is sealed with a key of the Android Keystore (KeyLockPlugin.kt) and lies in the app's
-// own storage. To seal one asks nothing; to open one, the person unlocks the phone's screen lock.
+// Each text is sealed with a key of the Android Keystore, one for each TV (KeyLockPlugin.kt), and lies in
+// the app's own storage. To seal one asks nothing; to open one, the person unlocks the phone's screen lock.
 
 import { registerPlugin } from "@capacitor/core";
 import type { Keys } from "@tizenshelf/installer/build/engine/types";
 
 const KeyLock = registerPlugin<{
   /** Rejects on a phone without a screen lock. */
-  seal(options: { text: string }): Promise<{ sealed: string }>;
+  seal(options: { duid: string; text: string }): Promise<{ sealed: string }>;
   /** Shows the phone's lock prompt; rejects when it is not passed, with the code "ended" when Android ended the key. */
-  open(options: { sealed: string[] }): Promise<{ texts: string[] }>;
+  open(options: { duid: string; sealed: string[] }): Promise<{ texts: string[] }>;
+  forget(options: { duid: string }): Promise<void>;
 }>("KeyLock");
 
 const nameFor = (duid: string): string => "tizenshelf-kept-key-" + duid;
@@ -27,7 +28,7 @@ function read(duid: string): Kept | null {
 }
 
 async function seal(duid: string, { author, sealed }: Kept, text: string): Promise<void> {
-  const added = await KeyLock.seal({ text });
+  const added = await KeyLock.seal({ duid, text });
   const kept: Kept = { author, sealed: [...sealed, added.sealed] };
   localStorage.setItem(nameFor(duid), JSON.stringify(kept));
 }
@@ -59,12 +60,13 @@ export const keptKeys: Keys = {
     const kept = read(duid);
     if (!kept) return [];
     await inFront();
-    return KeyLock.open({ sealed: kept.sealed }).then(
+    return KeyLock.open({ duid, sealed: kept.sealed }).then(
       ({ texts }) => texts,
       (error: unknown) => ((error as { code?: unknown }).code === "ended" ? "gone" : "locked")
     );
   },
   forget: (duid) => {
     localStorage.removeItem(nameFor(duid));
+    void KeyLock.forget({ duid });
   }
 };

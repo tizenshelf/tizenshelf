@@ -19,6 +19,13 @@ class KeyLockTest {
     private fun pair() = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
 
     @Test
+    fun eachTvHasALockOfItsOwn() {
+        assertNotEquals(aliasFor("TV1"), aliasFor("TV2"))
+        assertEquals(aliasFor("TV1"), aliasFor("TV1"))
+        assertFalse("TV1" in aliasFor("TV1"))
+    }
+
+    @Test
     fun onlyTheLockItWasSealedForOpensIt() {
         val lock = pair()
         // Longer than RSA alone could seal.
