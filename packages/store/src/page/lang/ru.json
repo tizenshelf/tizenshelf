@@ -32,7 +32,7 @@
   "app.hostsUnchecked": "Сайты не проверены",
   "app.hostsUncheckedDetail": "Никто не проверял, с какими сайтами оно связывается.",
   "app.installedOn": "Установлено {date}",
-  "app.keepOn": "Продолжить установку",
+  "app.keepOn": "Продолжить",
   "app.kind.tizenbrew-mods": "Изменяет веб-сайт",
   "app.languages": "Языки",
   "app.license": "Лицензия",
