@@ -6,34 +6,35 @@ const SERVICE_ID = "TizenShelf.Svc";
 const PAGE_SERVICE_IDS = ["TizenShelf.SvcA", "TizenShelf.SvcB"];
 const KEPT_SERVICE = "tizenshelf.service";
 
-interface TizenVersions {
+interface TizenInstall {
   systeminfo: { getCapability(key: string): unknown };
-  application: { getCurrentApplication(): { appInfo: { version: string } } };
+  application: { getCurrentApplication(): { appInfo: { installDate: Date } } };
 }
 
 /**
- * The id by which this page starts the service. Tizen 6.0 blocks an id that is started between half
- * a second and a second after its service ended itself, until the TV restarts, and an update of the
- * store does just that: the service of the old version ends as the new page opens. So there each
- * version starts the service by the other one of two ids than the version before it. The apps' look
- * for updates and every other TV use the one id that all versions have.
+ * The id by which this page starts the service. From Tizen 6.0 on every web service runs in one
+ * process of the TV, which still ends the service of the old store as the page of the new one opens,
+ * and goes by its id: one that is started by the same id some two seconds after that end is taken
+ * for the old one and ended with it (6.0: not started at all until the TV restarts). So there each
+ * install starts the service by the other one of two ids than the install before it. The apps' look
+ * for updates, and TVs with a process for each service, use the one id that all versions have.
  */
 export function serviceId(): string {
-  let version: string;
+  let install: number;
   try {
-    const tizen = (window as unknown as { tizen: TizenVersions }).tizen;
+    const tizen = (window as unknown as { tizen: TizenInstall }).tizen;
     const platform = tizen.systeminfo.getCapability("http://tizen.org/feature/platform.version");
-    if (!String(platform).startsWith("6.0")) return SERVICE_ID;
-    version = tizen.application.getCurrentApplication().appInfo.version;
+    if (parseInt(String(platform), 10) < 6) return SERVICE_ID;
+    install = tizen.application.getCurrentApplication().appInfo.installDate.getTime();
   } catch {
     return SERVICE_ID;
   }
   try {
     const kept = JSON.parse(localStorage.getItem(KEPT_SERVICE) ?? "{}") as Record<string, unknown>;
     const last = PAGE_SERVICE_IDS.indexOf(String(kept.id));
-    if (last >= 0 && kept.version === version) return PAGE_SERVICE_IDS[last];
+    if (last >= 0 && kept.install === install) return PAGE_SERVICE_IDS[last];
     const id = PAGE_SERVICE_IDS[last === 0 ? 1 : 0];
-    localStorage.setItem(KEPT_SERVICE, JSON.stringify({ id: id, version: version }));
+    localStorage.setItem(KEPT_SERVICE, JSON.stringify({ id: id, install: install }));
     return id;
   } catch {
     // no storage

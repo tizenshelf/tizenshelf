@@ -482,14 +482,16 @@ afterEach(() => {
   delete globalThis.document;
 });
 
-test("on Tizen 6.0 each version of the store starts its service by the other one of two ids", () => {
+test("from Tizen 6.0 on each install of the store starts its service by the other one of two ids", () => {
   const { serviceId } = require("../build/page/address.js");
   const storage = {};
-  const tv = (platform, version) => {
+  const tv = (platform, installed) => {
     globalThis.window = {
       tizen: {
         systeminfo: { getCapability: () => platform },
-        application: { getCurrentApplication: () => ({ appInfo: { version } }) }
+        application: {
+          getCurrentApplication: () => ({ appInfo: { installDate: new Date(installed) } })
+        }
       }
     };
     return serviceId();
@@ -499,15 +501,17 @@ test("on Tizen 6.0 each version of the store starts its service by the other one
     setItem: (key, value) => (storage[key] = value)
   };
   try {
-    for (const platform of ["3.0", "5.5", "6.5", "10.0"])
-      assert.equal(tv(platform, "1.0.1"), "TizenShelf.Svc");
+    for (const platform of ["3.0", "5.5"]) assert.equal(tv(platform, 1000), "TizenShelf.Svc");
     assert.deepEqual(storage, {});
-    assert.deepEqual(
-      ["1.0.1", "1.0.1", "1.0.2", "1.0.2", "1.0.3"].map((version) => tv("6.0", version)),
-      ["A", "A", "B", "B", "A"].map((id) => "TizenShelf.Svc" + id)
-    );
+    for (const platform of ["6.0", "6.5", "10.0"]) {
+      assert.deepEqual(
+        [1000, 1000, 2000, 2000, 3000].map((installed) => tv(platform, installed)),
+        ["A", "A", "B", "B", "A"].map((id) => "TizenShelf.Svc" + id)
+      );
+      delete storage["tizenshelf.service"];
+    }
     globalThis.localStorage.getItem = () => "{damaged";
-    assert.equal(tv("6.0", "1.0.4"), "TizenShelf.SvcA");
+    assert.equal(tv("6.0", 4000), "TizenShelf.SvcA");
   } finally {
     delete globalThis.localStorage;
   }

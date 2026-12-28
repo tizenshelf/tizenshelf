@@ -61,12 +61,16 @@ Tizen package ids are exactly ten letters and digits.
 | A developer's app (`tizenshelf dev`) | `TsDev` and 5 base32 characters               | `<id>.App`       |
 | An app that waits for a review       | That of a catalog app, or `TsTry` and 5 more  | `<id>.App`       |
 
-The services of the store and the helper end in `.Svc`. Tizen 6.0 blocks a
-service id that is started between half a second and a second after its service
-ended itself, until the TV restarts. So on 6.0 the pages have a second id to
-start the same file by: `.SvcA` and `.SvcB` in the store (one for each version
-in turn), `.Svc2` in the helper and in the apps, `.TsNotice2` in a repacked
-widget. The look for updates starts the store by `.Svc` on every TV.
+The services of the store and the helper end in `.Svc`. From Tizen 6.0 on, all
+web services run in one process of the TV, which ends a service by its id, and
+late: an id that is started some two seconds after its service ended is ended
+once more. On 6.0 an id that is started between half a second and a second after
+that end stays blocked until the TV restarts. So the pages have a second id to
+start the same file by: `.SvcA` and `.SvcB` in the store (one for each install
+in turn, from 6.0 on), `.Svc2` in the helper and in the apps, `.TsNotice2` in a
+repacked widget (on 6.0). From Tizen 7 on, an app that looks for its update
+starts the store by `.Svc`; older TVs refuse that. When the store runs already,
+that instance finds the port taken and passes the look on.
 
 That version only counts the installs. The packer writes the catalog's version
 into the app's `config.xml`, as the metadata `tizenshelf.version`: a store that
