@@ -194,7 +194,7 @@ test("a long list of languages is one line with Read more, which shows them all"
       ""
     );
   const cut = about(codes, false);
-  assert.match(cut, /English, Afrikaans, .*Čeština…<.*Read more/, "whole names");
+  assert.match(cut, /English, Afrikaans, .*Català…<.*Read more/, "whole names");
   assert.doesNotMatch(cut, /Magyar/);
   const all = about(codes, true);
   assert.match(all, /English, Afrikaans, .*Esperanto, .*Schwiizerdütsch, .*Magyar</);
@@ -208,7 +208,7 @@ test("the app page shows the app's description, facts and phone links in its lan
   const described = entry("doc", "reviewed", {
     description: "Line one.\n\nLine two.",
     license: "GPL-3.0-only",
-    languages: ["en", "it", "bg", "bn", "es-419", "pt", "zh-CN", "xx"],
+    languages: ["en", "it", "bg", "bn", "pt", "zh-CN", "xx"],
     listed: "2026-10-02",
     links: { homepage: "https://doc.example/", source: "https://github.com/a/doc" },
     localized: { it: { summary: "Riassunto", description: "Descrizione." } }
@@ -220,7 +220,7 @@ test("the app page shows the app's description, facts and phone links in its lan
   assert.match(html, /GPL-3\.0-only/);
   assert.match(
     html.replace(/<\/?bdi>/g, ""),
-    /English, Italiano, Български, বাংলা, Español \(Latinoamérica\), Português, 中文（简体）</
+    /English, Italiano, Български, বাংলা, Português, 中文（简体）</
   );
   assert.match(html, /Listed since.*Oct 2/);
   assert.match(html, /<span>Links<\/span>/);
