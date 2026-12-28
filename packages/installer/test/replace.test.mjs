@@ -73,14 +73,14 @@ test("the new one is on the TV again before the old one goes", async () => {
   // A TV may delete the file of an install that it refused.
   const log = [];
   const tv = { has: true, over: REFUSED };
-  const { engine, sdbd, deps } = await atInstall(tv, {
-    sdbPush: (data) => Promise.resolve(log.push(data.length ? "send" : "empty"))
+  const set = await atInstall(tv, {
+    sdbPush: (data) => Promise.resolve(log.push(data.length ? "send" : "empty")),
+    packageCommand: (text, options) => {
+      log.push(text.split(" ")[1]);
+      return set.sdbd.deps.packageCommand(text, options);
+    }
   });
-  const command = deps.packageCommand;
-  deps.packageCommand = (text, options) => {
-    log.push(text.split(" ")[1]);
-    return command(text, options);
-  };
+  const { engine, sdbd } = set;
   await engine.act({ type: "install" });
   await engine.act({ type: "replace" });
   sdbd.close();
