@@ -51,13 +51,16 @@ function tileEntry(
   name: string,
   category: string,
   summary = "",
-  maker = ""
+  maker = "",
+  pull?: number
 ): TestEntry {
   return {
     id: id,
     name: name,
     summary: summary,
     category: category as Category,
+    // (Search finds it by the number of its pull request too)
+    tags: pull === undefined ? [] : [String(pull)],
     kind: "wgt",
     source: { type: "npm", package: "", version: "", maintainers: [] },
     artifact: { url: "", sha256: "", size: 0 },
@@ -131,7 +134,15 @@ export function listsOf(
       name: name,
       summary: summary,
       maker: maker,
-      entry: tileEntry(row.entryId, seed, name, row.app?.category ?? "tools", summary, maker),
+      entry: tileEntry(
+        row.entryId,
+        seed,
+        name,
+        row.app?.category ?? "tools",
+        summary,
+        maker,
+        row.pull
+      ),
       row: row,
       app: appOf(row.entryId),
       update: updates(row.entryId),
@@ -153,7 +164,7 @@ export function listsOf(
       name: name,
       summary: summary,
       maker: maker,
-      entry: tileEntry(a.entryId, seed, name, "tools", summary, maker),
+      entry: tileEntry(a.entryId, seed, name, "tools", summary, maker, a.trial?.pull),
       row: null,
       app: a,
       update: false,

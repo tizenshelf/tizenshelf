@@ -6,6 +6,7 @@ import { fakeDocument, fakeIo, until } from "./page-fake.mjs";
 
 const require = createRequire(import.meta.url);
 const model = require("../build/page/testing-model.js");
+const { searchEntries } = require("../build/page/search-model.js");
 
 // ---- what the list says, in the page's own words ----
 
@@ -121,6 +122,15 @@ test("the choices and the next app", () => {
   assert.deepEqual(model.choicesOf(lists, answer(rows)), ["new", "all", "fine", "here", "pc"]);
   const named = answer(rows, { list: { state: "names", made: "", checked: "", left: 0 } });
   assert.deepEqual(model.choicesOf(lists, named), ["all", "here", "pc"]);
+  // Search finds each by the number of its pull request, an exact one before a longer one
+  const many = model.listsOf(state, answer([row(33), row(3), row(30)]), 4, {}, Date.now());
+  const found = (query) =>
+    searchEntries(
+      model.searchable(many).map((a) => a.entry),
+      query
+    ).map((e) => e.id);
+  assert.deepEqual(found("3"), ["try_3", "try_30", "try_33"]);
+  assert.deepEqual(found("33"), ["try_33"]);
   // round the end, past what cannot be tried and what is on the TV
   assert.equal(model.nextOf(lists.waiting, "try_4").id, "try_5");
   assert.equal(model.nextOf(lists.waiting, "try_5"), null);

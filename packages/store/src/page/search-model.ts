@@ -41,6 +41,10 @@ function wordsOf(entry: CatalogEntry): Words {
   return made;
 }
 
+/** The query is the whole number of the pull request that an app in Testing came with. */
+const isPull = (entry: CatalogEntry, q: string): boolean =>
+  isPreview(entry) && entry.tags?.includes(q.slice(1)) === true;
+
 /**
  * How well an entry matches a query (its words, `words()`), lower is better; -1 when it does not.
  * The name starting with it, then words of the name, then words of the name and the tags, then
@@ -50,7 +54,7 @@ function wordsOf(entry: CatalogEntry): Words {
  */
 function rankOf(entry: CatalogEntry, q: string, category: string, deep: boolean): number {
   const w = wordsOf(entry);
-  if (w.name.startsWith(q)) return 0;
+  if (w.name.startsWith(q) || isPull(entry, q)) return 0;
   if (w.name.includes(q)) return 1;
   const asked = q.split(" ").slice(1);
   const has = (text: string): boolean => asked.every((x) => text.includes(" " + x));
