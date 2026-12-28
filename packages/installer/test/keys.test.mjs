@@ -409,7 +409,7 @@ test("settings and apps are said to stay only where TizenShelf is on the TV", as
 test("a renewal is kept beside its key, and the next set-up uses both", async () => {
   const keys = await afterFirst();
   const { fromPlain, keepKey, keptKey } = require("../build/engine/store.js");
-  const ctx = { deps: { keys }, secret: { duid: DUID } };
+  const ctx = { deps: fakeDeps({ keys }), secret: { duid: DUID }, state: () => ({ tv: TV }) };
   const renewal = (author) =>
     fromPlain({
       author: { key: "", chain: author.chain },
@@ -588,4 +588,43 @@ test("the key shows in no state of the page, no saved progress, no error and no 
   }
   assert.ok(seen.length > 20);
   assert.ok(!seen.some(shows));
+});
+
+test("once the key is kept under the lock, no copy without it stays on the disk or in memory", async () => {
+  const { keepKey } = require("../build/engine/store.js");
+  const { finish } = require("../build/engine/handoff.js");
+  const { choose } = require("../build/engine/find.js");
+  const { initialState } = require("../build/engine/types.js");
+  const keys = fakeKeys();
+  const { engine, sdbd, deps } = await setUp(keys, { store: { ack: null } }, { handoffAckMs: 50 });
+  await engine.act(ANSWER);
+  const copies = () =>
+    fs
+      .readdirSync(deps.dir, { recursive: true })
+      .filter((name) => /identity\.(json|key)$/.test(name));
+  assert.equal(copies().length, 2, "until the TV took it, a set-up cut short goes on with it");
+  let atHandoff = null;
+  engine.subscribe((state) => {
+    if (state.step === "handoff") atHandoff ??= copies();
+  });
+  await engine.act({ type: "install" });
+  sdbd.close();
+  assert.deepEqual(atHandoff, []);
+
+  for (const end of [(ctx) => finish(ctx), (ctx) => choose(ctx, TV.ip)]) {
+    let state = { ...initialState("phone"), step: "handoff", tv: TV, tvs: [TV], duid: DUID };
+    const ctx = {
+      deps: fakeDeps({ keys }),
+      secret: { duid: DUID, authorCsr: Buffer.from("csr"), keptKey: { privateKeyPem: "KEY" } },
+      state: () => state,
+      set: (patch) => (state = { ...state, ...patch })
+    };
+    const { fromPlain } = require("../build/engine/store.js");
+    ctx.secret.identity = ctx.secret.madeHere = fromPlain(identityFile);
+    await keepKey(ctx, ctx.secret.identity);
+    assert.ok(ctx.secret.onKept);
+    await end(ctx);
+    for (const name of ["identity", "madeHere", "onKept", "keptKey", "authorCsr"])
+      assert.equal(ctx.secret[name], null, name);
+  }
 });
