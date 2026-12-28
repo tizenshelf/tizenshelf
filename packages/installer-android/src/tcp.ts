@@ -68,8 +68,8 @@ export interface TcpPlugin {
   stopSignIn(): Promise<void>;
   httpGet(options: { url: string; timeoutMs: number }): Promise<{ status: number; body: string }>;
   /**
-   * TizenShelf on the TV at `host`, by the TV's REST port: asked for (GET) or opened (POST). No other
-   * app is let through.
+   * TizenShelf on the TV at `host`, by the TV's REST port: asked for (GET) or opened (POST). The TV's
+   * Apps can be asked for only; no other app is let through.
    */
   tvApp(options: {
     host: string;

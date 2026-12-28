@@ -123,6 +123,8 @@ export function fakeDeps(overrides = {}) {
     discover: () => Promise.resolve([TV]),
     probeTv: () => Promise.resolve(TV),
     askForStore: () => Promise.resolve(null),
+    // As a Tizen 9 TV: it says of no app that it is in front.
+    askForApp: (_ip, id) => Promise.resolve(JSON.stringify({ id, visible: false })),
     // No TizenShelf that answers.
     askReady: () => Promise.resolve(null),
     version: "0.11.0",

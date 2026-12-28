@@ -42,8 +42,10 @@ const MAX_QUESTION: usize = 8192;
 const MAX_ANSWER: usize = 8192;
 const MAX_TV_ANSWER: usize = 64 * 1024;
 const MAX_SAMSUNG_ANSWER: u64 = 1024 * 1024;
-/// The one app on the TV that this computer may ask for or open (packages/core/src/tv-discovery.ts).
+/// The one app on the TV that this computer may open (packages/core/src/tv-discovery.ts).
 const STORE_APP: &str = "TizenShelf.App";
+/// The TV's Apps, which this computer may only ask about (packages/core/src/tv-remote.ts, APPS_IDS).
+const APPS_IDS: [&str; 2] = ["org.volt.apps", "com.samsung.tv.store"];
 const SAMSUNG_HOST: &str = "svdca.samsungqbe.com";
 const SIGN_IN_PATH: &str = "/signin/callback";
 
@@ -1150,8 +1152,8 @@ impl Tcp {
         tv_rest((address, port).into(), "GET", path, timeout_ms)
     }
 
-    /// TizenShelf on the TV, by the same port: asked for (GET) or opened (POST); no other app and no
-    /// other path.
+    /// TizenShelf on the TV, by the same port: asked for (GET) or opened (POST). The TV's Apps can be
+    /// asked for only; no other app and no other path.
     pub fn tv_app(
         &self,
         host: &str,
@@ -1162,11 +1164,16 @@ impl Tcp {
         let refused = || {
             fail(
                 "EACCES",
-                "Only TizenShelf on a TV on the home network can be asked",
+                "Only TizenShelf and Apps on a TV on the home network can be asked",
             )
         };
         let address = private_host(host).ok_or_else(refused)?;
-        if id != STORE_APP || !["GET", "POST"].contains(&method) {
+        let allowed = match method {
+            "GET" => id == STORE_APP || APPS_IDS.contains(&id),
+            "POST" => id == STORE_APP,
+            _ => false,
+        };
+        if !allowed {
             return Err(refused());
         }
         let path = format!("/api/v2/applications/{id}");
@@ -1298,8 +1305,9 @@ mod tests {
             );
         }
         for (id, method) in [
-            ("com.samsung.tv.store", "GET"),
+            ("com.samsung.tv.store", "POST"),
             ("org.volt.apps", "POST"),
+            ("org.tizen.browser", "GET"),
             ("TizenShelf.App", "DELETE"),
         ] {
             assert_eq!(

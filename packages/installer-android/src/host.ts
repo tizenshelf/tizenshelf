@@ -118,6 +118,19 @@ export async function startEngine(device: Device, keys?: Keys): Promise<Host> {
   const widget = fetch("widget.bin")
     .then((answer) => answer.arrayBuffer())
     .then((bytes) => Buffer.from(bytes));
+  const tvApp = async (
+    host: string,
+    id: string,
+    method: "GET" | "POST",
+    timeoutMs: number
+  ): Promise<string | null> => {
+    try {
+      const answer = await Tcp.tvApp({ host, id, method, timeoutMs });
+      return answer.status === 200 ? answer.body : null;
+    } catch {
+      return null;
+    }
+  };
   const deps: Deps = {
     dir: "/tizenshelf-installer",
     device,
@@ -135,15 +148,9 @@ export async function startEngine(device: Device, keys?: Keys): Promise<Host> {
       const text = await httpGet("http://" + ip + ":8001/api/v2/", 2000);
       return text === null ? null : parseTv(ip, text);
     },
-    askForStore: async (host, open, timeoutMs) => {
-      try {
-        const method = open ? "POST" : "GET";
-        const answer = await Tcp.tvApp({ host, id: STORE_APP_ID, method, timeoutMs });
-        return answer.status === 200 ? answer.body : null;
-      } catch {
-        return null;
-      }
-    },
+    askForStore: (host, open, timeoutMs) =>
+      tvApp(host, STORE_APP_ID, open ? "POST" : "GET", timeoutMs),
+    askForApp: (host, id, timeoutMs) => tvApp(host, id, "GET", timeoutMs),
     askReady: (host, timeoutMs) =>
       httpGet("http://" + host + ":" + String(READY_PORT) + READY_PATH, timeoutMs),
     version: VERSION,
@@ -245,7 +252,7 @@ export async function startEngine(device: Device, keys?: Keys): Promise<Host> {
     handoffWaitMs: HANDOFF_WAIT_MS,
     pollMs: POLL_MS,
     // The TV's remote control: on its TLS port the app trusts Samsung's Smart View root only.
-    sendKeys: (tvIp, token, keys, onStep, onKey) =>
+    sendKeys: (tvIp, token, keys, onStep, onKey, before) =>
       sendKeys(
         (host, port) =>
           // The bundle gives this shim for Node's net everywhere: it is the core's socket here.
@@ -257,7 +264,7 @@ export async function startEngine(device: Device, keys?: Keys): Promise<Host> {
         tvIp,
         token,
         keys,
-        { onStep, onKey }
+        { onStep, onKey, before }
       )
   };
   const engine = createEngine(deps);

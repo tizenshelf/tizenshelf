@@ -74,6 +74,21 @@ test("every problem code and busy line the screens tell apart comes from the eng
   }
 });
 
+test("each host lets the page ask about the apps that the engine asks about", () => {
+  const { STORE_APP_ID } = require("@tizenshelf/core/dist/tv-discovery.js");
+  const { APPS_IDS } = require("@tizenshelf/core/dist/tv-remote.js");
+  const hosts = [
+    path.join(here, "..", "android-src", "TcpSocketPlugin.kt"),
+    path.join(packages, "installer-desktop", "src-tauri", "src", "tcp.rs")
+  ];
+  for (const host of hosts) {
+    const text = read(host);
+    const apps = APPS_IDS.map((id) => `"${id}"`).join(", ");
+    assert.match(text, new RegExp(`STORE_APP.* = "${STORE_APP_ID}"`), host);
+    assert.match(text, new RegExp(`APPS_IDS.* = \\S*[([]${apps}[)\\]]`), host);
+  }
+});
+
 test("no build logs the bridge: plugin calls carry Samsung's token and the certificate", () => {
   const config = JSON.parse(read(path.join(here, "..", "capacitor.config.json")));
   assert.equal(config.loggingBehavior, "none");

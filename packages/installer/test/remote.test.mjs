@@ -19,15 +19,17 @@ const HERE = "192.0.2.18";
  */
 function remote(engine, { token = "11223344", code = null } = {}) {
   const calls = [];
-  const sendKeys = (ip, given, keys, onStep, onKey) => {
+  const sendKeys = async (ip, given, keys, onStep, onKey, before) => {
     const said = [engine().state().remote];
     for (const step of [...(given ? [] : ["allow"]), ...(code ? [] : ["sending"])]) {
       onStep(step);
       said.push(engine().state().remote);
     }
+    if (!code) await before(token);
     if (!code) keys.forEach((key, index) => onKey(index));
     calls.push({ ip, given, keys, said });
-    return code ? Promise.reject(Object.assign(new Error(code), { code })) : Promise.resolve(token);
+    if (code) throw Object.assign(new Error(code), { code });
+    return token;
   };
   return { calls, sendKeys };
 }
@@ -71,6 +73,64 @@ test("open sends the digits and Enter; yes types the address; no shows the remot
   // The drawing follows the keys that went: each part in its box, the focus on the last one.
   assert.deepEqual(engine.state().typed, { focus: 3, parts: ["192", "0", "2", "18"] });
   engine.stop();
+});
+
+/** A TV whose REST port says which app is in front; null: it is silent. */
+function front(app) {
+  const tv = { app, asked: 0 };
+  tv.askForApp = (_ip, id) => {
+    tv.asked += 1;
+    return Promise.resolve(tv.app && JSON.stringify({ id, visible: id === tv.app }));
+  };
+  return tv;
+}
+const APPS = "com.samsung.tv.store";
+
+test("no key goes into another app than Apps", async () => {
+  const tv = front("TizenShelf.App");
+  const { engine, calls } = await atDeveloperMode(undefined, { deps: { askForApp: tv.askForApp } });
+  await engine.act({ type: "tv-set-up" });
+  assert.equal(calls.length, 0);
+  assert.equal(engine.state().remote, "elsewhere");
+  // The digits were missed, and Enter opened the app under the focus: the address does not go there.
+  for (const app of ["TizenShelf.App", "org.tizen.browser"]) {
+    tv.app = APPS;
+    await engine.act({ type: "tv-set-up" });
+    assert.equal(engine.state().remote, "on");
+    const sent = calls.length;
+    tv.app = app;
+    await engine.act({ type: "tv-type-address" });
+    assert.equal(calls.length, sent, app);
+    assert.equal(engine.state().remote, "elsewhere");
+    // Back to the page that says to open Apps, with nothing typed.
+    assert.equal(engine.state().remoteFor, "set-up");
+    assert.equal(engine.state().typed, null);
+  }
+  tv.app = "org.volt.apps";
+  await engine.act({ type: "tv-type-address" });
+  assert.equal(engine.state().remote, "sent");
+  // The TV asked the person once, before the first look at its apps.
+  assert.equal(calls[0].given, "11223344");
+  engine.stop();
+});
+
+test("a TV that named the app in front and is silent gets no key; one that never did does", async () => {
+  const tv = front(APPS);
+  const { engine, calls } = await atDeveloperMode(undefined, { deps: { askForApp: tv.askForApp } });
+  await engine.act({ type: "tv-set-up" });
+  tv.app = null;
+  tv.asked = 0;
+  await engine.act({ type: "tv-type-address" });
+  assert.equal(calls.length, 1);
+  assert.equal(engine.state().remote, "failed");
+  assert.equal(tv.asked, 15, "asked again, and not without end");
+  engine.stop();
+
+  const quiet = front(null);
+  const other = await atDeveloperMode(undefined, { deps: { askForApp: quiet.askForApp } });
+  await other.engine.act({ type: "tv-set-up" });
+  assert.equal(other.engine.state().remote, "on");
+  other.engine.stop();
 });
 
 test("the typing is drawn from the keys that went, one key at a time", () => {

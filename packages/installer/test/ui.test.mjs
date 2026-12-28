@@ -554,6 +554,9 @@ test("one page per act on the TV; what a press does is a line of its own, never 
     "Open Developer mode"
   );
   assert.equal(button(renderView(at("lock"), NO_UPDATE), "tv-set-up"), "Open Developer mode");
+  const elsewhere = pressed("elsewhere");
+  assert.match(elsewhere, /class="said bad"[^]*Another app is open on the TV/);
+  assert.equal(button(elsewhere, "tv-set-up"), "Open Developer mode");
   // Until the first check answered, no steps: a TV that trusts this device goes on.
   const checking = renderView(
     at("developer-mode", { busy: { key: "dev_checking", values: [] }, firstCheck: true }),
