@@ -362,6 +362,22 @@ test("the catalog's version is in every app, in place of a widget's own metadata
   ]);
 });
 
+test("where a tried app is from is in it, and no other app can say so", () => {
+  const written = (files) =>
+    parseXml(text(files, "config.xml"))
+      .filter((element) => attributeOf(element, "key") === "tizenshelf.trial")
+      .map((element) => attributeOf(element, "value"));
+  const files = wgtFiles();
+  const claim = `<name>Old</name><tizen:metadata key="tizenshelf.trial" value="ab"/>`;
+  files.set("config.xml", Buffer.from(wgtConfig.replace("<name>Old</name>", claim)));
+  const widget = { entry: entryFor("demo-wgt", "wgt"), files, counter: 1, runtime };
+  assert.deepEqual(written(repackWgt(widget)), []);
+  assert.deepEqual(written(repackWgt({ ...widget, trial: "cd" })), ["cd"]);
+  const app = { entry: entryFor("demo-app", "tizenbrew-app"), files: appModule(), counter: 1 };
+  assert.deepEqual(written(packModule({ ...app, runtime, trial: "cd" })), ["cd"]);
+  assert.deepEqual(written(packModule({ ...app, runtime })), []);
+});
+
 test("a catalog widget keeps its files, gets the store's id and version and loses undeclared privileges", () => {
   const entry = entryFor("demo-wgt", "wgt", {
     privileges: [

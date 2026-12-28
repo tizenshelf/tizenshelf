@@ -74,7 +74,8 @@ that instance finds the port taken and passes the look on.
 
 That version only counts the installs. The packer writes the catalog's version
 into the app's `config.xml`, as the metadata `tizenshelf.version`: a store that
-was removed and set up again reads it there.
+was removed and set up again reads it there. A tried app also has
+`tizenshelf.trial`, a hash of where it is from.
 
 A tried app has the version `0.a.b`, a catalog app `1.a.b`. So the approved
 app is always an update of the tried one.

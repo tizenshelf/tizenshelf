@@ -6,6 +6,7 @@ import { appList, fakeCatalog, installerDeps, moduleArtifact } from "./helpers.m
 const require = createRequire(import.meta.url);
 const core = require("@tizenshelf/core");
 const { createAppsStore } = require("../build/service/apps.js");
+const { createAppFinder } = require("../build/service/found-apps.js");
 const { createInstaller } = require("../build/service/installer.js");
 const { createTrials, fromItsSource, trialEntry } = require("../build/service/trials.js");
 
@@ -24,8 +25,11 @@ function waiting(id, from = {}, change = {}) {
 }
 
 /** A TV with a catalog, an installer and the rule for names; `tries` puts an app up for a try. */
-function shelf(...listed) {
-  const made = installerDeps();
+const shelf = (...listed) => shelfOn(undefined, ...listed);
+
+/** The same on a TV that has apps already, of a store without their records. */
+function shelfOn(there, ...listed) {
+  const made = installerDeps(there ? { tv: there } : {});
   const { tv, dir } = made;
   const apps = createAppsStore(dir + "/apps.json");
   const catalog = fakeCatalog(...listed);
@@ -36,10 +40,22 @@ function shelf(...listed) {
     installedList: () => shell.list("0 vd_applist"),
     policy: () => "auto"
   });
+  const finder = createAppFinder({
+    shown: () => [],
+    apps,
+    queue: { active: () => null },
+    tizen: tv,
+    otherKey: () => false,
+    sdb: { sdbShell: () => shell.list("0 vd_applist") },
+    now: () => new Date(0),
+    log: () => {},
+    emit: () => {}
+  });
   const installer = createInstaller({
     ...made.deps,
     apps,
     catalog,
+    find: finder.find,
     trialName: trials.nameFor,
     endApp: async (id) => tv.running.delete(id)
   });
@@ -49,6 +65,7 @@ function shelf(...listed) {
     apps,
     catalog,
     trials,
+    finder,
     shell,
     run,
     try: (app) => {
@@ -166,10 +183,10 @@ test("the name is decided again right before the install", async () => {
   s.shell.list = async () => {
     asked += 1;
     // while the package was made, the app came to the TV another way
-    return asked === 1 ? appList() : appList(core.packageIdFor("new-app") + ".App");
+    return asked < 3 ? appList() : appList(core.packageIdFor("new-app") + ".App");
   };
   assert.equal((await s.try(app)).code, "TRIAL_NAME_TAKEN");
-  assert.equal(asked, 2);
+  assert.equal(asked, 3, "for an app from before, for the name, and again");
   assert.deepEqual(s.tv.commands, []);
   assert.equal(s.apps.get("try_7"), null);
 });
@@ -272,6 +289,52 @@ test("an entry cannot bring a badge, a revocation or a staged version", () => {
   );
   assert.equal(shown.badge, "community");
   assert.deepEqual([shown.staged, shown.revoked, shown.urgent], [undefined, undefined, undefined]);
+});
+
+test("a store set up again tries the same app over the one on the TV, with its data", async () => {
+  const listed = moduleArtifact("known-app");
+  for (const [id, name] of [
+    ["new-app", /^Ts(?!Try)/],
+    ["known-app", own]
+  ]) {
+    for (const looked of [false, true]) {
+      const first = shelf(listed);
+      await first.try(waiting(id));
+      const { packageId } = first.apps.get("try_7");
+      assert.match(packageId, name);
+
+      const s = shelfOn(first.tv, listed);
+      if (looked) {
+        s.finder.start();
+        while (!s.apps.list().length) await new Promise(setImmediate);
+        assert.equal(s.apps.list()[0].entryId, "try_tv-" + packageId.toLowerCase());
+      }
+      assert.equal((await s.try(waiting(id, {}, { version: "1.1.0" }))).ok, true);
+      assert.deepEqual(
+        s.apps.list().map((record) => [record.entryId, record.packageId]),
+        [["try_7", packageId]]
+      );
+      assert.deepEqual([...s.tv.installed.keys()], [packageId + ".App"]);
+      assert.equal(s.tv.installed.get(packageId + ".App").version, "0.0.2");
+      assert.ok(s.tv.commands.every((command) => !command.includes("vd_appuninstall")));
+    }
+  }
+});
+
+test("a store set up again never takes another maker's app for the tried one", async () => {
+  for (const [from, change] of [
+    [{ pull: 8 }, {}],
+    [{ author: "eve" }, {}],
+    [{}, { package: "eves-app" }]
+  ]) {
+    const first = shelf();
+    await first.try(waiting("new-app"));
+    const name = first.apps.get("try_7").packageId + ".App";
+    const s = shelfOn(first.tv);
+    await s.try(waiting("new-app", from, change));
+    assert.match(s.apps.list()[0].packageId, own);
+    assert.equal(s.tv.installed.get(name).version, "0.0.1", "the app there is as it was");
+  }
 });
 
 test("a tried app that runs is ended and removed", async () => {

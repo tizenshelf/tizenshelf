@@ -10,7 +10,9 @@
 // The name is decided before the download and again right before the install (docs/security-model.md).
 
 import type { CatalogEntry, Source } from "@tizenshelf/core/dist/catalog";
+import { fromString } from "@tizenshelf/core/dist/buffers";
 import { codedError } from "@tizenshelf/core/dist/errors";
+import { sha256Hex } from "@tizenshelf/core/dist/hash";
 import { packageIdFor, trialPackageIdFor } from "@tizenshelf/core/dist/package-id";
 import type { AppRecord, AppsStore } from "./apps";
 import { entryVersion, type CatalogSync } from "./catalog-sync";
@@ -61,12 +63,34 @@ export function trialFacts(entry: TrialEntry): TrialFacts {
   return { ...entry.trial, source: entry.source, sha256: entry.artifact.sha256 };
 }
 
+/** Who makes the app. (A release and a tag of one repository are the same people.) */
+function makerOf(source: Source): string {
+  return source.type === "npm"
+    ? "npm " + source.package
+    : String(source.ownerId) + " " + source.repo.toLowerCase();
+}
+
 function sameSource(a: Source, b: Source): boolean {
-  if (a.type === "npm" || b.type === "npm") {
-    return a.type === "npm" && b.type === "npm" && a.package === b.package;
-  }
-  // (a release and a tag of one repository are the same people)
-  return a.ownerId === b.ownerId && a.repo.toLowerCase() === b.repo.toLowerCase();
+  return makerOf(a) === makerOf(b);
+}
+
+/**
+ * What nameFor compares between a tried app and an entry, as one hash. It is written into the app,
+ * so that a store set up again, which has no records, can tell the same app from a stranger's.
+ */
+export function trialMark(entry: TrialEntry): string {
+  const { id, pull, author } = entry.trial;
+  return sha256Hex(fromString(JSON.stringify([pull ?? "", author, id, makerOf(entry.source)])));
+}
+
+/** The package ids that a tried app can have: the store's name for it, or one of its own. */
+export function trialNames(entry: TrialEntry): string[] {
+  return [packageIdFor(entry.trial.id), trialPackageIdFor(entry.id + " " + entry.trial.author)];
+}
+
+/** The entry as a tried app's; undefined for one of the catalog. */
+export function trialOf(entry: CatalogEntry): TrialEntry | undefined {
+  return "trial" in entry ? (entry as TrialEntry) : undefined;
 }
 
 /** Why the catalog's app of the same id is not this tried one; undefined when it is, or without one. */
@@ -146,9 +170,8 @@ export function createTrials(d: TrialsDeps): Trials {
       return record.trial?.pull !== undefined && record.trial.id === from.id;
     });
     if (from.pull !== undefined && rival) throw taken();
-    const own = trialPackageIdFor(entry.id + " " + from.author);
+    const [store, own] = trialNames(entry);
     if (!free(entry.id, own)) throw taken();
-    const store = packageIdFor(from.id);
     if (from.pull === undefined || !fromItsSource(entry) || !free(entry.id, store)) {
       return Promise.resolve(own);
     }

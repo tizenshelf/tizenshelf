@@ -2,7 +2,7 @@
 // The questions the store asks the TV through the Tizen web API.
 
 import { fromString } from "@tizenshelf/core/dist/buffers";
-import { VERSION_KEY } from "@tizenshelf/core/dist/config-xml";
+import { TRIAL_KEY, VERSION_KEY } from "@tizenshelf/core/dist/config-xml";
 import { inTime } from "@tizenshelf/core/dist/in-time";
 
 /** The time limits of a question, and of a start: an old TV takes seconds to start an app. */
@@ -15,6 +15,8 @@ export interface TvApp {
   name?: string;
   /** The catalog's version that the packer wrote into the app; not in one that an older store packed. */
   packed?: string;
+  /** Where a tried app is from, as the packer wrote it (trialMark). */
+  trial?: string;
 }
 
 /** What the service needs from the TV's Tizen API: every question ends, in time or as a failure. */
@@ -39,15 +41,18 @@ interface StorageUnit {
   availableCapacity?: number;
 }
 
-function packedVersion(tizen: TizenApi, appId: string): string | undefined {
+/** What the packer wrote into the app. */
+function packedInto(tizen: TizenApi, appId: string): Pick<TvApp, "packed" | "trial"> {
+  const found: Pick<TvApp, "packed" | "trial"> = {};
   try {
-    return tizen.application.getAppMetaData(appId).find(function (item) {
-      return item.key === VERSION_KEY;
-    })?.value;
+    tizen.application.getAppMetaData(appId).forEach(function (item) {
+      if (item.key === VERSION_KEY) found.packed = item.value;
+      if (item.key === TRIAL_KEY) found.trial = item.value;
+    });
   } catch {
-    // Then the version is not known, as in an app that an older store packed.
-    return undefined;
+    // Then nothing is known, as of an app that an older store packed.
   }
+  return found;
 }
 
 /** `api` is the `tizen` global of the service; without it every question fails and the TV is asked nothing. */
@@ -89,11 +94,10 @@ export function createTizenFacade(api: TizenApi | undefined): TizenFacade {
           else reject(error instanceof Error ? error : new Error(String(error)));
           return;
         }
-        const packed = packedVersion(tizen, appId);
         resolve({
           ...(info.version === undefined ? {} : { version: info.version }),
           ...(info.name === undefined ? {} : { name: info.name }),
-          ...(packed === undefined ? {} : { packed: packed })
+          ...packedInto(tizen, appId)
         });
       });
     },

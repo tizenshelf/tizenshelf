@@ -224,7 +224,8 @@ export function fakeTv() {
           const appId = /<tizen:application[^>]* id="([^"]+)"/.exec(xml)?.[1] ?? packageId + ".App";
           if (tv.cutShort)
             return { ok: false, code: "SDB_CLOSED", line: "cut", output: "", accepted: true };
-          tv.installed.set(appId, { version });
+          const trial = / key="tizenshelf\.trial" value="([^"]*)"/.exec(xml)?.[1];
+          tv.installed.set(appId, trial ? { version, trial } : { version });
           // sdbd ended the shell before the result line, while the TV went on installing.
           if (tv.closeBeforeResult) {
             return {

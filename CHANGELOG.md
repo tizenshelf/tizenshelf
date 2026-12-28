@@ -89,7 +89,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - On TVs from 2021 (Tizen 6.0), the store or an app no longer stops working until the TV restarts
   when you open it in the second after its background part ended, as after an update
 - An app from Testing is in My apps again after a new install of TizenShelf. You can open it and
-  remove it, and when it is approved by then, the update to its approved version is offered
+  remove it, and when it is approved by then, the update to its approved version is offered. When you
+  try it again, it is the same app with its data
 - **Remove TizenShelf** says so when the TV keeps its updater, and can try again
 - After a new install of TizenShelf, My apps shows the version of each app that this version or a
   later one installed, and offers an update only when there is one. An app of an older version is

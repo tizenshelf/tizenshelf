@@ -73,6 +73,8 @@ rules stop that:
   finished package, not from the entry.
 - A tried app belongs to its pull request, its author and its source. Another
   one with the same name is refused.
+  The packer writes a hash of these into the app (`tizenshelf.trial` in its
+  `config.xml`). A store that was removed and set up again knows the app by it.
 - A tried app becomes the store's app only when the signed catalog lists the
   same package name and the same source. If the source is another, the catalog's
   app cannot install before the person removes the tried app.

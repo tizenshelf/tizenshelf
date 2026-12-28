@@ -12,7 +12,7 @@ import * as crypto from "crypto";
 import { entryVersion, isPublicPrivilege, type CatalogEntry } from "./catalog";
 import { fromString } from "./buffers";
 import { REPACK_PRIVILEGES, RUNTIME_PRIVILEGES } from "./privileges";
-import { buildConfigXml, readConfigXml, VERSION_KEY, versionMetadata } from "./config-xml";
+import { buildConfigXml, readConfigXml, storeMetadata, TRIAL_KEY, VERSION_KEY } from "./config-xml";
 import { codedError } from "./errors";
 import { readModuleManifest, type ModuleManifest } from "./module-source";
 import { packageIdFor, widgetVersionFor } from "./package-id";
@@ -65,8 +65,11 @@ export interface PackInput {
   counter: number;
   /** The package id, when it is not the entry's own (an app that is only tried). */
   packageId?: string;
-  /** Only tried, not from the catalog: its versions stay below 1.0.0 (widgetVersionFor). */
-  trial?: boolean;
+  /**
+   * Only tried, not from the catalog: its versions stay below 1.0.0 (widgetVersionFor), and this
+   * says where it is from (TRIAL_KEY).
+   */
+  trial?: string;
   runtime: RuntimeFiles;
   /** The app's own icon (a PNG the store checked against the entry's pin) for its home-screen tile. */
   icon?: Buffer;
@@ -249,8 +252,9 @@ export function packModule(input: PackInput): Map<string, Buffer> {
   const config = buildConfigXml({
     packageId,
     appName: entry.name,
-    version: widgetVersionFor(input.counter, input.trial),
+    version: widgetVersionFor(input.counter, input.trial !== undefined),
     catalogVersion: entryVersion(entry),
+    trial: input.trial,
     widgetId: "https://tizenshelf.invalid/app/" + packageId,
     contentSrc: "index.html",
     icon: input.icon ? "tizenshelf/icon.png" : "tizenshelf/tile.png",
@@ -341,7 +345,7 @@ function stripped(element: XmlElement, keep: string[]): boolean {
   if (element.local === "app-control") return !contains(keep, "app-control");
   if (contains(STRIPPED, element.local)) return true;
   const key = String(attributeOf(element, "key"));
-  if (key === VERSION_KEY) return true;
+  if (key === VERSION_KEY || key === TRIAL_KEY) return true;
   if (element.local !== "metadata" || !BACKGROUND_METADATA.test(key)) return false;
   return !contains(keep, /preview/i.test(key) ? "preview" : "prelaunch");
 }
@@ -383,7 +387,8 @@ function rewriteConfig(
   text: string,
   entry: CatalogEntry,
   packageId: string,
-  version: string
+  version: string,
+  trial?: string
 ): string {
   // Exactly one application element under any prefix, read the way the TV reads it.
   const old = readConfigXml(text).packageId;
@@ -454,7 +459,9 @@ function rewriteConfig(
       return `  <tizen:privilege name="${htmlEscape(name)}"/>\n`;
     })
     .concat(
-      versionMetadata(catalogVersion) + "\n",
+      storeMetadata(catalogVersion, trial).map(function (line) {
+        return line + "\n";
+      }),
       origins.map(function (origin) {
         return `  <access origin="${htmlEscape(origin)}" subdomains="true"/>\n`;
       })
@@ -602,11 +609,11 @@ export function repackWgt(input: PackInput): Map<string, Buffer> {
   const configBytes = files.get("config.xml");
   if (!configBytes) throw invalid("The widget has no config.xml");
   const packageId = input.packageId ?? packageIdFor(entry.id);
-  const version = widgetVersionFor(input.counter, input.trial);
+  const version = widgetVersionFor(input.counter, input.trial !== undefined);
   const configText = configBytes.toString("utf8");
   let config: string;
   try {
-    config = rewriteConfig(configText, entry, packageId, version);
+    config = rewriteConfig(configText, entry, packageId, version, input.trial);
   } catch (error) {
     throw invalid("The widget's config.xml cannot be rewritten: " + (error as Error).message);
   }

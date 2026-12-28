@@ -4,7 +4,8 @@
 // store packed has none, and the record claims none.
 // A tried app (trials.ts) counts below 1.0.0. One that the catalog lists by now is recorded as the
 // store's own, and its approved version is only offered. For any other the TV has nothing but the
-// tile's name: it stands with the tried apps, to open and to remove.
+// tile's name and a mark of where it is from: it stands with the tried apps, to open and to remove,
+// until the person tries the same app again.
 
 import { isVersionName, type CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { counterOf, packageIdFor } from "@tizenshelf/core/dist/package-id";
@@ -15,6 +16,7 @@ import type { TizenFacade, TvApp } from "./tizen-facade";
 import type { Queue } from "./queue";
 import { STORE_ENTRY_ID } from "./self-update";
 import type { SettingsStore } from "./settings";
+import { trialFacts, trialMark, trialNames, trialOf, type TrialEntry } from "./trials";
 
 export interface FoundAppsDeps {
   /** Every app the store can show. */
@@ -53,6 +55,12 @@ function appIds(d: FoundAppsDeps): Promise<string[]> {
   });
 }
 
+function appOf(ids: string[], packageId: string): string | undefined {
+  return ids.find(function (id) {
+    return STORE_APP.exec(id)?.[1] === packageId;
+  });
+}
+
 /** The version written into an app, when the catalog could name it so: any app can carry the name. */
 function versionIn(info: TvApp | null): string {
   const packed = info?.packed ?? "";
@@ -69,9 +77,7 @@ function recordIfFound(
   // (a tried app can have the name until the catalog lists it: trials.ts)
   const held = holderOf(d, packageId);
   if (held && held.entryId !== triedId(packageId)) return Promise.resolve();
-  const own = ids.find(function (id) {
-    return STORE_APP.exec(id)?.[1] === packageId;
-  });
+  const own = appOf(ids, packageId);
   if (!own) return Promise.resolve();
   // Asked again, for this app alone: the list may be older than a removal that just finished.
   return d.tizen.appInfo(own).then(function (info) {
@@ -109,6 +115,37 @@ function keep(d: FoundAppsDeps, appId: string, record: AppRecord): void {
   d.apps.put(record);
   d.log("app-found", record.entryId);
   d.emit({ type: "catalog", data: { found: true } });
+}
+
+/** The app that `entry` tries again: the mark says that it is the same one, and not only its name. */
+function recordIfSame(d: FoundAppsDeps, entry: TrialEntry, ids: string[]): Promise<unknown> {
+  return Promise.all(
+    trialNames(entry).map(function (packageId): Promise<void> {
+      const own = appOf(ids, packageId);
+      const held = holderOf(d, packageId);
+      if (!own || (held && held.entryId !== triedId(packageId))) return Promise.resolve();
+      return d.tizen.appInfo(own).then(function (info) {
+        const counter = counterOf(info?.version ?? "", true);
+        if (counter === null || info?.trial !== trialMark(entry) || d.apps.get(entry.id)) return;
+        if (held) d.apps.remove(held.entryId);
+        keep(d, own, {
+          entryId: entry.id,
+          packageId: packageId,
+          appId: own,
+          version: "",
+          counter: counter,
+          status: "installed",
+          policy: "manual",
+          installedAt: d.now().toISOString(),
+          dev: true,
+          low: true,
+          name: entry.name,
+          // (nobody knows which build it is)
+          trial: { ...trialFacts(entry), sha256: "" }
+        });
+      });
+    })
+  );
 }
 
 function recordIfTried(d: FoundAppsDeps, appId: string): Promise<void> {
@@ -170,7 +207,7 @@ export interface AppFinder {
   /** Looks once more if the TV could not be asked the last time. */
   lookAgain: () => void;
   /** Looks for one app, as its install begins. */
-  find: (entry: CatalogEntry) => Promise<void>;
+  find: (entry: CatalogEntry) => Promise<unknown>;
 }
 
 export function createAppFinder(d: FoundAppsDeps): AppFinder {
@@ -193,7 +230,9 @@ export function createAppFinder(d: FoundAppsDeps): AppFinder {
     },
     find: function (entry) {
       return appIds(d)
-        .then(function (ids) {
+        .then(function (ids): Promise<unknown> {
+          const trial = trialOf(entry);
+          if (trial) return recordIfSame(d, trial, ids);
           return recordIfFound(d, entry, ids, function () {
             return false;
           });
