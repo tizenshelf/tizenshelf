@@ -15,14 +15,21 @@ const KeyLock = registerPlugin<{
 
 const nameFor = (duid: string): string => "tizenshelf-kept-key-" + duid;
 
-/** The sealed key, then the sealed renewal. */
-function read(duid: string): string[] {
-  return JSON.parse(localStorage.getItem(nameFor(duid)) ?? "[]") as string[];
+interface Kept {
+  /** The hash of the author key, in clear: a renewal for another key is not kept. */
+  author: string;
+  /** The sealed key, then the sealed renewal. */
+  sealed: string[];
 }
 
-async function seal(duid: string, before: string[], text: string): Promise<void> {
-  const { sealed } = await KeyLock.seal({ text });
-  localStorage.setItem(nameFor(duid), JSON.stringify([...before, sealed]));
+function read(duid: string): Kept | null {
+  return JSON.parse(localStorage.getItem(nameFor(duid)) ?? "null") as Kept | null;
+}
+
+async function seal(duid: string, { author, sealed }: Kept, text: string): Promise<void> {
+  const added = await KeyLock.seal({ text });
+  const kept: Kept = { author, sealed: [...sealed, added.sealed] };
+  localStorage.setItem(nameFor(duid), JSON.stringify(kept));
 }
 
 /** Android opens no prompt for an app out of sight: the question waits until the person is back. */
@@ -42,17 +49,17 @@ function inFront(): Promise<void> {
 }
 
 export const keptKeys: Keys = {
-  has: (duid) => read(duid).length > 0,
-  save: (duid, text) => seal(duid, [], text),
-  renew: async (duid, text) => {
-    const [key] = read(duid);
-    if (key) await seal(duid, [key], text);
+  has: (duid) => read(duid) !== null,
+  save: (duid, text, author) => seal(duid, { author, sealed: [] }, text),
+  renew: async (duid, text, author) => {
+    const kept = read(duid);
+    if (kept?.author === author) await seal(duid, { author, sealed: [kept.sealed[0]] }, text);
   },
   load: async (duid) => {
-    const sealed = read(duid);
-    if (!sealed.length) return [];
+    const kept = read(duid);
+    if (!kept) return [];
     await inFront();
-    return KeyLock.open({ sealed }).then(
+    return KeyLock.open({ sealed: kept.sealed }).then(
       ({ texts }) => texts,
       (error: unknown) => ((error as { code?: unknown }).code === "ended" ? "gone" : "locked")
     );

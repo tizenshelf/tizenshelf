@@ -4,7 +4,7 @@
 import * as crypto from "node:crypto";
 import { SDK_TOOLS } from "./handoff";
 import { addressMoved } from "./developer-mode";
-import { forgetKey, installedHere, keepKey, markInstalled, onKeptKey } from "./store";
+import { installedHere, keepKey, leaveKey, markInstalled, onKeptKey } from "./store";
 import { mayRenew } from "./repair";
 import { newerThanHere, storeOnTv } from "./there";
 import type { InstallerString } from "@tizenshelf/core/dist/installer-strings";
@@ -135,7 +135,7 @@ async function installStaged(
     result.code === "INSTALL_REFUSED_AUTHOR" ||
     (await refusedAsOther(ctx, host, result.code, result.line));
   // A certificate of another key says nothing of the kept one, nor does one that the TV finds bad.
-  if (author && onKeptKey(ctx)) forgetKey(ctx);
+  if (author && onKeptKey(ctx)) leaveKey(ctx);
   if (!author) return failure(result.code ?? "INSTALL_FAILED", result.line);
   markInstalled(ctx.deps.dir, host, false);
   return failure("INSTALL_REFUSED_AUTHOR", "");
@@ -171,7 +171,8 @@ async function put(
 ): Promise<boolean> {
   ctx.secret.cancel = false;
   ctx.set({ busy: words("install_looking"), problem: null, progress: null });
-  const newer = await newerOnTv(ctx, host);
+  // With the yes to the removal the data goes anyway: what the TV says of its version stops nothing.
+  const newer = mayRemove ? null : await newerOnTv(ctx, host);
   if (newer) {
     ctx.set({ busy: null, problem: newer });
     return false;
