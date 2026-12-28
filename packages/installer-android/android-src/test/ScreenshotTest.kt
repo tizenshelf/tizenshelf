@@ -96,6 +96,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "repair-keeps" to Shot(state("repair") { there().put("keeps", true) }),
     "repair-refused" to Shot(state("repair") { there().put("refused", true) }),
     "there-updated" to Shot(state("done") { there(now = "0.11.0") }),
+    "repair-no-renewal" to Shot(state("repair") { there().put("keeps", true).put("problem", JSONObject().put("code", "RENEWAL_NO_ANSWER").put("words", words("repair_no_renewal"))) }),
     "warning" to Shot(state("warning") { there() }),
     "dev-checking" to Shot(state("developer-mode") { atTv().put("busy", words("dev_checking")).put("firstCheck", true) }),
     "dev" to Shot(state("developer-mode") { atTv() }),
@@ -148,6 +149,9 @@ val STATES: Map<String, Shot> = linkedMapOf(
         },
     ),
     "handoff" to Shot(state("handoff") { signed().put("busy", words("handoff_waiting")) }),
+    "compare" to Shot(state("handoff") { signed().put("busy", words("handoff_waiting")).put("compare", "048213") }),
+    "compare-differs" to Shot(state("handoff") { signed().problem("HANDOFF_NOT_SAME") }),
+    "handoff-other-cert" to Shot(state("handoff") { signed().problem("HANDOFF_OTHER_CERT") }),
     "installing" to Shot(state("install") { signed().put("busy", words("install_phase_install")) }),
     "install-tv-lost" to Shot(state("install") { signed().problem("SDB_UNREACHABLE") }),
     "install-no-space" to Shot(state("install") { signed().problem("INSTALL_STAGING_FAILED") }),
@@ -178,7 +182,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
 )
 
 /** The steps with the most words: their last line must never sit under the actions. */
-private val LONGEST = listOf("dev", "dev-problem", "lock", "warning", "repair", "repair-refused")
+private val LONGEST = listOf("dev", "dev-problem", "lock", "warning", "repair", "repair-refused", "repair-no-renewal")
 
 /** Robolectric knows only the manifest's activities: the compose rule's empty one joins them. */
 internal object EmptyActivity : TestRule {

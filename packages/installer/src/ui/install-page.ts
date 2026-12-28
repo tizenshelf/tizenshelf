@@ -47,7 +47,8 @@ const FAILURES: Partial<Record<string, [InstallerString, InstallerString | null]
   INSTALL_REFUSED_PLATFORM: ["fail_platform_title", "fail_platform_body"],
   HANDOFF_TIMEOUT: ["fail_handoff_title", null],
   HANDOFF_FAILED: ["fail_handoff_title", "fail_handoff_body"],
-  HANDOFF_ADDRESS: ["fail_handoff_title", null]
+  HANDOFF_ADDRESS: ["fail_handoff_title", null],
+  HANDOFF_OTHER_CERT: ["fail_other_store_title", "fail_other_store_body"]
 };
 
 /** The person stopped the install: their own choice, not a failure. */
@@ -67,7 +68,7 @@ function cancelled(state: InstallerState): Page {
 
 /** The one thing to do after a failed install. */
 function failureAction(state: InstallerState, code: string): string {
-  if (code === "INSTALL_REFUSED_CERT") {
+  if (code === "INSTALL_REFUSED_CERT" || code === "HANDOFF_OTHER_CERT") {
     return primary(say(state, "new_certificate"), { type: "new-certificate" });
   }
   if (code === "INSTALL_REFUSED_AUTHOR") {
