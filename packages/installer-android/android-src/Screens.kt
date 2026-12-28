@@ -680,12 +680,13 @@ private const val UNRELEASED = "0.0.1"
 /** On a wide window the words stand beside the drawing, in the middle of its height. */
 private val LocalWide = staticCompositionLocalOf { false }
 
-/** Set by a page whose words do not fit above its actions, on the pages that [asksForYes]: the drawing goes. */
+/** Set by a page whose words do not fit above its actions, on the pages that are [allRead]: the drawing goes. */
 private val LocalCrowded = compositionLocalOf<MutableState<Boolean>?> { null }
 
-/** The pages where a press costs something: the person reads all of it first. */
-private fun asksForYes(page: Page, state: EngineState): Boolean = when (page) {
+/** The pages that a person reads to the end: a press costs something, or each act is done by hand on the TV. */
+private fun allRead(page: Page, state: EngineState): Boolean = when (page) {
     Page.WARNING, Page.REPAIR, Page.COMPARE -> true
+    Page.DEVELOPER, Page.LOCK -> state.remote == "no-dialog"
     Page.INSTALL -> state.problem?.code in setOf("INSTALL_REFUSED_AUTHOR", "HANDOFF_OTHER_CERT", "HANDOFF_NOT_SAME")
     else -> false
 }
@@ -723,10 +724,10 @@ private fun Stack(
         val wide = maxWidth >= 600.dp && maxWidth > maxHeight
         // As high as its picture, one height for every step; large text needs the room more than the drawing does.
         val artHeight = minOf((maxWidth - 24.dp) * WINDOW_RATIO, maxHeight * if (LocalDensity.current.fontScale > 1.5f) 0.26f else 0.36f)
-        val asks = asksForYes(page, state)
-        val crowded = remember(page, asks, LocalConfiguration.current, LocalDensity.current, maxWidth, maxHeight) { mutableStateOf(false) }
+        val all = allRead(page, state)
+        val crowded = remember(page, all, LocalConfiguration.current, LocalDensity.current, maxWidth, maxHeight) { mutableStateOf(false) }
         val words = @Composable { shown: Page, own: EngineState ->
-            CompositionLocalProvider(LocalWide provides wide, LocalStill provides still, LocalCrowded provides crowded.takeIf { asks && shown == page }) {
+            CompositionLocalProvider(LocalWide provides wide, LocalStill provides still, LocalCrowded provides crowded.takeIf { all && shown == page }) {
                 PageBody(shown, own, memory, open, leave, onAck)
             }
         }
@@ -1072,9 +1073,9 @@ private fun Act(
 private enum class Stage { OPEN, ASK, CHECK }
 
 private fun stage(state: EngineState): Stage = when {
-    state.remote == "sent" -> Stage.CHECK
+    state.remote == "sent" || state.remote == "no-dialog" -> Stage.CHECK
     state.remoteFor == "type" && state.remote == "sending" && state.typed?.parts?.any { it.isNotEmpty() } == true -> Stage.CHECK
-    state.remote == "on" || state.remote == "no-dialog" || state.remoteFor == "type" -> Stage.ASK
+    state.remote == "on" || state.remoteFor == "type" -> Stage.ASK
     else -> Stage.OPEN
 }
 
@@ -1101,19 +1102,20 @@ private fun GuidedWords(state: EngineState, address: String, title: String, abov
                 // The question is answered while the address is typed: the step's own title stands then.
                 Stage.ASK -> {
                     Headline(if (busy) title else stringResource(R.string.guided_ask_title), still = true)
-                    if (manual && !busy) {
-                        val (text, inline) = keys(stringResource(R.string.guided_manual))
-                        Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, inlineContent = inline, modifier = Modifier.widthIn(max = 420.dp).padding(bottom = 16.dp))
-                    }
                 }
                 Stage.CHECK -> {
-                    Headline(stringResource(R.string.guided_check_title), still = true)
+                    // The dialog did not open: the same acts, with the one that opens it by hand.
+                    Headline(stringResource(if (manual) R.string.guided_open else R.string.guided_check_title), still = true)
                     AddressParts(address, state)
                     // The person's acts come once the last key went.
-                    AnimatedVisibility(state.remote == "sent", enter = fadeIn(tween(320, easing = ExpoOut)), exit = fadeOut(tween(120))) {
+                    AnimatedVisibility(manual || state.remote == "sent", enter = fadeIn(tween(320, easing = ExpoOut)), exit = fadeOut(tween(120))) {
                         Column(Modifier.padding(top = 6.dp)) {
-                            Act(1, html(R.string.auto_check))
-                            Act(2, AnnotatedString(stringResource(R.string.dev_step_restart)))
+                            if (manual) {
+                                val (text, inline) = keys(stringResource(R.string.guided_manual))
+                                Act(1, text, inline)
+                            }
+                            Act(if (manual) 2 else 1, html(R.string.auto_check))
+                            Act(if (manual) 3 else 2, AnnotatedString(stringResource(R.string.dev_step_restart)))
                         }
                     }
                 }
@@ -1145,7 +1147,7 @@ private fun AddressParts(address: String, state: EngineState) {
                 parts.forEachIndexed { index, part ->
                     if (index > 0) Text(".", style = style, color = extra.muted, modifier = Modifier.padding(horizontal = 2.dp).padding(bottom = 10.dp))
                     // A part lights once it is whole on the TV: the focus has moved on to the next box.
-                    val done = state.remote == "sent" || (typed?.getOrNull(index)?.isNotEmpty() == true && (state.typed?.focus ?: -1) > index)
+                    val done = state.remote == "sent" || state.remote == "no-dialog" || (typed?.getOrNull(index)?.isNotEmpty() == true && (state.typed?.focus ?: -1) > index)
                     val lit by animateFloatAsState(if (done) 1f else 0f, tween(360, easing = ExpoOut), label = "part")
                     Column(Modifier.width(IntrinsicSize.Max)) {
                         Text(part, style = style, modifier = Modifier.graphicsLayer { alpha = 0.22f + 0.78f * lit; compositingStrategy = CompositingStrategy.ModulateAlpha })
@@ -1172,15 +1174,15 @@ private fun FlowRowScope.GuidedButtons(state: EngineState, address: String) {
     when (stage(state)) {
         Stage.OPEN -> Primary(stringResource(R.string.guided_open), { Engine.act("tv-set-up") })
         Stage.ASK -> {
-            val manual = state.remote == "no-dialog"
-            Primary(stringResource(if (manual) R.string.remote_type else R.string.guided_yes, address), { Engine.act("tv-type-address") })
-            if (manual) {
-                Secondary(stringResource(R.string.guided_open), { Engine.act("tv-set-up") })
-            } else {
-                Secondary(stringResource(R.string.guided_no), { Engine.act("tv-no-dialog") })
-            }
+            Primary(stringResource(R.string.guided_yes, address), { Engine.act("tv-type-address") })
+            Secondary(stringResource(R.string.guided_no), { Engine.act("tv-no-dialog") })
         }
-        Stage.CHECK -> Secondary(stringResource(R.string.guided_again), { Engine.act("tv-type-address") })
+        Stage.CHECK -> if (state.remote == "no-dialog") {
+            Primary(stringResource(R.string.remote_type, address), { Engine.act("tv-type-address") })
+            Secondary(stringResource(R.string.guided_open), { Engine.act("tv-set-up") })
+        } else {
+            Secondary(stringResource(R.string.guided_again), { Engine.act("tv-type-address") })
+        }
     }
 }
 
@@ -2194,7 +2196,7 @@ private fun LockPage(state: EngineState) {
             // A restart the installer did not see is the person's to say, at any stage: the main press
             // after the typing, beside an earlier stage's press the quiet way.
             if (missed != null && state.remote !in pressing) {
-                if (stage(state) == Stage.CHECK) Primary(stringResource(R.string.lock_restarted), { Engine.act("locked") })
+                if (state.remote == "sent") Primary(stringResource(R.string.lock_restarted), { Engine.act("locked") })
                 else Secondary(stringResource(R.string.lock_restarted), { Engine.act("locked") })
             }
         },

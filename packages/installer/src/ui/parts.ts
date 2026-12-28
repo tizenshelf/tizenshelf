@@ -198,7 +198,7 @@ export function well(text: string, spoken: string, share: number | null): string
  * one line, with the word or stop that ends them.
  */
 export function keys(text: string): string {
-  return escapeHtml(text).replace(/(\[[^\]]+\])+\.?/g, function (run) {
+  return escapeHtml(text).replace(/(\[[^\]]+\])+[.,،、，。]?/g, function (run) {
     return '<span class="nw">' + run.replace(/\[([^\]]+)\]/g, "<kbd>$1</kbd>") + "</span>";
   });
 }
@@ -228,7 +228,9 @@ export function step(
  * orange once the part is typed on the TV (state.typed). A screen reader reads it as one address.
  */
 export function addressParts(state: InstallerState, address: string): string {
-  // A part lights once it is whole on the TV: the focus has moved on to the next box.
+  // A part lights once it is whole on the TV: the focus has moved on to the next box. All are lit
+  // for a person who types them.
+  const lit = state.remote === "sent" || state.remote === "no-dialog";
   const typed = state.typed?.parts ?? [];
   const focus = state.typed?.focus ?? -1;
   const parts = address.split(".");
@@ -243,7 +245,7 @@ export function addressParts(state: InstallerState, address: string): string {
         (part, i) =>
           (i ? '<span class="pd">.</span>' : "") +
           '<span class="part' +
-          (state.remote === "sent" || (typed[i] && focus > i) ? " lit" : "") +
+          (lit || (typed[i] && focus > i) ? " lit" : "") +
           '">' +
           escapeHtml(part) +
           "<i></i></span>"
