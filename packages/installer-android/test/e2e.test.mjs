@@ -358,7 +358,8 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
   const left = Object.keys(JSON.parse(storage.get("tizenshelf-installer-files")));
   assert.ok(!left.some((name) => name.endsWith("identity.json")));
   // What stays is sealed, under the TV's own id.
-  assert.match(storage.get("tizenshelf-kept-key-TESTDUID123"), /^\["sealed \d+"\]$/);
+  const locked = JSON.parse(storage.get("tizenshelf-kept-key-TESTDUID123"));
+  assert.match(locked.sealed.join(), /^sealed \d+$/);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

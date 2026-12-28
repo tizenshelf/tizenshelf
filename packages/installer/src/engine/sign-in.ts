@@ -17,6 +17,7 @@ import {
   fromPlain,
   isRenewal,
   keptKey,
+  leaveKey,
   loadIdentity,
   markInstalled,
   onKeptKey,
@@ -156,7 +157,7 @@ async function askForSignIn(ctx: Context, host: string, lost = false): Promise<v
 
 /** The person read the warning and wants a new certificate. */
 export function signInAnew(ctx: Context): void {
-  forgetKey(ctx);
+  leaveKey(ctx);
   ctx.set({ repair: "install" });
   toSignIn(ctx, []);
 }
@@ -293,8 +294,7 @@ export async function startIdentity(ctx: Context): Promise<void> {
 /**
  * The person wants a new certificate instead of the one in hand, or a new key instead of the kept one.
  * Where the TV refused the certificate on the kept key, that key gets a new one first. A new key costs
- * the data of what the kept one installed: said first, and the kept one goes with the yes on the page
- * "warning", or when the TV took the new one.
+ * the data of what the kept one installed: said first. The kept one goes when the TV took the new one.
  */
 export async function newCertificate(ctx: Context): Promise<void> {
   const { step, tv, problem, locked } = ctx.state();

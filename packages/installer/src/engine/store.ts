@@ -6,6 +6,7 @@ import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { certificateDeviceIds } from "@tizenshelf/core/dist/device";
+import { sha256Hex } from "@tizenshelf/core/dist/hash";
 import { parseCertificate } from "@tizenshelf/core/dist/x509";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
@@ -322,9 +323,13 @@ export async function keepKey(ctx: Context, identity: SigningIdentity): Promise<
   const { duid } = ctx.secret;
   if (!keys || !duid) return;
   const text = JSON.stringify(toPlain(identity));
-  if (!isRenewal(identity)) ctx.secret.onKept = identity;
+  if (!isRenewal(identity)) {
+    ctx.secret.onKept = identity;
+    ctx.secret.notKept = false;
+  }
   try {
-    await (isRenewal(identity) ? keys.renew(duid, text) : keys.save(duid, text));
+    const author = sha256Hex(authorKey(identity));
+    await keys[isRenewal(identity) ? "renew" : "save"](duid, text, author);
   } catch {
     // What is not kept costs a sign-in and the apps' data at the next set-up, not this one.
     return;
@@ -339,7 +344,7 @@ export async function keepKey(ctx: Context, identity: SigningIdentity): Promise<
 /** The certificate kept for this TV, with its latest renewal; null when there is none, or why it cannot be used. */
 export async function keptKey(ctx: Context): Promise<SigningIdentity | "locked" | "gone" | null> {
   const { duid } = ctx.secret;
-  if (!ctx.deps.keys || !duid) return null;
+  if (!ctx.deps.keys || !duid || ctx.secret.notKept) return null;
   try {
     const texts = await ctx.deps.keys.load(duid);
     if (typeof texts === "string") return texts;
@@ -363,12 +368,13 @@ export async function keptKey(ctx: Context): Promise<SigningIdentity | "locked" 
 /** What this set-up knew of keys leaves the memory: it is over, or another TV is chosen. */
 export function clearSecrets(ctx: Context): void {
   const { secret } = ctx;
+  secret.notKept = false;
   secret.identity = secret.madeHere = secret.onKept = secret.keptKey = secret.authorCsr = null;
 }
 
 /** Whether this device keeps a key for this TV. */
 export function hasKey(ctx: Context): boolean {
-  return !!ctx.secret.duid && ctx.deps.keys?.has(ctx.secret.duid) === true;
+  return !ctx.secret.notKept && !!ctx.secret.duid && ctx.deps.keys?.has(ctx.secret.duid) === true;
 }
 
 /** Whether the certificate in hand is on the key kept for this TV: what the TV says of it is about that key. */
@@ -376,10 +382,19 @@ export function onKeptKey(ctx: Context): boolean {
   return !!ctx.secret.identity && ctx.secret.identity === ctx.secret.onKept;
 }
 
-/** The key of this TV is not to be used again: refused, perhaps known to others, or the person wants a new one. */
-export function forgetKey(ctx: Context): void {
+/**
+ * The key kept for this TV is of no use in this set-up: the TV refused it, or the person wants a new one.
+ * It stays kept until the TV took another: one answer of a TV is no proof.
+ */
+export function leaveKey(ctx: Context): void {
   ctx.secret.keptKey = null;
   ctx.secret.onKept = null;
+  ctx.secret.notKept = true;
+}
+
+/** The key of this TV is not to be used again: others may have it, or it can never be opened. */
+export function forgetKey(ctx: Context): void {
+  leaveKey(ctx);
   if (ctx.secret.duid) ctx.deps.keys?.forget(ctx.secret.duid);
 }
 
