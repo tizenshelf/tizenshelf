@@ -330,6 +330,7 @@
   "phone.disconnect": "Dieses Handy trennen",
   "phone.down": "Wird geladen",
   "phone.downPct": "Wird geladen {n} %",
+  "phone.elsewhere": "Der Fernseher zeigt etwas anderes",
   "phone.ended": "Scanne den Code noch einmal",
   "phone.endedBody": "Dieses Handy wurde am Fernseher getrennt.",
   "phone.failed": "Nicht installiert",

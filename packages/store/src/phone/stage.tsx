@@ -15,6 +15,7 @@ import {
   AppPage,
   Browse,
   DrawnTv,
+  away,
   type Front,
   Head,
   nameOf,
@@ -469,7 +470,7 @@ export function Stage(props: StageProps): VNode {
       >
         <DrawnTv
           state={state}
-          off={front === "lost" || front === "closed"}
+          off={front === "lost" || front === "closed" || away(state)}
           joined={near}
           standing={standing}
         />

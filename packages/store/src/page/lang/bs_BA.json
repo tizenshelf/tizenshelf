@@ -330,6 +330,7 @@
   "phone.disconnect": "Prekini vezu s telefonom",
   "phone.down": "Preuzimanje",
   "phone.downPct": "Preuzimanje {n} %",
+  "phone.elsewhere": "Televizor prikazuje nešto drugo",
   "phone.ended": "Ponovo skenirajte kod",
   "phone.endedBody": "Ovaj telefon je isključen na televizoru.",
   "phone.failed": "Nije instalirano",

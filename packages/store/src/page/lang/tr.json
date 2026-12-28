@@ -330,6 +330,7 @@
   "phone.disconnect": "Bu telefonun bağlantısını kes",
   "phone.down": "İndiriliyor",
   "phone.downPct": "İndiriliyor {n} %",
+  "phone.elsewhere": "TV başka bir şey gösteriyor",
   "phone.ended": "Kodu yeniden tarayın",
   "phone.endedBody": "Bu telefonun bağlantısı televizyonda kesildi.",
   "phone.failed": "Yüklenmedi",

@@ -330,6 +330,7 @@
   "phone.disconnect": "افصل هذا الهاتف",
   "phone.down": "جارٍ التنزيل",
   "phone.downPct": "جارٍ التنزيل {n} %",
+  "phone.elsewhere": "التلفاز يعرض شيئاً آخر",
   "phone.ended": "امسح الرمز مرة أخرى",
   "phone.endedBody": "تم فصل هذا الهاتف من التلفاز.",
   "phone.failed": "لم يُثبَّت",

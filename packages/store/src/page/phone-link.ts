@@ -34,6 +34,8 @@ const PAGES: Record<string, Showing["page"] | undefined> = {
   home: "home",
   search: "search",
   find: "search",
+  // (the code to scan, as Search has it)
+  invite: "search",
   app: "app",
   "my-apps": "apps",
   settings: "settings"

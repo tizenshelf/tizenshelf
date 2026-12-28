@@ -330,6 +330,7 @@
   "phone.disconnect": "Telefon leválasztása",
   "phone.down": "Letöltés",
   "phone.downPct": "Letöltés {n} %",
+  "phone.elsewhere": "A tévé valami mást mutat",
   "phone.ended": "Olvasd be újra a kódot",
   "phone.endedBody": "Ezt a telefont leválasztották a tévén.",
   "phone.failed": "Nincs telepítve",

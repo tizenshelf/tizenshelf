@@ -297,6 +297,20 @@ test("the drawn TV shows what the store says of itself, and nothing when it is o
   assert.match(await tv(null), /class="qr"/, "before the phone is in");
 });
 
+test("beside the TV: Connected only while the store is on its screen", async () => {
+  const head = (tv, queue = []) =>
+    view("Head", {
+      state: state({ tv: { name: "Den", app: "", letters: "", ...tv }, queue }),
+      open: null
+    });
+  assert.match(await head({ page: "home" }), /Den.*Connected/);
+  const elsewhere = await head({ page: "other" });
+  assert.match(elsewhere, /Den.*The TV shows something else/);
+  assert.doesNotMatch(elsewhere, /Connected/);
+  const job = { entryId: "demo-app", kind: "install", state: "running", step: "sign" };
+  assert.match(await head({ page: "other" }, [job]), /Demo App/, "a job is said first");
+});
+
 test("your TV lists what runs, what waits and what is installed", async () => {
   const queue = [{ entryId: "demo-app", state: "running" }];
   const apps = [

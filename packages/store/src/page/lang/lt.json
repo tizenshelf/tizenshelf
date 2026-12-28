@@ -330,6 +330,7 @@
   "phone.disconnect": "Atjungti šį telefoną",
   "phone.down": "Atsisiunčiama",
   "phone.downPct": "Atsisiunčiama {n} %",
+  "phone.elsewhere": "Televizorius rodo ką kita",
   "phone.ended": "Nuskaitykite kodą dar kartą",
   "phone.endedBody": "Šis telefonas atjungtas televizoriuje.",
   "phone.failed": "Neįdiegta",
