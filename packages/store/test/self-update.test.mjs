@@ -388,6 +388,42 @@ test("a plan waits for the older updater that the TV kept loaded, and an updater
   assert.equal(planOf(s).kind, "remove");
 });
 
+test("a stuck service process is ended, a working one is kept", async () => {
+  const LAST_LOOK = 40 + 12;
+  const ended = [];
+  // an update whose updater's page covers the store after so many looks
+  const start = async (name, inFront, version = "6.0") => {
+    const tv = {};
+    tv.lastLook = new Promise((resolve) => {
+      const look = () => {
+        tv.looks += 1;
+        if (tv.looks === LAST_LOOK) resolve();
+        return tv.looks <= inFront;
+      };
+      Object.assign(tv, { looks: 0 }, setup({ inFront: look }));
+    });
+    tv.end = new Promise((resolve) => (tv.deps.endHost = () => resolve(ended.push(name))));
+    tv.deps.platformVersion = () => version;
+    tv.deps.helperLookMs = 1;
+    assert.equal((await tv.run()).ok, true);
+    return tv;
+  };
+  const updater = net.createServer((socket) => socket.resume());
+  await new Promise((resolve) => updater.listen(0, "127.0.0.1", resolve));
+
+  const well = await start("the updater comes", 0);
+  well.deps.updaterPort = updater.address().port;
+  await start("a TV that does not get stuck", 0, "6.5");
+  const lost = await start("the updater's page never comes", Infinity);
+  await lost.lastLook;
+  const stuck = await start("stuck", 40);
+  await stuck.end;
+  updater.close();
+  assert.deepEqual(ended, ["stuck"]);
+  assert.deepEqual([lost.looks, stuck.looks], [LAST_LOOK, LAST_LOOK]);
+  assert.deepEqual(stuck.logs.at(-1), ["self-update-host-stuck", undefined]);
+});
+
 test("nothing is staged or started when the update cannot be trusted", async () => {
   const none = setup({ identity: null });
   assert.equal((await none.run()).code, "NO_IDENTITY");

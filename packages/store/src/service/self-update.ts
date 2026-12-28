@@ -47,6 +47,11 @@ const PACKAGE_TIMEOUT_MS = 180000;
 const ABANDONED_MS = 60 * 60 * 1000;
 // An updater ends itself one to two minutes after the last question to it.
 const OLDER_END_S = 150;
+// The store's page waits this long for the helper's to cover it (LOST_S in updater/index.ts).
+const HELPER_PAGE_S = 40;
+// The helper's page has asked for its service by then in each way that it knows, and by both ids. (On
+// TVs that work, the service came within 3 s in 143 of 144 updates, and once after 6.)
+const HELPER_START_S = 12;
 const STAGED_NAME = /^[0-9a-f]{32}\.wgt$/;
 
 export interface SelfUpdateDeps {
@@ -72,6 +77,11 @@ export interface SelfUpdateDeps {
   helperFile: string;
   /** Where the updater answers its page. */
   updaterPort?: number;
+  platformVersion?: () => string | null;
+  /** Ends the process that runs this service (endStuckHost). */
+  endHost?: () => void;
+  /** Between two looks for the helper's service. */
+  helperLookMs?: number;
   /** Whether the TV has an app installed. */
   installed(appId: string): Promise<boolean>;
   /** Whether the store's own page is on the screen: the helper opens over everything. */
@@ -226,7 +236,10 @@ function launchHelper(deps: SelfUpdateDeps): Promise<void> {
   const line = "0 was_execute " + HELPER_PACKAGE_ID + ".App";
   return deps.sdb.packageCommand(line, { timeoutMs: PACKAGE_TIMEOUT_MS }).then(function (result) {
     const failed = /launch failed|not installed|error/i.test(result.output || "");
-    if (result.ok || (result.accepted && !failed)) return;
+    if (result.ok || (result.accepted && !failed)) {
+      endStuckHost(deps);
+      return;
+    }
     throw codedError(
       result.code && result.code !== "INSTALL_FAILED" ? result.code : "LAUNCH_FAILED",
       result.line || "The TV did not start the updater"
@@ -234,28 +247,68 @@ function launchHelper(deps: SelfUpdateDeps): Promise<void> {
   });
 }
 
+/** Whether an updater has its port. It is only looked at, not asked: a question keeps it. */
+function updaterRuns(deps: SelfUpdateDeps): Promise<boolean> {
+  return new Promise(function (resolve) {
+    const socket = net.connect(deps.updaterPort ?? HELPER_PORT, "127.0.0.1");
+    socket.on("error", function () {
+      resolve(false);
+    });
+    socket.on("connect", function () {
+      socket.destroy();
+      resolve(true);
+    });
+  });
+}
+
 /**
  * Waits until no updater answers. Tizen 6.0 keeps a service loaded when its package is replaced: a
- * plan sent meanwhile meets the older updater, which may take no second one. It is only looked
- * at, not asked: a question keeps it.
+ * plan sent meanwhile meets the older updater, which may take no second one.
  */
-function olderEnded(port: number): Promise<void> {
+function olderEnded(deps: SelfUpdateDeps): Promise<void> {
   return new Promise(function (resolve) {
     let looks = 0;
     const look = function (): void {
       looks += 1;
-      const socket = net.connect(port, "127.0.0.1");
-      socket.on("error", function () {
-        resolve();
-      });
-      socket.on("connect", function () {
-        socket.destroy();
-        if (looks < OLDER_END_S) setTimeout(look, 1000);
+      void updaterRuns(deps).then(function (runs) {
+        if (runs && looks < OLDER_END_S) setTimeout(look, 1000);
         else resolve();
       });
     };
     look();
   });
+}
+
+/**
+ * Tizen 6.0 runs all web services in one process, which ends itself after 31 s without a service. One
+ * that is started in the last half second of that runs on in there, and the TV starts no other one
+ * until it restarts: the helper's neither. Only code in that process can end it. The next service
+ * then gets a new one, and the helper's page is still asking for its own.
+ *
+ * From in here, a slow TV looks the same, and other apps can have services in its process. Those end
+ * too, as when the TV restarts: nothing that they saved is lost, and each is back when its app is
+ * closed and opened again.
+ */
+function endStuckHost(deps: SelfUpdateDeps): void {
+  // (6.5 has one process for all of them too, and does not get stuck)
+  if (deps.platformVersion?.() !== "6.0") return;
+  let looks = 0;
+  let covered = 0;
+  const look = function (): void {
+    void updaterRuns(deps).then(function (runs) {
+      if (runs || !underWay(deps)) return;
+      looks += 1;
+      // (the helper's page covers the store when it is loaded, and asks for its service then)
+      if (!deps.storeInFront?.()) covered += 1;
+      if (covered === HELPER_START_S) {
+        deps.log?.("self-update-host-stuck");
+        deps.endHost?.();
+      } else if (looks < HELPER_PAGE_S + HELPER_START_S) {
+        setTimeout(look, deps.helperLookMs ?? 1000);
+      }
+    });
+  };
+  look();
 }
 
 interface Helper {
@@ -343,7 +396,7 @@ function createHelper(deps: SelfUpdateDeps): Helper {
       .then(
         function () {
           unstage(staged);
-          return olderEnded(deps.updaterPort ?? HELPER_PORT);
+          return olderEnded(deps);
         },
         function (error: unknown) {
           unstage(staged);
@@ -681,10 +734,10 @@ function recent(deps: SelfUpdateDeps, pending: Pending): boolean {
   return deps.now().getTime() - started < ABANDONED_MS;
 }
 
-function underWay(deps: SelfUpdateDeps, resultFile: string): boolean {
+function underWay(deps: SelfUpdateDeps): boolean {
   const pending = openPlan(deps);
   if (!pending || !recent(deps, pending)) return false;
-  const raw = readUntrusted(resultFile, 4096);
+  const raw = readUntrusted(deps.resultFile ?? RESULT_FILE, 4096);
   const result = raw && parseResult(deps, raw);
   return !(result && wellFormed(result) && ofPendingPlan(result, pending) && !result.ok);
 }
@@ -727,7 +780,7 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
       return collectResult(deps, shared.result);
     },
     underWay: function () {
-      return underWay(deps, shared.result);
+      return underWay(deps);
     },
     prepare: function () {
       const pending = openPlan(deps);
