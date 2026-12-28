@@ -107,7 +107,10 @@ export interface CatalogSync {
    * online, the list is late, and the store tries again by itself.
    */
   late(): boolean;
-  /** The last refresh found the TV's clock more than an hour away from the catalog site's. */
+  /**
+   * The TV's clock is more than an hour away from the time that the catalog site last told. One that
+   * is behind is right again as soon as it is set; one that is ahead, after the next refresh.
+   */
   clockWrong: () => boolean;
   /**
    * The artifact's bytes, checked against the entry's size and sha256; `onBytes` hears each piece.
@@ -127,11 +130,12 @@ export interface CatalogSyncDeps {
   fetch: Fetch;
   /** `<private>/catalog`. */
   stateDir: string;
-  /** The real clock: the signed metadata's expiry and rollouts. */
+  /** The real clock: the signed metadata's expiry. */
   now(): Date;
   /**
-   * The store's clock (see clock.ts), for the age of the last refresh: a real clock set back
-   * must not make an old copy, without the revocations since, look recent. `now` when left out.
+   * The store's clock (see clock.ts), for rollouts and the age of the last refresh: a real clock set
+   * back must not hide an app that was offered already, nor make an old copy, without the
+   * revocations since, look recent. `now` when left out.
    */
   storeNow?: () => Date;
   /** Told the expiry of each timestamp that verified: a signed bound on the time (see clock.ts). */
@@ -160,13 +164,6 @@ interface Saved {
 
 function clockError(): Error {
   return codedError("CLOCK_WRONG", "The TV's clock is more than an hour off");
-}
-
-/** Whether `now` is more than an hour from the time of the answer (a kept copy tells its age). */
-function clockOff(headers: IncomingHttpHeaders, now: number): boolean {
-  const sent = Date.parse(String(headers.date));
-  const age = (Number(headers.age) || 0) * 1000;
-  return now < sent - CORRECTION_MS || now > sent + age + CORRECTION_MS;
 }
 
 /** Why a job cannot use the catalog: the TV's clock, a late catalog site, or one not reached. */
@@ -316,15 +313,23 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
   if (saved && saved.rootDigest !== rootDigest) saved = null;
   let failed = false;
   let late = false;
-  let clockWrong = false;
+  // The time of the site's last answer, and whether the TV's clock was ahead of it then (or too far
+  // off for any certificate, so that no answer came).
+  let siteTime = 0;
+  let clockAhead = false;
   let running: Promise<CatalogView> | null = null;
 
   const revoked = function (entry: CatalogEntry, version: string): boolean {
     return isRevoked(entry, version, saved ? saved.revocations : undefined);
   };
+  const storeNow =
+    deps.storeNow ??
+    function (): Date {
+      return deps.now();
+    };
   // An entry as this TV sees it: its staged version once that has reached the TV, else the top one.
   const resolved = function (entry: CatalogEntry): CatalogEntry {
-    return currentVersion(entry, deps.now(), deps.earlyGroup(), revoked);
+    return currentVersion(entry, storeNow(), deps.earlyGroup(), revoked);
   };
   const known = function (id: string): CatalogEntry | null {
     const found = (saved ? saved.entries : []).filter(function (entry) {
@@ -334,14 +339,18 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
   };
   const offered = function (entry: CatalogEntry): boolean {
     return (
-      isRolledOut(entry, deps.now(), deps.earlyGroup()) && !revoked(entry, entryVersion(entry))
+      isRolledOut(entry, storeNow(), deps.earlyGroup()) && !revoked(entry, entryVersion(entry))
     );
   };
-  const storeNow =
-    deps.storeNow ??
-    function (): Date {
-      return deps.now();
-    };
+  const listed = function (id: string): CatalogEntry | null {
+    const row = (saved?.community ?? []).find(function (item) {
+      return item.id === id;
+    });
+    return known(id) ?? row ?? null;
+  };
+  const clockWrong = function (): boolean {
+    return clockAhead || deps.now().getTime() < siteTime - CORRECTION_MS;
+  };
   // Refreshed less than `limitMs` ago by the store's time; a copy stamped later than that time
   // (by more than the hour it may be corrected back) cannot be judged and is not recent.
   const recent = function (copy: Saved, limitMs: number): boolean {
@@ -369,10 +378,15 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
     const kept = readJson<(TrustState & { rootDigest?: string }) | null>(trustFile, null);
     const state: TrustState & { rootDigest?: string } =
       kept?.rootDigest === rootDigest ? kept : { ...initial, rootDigest: rootDigest };
-    clockWrong = false;
+    clockAhead = false;
     // The site's time is for the words only: expiry is judged by the TV's clock and the signatures.
     const told = function (headers: IncomingHttpHeaders): void {
-      clockWrong = clockOff(headers, deps.now().getTime());
+      const sent = Date.parse(String(headers.date));
+      if (isNaN(sent)) return;
+      siteTime = sent;
+      // (a copy kept on the way tells its age)
+      const age = (Number(headers.age) || 0) * 1000;
+      clockAhead = deps.now().getTime() > sent + age + CORRECTION_MS;
     };
     return refreshCatalog({
       mirrors: deps.mirrors,
@@ -463,10 +477,11 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
               return [];
             });
       return Promise.all([Promise.all(reads), revocations, community]).then(function (results) {
+        const entries = results[0].filter(function (entry): entry is CatalogEntry {
+          return entry !== null;
+        });
         const fresh: Saved = {
-          entries: results[0].filter(function (entry): entry is CatalogEntry {
-            return entry !== null;
-          }),
+          entries: entries,
           revocations: results[1],
           community: results[2],
           fetchedAt: storeNow().toISOString(),
@@ -499,10 +514,10 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
           failed = true;
           const { code, message } = error as { code?: string; message?: string };
           late = code === "EXPIRED";
-          if (CERTIFICATE_TIME.test(String(message))) clockWrong = true;
+          if (CERTIFICATE_TIME.test(String(message))) clockAhead = true;
           const view = current();
           if (view) return view;
-          throw clockWrong ? clockError() : error;
+          throw clockWrong() ? clockError() : error;
         }
       );
       running = attempt;
@@ -536,20 +551,9 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
     late: function () {
       return late;
     },
-    clockWrong: function () {
-      return clockWrong;
-    },
+    clockWrong: clockWrong,
     knownEntry: known,
-    listed: function (id) {
-      const rows = saved?.community ?? [];
-      return (
-        known(id) ??
-        rows.find(function (row) {
-          return row.id === id;
-        }) ??
-        null
-      );
-    },
+    listed: listed,
     names: function (packageId) {
       if (!saved) return false;
       const ids: { id: string }[] = [
@@ -564,13 +568,8 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
     revoked: revoked,
     withdrawn: function (entryId, version) {
       if (!saved) return null;
-      const listed =
-        known(entryId) ??
-        (saved.community ?? []).find(function (row) {
-          return row.id === entryId;
-        });
       // An app the catalog no longer lists is still named by the signed revocation list.
-      return revocationReason(listed ?? { id: entryId }, version, saved.revocations);
+      return revocationReason(listed(entryId) ?? { id: entryId }, version, saved.revocations);
     },
     refuses: function (entry) {
       const have = deps.platformVersion ? deps.platformVersion() : null;

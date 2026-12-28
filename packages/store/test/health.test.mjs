@@ -216,7 +216,8 @@ test("the catalog row follows the last good copy", async () => {
   // the clock is the cause, whether there is a copy or not
   assert.equal((await row(null, true)).code, "clock-wrong");
   assert.equal((await row({ ...goodView, stale: true }, true)).code, "clock-wrong");
-  assert.equal((await row(goodView, true)).ok, true);
+  // a clock two days back still reads the catalog, and is wrong all the same
+  assert.equal((await row(goodView, true)).code, "clock-wrong");
 });
 
 test("a shared copy of the certificate is said, and is no problem", async () => {

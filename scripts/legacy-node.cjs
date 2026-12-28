@@ -1103,6 +1103,9 @@ var checks = [
           catalog: {
             current: function () {
               return { entries: [], fetchedAt: "2026-12-01T00:00:00Z", expires: "", stale: false };
+            },
+            clockWrong: function () {
+              return false;
             }
           },
           now: function () {

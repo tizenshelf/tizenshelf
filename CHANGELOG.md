@@ -61,6 +61,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 
 ### Fixed
 
+- With the TV's clock set back, the apps on your TV stay on Home with their name and picture, and
+  **Health check** says that the clock is wrong
 - Home shows another app in its large place, not the store that is open already
 - The store stays still when the TV's own keyboard opens and closes
 - Testing keeps its pace when you hold a key through a long list
