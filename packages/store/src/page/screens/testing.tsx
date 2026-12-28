@@ -11,7 +11,7 @@ import { jobOf, jobShare, useJobRoom, usePace } from "../app-progress";
 import { afterArt, prefetchArt } from "../art";
 import { addCss } from "../css";
 import { focus } from "../focus";
-import { Focusable, focusAt } from "../focusable";
+import { Focusable, focusAt, registerDrawn } from "../focusable";
 import { GRID } from "../home-tiles";
 import { t } from "../i18n";
 import { notInstalled } from "../install-problem";
@@ -33,7 +33,8 @@ import {
   computerWords,
   emptyWords,
   linesOf,
-  removeAllWords
+  removeAllWords,
+  removeWords
 } from "../testing-lines";
 import {
   appsOf,
@@ -303,6 +304,13 @@ function useAsked(
   }, [asking]);
 }
 
+/** What covers the place: an app's page, a question over it, or the details. */
+function layerOf(details: boolean, asked: boolean, page: boolean): string {
+  if (details) return "details";
+  if (asked) return "ask";
+  return page ? "page" : "";
+}
+
 /** The state and the ways of the place: what is chosen, whose page is open, what is asked. */
 function usePlace(
   id: string | undefined,
@@ -320,6 +328,7 @@ function usePlace(
   const [at, setAt] = useState(memo.app);
   const [page, setPage] = useState<string | null>(id ?? null);
   const [details, setDetails] = useState(false);
+  // (on an app's page: about that app; else about all that is tried)
   const [asks, setAsks] = useState(false);
   const [allowed, setAllowed] = useAllowed();
   const find = useFind(lists);
@@ -347,13 +356,23 @@ function usePlace(
     appsOf: (choice) => appsOf(lists, choice),
     onApp: setAt
   });
-  const layer = details ? "details" : page !== null ? "page" : question || asks ? "ask" : "";
-  const land = useLayer(layer);
+  const asked = asks || (question !== null && page === null);
+  const land = useLayer(layerOf(details, asked, page !== null));
 
   const open = (to: string): void => {
     follow.stop();
     setAt(to);
     setPage(to);
+  };
+  // the button that asked has the focus again
+  const asker = useRef<string | null>(null);
+  const ask = (): void => {
+    asker.current = focus.current();
+    setAsks(true);
+  };
+  const keep = (): void => {
+    land.current = asker.current;
+    setAsks(false);
   };
   // where the removed app's tile was, so that the next one there takes the focus
   const gone = useRef(0);
@@ -364,6 +383,7 @@ function usePlace(
     follow.toTile(i);
     if (i >= 0) setAt(apps[i].id);
     setDetails(false);
+    setAsks(false);
     setPage(null);
     if (own < 0) closing.current = i;
   };
@@ -385,6 +405,7 @@ function usePlace(
   };
   const removing = useRef("");
   const remove = (app: TestApp): void => {
+    keep();
     gone.current = Math.max(0, apps.indexOf(app));
     quiet(api?.remove(app.id));
     removing.current = app.id;
@@ -395,9 +416,12 @@ function usePlace(
     // try, and stays where it can be tried again
     if (page === null || removing.current !== page || here || jobOf(view, page)) return;
     removing.current = "";
-    if (pick === "here" || pick === "pc") close();
-    // (the next app is what the person most likely wants now)
-    else if (next) focus.set("tg-b-2");
+    if (pick === "here" || pick === "pc" || !next) close();
+    // (the next app is what the person most likely wants now, not to try this one again)
+    else {
+      registerDrawn();
+      focus.set("tg-b-2");
+    }
   }, [here, page, view.jobs, view.state]);
   useEffect(() => {
     // it left the list, and is not here: nothing to show
@@ -414,6 +438,7 @@ function usePlace(
 
   useAsked(pick, page, answer, () => {
     setDetails(false);
+    setAsks(false);
     setPage(null);
   });
 
@@ -424,21 +449,17 @@ function usePlace(
       setAllowed(false);
     });
   };
-  const keep = (): void => {
-    land.current = "tg-all";
-    setAsks(false);
-  };
   // Back: the details, then the page, then the question; then the bar, as on every screen
   const back = useRef<() => boolean>(() => false);
   back.current = () => {
     if (details) {
       land.current = "tg-details";
       setDetails(false);
-    } else if (page !== null) {
+    } else if (asks) keep();
+    else if (page !== null) {
       if (page === id && router.depth() > 1) return false;
       close();
-    } else if (asks) keep();
-    else if (question) respond(false);
+    } else if (question) respond(false);
     // (from far down the list, the choices and Search are one press away)
     else if (follow.row > 0 && focus.current()?.startsWith("tg-")) focus.set("tg-c-" + pick);
     else return false;
@@ -468,9 +489,7 @@ function usePlace(
     showDetails: () => {
       setDetails(true);
     },
-    askAll: () => {
-      setAsks(true);
-    },
+    ask,
     removeAll: () => {
       setAsks(false);
       apps.forEach((a) => {
@@ -530,7 +549,9 @@ function QuestionActs({ place }: { place: Place }): VNode {
           place.respond(true);
         }
       )
-    : two("testing.keepThem", "testing.removeThem", place.keep, place.removeAll);
+    : place.page && place.shown
+      ? two("myApps.keep", "common.remove", place.keep, place.remove.bind(null, place.shown))
+      : two("testing.keepThem", "testing.removeThem", place.keep, place.removeAll);
 }
 
 /** The app's page, the details over it, or the question. */
@@ -554,9 +575,7 @@ function Over(props: {
     next: place.next,
     refused: props.refused,
     onNext: place.goNext,
-    onRemove: () => {
-      place.remove(app);
-    },
+    onRemove: place.ask,
     onDetails: place.showDetails,
     onBack: place.close,
     onAgain: props.onAgain
@@ -610,7 +629,9 @@ function Head(props: {
   const words = about
     ? computerWords(question, place.allowed, place.computer?.ended === true)
     : asks
-      ? removeAllWords(place.apps)
+      ? place.page && shown
+        ? removeWords(shown)
+        : removeAllWords(place.apps)
       : shown
         ? appWords(shown, pinned(view, shown.id)?.summary ?? "", testing)
         : emptyWords(place.pick, props.lists, testing);
@@ -619,7 +640,7 @@ function Head(props: {
   const covered = place.page || asks || question !== null;
   return (
     <div class="tg-top" data-held={covered ? "1" : undefined}>
-      {place.details ? null : <TestWords {...words} up={place.page} out={follow.out} />}
+      {place.details ? null : <TestWords {...words} up={place.page && !asks} out={follow.out} />}
       {about || asks || place.details || first ? null : (
         <CheckLine place={place} view={view} testing={testing} refused={props.refused} />
       )}
@@ -685,7 +706,7 @@ function Low(props: {
           pick === "here" && apps.length > 0
             ? {
                 label: t("testing.removeAll", { n: String(apps.length) }),
-                onSelect: place.askAll
+                onSelect: place.ask
               }
             : undefined
         }
@@ -745,7 +766,7 @@ function Testing(props: { id?: string }): VNode | null {
 
   useComputer(!reading && pick === "pc", view);
   useTile({
-    app: about || asks || place.details ? null : shown,
+    app: about || (asks && !place.page) || place.details ? null : shown,
     mark: (reading || shown === null) && !about,
     view: view,
     dark: place.page && cannot(shown, view, refused),

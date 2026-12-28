@@ -57,6 +57,7 @@ addCss(
     // (each in its own direction, so that a long one loses its end; all on the page's side)
     ".tg-w h2,.tg-w p,.tg-m{text-align:left}",
     ".tg-w h2.s{font-size:68px;letter-spacing:-.03em;line-height:1.1}",
+    ".tg-w h2.q{font-size:54px;letter-spacing:-.03em;line-height:1.25;white-space:normal;-webkit-line-clamp:2}",
     ".tg-w>div{position:relative;max-width:1010px;line-height:1.35;color:" + ev.text2 + "}",
     ".tg-w p{margin:0;-webkit-line-clamp:2;" + fades + "}",
     ".tg-m{position:absolute;left:0;bottom:100%;margin-bottom:9px;max-width:1010px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500;color:" +
@@ -182,13 +183,18 @@ export function TestWords(props: {
   up?: boolean;
   out?: boolean;
   small?: boolean;
+  asks?: boolean;
   children?: ComponentChildren;
 }): VNode {
   const { up, out } = props;
   return (
     <At x={ev.safe.x} y={0} w={1290} h={LINES.words}>
       <div class={"tg-w" + (up ? " head" : "") + (out ? " out" : "")}>
-        <h2 class={props.small ? "s" : undefined} data-trunc="1" dir="auto">
+        <h2
+          class={props.asks ? "q os-clamp" : props.small ? "s" : undefined}
+          data-trunc="1"
+          dir="auto"
+        >
           {props.name}
         </h2>
         <div>
