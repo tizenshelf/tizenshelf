@@ -69,8 +69,8 @@ A new app starts with the setting that you chose for new apps. The default is
 **Ask me**. Change it in **Settings** > **Updates and quiet hours** >
 **For new apps**.
 
-To update an app now, choose **Update** on its row in **My apps**. The app
-must be closed.
+To update an app now, choose **Update** on its row in **My apps**. If the app
+still runs behind the store, the store closes it first.
 
 When TizenShelf was removed and set up again with another certificate, the TV
 takes updates of the apps from before only if the store removes the app first,
@@ -172,7 +172,6 @@ keeps the app's data. The row shows the last day on which you can undo.
 You can undo an update only when all of these are true:
 
 - The update was less than seven days ago.
-- The app is closed.
 - The catalog on the TV is fresh. If it is not, connect the TV to the
   internet, then try again.
 - The catalog did not revoke the previous version.
@@ -186,9 +185,8 @@ next new version.
 1. In **My apps**, choose **More** on the app's row, then **Remove**.
 2. The store asks. Choose **Remove** again, or **Keep**.
 
-The app must be closed. The TV removes the app and its data. If you already
-removed the app from the TV's own menu, the store only removes it from
-**My apps**.
+The TV removes the app and its data. If you already removed the app from the
+TV's own menu, the store only removes it from **My apps**.
 
 ## Remove TizenShelf
 
