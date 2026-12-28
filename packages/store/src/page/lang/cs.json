@@ -330,6 +330,7 @@
   "phone.disconnect": "Odpojit tento telefon",
   "phone.down": "Stahování",
   "phone.downPct": "Stahování {n} %",
+  "phone.elsewhere": "Televizor ukazuje něco jiného",
   "phone.ended": "Naskenujte kód znovu",
   "phone.endedBody": "Tento telefon byl odpojen v televizi.",
   "phone.failed": "Nenainstalováno",

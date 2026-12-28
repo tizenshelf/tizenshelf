@@ -23,6 +23,7 @@ addStrings({
   "phone.clear": "Clear",
   "phone.none": "No app matches “{query}”",
   "phone.connected": "Connected",
+  "phone.elsewhere": "The TV shows something else",
   "phone.yourTv": "Your TV",
   "phone.onTv": "On your TV",
   "phone.install": "Install on the TV",
@@ -89,6 +90,9 @@ export type Standing =
 
 /** The TV's name, "Your TV" while it has none. */
 export const nameOf = (state: PhoneState | null): string => state?.tv.name || t("phone.yourTv");
+
+/** The TV shows another app, or a screen of the store that a phone does not follow. */
+export const away = (state: PhoneState | null): boolean => state?.tv.page === "other";
 
 /** The last install that the TV did not take from this phone, and why. */
 export interface Refused {
@@ -313,7 +317,7 @@ function Light(props: { entry: CatalogEntry; src: string | undefined }): VNode {
 /** The small TV. It is drawn from the store's words about itself, never from a picture of its screen. */
 export function DrawnTv(props: {
   state: PhoneState | null;
-  /** The TV is off, or the store is closed. */
+  /** The TV is off, or the store is closed or behind something else. */
   off: boolean;
   joined: boolean;
   standing: (id: string) => Standing;
@@ -350,14 +354,14 @@ export function Head(props: { state: PhoneState | null; open: string | null }): 
     <p>
       <bdi>{nameOf(props.state)}</bdi>
       <span>
-        <Cross is={job && name ? job.entryId : ""} ms={200}>
+        <Cross is={job && name ? job.entryId : String(away(props.state))} ms={200}>
           {job && name ? (
             <Fragment>
               <bdi>{name}</bdi>{" "}
               {job.step === "download" ? <bdi>{percent((job.percent ?? 0) / 100)} %</bdi> : null}
             </Fragment>
           ) : (
-            t("phone.connected")
+            t(away(props.state) ? "phone.elsewhere" : "phone.connected")
           )}
         </Cross>
       </span>

@@ -330,6 +330,7 @@
   "phone.disconnect": "Desconnecta aquest telèfon",
   "phone.down": "S'està baixant",
   "phone.downPct": "S'està baixant {n} %",
+  "phone.elsewhere": "El televisor mostra una altra cosa",
   "phone.ended": "Torna a escanejar el codi",
   "phone.endedBody": "Aquest telèfon s'ha desconnectat al televisor.",
   "phone.failed": "No instal·lada",

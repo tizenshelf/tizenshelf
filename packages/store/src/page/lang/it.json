@@ -330,6 +330,7 @@
   "phone.disconnect": "Disconnetti questo telefono",
   "phone.down": "Download in corso",
   "phone.downPct": "Download in corso {n} %",
+  "phone.elsewhere": "La TV mostra altro",
   "phone.ended": "Scansiona di nuovo il codice",
   "phone.endedBody": "Questo telefono è stato disconnesso dalla TV.",
   "phone.failed": "Non installata",

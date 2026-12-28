@@ -330,6 +330,7 @@
   "phone.disconnect": "中斷這部手機的連線",
   "phone.down": "正在下载",
   "phone.downPct": "正在下載 {n} %",
+  "phone.elsewhere": "電視正在顯示其他內容",
   "phone.ended": "請重新掃描代碼",
   "phone.endedBody": "這部手機已在電視上中斷連線。",
   "phone.failed": "未安裝",

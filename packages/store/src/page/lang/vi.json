@@ -330,6 +330,7 @@
   "phone.disconnect": "Ngắt kết nối điện thoại này",
   "phone.down": "Đang tải xuống",
   "phone.downPct": "Đang tải xuống {n} %",
+  "phone.elsewhere": "TV đang hiển thị thứ khác",
   "phone.ended": "Quét lại mã",
   "phone.endedBody": "Điện thoại này đã bị ngắt kết nối trên TV.",
   "phone.failed": "Chưa cài được",

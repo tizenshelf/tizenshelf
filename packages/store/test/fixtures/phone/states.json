@@ -89,6 +89,12 @@
       }
     },
     {
+      "name": "list-away",
+      "tv": {
+        "page": "other"
+      }
+    },
+    {
       "name": "list-busy",
       "queue": [
         {

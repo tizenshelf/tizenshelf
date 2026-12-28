@@ -330,6 +330,7 @@
   "phone.disconnect": "Отключить этот телефон",
   "phone.down": "Загрузка",
   "phone.downPct": "Загрузка {n} %",
+  "phone.elsewhere": "На телевизоре открыто другое",
   "phone.ended": "Отсканируйте код ещё раз",
   "phone.endedBody": "Этот телефон отключили на телевизоре.",
   "phone.failed": "Не установлено",
