@@ -5,7 +5,7 @@
 // rests instead, one to a task, and none while the remote is in use.
 
 import { keysRest } from "./art";
-import { LANGUAGES } from "./lang";
+import { languageNames } from "./language-names";
 
 /** How long Home has rested before the first name is laid out. */
 export const WARM_AFTER_MS = 2500;
@@ -13,7 +13,7 @@ export const WARM_AFTER_MS = 2500;
 export const WARM_GAP_MS = 100;
 
 /** The names the page's font cannot draw (Latin-1 and little more). */
-const names = LANGUAGES.map((l) => l.name).filter((name) => /[^\u0000-ÿ]/.test(name));
+const names = languageNames().filter((name) => /[^\u0000-ÿ]/.test(name));
 
 /** Lays `name` out once, in the weight of the app page's facts; it is never painted. */
 function layOut(name: string): void {

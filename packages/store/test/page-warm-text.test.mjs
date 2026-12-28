@@ -12,7 +12,7 @@ const doc = fakeDocument((el) => {
 });
 globalThis.document = doc;
 const { WARM_AFTER_MS, WARM_GAP_MS, warmOnRest } = require("../build/page/warm-text.js");
-const { LANGUAGES } = require("../build/page/lang/index.js");
+const { languageNames } = require("../build/page/language-names.js");
 
 test("one language name a task while Home rests, none while keys arrive", (t) => {
   // the one wait planned, run by the test: [what, after how long]
@@ -64,10 +64,10 @@ test("one language name a task while Home rests, none while keys arrive", (t) =>
   while (planned) run();
 
   const names = laidOut.map((el) => el.textContent);
-  const known = LANGUAGES.map((l) => l.name);
+  const known = languageNames();
   assert.ok(names.every((name) => known.includes(name)));
   assert.equal(new Set(names).size, names.length, "each once");
-  for (const name of ["العربية", "Ελληνικά", "日本語", "Русский", "ไทย", "Tiếng Việt"])
+  for (const name of ["العربية", "Ελληνικά", "日本語", "Русский", "ไทย", "Tiếng Việt", "বাংলা"])
     assert.ok(names.includes(name), name);
   assert.ok(!names.includes("English"));
   // nothing left for the next time
