@@ -203,24 +203,9 @@ export function keys(text: string): string {
   });
 }
 
-/**
- * A numbered act; `attention` is a line under it when the TV says this act is the one left. A
- * `button` act starts with a button, and its number sits on the button's middle line.
- */
-export function step(
-  html: string,
-  extra = "",
-  attention: string | null = null,
-  button = false
-): string {
-  return (
-    (button ? '<li class="lead"><div>' : "<li><div>") +
-    html +
-    "</div>" +
-    extra +
-    (attention ? '<p class="att" role="status">' + escapeHtml(attention) + "</p>" : "") +
-    "</li>"
-  );
+/** A numbered act. */
+export function step(html: string): string {
+  return "<li><div>" + html + "</div></li>";
 }
 
 /**

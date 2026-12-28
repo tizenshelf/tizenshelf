@@ -226,7 +226,6 @@ div.own:not(.acts){flex:1;display:flex;flex-direction:column}
 .steps{list-style:none;margin:${px(size.space2 + 4)} 0 ${px(size.space1)};padding:0;counter-reset:s}
 .steps>li{counter-increment:s;position:relative;padding-inline-start:${px(size.space3 + 4)};margin-bottom:${px(size.space1 + 2)};color:var(--t2);max-width:${px(size.line)}}
 .steps>li::before{content:counter(s);position:absolute;inset-inline-start:0;top:0;font-weight:${font.heavy};color:var(--m)}
-.att{color:var(--t);font-size:${px(15)};margin-top:${px(size.space1 / 2)}}
 .answer{display:grid;margin-top:${px(size.space1 + 4)}}
 .answer>*{grid-area:1/1;min-width:0}
 .lines{display:grid;gap:${px(size.space1 + 4)}}

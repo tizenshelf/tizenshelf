@@ -43,10 +43,13 @@ async function restartedTo(after, overrides = {}) {
   let live = { ...TV, developerIp: "192.0.2.50" };
   const engine = await atDeveloperMode({ probeTv: () => Promise.resolve(live), ...overrides });
   await engine.act({ type: "check" });
-  live = null;
-  await engine.act({ type: "check" });
-  live = after;
-  await engine.act({ type: "check" });
+  engine.restart = async () => {
+    live = null;
+    await engine.act({ type: "check" });
+    live = after;
+    await engine.act({ type: "check" });
+  };
+  await engine.restart();
   return engine;
 }
 
@@ -92,6 +95,31 @@ test("after a restart, each way the TV refuses has its own words", async () => {
     });
     assert.equal(engine.state().problem.code, code);
     if (values) assert.deepEqual(engine.state().problem.words.values, values);
+  }
+});
+
+test("a TV that started with a wrong setting: the steps start again, until the next press", async () => {
+  for (const live of [
+    { ...TV, developerIp: "192.0.0.0" },
+    { ...TV, developerMode: false }
+  ]) {
+    let now = 0;
+    const engine = await restartedTo(live, {
+      sdbShell: unreachable,
+      sendKeys: () => Promise.resolve(null),
+      now: () => new Date(now)
+    });
+    const { code } = engine.state().problem;
+    // Typed again: what the TV said before this press does not end the page that asks for a restart.
+    await engine.act({ type: "tv-type-address" });
+    await engine.act({ type: "check" });
+    assert.equal(engine.state().remote, "sent");
+    assert.equal(engine.state().problem, null);
+    now += 60_000; // (a TV is silent for a while after keys, without a restart)
+    await engine.restart();
+    assert.equal(engine.state().problem.code, code);
+    assert.equal(engine.state().remote, null);
+    engine.stop();
   }
 });
 

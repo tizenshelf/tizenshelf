@@ -287,7 +287,12 @@ function developerMode(state: InstallerState): Page {
               : sayHtml(state, "problem_address_unknown")
           ) + body(sayHtml(state, "guided_apps"))
       }
-    : { title: say(state, "dev_title"), intro: body(sayHtml(state, "guided_apps")) };
+    : {
+        title: say(state, "dev_title"),
+        intro:
+          (code === "DEVELOPER_MODE_OFF" ? startedWith(say(state, "lock_hint_off")) : "") +
+          body(sayHtml(state, "guided_apps"))
+      };
   // Back here from a TV that answered: nothing is checked until the person asks.
   const foot =
     state.paused && !state.busy
@@ -298,8 +303,13 @@ function developerMode(state: InstallerState): Page {
   return {
     ...page,
     // Back from a TV that answered, or a check by hand under way: the foot says so on every page.
-    words: guided(state, hostIp, opening, null, foot, state.paused || !!state.busy)
+    words: guided(state, hostIp, opening, foot, state.paused || !!state.busy)
   };
+}
+
+/** What the TV started with, where the title stays the same: said to a screen reader too. */
+function startedWith(said: string): string {
+  return '<p class="body" role="status">' + escapeHtml(said) + "</p>";
 }
 
 /**
@@ -312,7 +322,6 @@ function guided(
   state: InstallerState,
   address: string,
   opening: { title: string; intro: string },
-  hint: string | null,
   foot: string,
   footAlways = false
 ): string {
@@ -324,7 +333,6 @@ function guided(
     button(kind, label, { "data-act": act({ type: "tv-type-address" }) }, working);
   const open = (kind: string): string =>
     button(kind, say(state, "guided_open"), { "data-act": act({ type: "tv-set-up" }) }, working);
-  const attention = hint ? '<p class="att" role="status">' + escapeHtml(hint) + "</p>" : "";
   // The check starts with the first typed digit: the address lights part by part as keys go.
   const lighting =
     remote === "sending" && state.remoteFor === "type" && !!state.typed?.parts.some(Boolean);
@@ -339,7 +347,7 @@ function guided(
         ? '<ol class="steps">' +
           (manual ? step(keys(say(state, "guided_manual"))) : "") +
           step(sayHtml(state, "auto_check")) +
-          step(sayHtml(state, "dev_step_restart"), "", hint) +
+          step(sayHtml(state, "dev_step_restart")) +
           "</ol>"
         : "") +
       "</div>" +
@@ -370,7 +378,6 @@ function guided(
   return (
     '<div class="content">' +
     headline(opening.title) +
-    attention +
     opening.intro +
     "</div>" +
     (working ? "" : actions("", open("pri"))) +
@@ -818,15 +825,19 @@ const LOCK_FOOT: Partial<Record<string, InstallerString>> = {
 function lockAddress(state: InstallerState, foot: string): Page {
   const code = state.problem?.code ?? null;
   // What the TV started with after a restart in this step, or its silence: the engine names it.
-  const hint =
-    code === "LOCK_OFF" || code === "LOCK_NOT_SET" ? sayWords(state, state.problem?.words) : null;
-  const opening = { title: say(state, "lock_title"), intro: body(sayHtml(state, "guided_apps")) };
+  const has = code === "LOCK_OFF" || code === "LOCK_NOT_SET";
+  const opening = {
+    title: say(state, "lock_title"),
+    intro:
+      (has ? startedWith(sayWords(state, state.problem?.words)) : "") +
+      body(sayHtml(state, "guided_apps"))
+  };
   return {
     ...(state.remote === "sent"
       ? { art: "set" as const, address: "127.0.0.1" }
       : asReported(state)),
     description: say(state, "art_lock"),
-    words: guided(state, "127.0.0.1", opening, hint, foot, !!state.lockLate)
+    words: guided(state, "127.0.0.1", opening, foot, !!state.lockLate)
   };
 }
 

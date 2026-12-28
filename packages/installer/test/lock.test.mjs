@@ -226,6 +226,23 @@ test("after a restart the TV's own address is said, and the steps stay", async (
   }
 });
 
+test("a restart with a wrong address starts the steps again, until the next press", async () => {
+  const wrong = { ...TV, developerIp: "192.0.2.77" };
+  const { engine, pass, say } = atClock(wrong, { sendKeys: () => Promise.resolve(null) });
+  await engine.act({ type: "tv-type-address" });
+  assert.equal(engine.state().remote, "sent");
+  await pass(60); // (a TV is silent for a while after keys, without a restart)
+  await say(null);
+  let state = await say(wrong);
+  assert.equal(state.problem.code, "LOCK_NOT_SET");
+  assert.equal(state.remote, null);
+  // Typed again: what the TV said before this press is over.
+  await engine.act({ type: "tv-type-address" });
+  state = await pass(3);
+  assert.equal(state.problem, null);
+  assert.equal(state.remote, "sent");
+});
+
 test("after a restart, 127.0.0.1 is not done while this device still gets in", async () => {
   const { say, trust } = atClock({ ...TV, developerIp: HERE });
   await say({ ...TV, developerIp: HERE });

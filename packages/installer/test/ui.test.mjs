@@ -225,7 +225,7 @@ test("Developer Mode back to the TV is drawn like the Developer Mode step, with 
     );
   // What the TV started with after a restart is said; the restart stays the last act.
   const after = notSet("192.0.2.50");
-  assert.match(after, /class="att" role="status">The TV has 192\.0\.2\.50 as Host/);
+  assert.match(after, /class="body" role="status">The TV has 192\.0\.2\.50 as Host/);
   assert.doesNotMatch(after, /I restarted the TV/);
 });
 
