@@ -186,6 +186,37 @@ export type ServeHandoff = (options: {
   ackWaitMs: number;
 }) => Promise<HandoffServer>;
 
+/** What the TV gets at its next question in the second exchange (docs/handoff.md). */
+export type ExchangeAnswer =
+  | { status: 202 | 204 | 410 }
+  /** `ack`: the acknowledgement that proves that the store opened `body`. */
+  | { status: 200; body: string; ack: string };
+
+export interface ExchangeServer {
+  port: number;
+  /** Resolves with the store's one-time public key (hex) and its author certificate (base64, or ""). */
+  asked: Promise<{ pub: string; has: string }>;
+  /** Sets what the TV gets from now on. The first answer also lets its first question go through. */
+  answer(next: ExchangeAnswer): Promise<void>;
+  /** Resolves when the store has acknowledged the certificate. */
+  acked: Promise<void>;
+  /** Resolves when another device or a second key asks, on a second fetch, and on a wrong or a missing acknowledgement. */
+  contested: Promise<void>;
+  /** Resolves when the TV got a 204 or a 410. */
+  told: Promise<void>;
+  /** True when the TV read the certificate, or a part of it. */
+  close(): Promise<boolean>;
+}
+
+export type ServeExchange = (options: {
+  host: string;
+  tvIp: string;
+  serveId: string;
+  /** This device's one-time public key, hex. */
+  pub: string;
+  ackWaitMs: number;
+}) => Promise<ExchangeServer>;
+
 /**
  * Where a device keeps the key of each TV that it set up, by the TV's own id (its duid). Each text is a
  * certificate with its author key, or one that renews it. Only a device that can lock them has this.
@@ -258,7 +289,10 @@ export interface Deps {
   allowHost?(ip: string): boolean;
   /** The first wait before a failed push to the TV is tried again, in ms (doubles each time); 1000 by default. */
   pushRetryMs?: number;
+  /** Serves a renewal and takes a certificate request: the first exchange. */
   serveHandoff: ServeHandoff;
+  /** Serves a certificate with its author key: the second exchange. */
+  serveExchange: ServeExchange;
   /** How long the handoff waits for the store to fetch the certificate. */
   handoffWaitMs: number;
   /** How long the store on the TV has to answer with its certificate request; 30 s by default. */

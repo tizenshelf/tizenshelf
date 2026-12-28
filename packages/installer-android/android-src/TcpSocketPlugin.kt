@@ -43,11 +43,13 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.locks.ReentrantLock
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManagerFactory
+import kotlin.concurrent.withLock
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -58,6 +60,9 @@ private const val MAX_LINE = 2048
 private const val MAX_HEADERS = 32
 private const val MAX_BODY = 256
 private const val MAX_CSR = 4096
+
+/** The store's one-time key and its author certificate, in the second exchange. */
+private const val MAX_QUESTION = 8192
 private const val SAMSUNG_HOST = "svdca.samsungqbe.com"
 
 private val IPV4 = Regex("\\d{1,3}(\\.\\d{1,3}){3}")
@@ -68,6 +73,7 @@ private const val MAX_TV_ANSWER = 64 * 1024
 /** The one app the TV's REST port may be asked about (packages/core/src/tv-discovery.ts). */
 private const val STORE_APP = "TizenShelf.App"
 private const val SIGN_IN_PATH = "/signin/callback"
+private val PUBLIC_KEY = Regex("[0-9a-f]{130}")
 private val ACK_MAC = Regex("\"mac\"\\s*:\\s*\"([0-9a-f]{64})\"")
 
 private fun decode(text: String): ByteArray = Base64.decode(text, Base64.NO_WRAP)
@@ -105,6 +111,20 @@ private fun readBody(input: InputStream, length: Int): String {
         got += read
     }
     return String(raw, 0, got, Charsets.UTF_8)
+}
+
+/** The first line of a request, and how long its body is. */
+private class Head(val method: String, val path: String, val length: Int)
+
+private fun readHead(input: InputStream): Head {
+    val request = boundedLine(input).split(" ")
+    var length = 0
+    for (i in 0 until MAX_HEADERS) {
+        val header = boundedLine(input)
+        if (header.isEmpty()) break
+        if (header.lowercase().startsWith("content-length:")) length = header.substring(15).trim().toInt()
+    }
+    return Head(request.getOrElse(0) { "" }, request.getOrElse(1) { "" }, length)
 }
 
 private fun respond(client: Socket, status: Int, type: String, payload: ByteArray) {
@@ -304,11 +324,176 @@ internal class SignInListener(private val context: () -> Context, private val on
     }
 }
 
+/** What the TV gets at its next question in the second exchange: a certificate has the status 200. */
+internal class ExchangeAnswer(val status: Int, val body: String, val ack: String)
+
+/**
+ * The server of the second handoff exchange (docs/handoff.md), as packages/installer's exchange-server.ts:
+ * it knows no cryptography. It gives this phone's public key, tells the page what the TV sent, and gives the TV
+ * the answer that the page set.
+ */
+internal class HandoffExchange(
+    private val server: ServerSocket,
+    private val tvIp: String,
+    serveId: String,
+    private val pub: String,
+    private val ackWaitMs: Long,
+    private val workers: ExecutorService,
+    private val emit: (String, Map<String, String>) -> Unit,
+) {
+    private val base = "/handoff/$serveId"
+    private val lock = ReentrantLock()
+    private val changed = lock.newCondition()
+
+    /** The TV's one-time key: a second one means that two sides ask. */
+    private var theirs: String? = null
+    private var answer: ExchangeAnswer? = null
+    private var fetched = false
+    private var finished = false
+    private var done = false
+    private var contested = false
+    private var closed = false
+
+    fun start() = workers.execute {
+        while (!server.isClosed) {
+            try {
+                val client = server.accept()
+                workers.execute { handle(client) }
+            } catch (gone: Exception) {
+                break
+            }
+        }
+    }
+
+    fun answer(next: ExchangeAnswer) = lock.withLock {
+        answer = next
+        changed.signalAll()
+    }
+
+    /** True when the certificate was read, or a part of it: none is read after this. */
+    fun stop(): Boolean = lock.withLock {
+        closed = true
+        changed.signalAll()
+        closeQuietly(server)
+        fetched
+    }
+
+    private fun contest(): Int {
+        val first = lock.withLock {
+            val quiet = contested || done || closed
+            contested = true
+            !quiet
+        }
+        if (first) emit("contested", emptyMap())
+        return 403
+    }
+
+    private fun handle(client: Socket) {
+        val awaited = client.use {
+            try {
+                it.soTimeout = CLIENT_TIMEOUT_MS
+                reply(it)
+            } catch (broken: Exception) {
+                false
+            }
+        }
+        if (awaited) awaitAck()
+    }
+
+    /** Answers one request; true when the certificate went out with it, and its acknowledgement is awaited. */
+    private fun reply(client: Socket): Boolean {
+        val input = client.getInputStream()
+        val head = readHead(input)
+        val json = "application/json"
+        val route = "${head.method} ${head.path}"
+        if (route !in listOf("POST $base", "GET $base", "POST $base/ack")) {
+            respond(client, 404, json, ByteArray(0))
+            return false
+        }
+        // Read before it is judged, so the client gets the answer, not a reset.
+        val text = if (head.length in 1..MAX_QUESTION) readBody(input, head.length) else ""
+        if (client.inetAddress.hostAddress != tvIp) {
+            respond(client, contest(), json, ByteArray(0))
+        } else if (head.method == "GET") {
+            return give(client)
+        } else if (head.path == base) {
+            val status = ask(text)
+            respond(client, status, json, if (status == 200) "{\"pub\":\"$pub\"}".toByteArray() else ByteArray(0))
+        } else if (acknowledged(text)) {
+            respond(client, 204, json, ByteArray(0))
+            emit("acked", emptyMap())
+        } else {
+            respond(client, contest(), json, ByteArray(0))
+        }
+        return false
+    }
+
+    /** The TV's one-time key; answered once the page has an answer to follow it. */
+    private fun ask(text: String): Int {
+        val (given, has) = try {
+            JSONObject(text).let { it.getString("pub") to it.getString("has") }
+        } catch (notAQuestion: JSONException) {
+            return 400
+        }
+        if (!PUBLIC_KEY.matches(given)) return 400
+        val known = lock.withLock { theirs.also { if (it == null) theirs = given } }
+        if (known == null) emit("asked", mapOf("pub" to given, "has" to has)) else if (known != given) return contest()
+        return lock.withLock {
+            while (answer == null && !closed) changed.await()
+            if (closed) 410 else 200
+        }
+    }
+
+    /** The page's answer; true when it is the certificate, which is given once. */
+    private fun give(client: Socket): Boolean {
+        val next = lock.withLock {
+            answer.takeIf { !closed }?.also { if (it.status == 200 && !finished) fetched = true }
+        }
+        val json = "application/json"
+        if (next?.status != 200) {
+            respond(client, next?.status ?: 404, json, ByteArray(0))
+            if (next?.status == 204 || next?.status == 410) emit("told", emptyMap())
+            return false
+        }
+        if (lock.withLock { finished }) {
+            contest()
+            respond(client, 410, json, ByteArray(0))
+            return false
+        }
+        respond(client, 200, json, next.body.toByteArray())
+        return lock.withLock { !finished.also { finished = true } }
+    }
+
+    private fun acknowledged(text: String): Boolean = lock.withLock {
+        val given = ACK_MAC.find(text)?.groupValues?.get(1) ?: return false
+        // The right MAC proves that the TV opened it, also when it comes before this side saw the end.
+        val wanted = answer?.ack ?: return false
+        val right = MessageDigest.isEqual(given.toByteArray(), wanted.toByteArray())
+        if (right) done = true
+        changed.signalAll()
+        right
+    }
+
+    private fun awaitAck() {
+        val missing = lock.withLock {
+            var left = TimeUnit.MILLISECONDS.toNanos(ackWaitMs)
+            try {
+                while (!done && !closed && left > 0) left = changed.awaitNanos(left)
+            } catch (ended: InterruptedException) {
+                return
+            }
+            !done && !closed
+        }
+        if (missing) contest()
+    }
+}
+
 @CapacitorPlugin(name = "Tcp")
 class TcpSocketPlugin : Plugin() {
     private val ids = AtomicInteger(1)
     private val sockets = ConcurrentHashMap<Int, Conn>()
     private val servers = ConcurrentHashMap<Int, Serve>()
+    private val exchanges = ConcurrentHashMap<Int, HandoffExchange>()
     private val workers: ExecutorService = Executors.newCachedThreadPool()
     private lateinit var networks: ConnectivityManager.NetworkCallback
 
@@ -342,6 +527,8 @@ class TcpSocketPlugin : Plugin() {
         sockets.clear()
         servers.values.forEach(Serve::stop)
         servers.clear()
+        exchanges.values.forEach(HandoffExchange::stop)
+        exchanges.clear()
         signIn.shutdown()
         workers.shutdownNow()
     }
@@ -522,15 +709,8 @@ class TcpSocketPlugin : Plugin() {
             try {
                 client.soTimeout = CLIENT_TIMEOUT_MS
                 val input = client.getInputStream()
-                val request = boundedLine(input).split(" ")
-                var length = 0
-                for (i in 0 until MAX_HEADERS) {
-                    val header = boundedLine(input)
-                    if (header.isEmpty()) break
-                    if (header.lowercase().startsWith("content-length:")) length = header.substring(15).trim().toInt()
-                }
-                val method = request.getOrElse(0) { "" }
-                val path = request.getOrElse(1) { "" }
+                val head = readHead(input)
+                val (method, path, length) = Triple(head.method, head.path, head.length)
                 val base = "/handoff/$serveId"
                 val fromTv = client.inetAddress.hostAddress == tvIp
                 var status = 404
@@ -636,9 +816,48 @@ class TcpSocketPlugin : Plugin() {
     }
 
     @PluginMethod
-    fun stopServing(call: PluginCall) {
-        servers.remove(call.getInt("id", 0))?.stop()
+    fun serveExchange(call: PluginCall) {
+        val host = call.getString("host")
+        val tvIp = call.getString("tvIp")
+        val serveId = call.getString("serveId", "")!!
+        val pub = call.getString("public", "")!!
+        if (!privateHost(host) || !privateHost(tvIp) || !Regex("[0-9a-f]{32}").matches(serveId) || !PUBLIC_KEY.matches(pub)) {
+            call.reject("bad handoff request")
+            return
+        }
+        try {
+            val socket = ServerSocket(0, 5, InetAddress.getByName(host))
+            val id = ids.getAndIncrement()
+            val exchange = HandoffExchange(socket, tvIp!!, serveId, pub, call.getInt("ackWaitMs", 30000)!!.toLong(), workers) { event, values ->
+                val payload = JSObject().put("id", id)
+                values.forEach { (name, value) -> payload.put(name, value) }
+                notifyListeners(event, payload)
+            }
+            exchanges[id] = exchange
+            exchange.start()
+            call.resolve(JSObject().put("id", id).put("port", socket.localPort))
+        } catch (error: Exception) {
+            call.reject(error.message.toString())
+        }
+    }
+
+    @PluginMethod
+    fun answerExchange(call: PluginCall) {
+        val exchange = exchanges[call.getInt("id", 0)]
+        val status = call.getInt("status", 0)!!
+        if (exchange == null || status !in setOf(200, 202, 204, 410)) {
+            call.reject("no such answer")
+            return
+        }
+        exchange.answer(ExchangeAnswer(status, call.getString("body", "")!!, call.getString("ack", "")!!))
         call.resolve()
+    }
+
+    @PluginMethod
+    fun stopServing(call: PluginCall) {
+        val id = call.getInt("id", 0)
+        servers.remove(id)?.stop()
+        call.resolve(JSObject().put("fetched", exchanges.remove(id)?.stop() == true))
     }
 
     private val signIn = SignInListener({ context }) { answer ->

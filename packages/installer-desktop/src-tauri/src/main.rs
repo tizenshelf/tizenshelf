@@ -83,8 +83,32 @@ fn tcp_serve_once(
 }
 
 #[tauri::command]
-fn tcp_stop_serving(tcp: Host<'_>, id: u32) {
-    tcp.stop_serving(id);
+fn tcp_serve_exchange(
+    tcp: Host<'_>,
+    host: String,
+    tv_ip: String,
+    serve_id: String,
+    public: String,
+    ack_wait_ms: u64,
+) -> Result<Served, Failure> {
+    let (id, port) = tcp.serve_exchange(&host, &tv_ip, &serve_id, &public, ack_wait_ms)?;
+    Ok(Served { id, port })
+}
+
+#[tauri::command]
+fn tcp_answer_exchange(
+    tcp: Host<'_>,
+    id: u32,
+    status: u16,
+    body: String,
+    ack: String,
+) -> Result<(), Failure> {
+    tcp.answer_exchange(id, status, body, ack)
+}
+
+#[tauri::command]
+fn tcp_stop_serving(tcp: Host<'_>, id: u32) -> bool {
+    tcp.stop_serving(id)
 }
 
 #[tauri::command]
@@ -337,6 +361,8 @@ fn main() {
             tcp_end,
             tcp_close,
             tcp_serve_once,
+            tcp_serve_exchange,
+            tcp_answer_exchange,
             tcp_stop_serving,
             tcp_listen_sign_in,
             tcp_stop_sign_in,

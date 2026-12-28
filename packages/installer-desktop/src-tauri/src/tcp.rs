@@ -23,7 +23,7 @@ use std::collections::HashMap;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -37,6 +37,8 @@ const MAX_LINE: usize = 2048;
 const MAX_HEADERS: usize = 32;
 const MAX_ACK_BODY: usize = 256;
 const MAX_CSR: usize = 4096;
+/// The store's one-time key and its author certificate, in the second exchange.
+const MAX_QUESTION: usize = 8192;
 const MAX_ANSWER: usize = 8192;
 const MAX_TV_ANSWER: usize = 64 * 1024;
 const MAX_SAMSUNG_ANSWER: u64 = 1024 * 1024;
@@ -58,6 +60,11 @@ pub struct Payload {
     /// The certificate request of the store on the TV ("csr").
     #[serde(skip_serializing_if = "Option::is_none")]
     pub csr: Option<String>,
+    /// The store's one-time public key and the certificate that it has ("asked").
+    #[serde(rename = "pub", skip_serializing_if = "Option::is_none")]
+    pub public: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub has: Option<String>,
 }
 
 /// A refused call, as the page's Node shims read it: `code` like Node's, and a message.
@@ -117,6 +124,32 @@ struct Handoff {
     contested: bool,
 }
 
+/// What the TV gets at its next question in the second exchange: a certificate has the status 200.
+struct Answer {
+    status: u16,
+    body: Vec<u8>,
+    ack: String,
+}
+
+#[derive(Default)]
+struct Asked {
+    /// The TV's one-time key: a second one means that two sides ask.
+    theirs: Option<String>,
+    answer: Option<Arc<Answer>>,
+    fetched: bool,
+    finished: bool,
+    done: bool,
+    contested: bool,
+    closed: bool,
+}
+
+/// The second exchange (docs/handoff.md). It knows no cryptography: the page works out what to answer.
+#[derive(Default)]
+struct Exchange {
+    asked: Mutex<Asked>,
+    changed: Condvar,
+}
+
 pub struct Tcp {
     emit: Emit,
     ids: AtomicU32,
@@ -124,6 +157,7 @@ pub struct Tcp {
     /// The TLS state of the sockets that have one; the bytes on the stream are its records.
     tls: Mutex<HashMap<u32, Arc<Mutex<ClientConnection>>>>,
     servers: Mutex<HashMap<u32, Listener>>,
+    exchanges: Mutex<HashMap<u32, Arc<Exchange>>>,
     sign_in: Mutex<Vec<Listener>>,
 }
 
@@ -457,6 +491,7 @@ impl Tcp {
             sockets: Mutex::new(HashMap::new()),
             tls: Mutex::new(HashMap::new()),
             servers: Mutex::new(HashMap::new()),
+            exchanges: Mutex::new(HashMap::new()),
             sign_in: Mutex::new(Vec::new()),
         }
     }
@@ -767,10 +802,240 @@ impl Tcp {
         Ok((id, port))
     }
 
-    pub fn stop_serving(&self, id: u32) {
+    /// Serves the second exchange at /handoff/<serveId> to the TV only: gives it `public`, reports
+    /// "asked" with what it sent, and gives it the answer of `answer_exchange`; reports "told" when it
+    /// got a refusal, "acked" and "contested".
+    pub fn serve_exchange(
+        self: &Arc<Self>,
+        host: &str,
+        tv_ip: &str,
+        serve_id: &str,
+        public: &str,
+        ack_wait_ms: u64,
+    ) -> Result<(u32, u16), Failure> {
+        let bad = || fail("EINVAL", "bad handoff request");
+        let host = private_host(host).ok_or_else(bad)?;
+        let tv = private_host(tv_ip).ok_or_else(bad)?;
+        hex_bytes(serve_id, 16).ok_or_else(bad)?;
+        hex_bytes(public, 65).ok_or_else(bad)?;
+        self.exchange(host, tv, serve_id, public, ack_wait_ms)
+    }
+
+    fn exchange(
+        self: &Arc<Self>,
+        host: Ipv4Addr,
+        tv: Ipv4Addr,
+        serve_id: &str,
+        public: &str,
+        ack_wait_ms: u64,
+    ) -> Result<(u32, u16), Failure> {
+        let taken = |error| fail("EADDRINUSE", error);
+        let socket = TcpListener::bind((host, 0)).map_err(taken)?;
+        let port = socket.local_addr().map_err(taken)?.port();
+        let id = self.ids.fetch_add(1, Ordering::SeqCst);
+        let exchange = Arc::new(Exchange::default());
+        self.exchanges.lock().unwrap().insert(id, exchange.clone());
+        let base = format!("/handoff/{serve_id}");
+        let ack_path = format!("{base}/ack");
+        let own_key = format!("{{\"pub\":\"{public}\"}}");
+        let tcp = self.clone();
+        let listener = Listener::start(socket, move |mut client| {
+            let Ok(request) = read_request(&mut client) else {
+                return;
+            };
+            let target = request.target.as_str();
+            let (get, post) = (request.method == "GET", request.method == "POST");
+            if !(target == base && (get || post) || target == ack_path && post) {
+                respond(&mut client, 404, "application/json", &[]);
+                return;
+            }
+            // Read before it is judged, so the client gets the answer, not a reset.
+            let text = if request.length <= MAX_QUESTION {
+                read_body(&mut client, request.length)
+            } else {
+                Vec::new()
+            };
+            let from_tv = client
+                .peer_addr()
+                .is_ok_and(|peer| peer.ip() == IpAddr::V4(tv));
+            if !from_tv {
+                tcp.contest(id, &exchange);
+                respond(&mut client, 403, "application/json", &[]);
+            } else if get {
+                tcp.give(id, &exchange, &mut client, ack_wait_ms);
+            } else if target == base {
+                let status = tcp.ask(id, &exchange, &text);
+                let body = if status == 200 {
+                    own_key.as_bytes()
+                } else {
+                    &[]
+                };
+                respond(&mut client, status, "application/json", body);
+            } else {
+                tcp.acknowledge(id, &exchange, &mut client, &text);
+            }
+        });
+        self.servers.lock().unwrap().insert(id, listener);
+        Ok((id, port))
+    }
+
+    fn contest(&self, id: u32, exchange: &Exchange) {
+        let mut asked = exchange.asked.lock().unwrap();
+        if !asked.contested && !asked.done {
+            asked.contested = true;
+            drop(asked);
+            self.tell("contested", id);
+        }
+    }
+
+    fn tell(&self, event: &str, id: u32) {
+        self.send(
+            event,
+            Payload {
+                id,
+                ..Payload::default()
+            },
+        );
+    }
+
+    /// The TV's one-time key; answered once the page has an answer to follow it.
+    fn ask(&self, id: u32, exchange: &Exchange, text: &[u8]) -> u16 {
+        let question: Value = serde_json::from_slice(text).unwrap_or_default();
+        let (Some(theirs), Some(has)) = (question["pub"].as_str(), question["has"].as_str()) else {
+            return 400;
+        };
+        if hex_bytes(theirs, 65).is_none() {
+            return 400;
+        }
+        let mut asked = exchange.asked.lock().unwrap();
+        match &asked.theirs {
+            Some(known) if known != theirs => {
+                drop(asked);
+                self.contest(id, exchange);
+                return 403;
+            }
+            Some(_) => {}
+            None => {
+                asked.theirs = Some(theirs.to_string());
+                self.send(
+                    "asked",
+                    Payload {
+                        id,
+                        public: Some(theirs.to_string()),
+                        has: Some(has.to_string()),
+                        ..Payload::default()
+                    },
+                );
+            }
+        }
+        let asked = exchange
+            .changed
+            .wait_while(asked, |asked| asked.answer.is_none() && !asked.closed)
+            .unwrap();
+        if asked.closed {
+            410
+        } else {
+            200
+        }
+    }
+
+    /// The page's answer; a certificate is given once, and its acknowledgement is awaited.
+    fn give(&self, id: u32, exchange: &Arc<Exchange>, client: &mut TcpStream, ack_wait_ms: u64) {
+        let mut asked = exchange.asked.lock().unwrap();
+        let answer = asked.answer.clone().filter(|_| !asked.closed);
+        let status = answer.as_ref().map_or(404, |answer| answer.status);
+        if status == 200 {
+            if asked.finished {
+                drop(asked);
+                self.contest(id, exchange);
+                respond(client, 410, "application/json", &[]);
+                return;
+            }
+            // From here on a part of it may have been read.
+            asked.fetched = true;
+        }
+        drop(asked);
+        let body = answer.map_or_else(Vec::new, |answer| answer.body.clone());
+        respond(client, status, "application/json", &body);
+        if status == 204 || status == 410 {
+            self.tell("told", id);
+        }
+        if status != 200 {
+            return;
+        }
+        let mut asked = exchange.asked.lock().unwrap();
+        if asked.finished {
+            return;
+        }
+        asked.finished = true;
+        let _ = client.shutdown(Shutdown::Both);
+        let late = exchange
+            .changed
+            .wait_timeout_while(asked, Duration::from_millis(ack_wait_ms), |asked| {
+                !asked.done && !asked.closed
+            })
+            .unwrap()
+            .1
+            .timed_out();
+        if late {
+            self.contest(id, exchange);
+        }
+    }
+
+    fn acknowledge(&self, id: u32, exchange: &Exchange, client: &mut TcpStream, text: &[u8]) {
+        let mut asked = exchange.asked.lock().unwrap();
+        let text = String::from_utf8_lossy(text);
+        let given = given_mac(&text);
+        // The right MAC proves that the TV opened it, also when it comes before this side saw the end.
+        let wanted = asked.answer.as_ref().map_or("", |answer| &answer.ack);
+        let right = !given.is_empty() && same(given, wanted);
+        if !right {
+            drop(asked);
+            self.contest(id, exchange);
+            respond(client, 403, "application/json", &[]);
+            return;
+        }
+        asked.done = true;
+        drop(asked);
+        exchange.changed.notify_all();
+        respond(client, 204, "application/json", &[]);
+        self.tell("acked", id);
+    }
+
+    /// Sets what the TV gets from now on; `body` as it goes out, `ack` the MAC that proves that it was opened.
+    pub fn answer_exchange(
+        &self,
+        id: u32,
+        status: u16,
+        body: String,
+        ack: String,
+    ) -> Result<(), Failure> {
+        if !matches!(status, 200 | 202 | 204 | 410) {
+            return Err(fail("EINVAL", "no such answer"));
+        }
+        let exchanges = self.exchanges.lock().unwrap();
+        let exchange = exchanges.get(&id).ok_or_else(|| fail("EINVAL", "closed"))?;
+        exchange.asked.lock().unwrap().answer = Some(Arc::new(Answer {
+            status,
+            body: body.into_bytes(),
+            ack,
+        }));
+        exchange.changed.notify_all();
+        Ok(())
+    }
+
+    /// True when a certificate of the second exchange was read, or a part of it: none is read after this.
+    pub fn stop_serving(&self, id: u32) -> bool {
         if let Some(listener) = self.servers.lock().unwrap().remove(&id) {
             listener.stop();
         }
+        let Some(exchange) = self.exchanges.lock().unwrap().remove(&id) else {
+            return false;
+        };
+        let mut asked = exchange.asked.lock().unwrap();
+        asked.closed = true;
+        exchange.changed.notify_all();
+        asked.fetched
     }
 
     /// Catches Samsung's sign-in redirect on 127.0.0.1 and ::1 for one answer; reports "signin".
@@ -1118,6 +1383,92 @@ mod tests {
         tcp.stop_serving(id);
         thread::sleep(Duration::from_millis(100));
         TcpListener::bind(at).expect("the handoff port is closed after stopping");
+    }
+
+    /// The server answers the recorded exchange as handoff-server.ts and the phone app do.
+    #[test]
+    fn the_second_exchange_answers_as_recorded() {
+        let recorded: Value = serde_json::from_str(include_str!(
+            "../../../core/test/fixtures/handoff-exchange.json"
+        ))
+        .unwrap();
+        let text = |value: &Value| value.as_str().unwrap_or_default().to_string();
+        for case in recorded["cases"].as_array().unwrap() {
+            let (tcp, events) = tcp();
+            let loopback = Ipv4Addr::LOCALHOST;
+            let (id, port) = tcp
+                .exchange(
+                    loopback,
+                    loopback,
+                    recorded["serveId"].as_str().unwrap(),
+                    recorded["installer"]["public"].as_str().unwrap(),
+                    60_000,
+                )
+                .unwrap();
+            let at = SocketAddr::from((loopback, port));
+            let mut fetched = false;
+            for step in case["steps"].as_array().unwrap() {
+                let request = &step["request"];
+                let answered = request.is_object().then(|| {
+                    let body = text(&request["body"]);
+                    let raw = format!(
+                        "{} {} HTTP/1.1\r\ncontent-length: {}\r\n\r\n{body}",
+                        text(&request["method"]),
+                        text(&request["path"]),
+                        body.len()
+                    );
+                    thread::spawn(move || http(at, &raw))
+                });
+                let event = &step["event"];
+                fetched |= event["type"] == "fetched";
+                if event.is_object() && event["type"] != "fetched" {
+                    let (name, payload) = next(&events);
+                    assert_eq!(name, text(&event["type"]), "{}", case["name"]);
+                    assert_eq!(payload.public.as_deref(), event["pub"].as_str());
+                    assert_eq!(payload.has.as_deref(), event["has"].as_str());
+                }
+                let answer = &step["answer"];
+                if answer.is_object() {
+                    let status = answer["status"].as_u64().unwrap() as u16;
+                    tcp.answer_exchange(id, status, text(&answer["body"]), text(&answer["ack"]))
+                        .unwrap();
+                }
+                if let Some(answered) = answered {
+                    let response = answered.join().unwrap();
+                    let status = format!("HTTP/1.1 {} ", step["response"]["status"]);
+                    assert!(
+                        response.starts_with(&status),
+                        "{}: {response}",
+                        case["name"]
+                    );
+                    let (_, body) = response.split_once("\r\n\r\n").unwrap();
+                    assert_eq!(body, text(&step["response"]["body"]), "{}", case["name"]);
+                }
+            }
+            assert_eq!(tcp.stop_serving(id), fetched, "{}", case["name"]);
+        }
+    }
+
+    #[test]
+    fn the_second_exchange_is_for_the_tv_alone_and_wants_its_acknowledgement() {
+        let (tcp, events) = tcp();
+        let loopback = Ipv4Addr::LOCALHOST;
+        let serve = "0123456789abcdef0123456789abcdef";
+        let get = format!("GET /handoff/{serve} HTTP/1.1\r\n\r\n");
+        let elsewhere = Ipv4Addr::new(10, 0, 0, 9);
+        let (id, port) = tcp
+            .exchange(loopback, elsewhere, serve, "04", 60_000)
+            .unwrap();
+        assert!(http((loopback, port).into(), &get).starts_with("HTTP/1.1 403"));
+        assert_eq!(next(&events).0, "contested");
+        assert!(!tcp.stop_serving(id));
+
+        let (id, port) = tcp.exchange(loopback, loopback, serve, "04", 10).unwrap();
+        tcp.answer_exchange(id, 200, "sealed".into(), "00".into())
+            .unwrap();
+        assert!(http((loopback, port).into(), &get).ends_with("sealed"));
+        assert_eq!(next(&events).0, "contested");
+        assert!(tcp.stop_serving(id));
     }
 
     #[test]
