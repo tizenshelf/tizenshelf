@@ -8,6 +8,22 @@ export interface Interface {
   netmask: string;
 }
 
+/**
+ * The names that containers, virtual machines and VPNs give their adapters: Docker, Podman, libvirt,
+ * VirtualBox, VMware, Hyper-V and WSL, WireGuard, Tailscale, ZeroTier, OpenVPN and the VPNs of macOS.
+ * They have a home-network address with no TV behind it. A Hyper-V switch on the real adapter is named
+ * by the person who made it, and stays.
+ */
+const NOT_HOME =
+  /^(docker|br-[0-9a-f]{12}$|podman|cni|veth[0-9a-f]{6}|virbr|vboxnet|vmnet|bridge1\d\d$|utun|tun|tap|wg|tailscale|zt|vEthernet \((WSL|Default Switch|nat)|VMware|VirtualBox|OpenVPN)/i;
+
+/** The addresses on networks that a TV can be on. A host that names no adapter left the others out. */
+export function homeAddresses(entries: (Interface & { name?: string })[]): string[] {
+  return entries
+    .filter(({ internal, name }) => !internal && !NOT_HOME.test(name ?? ""))
+    .map(({ address }) => address);
+}
+
 function toNumber(ip: string): number {
   return ip.split(".").reduce((sum, part) => sum * 256 + Number(part), 0);
 }

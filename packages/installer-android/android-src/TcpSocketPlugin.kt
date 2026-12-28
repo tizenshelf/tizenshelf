@@ -983,25 +983,27 @@ class TcpSocketPlugin : Plugin() {
     }
 
     // The phone's IPv4 addresses with their netmasks, so the page can tell which one the TV can reach.
-    // Mobile data is left out: a carrier's network often has a home-network address (10.x), and no
-    // TV is on it.
+    // Mobile data and VPNs are left out: both often have a home-network address (10.x), and no TV is
+    // on them.
     @PluginMethod
     fun interfaces(call: PluginCall) {
         val list = JSArray()
         try {
             val connectivity = context.getSystemService(ConnectivityManager::class.java)
             @Suppress("DEPRECATION") // getAllNetworks: the callback-based replacement cannot answer at once
-            val mobile = connectivity.allNetworks.mapNotNull { network ->
+            val elsewhere = connectivity.allNetworks.mapNotNull { network ->
                 val capabilities = connectivity.getNetworkCapabilities(network)
                 val link = connectivity.getLinkProperties(network)
-                if (capabilities != null && link != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                if (capabilities != null && link != null &&
+                    (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN))
+                ) {
                     link.interfaceName
                 } else {
                     null
                 }
             }.toSet()
             for (network in NetworkInterface.getNetworkInterfaces()) {
-                if (network.name in mobile) continue
+                if (network.name in elsewhere) continue
                 for (entry in network.interfaceAddresses) {
                     if (entry.address !is Inet4Address) continue
                     val prefix = entry.networkPrefixLength.toInt()

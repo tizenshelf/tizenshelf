@@ -15,7 +15,7 @@ import { READY_PATH, READY_PORT } from "@tizenshelf/core/dist/store-ready";
 import { discoverTvs, parseTv, STORE_REST_PATH, type Tv } from "@tizenshelf/core/dist/tv-discovery";
 import { REMOTE_TLS_PORT, sendKeys, SMART_VIEW_ROOT } from "@tizenshelf/core/dist/tv-remote";
 import type { Assets } from "./assets";
-import { hostIpFor } from "./host-ip";
+import { homeAddresses, hostIpFor } from "./host-ip";
 import { privateLan } from "./engine/lan";
 import { POLL_MS } from "./engine/index";
 import { serveExchange } from "./engine/exchange-server";
@@ -100,8 +100,10 @@ export function productionDeps(dir: string, assets: Assets): Deps {
     version: VERSION,
     hostIpFor: (tvIp) => hostIpFor(tvIp, os.networkInterfaces()),
     addresses: () =>
-      Object.values(os.networkInterfaces()).flatMap((list) =>
-        (list ?? []).map((entry) => entry.address)
+      homeAddresses(
+        Object.entries(os.networkInterfaces()).flatMap(([name, list]) =>
+          (list ?? []).map((entry) => ({ ...entry, name }))
+        )
       ),
     sdbShell: (command, options) => sdbShell(command, options),
     sdbPush: (data, remote, options) => sdbPush(data, remote, options),

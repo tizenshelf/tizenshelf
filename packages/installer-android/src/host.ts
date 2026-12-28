@@ -8,7 +8,7 @@ import {
   type Action,
   type Engine
 } from "@tizenshelf/installer/build/engine/index";
-import { hostIpFor } from "@tizenshelf/installer/build/host-ip";
+import { homeAddresses, hostIpFor } from "@tizenshelf/installer/build/host-ip";
 import {
   CALLBACK_PATH,
   CALLBACK_PORT,
@@ -155,7 +155,7 @@ export async function startEngine(device: Device, keys?: Keys): Promise<Host> {
       httpGet("http://" + host + ":" + String(READY_PORT) + READY_PATH, timeoutMs),
     version: VERSION,
     hostIpFor: (tvIp) => hostIpFor(tvIp, { all: interfaces }),
-    addresses: () => interfaces.map((entry) => entry.address),
+    addresses: () => homeAddresses(interfaces),
     sdbShell: async (command, options) => {
       await refresh();
       return sdbShell(command, options);
