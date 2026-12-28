@@ -14,6 +14,7 @@ import {
   help,
   mini,
   primary,
+  READ_FIRST,
   say,
   sayHtml,
   sayWords,
@@ -108,7 +109,11 @@ function installFailure(state: InstallerState, code: string): string {
     headline(title) +
     content +
     "</div>" +
-    actions(help(state), failureAction(state, code))
+    actions(
+      help(state),
+      failureAction(state, code),
+      code === "INSTALL_REFUSED_AUTHOR" ? READ_FIRST : ""
+    )
   );
 }
 

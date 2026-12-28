@@ -340,6 +340,8 @@ ${stagger}
 /* The presses float over the words, which scroll beneath them down to the window's edge and only dim
    there; in the flow, so the last line ends above them once scrolled to the end. */
 :is(.words,.own)>.acts:not(.wait){position:sticky;bottom:0;z-index:1;margin-top:auto;padding:${px(28)} 0 ${px(20)};background:linear-gradient(${mix("var(--g)", 0)},${mix("var(--g)", 70)});pointer-events:none;flex-direction:column;align-items:stretch}
+/* What deletes is not pressed before it is read: these stand under the words, also where that is below the edge. */
+:is(.words,.own)>.acts.read{position:static;background:none}
 .words .acts:not(.wait) .btn{pointer-events:auto}
 .words .acts:not(.wait) .pri{box-shadow:0 ${px(4)} ${px(12)} ${mix("black", 18)}}
 .words .acts:not(.wait) .sec{box-shadow:inset 0 0 0 ${px(1.5)} var(--m),0 ${px(4)} ${px(12)} ${mix("black", 18)}}
@@ -350,6 +352,7 @@ ${stagger}
 .parts.long{font-size:min(${rem(size.narrowAddressLong)},${share(size.narrowAddressLong)})}
 .acts .btn{flex:none;width:100%;min-width:0}
 }
+@media (max-width:${em(size.narrow)}) and (max-height:${em(size.short)}){.art{display:none}}
 @media (min-width:${em(size.narrow + 0.1)}){.bar,.sl{width:42%}}
 /* A 27-inch 1440p screen at 100 %: the same layout, a quarter larger, so it is not a small island. */
 @media (min-width:${px(size.wide)}) and (min-height:${px(size.wideHeight)}){.bar,.sl,.stage{zoom:1.25}}
