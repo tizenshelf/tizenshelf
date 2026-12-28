@@ -334,6 +334,8 @@ test("a listed app nobody reviewed asks first, from Home and from its page", asy
   await on("app", { id: "wild", ask: "1" });
   await until(() => focus.set("app-confirm-cancel"), "the warning is up");
   await press("app-confirm-cancel");
+  await on("home");
+  await go("app", { id: "wild" });
   await press("app-primary");
   await until(() => focus.set("app-confirm-cancel"), "the page asks too");
   assert.ok(
@@ -383,7 +385,7 @@ test("an update that removes the app asks first, wherever it starts", async () =
     await focused("app-replace-no");
     await has("This deletes the app's data on the TV, such as its sign-ins.");
     await press("app-replace-no");
-    await focused("app-primary");
+    await focused(button);
   }
   assert.deepEqual(updates(), []);
   await press("app-primary");
@@ -458,10 +460,51 @@ test("an update refused for its key opens the question, no failure", async () =>
     await refresh({ apps: [found], catalog, failures: refusal });
     await focused("app-replace-no");
     await press("app-replace-no");
-    await focused("app-primary");
+    await focused(button);
     assert.ok(!text().includes(t("fail.title")));
   }
   await refresh({ failures: {} });
+});
+
+test("Back in an install's question goes where the install began, and keeps its failure", async () => {
+  const catalog = {
+    entries: [entry("risky", "community")],
+    fetchedAt: "",
+    expires: "",
+    stale: false
+  };
+  await refresh({
+    apps: [],
+    catalog,
+    settings: { quietStart: "23:30", quietEnd: "07:00", language: "en", unreviewed: true }
+  });
+  await go("home");
+  fake.events().handler({
+    type: "queue",
+    data: { entryId: "risky", kind: "install", step: "failed", code: "FETCH_FAILED" }
+  });
+  await has(t("start.retry"));
+  await press("home-primary");
+  await focused("app-confirm-cancel");
+  await key(10009);
+  await on("home");
+  await focused("home-primary");
+  await has(t("fail.title"));
+  // begun on its page, it stays there, also with the button
+  await go("app", { id: "risky" });
+  for (const no of [() => key(10009), () => press("app-confirm-cancel")]) {
+    await press("app-primary");
+    await focused("app-confirm-cancel");
+    await no();
+    await focused("app-primary");
+    await has(t("fail.title"));
+    await has(t("report.title"));
+  }
+  // the yes runs it: the failure is over
+  await press("app-primary");
+  await press("app-confirm-install");
+  await posted(["/install", { entryId: "risky" }]);
+  await until(() => !text().includes(t("fail.title")), "the failure went");
 });
 
 test("Voice Guide hears of an install only when one ended", async () => {

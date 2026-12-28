@@ -233,12 +233,14 @@ type View = "main" | "confirm" | "replace" | "report" | "failure" | "phone" | "r
 /**
  * The page's views: a view opened from an item gives focus back to that item when it closes, and
  * the page is where it was scrolled to: both as it is drawn, so no other button lights up on the
- * way.
+ * way. `first`: the question that another screen opened the page with; Back goes to that screen.
  */
 function useViews(first: View): {
   view: View;
   open: (next: View) => void;
   back: (to?: string) => void;
+  /** No to a question: the page, or the screen that asked. */
+  leave: () => void;
   /** The class of the page's box, if a view took its place before: it comes as a screen does. */
   shell: string | undefined;
   /** Where the page was scrolled to when a view opened. */
@@ -248,7 +250,9 @@ function useViews(first: View): {
   const from = useRef<string | null>(null);
   const off = useRef(0);
   const over = useRef(false);
+  const asked = useRef(first !== "main");
   const open = (next: View): void => {
+    asked.current = false;
     over.current = next !== "shot";
     from.current = focus.current();
     off.current = scrolled();
@@ -258,6 +262,7 @@ function useViews(first: View): {
   };
   /** `to`: the item that gets the focus instead of the one the view was opened from. */
   const back = (to?: string): void => {
+    asked.current = false;
     if (to) from.current = to;
     focusComing(from.current);
     setView("main");
@@ -272,9 +277,18 @@ function useViews(first: View): {
   // (as it is drawn, with its items: a Back pressed at once closes the view, not the page)
   useLayoutEffect(() => {
     if (view === "main" || view === "shot") return;
-    return router.pushBack(() => (back(), true));
+    return router.pushBack(() => !asked.current && (back(), true));
   }, [view]);
-  return { view: view, open: open, back: back, off: off, shell: over.current ? "ap-v" : undefined };
+  return {
+    view: view,
+    open: open,
+    back: back,
+    leave: () => {
+      router.back();
+    },
+    off: off,
+    shell: over.current ? "ap-v" : undefined
+  };
 }
 
 /** The question the app's Install, Update or Install again asks before it runs; the page itself without one. */
@@ -306,21 +320,22 @@ function runJob(p: Primary): void {
   const api = p.props.store.api;
   const id = p.entry.id;
   if (!api) return;
-  if (p.failed?.kind === "remove") void api.remove(id);
-  else if (p.failed?.kind === "undo") void api.undo(id);
-  else {
-    const question = questionFor(p.props.state, p.entry);
-    if (question !== "main") p.open(question);
-    else if (p.action === "update") void api.update(id);
-    else void api.install(id);
+  const kind = p.failed?.kind;
+  const other = kind === "remove" || kind === "undo";
+  const question = other ? "main" : questionFor(p.props.state, p.entry);
+  if (question !== "main") {
+    p.open(question);
+    return;
   }
+  if (p.failed) p.props.store.dismiss(id);
+  if (kind === "remove") void api.remove(id);
+  else if (kind === "undo") void api.undo(id);
+  else if (p.action === "update") void api.update(id);
+  else void api.install(id);
 }
 
 function pressPrimary(p: Primary): void {
   const api = p.props.store.api;
-  const dismiss = (): void => {
-    if (p.failed) p.props.store.dismiss(p.entry.id);
-  };
   if (api && cannotRetry(p.action, p.failed)) {
     void api.open(p.entry.id);
     return;
@@ -331,7 +346,6 @@ function pressPrimary(p: Primary): void {
     return;
   }
   if (p.problem) {
-    dismiss();
     runJob(p);
     return;
   }
@@ -357,9 +371,10 @@ function otherView(
       return (
         <CommunityConfirm
           entry={e}
-          onCancel={back}
+          onCancel={views.leave}
           onInstall={() => {
             back();
+            if (failed) store.dismiss(e.id);
             if (api) void api.install(e.id);
           }}
         />
@@ -368,9 +383,10 @@ function otherView(
       return (
         <ReplaceConfirm
           entry={e}
-          onCancel={back}
+          onCancel={views.leave}
           onReplace={() => {
             back("app-primary");
+            if (failed) store.dismiss(e.id);
             if (api) void api.update(e.id, true);
           }}
         />
@@ -460,10 +476,13 @@ function besideMain(
     id: "app-again",
     label: t("common.again"),
     run: () => {
-      if (props.store.failed?.[e.id]) props.store.dismiss(e.id);
       const question = questionFor(props.state, e);
-      if (question === "main") void api?.update(e.id);
-      else views.open(question);
+      if (question !== "main") {
+        views.open(question);
+        return;
+      }
+      if (props.store.failed?.[e.id]) props.store.dismiss(e.id);
+      void api?.update(e.id);
     }
   };
 }

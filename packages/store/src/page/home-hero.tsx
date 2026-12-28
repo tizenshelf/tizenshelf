@@ -16,7 +16,8 @@ import {
   isPreview,
   listed,
   refusedText,
-  textsOf
+  textsOf,
+  type Action
 } from "./entry-info";
 import { addCss } from "./css";
 import { t } from "./i18n";
@@ -200,6 +201,23 @@ function heroStatus(
     : checkedPart(entry);
 }
 
+/** Installs or updates it. An app that asks first does so from its page, after the question. */
+function getApp(
+  props: { entry: CatalogEntry; state: StoreState; store: StoreView },
+  action: Action,
+  failed: boolean
+): void {
+  const { entry, state, store } = props;
+  const update = action === "update";
+  if (update ? installedApp(state, entry.id)?.otherKey : asksFirst(entry)) {
+    router.push("app", { id: entry.id, ask: "1" });
+    return;
+  }
+  if (!store.api) return;
+  if (failed) store.dismiss(entry.id);
+  void (update ? store.api.update(entry.id) : store.api.install(entry.id));
+}
+
 export function Hero(props: {
   entry: CatalogEntry;
   state: StoreState;
@@ -226,16 +244,9 @@ export function Hero(props: {
     router.push("tv");
   };
   const primary = (): void => {
-    if (failed) props.store.dismiss(entry.id);
     if (api && action === "open" && !landed) void api.open(entry.id);
     else if (busy) control.press();
-    // an app that asks first installs only from its page, after the question
-    else if (action === "install" && asksFirst(entry))
-      router.push("app", { id: entry.id, ask: "1" });
-    else if (action === "update" && installedApp(props.state, entry.id)?.otherKey)
-      router.push("app", { id: entry.id, ask: "1" });
-    else if (api && action === "install") void api.install(entry.id);
-    else if (api && action === "update") void api.update(entry.id);
+    else getApp(props, action, failed);
   };
   const label = busy
     ? control.label
