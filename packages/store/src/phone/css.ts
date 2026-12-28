@@ -6,6 +6,7 @@
 
 export const phoneCss = (): string => `
 @font-face{font-family:Overpass;src:url(overpass.woff2) format("woff2");font-weight:400 900}
+@font-face{font-family:Overpass;src:url(overpass-vi.woff2) format("woff2");font-weight:400 900;unicode-range:U+102-103,U+110-111,U+128-129,U+168-169,U+1A0-1A1,U+1AF-1B0,U+1EA0-1EF9}
 :root{color-scheme:dark;--ground:#0d0c0b;--text:#f5f5f7;--t2:rgba(245,245,247,.92);--mut:rgba(245,245,247,.68);--fill:#2b2927;--hair:rgba(255,255,255,.14);--amber:#ffbd6b;--ink:#151413;--m:24px;--tw:min(364px,calc(100vw - 48px));--bar:56px;--low:max(22px,env(safe-area-inset-bottom));--soft:cubic-bezier(.4,0,.2,1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--ground)}

@@ -16,6 +16,9 @@ export function addCss(text: string): void {
 
 const base = [
   '@font-face{font-family:"Overpass";src:url(overpass.woff2) format("woff2");font-weight:400 900}',
+  // Vietnamese letters: without them the TV puts the second accent of "ế" on the next letter (a
+  // name of its own: a page start adds "Overpass" once more, which would go before this part)
+  '@font-face{font-family:"Overpass Vietnamese";src:url(overpass-vi.woff2) format("woff2");font-weight:400 900;unicode-range:U+102-103,U+110-111,U+128-129,U+168-169,U+1A0-1A1,U+1AF-1B0,U+1EA0-1EF9}',
   "html,body{margin:0;height:100%;overflow:hidden;background:" + c.ground + "}",
   "*{box-sizing:border-box}",
   ".os-frame{position:relative;width:1920px;height:1080px;overflow:hidden;background:" +

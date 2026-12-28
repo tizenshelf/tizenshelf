@@ -127,8 +127,8 @@ export async function bundlePage(entry, outfile, names = false) {
 }
 
 /**
- * Writes boot.js, page.js, updater.js, scale.js, page.css, page-rtl.css, overpass.woff2, start.css, index.html and
- * lang-*.js into `outDir`;
+ * Writes boot.js, page.js, updater.js, scale.js, page.css, page-rtl.css, overpass.woff2, overpass-vi.woff2,
+ * start.css, index.html and lang-*.js into `outDir`;
  * returns the file names. `names` keeps the page's function names (smooth.mjs's profiles).
  */
 export async function buildPage(outDir, { names = false } = {}) {
@@ -200,10 +200,11 @@ export async function buildPage(outDir, { names = false } = {}) {
       throw new Error(name + " styles classes no script uses: " + unused.join(" "));
     writeFileSync(path.join(outDir, name), css);
   }
-  copyFileSync(
-    path.join(root, "..", "runtime", "fonts", "Overpass-latin.woff2"),
-    path.join(outDir, "overpass.woff2")
-  );
+  for (const [from, to] of [
+    ["Overpass-latin.woff2", "overpass.woff2"],
+    ["Overpass-vietnamese.woff2", "overpass-vi.woff2"]
+  ])
+    copyFileSync(path.join(root, "..", "runtime", "fonts", from), path.join(outDir, to));
   // the start screen of a site mod whose start the store takes over (app-start.ts)
   copyFileSync(
     path.join(root, "..", "runtime", "dist", "start.css"),
@@ -222,6 +223,7 @@ export async function buildPage(outDir, { names = false } = {}) {
     "page.css",
     "page-rtl.css",
     "overpass.woff2",
+    "overpass-vi.woff2",
     "start.css",
     "index.html"
   ].concat(languages);

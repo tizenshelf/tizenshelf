@@ -84,7 +84,7 @@ export const ev = {
   card: { w: 248, h: 248, gap: 48 },
   /** An app's icon as the one large picture of a screen, square; its corners as a card's, in scale. */
   tile: 400,
-  family: '"Overpass", "SamsungOne", "Tizen Sans", "Noto Sans", sans-serif'
+  family: '"Overpass Vietnamese", "Overpass", "SamsungOne", "Tizen Sans", "Noto Sans", sans-serif'
 };
 
 /**
@@ -140,7 +140,7 @@ export const shadows = {
 // Four steps a screen; `hero` is Home's alone. Steps closer than 8 px do not read as levels at 3 m.
 export const type = {
   // Overpass is Latin only; the TV's own fonts cover the other scripts (Arabic, Hebrew, CJK, ...).
-  family: '"Overpass", "SamsungOne", "Tizen Sans", "Noto Sans", sans-serif',
+  family: '"Overpass Vietnamese", "Overpass", "SamsungOne", "Tizen Sans", "Noto Sans", sans-serif',
   secondary: 24,
   body: 32,
   head: 44,
