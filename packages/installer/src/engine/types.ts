@@ -109,8 +109,11 @@ export interface InstallerState {
   keeps: boolean;
   /** On the sign-in step: the new certificate is for the key kept for this TV. A new key is a choice. */
   forKept: boolean;
-  /** On the sign-in step: the key kept for this TV stayed locked. The set-up waits for the lock, or for a new key. */
-  locked: boolean;
+  /**
+   * On the sign-in step: the key kept for this TV waits for the person to pass the device's lock, or for
+   * a new key. "first": the lock was not asked for yet; "again": the person did not pass it.
+   */
+  locked: "first" | "again" | null;
   /**
    * The TizenShelf on the TV may take a new certificate for the key that it has: the way that deletes
    * nothing, offered before its removal. False once it gave no request, and on a TV that cannot.
@@ -341,8 +344,6 @@ export interface Secret {
   onKept?: SigningIdentity | null;
   /** The TV refused the key kept for it, or the person wants a new one: not used in this set-up. */
   notKept?: boolean;
-  /** The person is asked to unlock the key kept for this TV. */
-  unlocking?: boolean;
   /** The person asked to stop the install (install.ts, cancel). */
   cancel?: boolean;
   /** What the TV reported in this step (lock.ts, restartedInStep). */
@@ -408,7 +409,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     repair: null,
     keeps: false,
     forKept: false,
-    locked: false,
+    locked: null,
     renews: false,
     compare: null,
     notices: [],
