@@ -541,6 +541,16 @@ export function validateEntry(value: unknown, artifactUrl: RegExp = HTTPS_URL): 
   return result;
 }
 
+/** The version an entry names, as its project wrote it. */
+export function entryVersion(entry: CatalogEntry): string {
+  return entry.source.type === "npm" ? entry.source.version : entry.source.tag;
+}
+
+/** Whether an entry may name such a version. */
+export function isVersionName(text: string): boolean {
+  return TAG.test(text) || NPM_VERSION.test(text);
+}
+
 /**
  * The version of an entry this TV is offered: the staged one once it has reached this TV (and is
  * not revoked by the entry), else the one at the top. The result never carries `staged`.
@@ -555,8 +565,7 @@ export function currentVersion(
   const top = { ...entry };
   delete top.staged;
   if (!staged || !isRolledOut(staged, now, earlyGroup)) return top;
-  const version = staged.source.type === "npm" ? staged.source.version : staged.source.tag;
-  return revoked?.(staged, version) ? top : staged;
+  return revoked?.(staged, entryVersion(staged)) ? top : staged;
 }
 
 /**

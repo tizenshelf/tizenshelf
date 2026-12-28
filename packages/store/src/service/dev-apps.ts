@@ -124,6 +124,7 @@ function readWidget(files: Map<string, Buffer>, runtime: () => RuntimeFiles): Wa
     id: "dev-" + id,
     name: "DEV " + name,
     kind: "wgt",
+    source: { type: "npm", version: read.version },
     privileges: read.privileges.filter(isPublicPrivilege),
     hosts: ["*"]
   } as unknown as CatalogEntry;

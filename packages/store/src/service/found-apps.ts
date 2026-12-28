@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Apps the store installed before it was removed and installed again: on the TV under the store's
-// package id, without a record. Which version they are nobody knows, so the record claims none.
+// package id, without a record. The packer wrote the catalog's version into them; an app that an older
+// store packed has none, and the record claims none.
 // A tried app (trials.ts) counts below 1.0.0. One that the catalog lists by now is recorded as the
 // store's own, and its approved version is only offered. For any other the TV has nothing but the
 // tile's name: it stands with the tried apps, to open and to remove.
 
-import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import { isVersionName, type CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { counterOf, packageIdFor } from "@tizenshelf/core/dist/package-id";
 import type { StoreEvent } from "./api";
 import type { AppRecord, AppsStore } from "./apps";
 import type { Sdb } from "./jobs";
-import type { TizenFacade } from "./tizen-facade";
+import type { TizenFacade, TvApp } from "./tizen-facade";
 import type { Queue } from "./queue";
 import { STORE_ENTRY_ID } from "./self-update";
 import type { SettingsStore } from "./settings";
@@ -32,6 +33,7 @@ export interface FoundAppsDeps {
 
 const LIST_TIMEOUT_MS = 5000;
 const NAME_MAX = 60;
+const VERSION_MAX = 64;
 /** The entry id of a tried app that was found. */
 const triedId = function (packageId: string): string {
   return "try_tv-" + packageId.toLowerCase();
@@ -49,6 +51,12 @@ function appIds(d: FoundAppsDeps): Promise<string[]> {
       return line.replace(/^.*=\s*/, "");
     });
   });
+}
+
+/** The version written into an app, when the catalog could name it so: any app can carry the name. */
+function versionIn(info: TvApp | null): string {
+  const packed = info?.packed ?? "";
+  return packed.length <= VERSION_MAX && isVersionName(packed) ? packed : "";
 }
 
 function recordIfFound(
@@ -76,7 +84,8 @@ function recordIfFound(
       entryId: entry.id,
       packageId: packageId,
       appId: own,
-      version: "",
+      // (a tried app may be another file under the same version)
+      version: low === null ? versionIn(info) : "",
       counter: counter,
       status: "installed",
       policy: low !== null || entry.badge === "community" ? "ask" : d.settings.get().defaultPolicy,

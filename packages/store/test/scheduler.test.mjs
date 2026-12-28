@@ -162,6 +162,14 @@ function repacks() {
   return { ...s, night, open, results };
 }
 
+test("the night never touches an app signed with another key, whatever its version", async () => {
+  const s = repacks();
+  s.apps.remove("ask-app");
+  s.apps.put({ ...record("manual-app", "auto", "1.1.0"), otherKey: true });
+  s.apps.put({ ...record("auto-app", "auto", "1.0.0"), otherKey: true });
+  assert.deepEqual(await s.night(3), []);
+});
+
 test("one app is packed again, the one opened last; the next one only once that one was opened", async () => {
   const s = repacks();
   s.open("auto-app", 1);

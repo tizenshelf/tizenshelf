@@ -4,6 +4,7 @@
 import type { IncomingHttpHeaders } from "http";
 import {
   currentVersion,
+  entryVersion,
   isRevoked,
   isRolledOut,
   revocationReason,
@@ -33,6 +34,8 @@ import { COMMUNITY_TARGET, readCommunity, type CommunityRow } from "./community"
 import { readJson, writeJsonAtomic } from "./state";
 import { testArtifactUrl } from "./test-config";
 import { contains } from "./util";
+
+export { entryVersion };
 
 declare const TIZENSHELF_TEST_BUILD: boolean | undefined;
 
@@ -172,11 +175,6 @@ export function outOfDate(catalog: CatalogSync, message: string): Error {
   return catalog.late()
     ? codedError("CATALOG_LATE", "The catalog site serves an out-of-date list")
     : codedError("CATALOG_EXPIRED", message);
-}
-
-/** The version a catalog entry offers: the npm version or the tag. */
-export function entryVersion(entry: CatalogEntry): string {
-  return entry.source.type === "npm" ? entry.source.version : entry.source.tag;
 }
 
 /** Whether two version names are the same release: a tag's "v" and the widget's bare number are. */

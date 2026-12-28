@@ -2,11 +2,20 @@
 // The questions the store asks the TV through the Tizen web API.
 
 import { fromString } from "@tizenshelf/core/dist/buffers";
+import { VERSION_KEY } from "@tizenshelf/core/dist/config-xml";
 import { inTime } from "@tizenshelf/core/dist/in-time";
 
 /** The time limits of a question, and of a start: an old TV takes seconds to start an app. */
 const ASK_MS = 5000;
 const START_MS = 20000;
+
+/** What the TV says of an installed app. */
+export interface TvApp {
+  version?: string;
+  name?: string;
+  /** The catalog's version that the packer wrote into the app; not in one that an older store packed. */
+  packed?: string;
+}
 
 /** What the service needs from the TV's Tizen API: every question ends, in time or as a failure. */
 export interface TizenFacade {
@@ -15,7 +24,7 @@ export interface TizenFacade {
   privateDir: () => Promise<string | null>;
   /** The TV's local time. */
   localNow: () => Date;
-  appInfo: (appId: string) => Promise<{ version?: string; name?: string } | null>;
+  appInfo: (appId: string) => Promise<TvApp | null>;
   /** The certificate (DER) an installed app's author signed it with, or null when the TV does not say. */
   authorCert: (appId: string) => Buffer | null;
   freeSpace: () => Promise<number>;
@@ -28,6 +37,17 @@ export interface TizenFacade {
 interface StorageUnit {
   type?: string;
   availableCapacity?: number;
+}
+
+function packedVersion(tizen: TizenApi, appId: string): string | undefined {
+  try {
+    return tizen.application.getAppMetaData(appId).find(function (item) {
+      return item.key === VERSION_KEY;
+    })?.value;
+  } catch {
+    // Then the version is not known, as in an app that an older store packed.
+    return undefined;
+  }
 }
 
 /** `api` is the `tizen` global of the service; without it every question fails and the TV is asked nothing. */
@@ -57,26 +77,25 @@ export function createTizenFacade(api: TizenApi | undefined): TizenFacade {
       });
     },
     appInfo: function (appId) {
-      return ask<{ version?: string; name?: string } | null>(
-        ASK_MS,
-        function (tizen, resolve, reject) {
-          // Synchronous on the TV: it returns the record or throws, and never calls back.
-          let info: TizenApplicationInformation;
-          try {
-            info = tizen.application.getAppInfo(appId);
-          } catch (error) {
-            // Only "no such app" means not installed; any other answer is a failure to ask,
-            // and the store must not forget an app because the TV stumbled.
-            if ((error as { name?: unknown }).name === "NotFoundError") resolve(null);
-            else reject(error instanceof Error ? error : new Error(String(error)));
-            return;
-          }
-          resolve({
-            ...(info.version === undefined ? {} : { version: info.version }),
-            ...(info.name === undefined ? {} : { name: info.name })
-          });
+      return ask<TvApp | null>(ASK_MS, function (tizen, resolve, reject) {
+        // Synchronous on the TV: it returns the record or throws, and never calls back.
+        let info: TizenApplicationInformation;
+        try {
+          info = tizen.application.getAppInfo(appId);
+        } catch (error) {
+          // Only "no such app" means not installed; any other answer is a failure to ask,
+          // and the store must not forget an app because the TV stumbled.
+          if ((error as { name?: unknown }).name === "NotFoundError") resolve(null);
+          else reject(error instanceof Error ? error : new Error(String(error)));
+          return;
         }
-      );
+        const packed = packedVersion(tizen, appId);
+        resolve({
+          ...(info.version === undefined ? {} : { version: info.version }),
+          ...(info.name === undefined ? {} : { name: info.name }),
+          ...(packed === undefined ? {} : { packed: packed })
+        });
+      });
     },
     authorCert: function (appId) {
       try {

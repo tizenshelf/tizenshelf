@@ -22,6 +22,11 @@ interface TizenApi {
     ): void;
     /** Synchronous: throws NotFoundError when no such app is installed. */
     getAppInfo(appId: string): TizenApplicationInformation;
+    /**
+     * Synchronous; any app's. In a service on Tizen 6.0 it needs the privilege application.info:
+     * without it, it answers undefined there.
+     */
+    getAppMetaData(appId: string): { key: string; value: string }[];
     /** Synchronous; needs the partner privilege appmanager.certificate. */
     getAppCerts(appId: string): { type: string; value: string }[];
     getCurrentApplication(): {
