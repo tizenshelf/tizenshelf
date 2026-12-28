@@ -287,7 +287,7 @@
   "guided_yes": "はい、{1}を入力",
   "guided_again": "もう一度入力",
   "guided_no": "いいえ",
-  "guided_manual": "App settingsで[123]を押し、[1][2][3][4][5]と入力して、Doneを選びます。",
+  "guided_manual": "[123]を押し、[1][2][3][4][5]と入力して、Doneを選びます。",
   "guided_check_title": "アドレスを確認して再起動",
   "there_body": "バージョン{1}です。テレビ上で自動的に更新され、設定とアプリは残ります。",
   "there_current": "バージョン{1}です。インストールするものはありません。",

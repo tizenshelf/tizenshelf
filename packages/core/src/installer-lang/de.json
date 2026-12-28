@@ -287,7 +287,7 @@
   "guided_yes": "Ja, {1} eintippen",
   "guided_again": "Erneut eintippen",
   "guided_no": "Nein",
-  "guided_manual": "Drücke in App-Einstellungen [123], tippe [1][2][3][4][5] ein und wähle Done.",
+  "guided_manual": "Drücke [123], tippe [1][2][3][4][5] ein und wähle Done.",
   "guided_check_title": "Adresse prüfen, dann neu starten",
   "there_body": "Version {1}. Es aktualisiert sich selbst am Fernseher und behält seine Einstellungen und Apps.",
   "there_current": "Version {1}. Es muss nichts installiert werden.",

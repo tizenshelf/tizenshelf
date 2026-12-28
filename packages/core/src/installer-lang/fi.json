@@ -287,7 +287,7 @@
   "guided_yes": "Kyllä, kirjoita {1}",
   "guided_again": "Kirjoita uudelleen",
   "guided_no": "Ei",
-  "guided_manual": "Paina App settingsissä [123], kirjoita [1][2][3][4][5] ja valitse Done.",
+  "guided_manual": "Paina [123], kirjoita [1][2][3][4][5] ja valitse Done.",
   "guided_check_title": "Tarkista osoite ja käynnistä uudelleen",
   "there_body": "Versio {1}. Se päivittyy itse televisiossa ja säilyttää asetuksensa ja sovelluksensa.",
   "there_current": "Versio {1}. Mitään ei tarvitse asentaa.",

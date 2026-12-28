@@ -287,7 +287,7 @@
   "guided_yes": "Oui, saisir {1}",
   "guided_again": "Saisir à nouveau",
   "guided_no": "Non",
-  "guided_manual": "Dans App settings, appuyez sur [123], saisissez [1][2][3][4][5], puis choisissez Done.",
+  "guided_manual": "Appuyez sur [123], saisissez [1][2][3][4][5], puis choisissez Done.",
   "guided_check_title": "Vérifiez l'adresse, puis redémarrez",
   "there_body": "Version {1}. Il se met à jour seul sur le téléviseur et garde ses réglages et ses apps.",
   "there_current": "Version {1}. Il n'y a rien à installer.",

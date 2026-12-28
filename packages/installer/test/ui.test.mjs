@@ -583,7 +583,7 @@ test("one page per act on the TV; what a press does is a line of its own, never 
   assert.equal(button(asked, "tv-type-address"), "Yes, type 192.0.2.18");
   assert.equal(button(asked, "tv-no-dialog"), "No");
   const manual = pressed("no-dialog");
-  assert.match(manual, /App settings, press[^]*<kbd>123<\/kbd>[^]*<kbd>1<\/kbd>[^]*Done/);
+  assert.match(manual, /open <b>Apps<\/b>[^]*Press[^]*<kbd>123<\/kbd>[^]*<kbd>1<\/kbd>[^]*Done/);
   assert.equal(button(manual, "tv-type-address"), "Type 192.0.2.18");
   assert.equal(button(manual, "tv-set-up"), "Open Developer mode");
   // By hand it is all of it: the address, OK and the restart.

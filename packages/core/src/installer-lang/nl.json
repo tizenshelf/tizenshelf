@@ -287,7 +287,7 @@
   "guided_yes": "Ja, {1} typen",
   "guided_again": "Opnieuw typen",
   "guided_no": "Nee",
-  "guided_manual": "Druk in App-instellingen op [123], typ [1][2][3][4][5] en kies Done.",
+  "guided_manual": "Druk op [123], typ [1][2][3][4][5] en kies Done.",
   "guided_check_title": "Controleer het adres en herstart",
   "there_body": "Versie {1}. Het werkt zichzelf bij op de tv en houdt zijn instellingen en apps.",
   "there_current": "Versie {1}. Er hoeft niets geïnstalleerd te worden.",
