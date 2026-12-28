@@ -47,6 +47,8 @@ data class EngineState(
     val busy: Words? = null,
     val hasIdentity: Boolean = false,
     val identityValidUntil: String? = null,
+    /** Six digits to compare with the TV's before the kept certificate goes there (types.ts, compare). */
+    val compare: String? = null,
     /** A new certificate on the key the TV's store keeps: nothing is signed, sent or installed. */
     val renewal: Boolean = false,
     val signInUrl: String? = null,
@@ -134,6 +136,7 @@ data class EngineState(
                 hasIdentity = identity != null,
                 identityValidUntil = identity?.text("validUntil"),
                 renewal = identity?.optBoolean("renewal") == true,
+                compare = json.text("compare"),
                 signInUrl = json.text("signInUrl"),
                 progress = progress?.let { Progress(it.optLong("sent"), it.optLong("total")) },
                 problem = problem?.let { Problem(it.optString("code"), words(it.optJSONObject("words")) ?: Words("", emptyList())) },
