@@ -241,7 +241,12 @@ test("back and forth between the steps", { skip }, async (t) => {
   await heading(page, /^Your TV trusts/);
   await press(page, "Continue");
   await heading(page, "Sign in to Samsung");
-  await press(page, "Back");
+  // Held down, it is one Back.
+  await page.keyboard.down("Alt");
+  for (let i = 0; i < 4; i += 1) await page.keyboard.down("ArrowLeft");
+  await page.keyboard.up("ArrowLeft");
+  await page.keyboard.up("Alt");
+  await pause(300);
   await heading(page, /^Your TV trusts/);
   await press(page, "Back");
   await heading(page, "Turn on Developer mode");
