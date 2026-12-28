@@ -323,5 +323,14 @@
   "repair_keeps": "L'instal·lador encara en té el certificat. La configuració i les apps es queden.",
   "repair_new": "Tornes a iniciar la sessió a Samsung. Després l'instal·lador et pregunta abans d'eliminar la còpia antiga.",
   "repair_renew": "Renova el certificat",
-  "repair_renew_hint": "Primer renova el certificat: no s'esborra res. Torna a instal·lar només si això no ho resol."
+  "repair_renew_hint": "Primer renova el certificat: no s'esborra res. Torna a instal·lar només si això no ho resol.",
+  "compare_title": "Compara els dos números",
+  "compare_body": "El televisor mostra un número. És el mateix que aquest?",
+  "compare_same": "Són iguals",
+  "compare_not_same": "No són iguals",
+  "compare_differs_title": "Els números no són iguals",
+  "compare_differs_body": "Potser hi ha un altre dispositiu entre aquest i el televisor. El certificat no s'ha enviat. Comprova la xarxa i torna-ho a provar.",
+  "fail_other_store_title": "Aquest TizenShelf té un altre certificat",
+  "fail_other_store_body": "El certificat no s'ha enviat. Potser un altre dispositiu ha configurat el televisor mentrestant. Crea un certificat nou per substituir-lo.",
+  "repair_no_renewal": "TizenShelf al televisor no ha renovat el seu certificat."
 }

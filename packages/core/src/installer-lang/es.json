@@ -323,5 +323,14 @@
   "repair_keeps": "El instalador aún tiene su certificado. Sus ajustes y sus apps se quedan.",
   "repair_new": "Inicias sesión de nuevo en Samsung. Después, el instalador te pregunta antes de quitar la copia antigua.",
   "repair_renew": "Renovar el certificado",
-  "repair_renew_hint": "Renueva primero el certificado: no se borra nada. Instala de nuevo solo si eso no funciona."
+  "repair_renew_hint": "Renueva primero el certificado: no se borra nada. Instala de nuevo solo si eso no funciona.",
+  "compare_title": "Compara los dos números",
+  "compare_body": "La TV muestra un número. ¿Es el mismo que este?",
+  "compare_same": "Son iguales",
+  "compare_not_same": "No son iguales",
+  "compare_differs_title": "Los números no son iguales",
+  "compare_differs_body": "Puede haber otro dispositivo entre este y la TV. El certificado no se envió. Revisa tu red y vuelve a intentarlo.",
+  "fail_other_store_title": "Este TizenShelf tiene otro certificado",
+  "fail_other_store_body": "El certificado no se envió. Puede que otro dispositivo haya configurado la TV mientras tanto. Crea un certificado nuevo para reemplazarlo.",
+  "repair_no_renewal": "TizenShelf en la TV no renovó su certificado."
 }

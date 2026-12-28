@@ -199,6 +199,19 @@ function answering(tv) {
         fetched: () => true,
         close: () => Promise.resolve()
       }),
+    serveExchange: () =>
+      Promise.resolve({
+        port: 1,
+        asked: Promise.resolve({
+          pub: crypto.createECDH("prime256v1").generateKeys("hex"),
+          has: ""
+        }),
+        answer: () => Promise.resolve(),
+        acked: Promise.resolve(),
+        contested: never,
+        told: never,
+        close: () => Promise.resolve(true)
+      }),
     packageCommand: (command) => {
       if (/vd_app(un)?install/.test(command)) tv.installs.push(command.split(" ")[1]);
       if (command.includes("vd_appuninstall")) tv.gone = true;

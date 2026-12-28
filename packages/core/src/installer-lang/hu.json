@@ -323,5 +323,14 @@
   "repair_keeps": "A telepítőnek még megvan a tanúsítványa. A beállítások és az appok megmaradnak.",
   "repair_new": "Újra bejelentkezel a Samsungnál. Ezután a telepítő megkérdez, mielőtt eltávolítja a régi példányt.",
   "repair_renew": "Tanúsítvány megújítása",
-  "repair_renew_hint": "Először újítsd meg a tanúsítványt: semmi sem törlődik. Csak akkor telepítsd újra, ha ez nem segít."
+  "repair_renew_hint": "Először újítsd meg a tanúsítványt: semmi sem törlődik. Csak akkor telepítsd újra, ha ez nem segít.",
+  "compare_title": "Hasonlítsd össze a két számot",
+  "compare_body": "A tévé egy számot mutat. Ugyanaz, mint ez?",
+  "compare_same": "Megegyeznek",
+  "compare_not_same": "Nem egyeznek",
+  "compare_differs_title": "A számok nem egyeznek",
+  "compare_differs_body": "Lehet, hogy egy másik eszköz van ez az eszköz és a tévé között. A tanúsítvány nem lett elküldve. Ellenőrizd a hálózatodat, majd próbáld újra.",
+  "fail_other_store_title": "Ennek a TizenShelfnek másik tanúsítványa van",
+  "fail_other_store_body": "A tanúsítvány nem lett elküldve. Lehet, hogy közben egy másik eszköz állította be a tévét. Készíts új tanúsítványt a lecseréléséhez.",
+  "repair_no_renewal": "A tévén lévő TizenShelf nem újította meg a tanúsítványát."
 }
