@@ -54,6 +54,8 @@ export interface StoreActions {
   /** Tries whether the TV takes the store's own connection now; null when it does not say. */
   tv(): Promise<unknown>;
   open(entryId: string): Promise<void>;
+  /** An app opened and looks for its update; `packageId` is "" when the TV does not name it. */
+  opened(packageId: string): Promise<void>;
   certRemoveShared(): Promise<{ removed: boolean }>;
   /** Development apps and tried ones: remove them all, DevTools per app. */
   devRemoveAll(): Promise<void>;
@@ -283,6 +285,8 @@ function storeRoute(actions: StoreActions, route: string, body: Body): Promise<u
       return actions.refreshCatalog();
     case "/look":
       return actions.look();
+    case "/opened":
+      return actions.opened(typeof body.packageId === "string" ? body.packageId : "");
     case "/dev/remove-all":
       return actions.devRemoveAll();
     case "/showing":

@@ -450,6 +450,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     refreshCatalog: function () {
       return catalog.refresh().then(refresher.tell);
     },
+    refreshOld: refresher.refreshOld,
     health: health,
     ready: ready
   });
