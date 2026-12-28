@@ -134,8 +134,8 @@ class WholeTextTest {
         assertEquals("", under.joinToString("\n"))
     }
 
-    /** Where a press costs something, the drawing goes before a word is hidden, and the last word can be reached. */
-    @Test fun whatAPressCostsIsReadFirst() {
+    /** Where all of it is to be read, the drawing goes before a word is hidden, and the last word can be reached. */
+    @Test fun wordsComeBeforeTheDrawing() {
         start()
         val hidden = mutableListOf<String>()
         for (tag in LANGUAGES) for (size in listOf(1f, 1.3f, 2f)) {
@@ -143,7 +143,7 @@ class WholeTextTest {
                 language = tag
                 scale = size
             }
-            for (name in ASKING) {
+            for (name in ALL_READ) {
                 show(STATES.getValue(name).json)
                 val drawing = compose.onNodeWithTag("drawing", useUnmergedTree = true).fetchSemanticsNode().size.height
                 if (drawing > 0 && compose.wordsUnderActions() > 1f) hidden += "$tag $name ${size}x: words under the actions, the drawing over them"
@@ -173,8 +173,8 @@ class WholeTextTest {
 /** Under a sentence (Body in Screens.kt), in dp. */
 private const val GAP = 16f
 
-/** The states where a press costs something (asksForYes in Screens.kt). */
-private val ASKING = listOf("warning", "repair", "repair-keeps", "repair-refused", "repair-no-renewal", "compare", "compare-differs", "handoff-other-cert", "other-cert", "other-cert-tried")
+/** The states that a person reads to the end (allRead in Screens.kt). */
+private val ALL_READ = listOf("dev-no-dialog", "warning", "repair", "repair-keeps", "repair-refused", "repair-no-renewal", "compare", "compare-differs", "handoff-other-cert", "other-cert", "other-cert-tried")
 
 private val LANGUAGES = listOf(
     "en", "it", "ar", "bs", "ca", "cs", "da", "de", "el", "es", "fi", "fr", "hr", "hu", "ja", "lt", "nl", "pl",
