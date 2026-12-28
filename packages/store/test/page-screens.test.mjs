@@ -1482,6 +1482,8 @@ test("My apps: More opens the sheet, Remove asks there, Back puts focus on More"
   await focused("sheet-keep");
   await has(t("myApps.removeAsk", { name: "R" }));
   await has(t("replace.lost"));
+  const answers = doc.getElementById("f-sheet-keep").parentElement.children.map((el) => el.id);
+  assert.deepEqual(answers.slice(-2), ["f-sheet-keep", "f-sheet-remove"], "the safe one first");
   await press("sheet-remove");
   await posted(["/remove", { entryId: "r" }]);
   // an app that the TV lost stands in My apps: its tab says so
