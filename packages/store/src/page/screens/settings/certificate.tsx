@@ -5,6 +5,7 @@
 import { h, type VNode } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import type { CertificateView } from "../../state-types";
+import { tizenMajor } from "../../address";
 import { addCss } from "../../css";
 import { focus } from "../../focus";
 import { Focusable } from "../../focusable";
@@ -31,7 +32,8 @@ addStrings({
   "settings.cert.no": "No",
   "settings.cert.renew": "Renew it from your phone",
   "settings.cert.get": "Get one from your phone",
-  "settings.cert.scan": "Scan the code and run the installer. Your apps stay.",
+  "settings.cert.scan": "Scan the code and run the installer.",
+  "settings.cert.stay": "Your apps stay.",
   "settings.cert.renewHow": "To renew, run the installer on your phone or computer again.",
   "settings.cert.getHow": "To get one, run the installer on your phone or computer.",
   "settings.cert.sharedTitle": "A copy is kept for other apps",
@@ -80,6 +82,14 @@ export function certificateAnswer(c: CertificateView): {
   return say(ends, ends, true);
 }
 
+/** Tizen 3.0 takes no renewal: there an app is installed again, and loses its data. */
+function howTo(): string {
+  const scan = t("settings.cert.scan");
+  if (tizenMajor() < 4) return scan;
+  // (Chinese and Japanese write no space after a full stop)
+  return scan + (scan.endsWith("。") ? "" : " ") + t("settings.cert.stay");
+}
+
 export function CertificatePane(props: { state: StoreState }): VNode {
   const c = props.state.certificate;
   const [message, run] = useAction();
@@ -109,7 +119,7 @@ export function CertificatePane(props: { state: StoreState }): VNode {
         <Qr text={INSTALLER} size={216} />
         <div>
           <b>{t(c.present ? "settings.cert.renew" : "settings.cert.get")}</b>
-          {t("settings.cert.scan")}
+          {howTo()}
         </div>
       </div>
       {facts.length > 0 ? <Facts rows={facts} /> : null}

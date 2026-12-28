@@ -64,6 +64,20 @@ test("a TV that cannot wake the store by itself says so, and a newer one does no
   assert.equal(said("10.0"), "");
 });
 
+test("the certificate page promises kept apps only where the TV renews a certificate", async (t) => {
+  const { CertificatePane } = await import("../build/page/screens/settings/certificate.js");
+  const said = (version) => {
+    globalThis.window = { tizen: { systeminfo: { getCapability: () => version } } };
+    return render(h(CertificatePane, { state }));
+  };
+  const before = globalThis.window;
+  t.after(() => (globalThis.window = before));
+  assert.match(said("9.0"), /Scan the code and run the installer\. Your apps stay\./);
+  assert.match(said("3.0"), /Scan the code and run the installer\./);
+  assert.doesNotMatch(said("3.0"), /Your apps stay/);
+  assert.doesNotMatch(said(undefined), /Your apps stay/, "a TV that does not say its version");
+});
+
 test("the settings panes render their content from /state", async () => {
   await import("../build/page/screens/index.js");
   const { UpdatesPane } = await import("../build/page/screens/settings/updates.js");
