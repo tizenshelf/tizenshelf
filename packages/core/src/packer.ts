@@ -16,6 +16,7 @@ import { buildConfigXml, readConfigXml, VERSION_KEY, versionMetadata } from "./c
 import { codedError } from "./errors";
 import { readModuleManifest, type ModuleManifest } from "./module-source";
 import { packageIdFor, widgetVersionFor } from "./package-id";
+import { plainTile } from "./plain-tile";
 import { attributeOf, parseXml, type XmlElement } from "./xml";
 import { letterTileBackground } from "./letter-tile";
 import { readPng, startColours } from "./start-colours";
@@ -69,6 +70,8 @@ export interface PackInput {
   runtime: RuntimeFiles;
   /** The app's own icon (a PNG the store checked against the entry's pin) for its home-screen tile. */
   icon?: Buffer;
+  /** Without an icon: the drawing of its letter tile, for the TV's list (else its plain colours). */
+  tile?: Buffer;
 }
 
 const KIND_TO_TYPE: Record<string, string> = {
@@ -250,7 +253,7 @@ export function packModule(input: PackInput): Map<string, Buffer> {
     catalogVersion: entryVersion(entry),
     widgetId: "https://tizenshelf.invalid/app/" + packageId,
     contentSrc: "index.html",
-    icon: input.icon ? "tizenshelf/icon.png" : "tizenshelf/mark.png",
+    icon: input.icon ? "tizenshelf/icon.png" : "tizenshelf/tile.png",
     privileges: union(entry.privileges.filter(isPublicPrivilege), RUNTIME_PRIVILEGES),
     accessOrigins: access,
     allowNavigation: access,
@@ -284,6 +287,7 @@ export function packModule(input: PackInput): Map<string, Buffer> {
       startStyle(css, entry.id, attrs.colours || "", input.icon !== undefined)
     );
   if (input.icon) out.set("tizenshelf/icon.png", input.icon);
+  else out.set("tizenshelf/tile.png", input.tile ?? plainTile(entry.id));
   out.set(
     "tizenshelf/app.json",
     fromString(

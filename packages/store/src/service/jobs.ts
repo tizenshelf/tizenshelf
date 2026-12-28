@@ -182,6 +182,7 @@ export function createJobs(d: JobsDeps): Jobs {
     icon: function (entry) {
       return d.icons.iconOf(entry);
     },
+    tile: d.icons.tileOf,
     trialName: trials.nameFor,
     endApp: endApp,
     storeInFront: d.storeInFront,

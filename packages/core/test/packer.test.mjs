@@ -12,6 +12,7 @@ const { packModule, repackWgt, readConfigXml, validateEntry, packageIdFor, parse
     ...core,
     readConfigXml: core.configXml.readConfigXml
   };
+const { plainTile } = require("../dist/plain-tile.js");
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tizentubeManifest = readFileSync(path.join(here, "fixtures", "tizentube-package.json"));
 
@@ -106,7 +107,8 @@ test("an app module is packed with the layout of a widget of its own", () => {
       "tizenshelf/mark.png",
       "tizenshelf/shim.js",
       "tizenshelf/start.css",
-      "tizenshelf/start.html"
+      "tizenshelf/start.html",
+      "tizenshelf/tile.png"
     ]
   );
   assert.deepEqual(
@@ -795,8 +797,14 @@ test("a packed module's tile and start screen show the app's own icon when the s
     text(files, "tizenshelf/start.css").includes("html{background:#" + mean.join("") + "}")
   );
   const plain = packModule({ entry, files: appModule(), counter: 1, runtime });
+  // without one the TV's list has its letter tile or that tile's colours, never the store's mark
   assert.equal(plain.get("tizenshelf/icon.png"), undefined);
-  assert.match(text(plain, "config.xml"), /<icon src="tizenshelf\/mark\.png"\/>/);
+  assert.match(text(plain, "config.xml"), /<icon src="tizenshelf\/tile\.png"\/>/);
+  assert.ok(plain.get("tizenshelf/tile.png").equals(plainTile("demo-app")));
+  const tile = Buffer.from("letters");
+  const drawn = packModule({ entry, files: appModule(), counter: 1, runtime, tile });
+  assert.ok(drawn.get("tizenshelf/tile.png").equals(tile));
+  assert.equal(text(drawn, "index.html"), text(plain, "index.html"));
   // the page's own colour, which the TV shows before the screen is drawn: the dark of start.css
   assert.match(text(plain, "tizenshelf/start.css"), /^body\{\}html\{background:#0d0c0b\}\n/);
 });

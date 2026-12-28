@@ -8,7 +8,7 @@
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { jobOf, jobShare, useJobRoom, usePace } from "../app-progress";
-import { afterArt, prefetchArt } from "../art";
+import { afterArt, atRest, keepLetters, prefetchArt } from "../art";
 import { addCss } from "../css";
 import { focus } from "../focus";
 import { Focusable, focusAt, registerDrawn } from "../focusable";
@@ -203,6 +203,16 @@ function usePinned(
       clearTimeout(timer);
     };
   }, [page, pull, row?.commit, blocked]);
+  const entry = page === null || !app ? null : pinned(view, page);
+  // (a widget brings its own icon)
+  const letters =
+    entry !== null && entry.kind !== "wgt" && !entry.icon && iconState(entry.id) !== "wait";
+  useEffect(() => {
+    if (!app || !letters) return;
+    return atRest(() => {
+      keepLetters(app.entry);
+    });
+  }, [page, letters]);
   const again = (): void => {
     quiet(view.api?.testingRefresh());
     pin();

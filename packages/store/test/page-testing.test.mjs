@@ -97,7 +97,7 @@ test("what the check found is said, the weightiest first, and nothing it said is
   assert.equal(model.isGrave(card({ emulator: "did not run" })), true);
 });
 
-test("the choices, the next app and the letters", () => {
+test("the choices and the next app", () => {
   const state = {
     apps: [
       onTv("try_3", { trial: { id: "app-3", pull: 3, author: "x", sha256: "a" } }),
@@ -124,13 +124,6 @@ test("the choices, the next app and the letters", () => {
   // round the end, past what cannot be tried and what is on the TV
   assert.equal(model.nextOf(lists.waiting, "try_4").id, "try_5");
   assert.equal(model.nextOf(lists.waiting, "try_5"), null);
-  assert.deepEqual(["Nhà Mình", "NovaRadio", "kite", "", "😀 x"].map(model.letters), [
-    "NM",
-    "NR",
-    "Ki",
-    "?",
-    "😀X"
-  ]);
 });
 
 // ---- the place, with the page's own shell and a fake service ----
@@ -161,6 +154,7 @@ const { focus } = require("../build/page/focus.js");
 const { router } = require("../build/page/router.js");
 const { Shell } = require("../build/page/shell.js");
 const { t } = require("../build/page/i18n.js");
+const { sha256Hex } = require("../build/page/hmac.js");
 const { dayText } = require("../build/page/entry-info.js");
 globalThis.requestAnimationFrame = (f) => setTimeout(f, 1);
 globalThis.cancelAnimationFrame = clearTimeout;
@@ -278,6 +272,12 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   await until(() => !focus.set("hit-try_8") && focus.set("hit-try_7"), "App 7 alone is found");
   await press("hit-try_7");
   await posted("/testing/open", { pull: 7 });
+  // it has no icon: the store keeps its letters, for the TV's own list
+  fake.state.previews = [{ id: "try_7", name: "App 7", kind: "tizenbrew-app", hosts: [] }];
+  told("catalog");
+  const letters = "/icon/" + sha256Hex("app-7\nA7") + ".tile1.png";
+  await until(() => fake.log.requests.some((r) => r[1] === letters), "its letters are kept");
+  fake.state.previews = [];
   router.back();
   await until(() => focus.current() === "hit-try_7", "the app found has the focus again");
   router.back();

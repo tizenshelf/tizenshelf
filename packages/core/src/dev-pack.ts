@@ -11,6 +11,7 @@ import { buildConfigXml } from "./config-xml";
 import { codedError } from "./errors";
 import { packageIdFor, widgetVersionFor } from "./package-id";
 import type { RuntimeFiles } from "./packer";
+import { plainTile } from "./plain-tile";
 import { htmlEscape } from "./start-markup";
 
 export interface DevPackInput {
@@ -69,7 +70,7 @@ export function packDevModule(input: DevPackInput): Map<string, Buffer> {
     version: widgetVersionFor(input.counter),
     widgetId: "https://tizenshelf.invalid/dev/" + packageId,
     contentSrc: "index.html",
-    icon: "tizenshelf/mark.png",
+    icon: "tizenshelf/tile.png",
     privileges: DEV_PRIVILEGES,
     accessOrigins: ["*"],
     allowNavigation: ["*"]
@@ -112,6 +113,7 @@ export function packDevModule(input: DevPackInput): Map<string, Buffer> {
   out.set("tizenshelf/start.html", page(""));
   out.set("tizenshelf/dev-loader.js", input.runtime.devLoader);
   out.set("tizenshelf/mark.png", input.runtime.markPng);
+  out.set("tizenshelf/tile.png", plainTile(input.id));
   (input.runtime.assets || new Map<string, Buffer>()).forEach(function (data, file) {
     out.set("tizenshelf/" + file, data);
   });

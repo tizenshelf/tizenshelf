@@ -4,6 +4,7 @@
 // next. Nothing here draws. Names, summaries and reasons are a stranger's words: plain text, always.
 
 import type { CatalogEntry, Category } from "@tizenshelf/core/dist/catalog";
+import { letters } from "@tizenshelf/core/dist/letter-tile";
 import type { AppView, StoreState, TestingState, WaitingCard } from "./state-types";
 
 export type WaitingApp = TestingState["rows"][number];
@@ -38,20 +39,6 @@ export interface TestApp {
 /** Its pull request was approved, and the catalog's app of its id is this one, or will be. */
 export const isApproved = (a: TestApp): boolean =>
   a.adopted !== undefined || (a.app?.trial?.answer?.what === "approved" && a.apart !== "maker");
-
-/** Two letters: "TL", "Ko". Four of the apps that wait begin with a T. */
-export function letters(name: string): string {
-  const words = name
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .split(/[\s\-_.,:;!?/\\|()[\]{}+&'"\u2019]+/)
-    .filter((w) => w !== "");
-  // (a letter outside the first plane is two characters)
-  const first = (w: string): string =>
-    /^[\ud800-\udbff][\udc00-\udfff]/.test(w) ? w.slice(0, 2) : w.charAt(0);
-  if (words.length > 1) return first(words[0]).toUpperCase() + first(words[1]).toUpperCase();
-  const one = first(words[0] ?? "?");
-  return one.toUpperCase() + first((words[0] ?? "").slice(one.length));
-}
 
 /** A name in a button: 16 characters. */
 export const shortName = (name: string): string =>

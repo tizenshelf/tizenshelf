@@ -213,6 +213,15 @@ test("a packed module carries the app's own icon when the store has one", async 
   assert.ok(core.zip.inflateEntry(packed).equals(icon));
 });
 
+test("a module without an icon carries the drawing of its letter tile", async () => {
+  const tile = Buffer.from("letters");
+  const s = setup({ deps: { icon: async () => null, tile: () => tile } });
+  await s.queue.enqueue(job("install"));
+  const files = core.zip.readZip(s.tv.staged[0]);
+  const packed = files.find((entry) => entry.name === "tizenshelf/tile.png");
+  assert.ok(core.zip.inflateEntry(packed).equals(tile));
+});
+
 test("two requests for one app run one install and both get its result", async () => {
   const s = setup();
   const first = s.queue.enqueue(job("install"));
