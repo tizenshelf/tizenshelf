@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from "node:assert/strict";
 import test from "node:test";
-import { comesFrom } from "../build/page/row-moves.js";
+import { comesFrom, glides } from "../build/page/row-moves.js";
 import { sameStart } from "../build/page/testing-focus.js";
 
 const at = (x, w, off = 0) => ({ x, w, off });
@@ -18,6 +18,19 @@ test("a part comes from its old place by the edge that lines begin at", () => {
 test("right to left, that edge is the right one", () => {
   assert.equal(comesFrom(at(860, 440), at(608, 220), true), 472);
   assert.equal(comesFrom(at(1080, 220), at(1000, 300), true), 0);
+});
+
+test("nothing glides over another part: the one that changed fades, or the heading", () => {
+  const way = (from, to, h, changed = false) => ({ from, to, h, changed });
+  const heading = way(277, 460, 40);
+  const row = way(326, 326, 144, true);
+  const below = way(470, 510, 144);
+  assert.deepEqual(glides([heading, row, below]), [row, below]);
+  // a row that goes from the first group to the last: the headings and rows it passes only make room
+  const goes = way(326, 785, 144, true);
+  const next = way(510, 277, 40);
+  const other = way(550, 326, 144);
+  assert.deepEqual(glides([goes, next, other]), [next, other]);
 });
 
 test("the tiles that both lists begin with stay in sight", () => {

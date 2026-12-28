@@ -164,6 +164,7 @@ export function Board(props: {
             class="ma"
             drawn={groups.map(([key, list]) => key + list.map((r) => r.id).join()).join("|")}
             of={filter}
+            whole
           >
             <h1 class="ma-h" data-trunc="1">
               {t("myApps.title")}
