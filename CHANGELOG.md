@@ -106,6 +106,18 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   tried again in the same night. Before, it waited until the next night
 - When an app cannot be opened, updated or removed, the message says why, for example that the app
   is still open. It also stands whole on TVs that cut the edges of the picture
+- The question before an install names the app
+- Testing asks before it removes an app
+- An app without an icon has a tile of its own on the TV's Home, with its letters and colours. Before,
+  each one looked like TizenShelf. An app that you have gets it with its next update
+- My apps says "dev" only for an app from your computer, not for one that you try in Testing
+- One thing has one name in the whole store: an app that nobody has reviewed is "Not reviewed", and
+  the choice for updates has the words of Settings
+- An app that asks you to update it says that TizenShelf offers the update
+- **Remove TizenShelf** says what becomes of the apps that stay
+- When **Remove and install** was cut off, the app stays in My apps, with **Install**
+- The address for your phone also opens when you type it with the gap that the TV shows. For a wrong
+  address, a page says what to type
 
 ## [0.10.1] - 2026-12-16
 
