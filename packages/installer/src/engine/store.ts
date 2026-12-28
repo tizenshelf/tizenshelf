@@ -323,10 +323,17 @@ export async function keepKey(ctx: Context, identity: SigningIdentity): Promise<
   if (!keys || !duid) return;
   const text = JSON.stringify(toPlain(identity));
   if (!isRenewal(identity)) ctx.secret.onKept = identity;
-  // What is not kept costs a sign-in and the apps' data at the next set-up, not this one.
-  await (isRenewal(identity) ? keys.renew(duid, text) : keys.save(duid, text)).catch(
-    () => undefined
-  );
+  try {
+    await (isRenewal(identity) ? keys.renew(duid, text) : keys.save(duid, text));
+  } catch {
+    // What is not kept costs a sign-in and the apps' data at the next set-up, not this one.
+    return;
+  }
+  // The one without a lock is needed no more: a set-up cut short goes on with the kept key.
+  const { tv } = ctx.state();
+  if (!tv || isRenewal(identity)) return;
+  forgetIdentity(ctx.deps.dir, tv.ip);
+  markInstalled(ctx.deps.dir, tv.ip);
 }
 
 /** The certificate kept for this TV, with its latest renewal; null when there is none, or why it cannot be used. */
@@ -351,6 +358,12 @@ export async function keptKey(ctx: Context): Promise<SigningIdentity | "locked" 
   } catch {
     return null;
   }
+}
+
+/** What this set-up knew of keys leaves the memory: it is over, or another TV is chosen. */
+export function clearSecrets(ctx: Context): void {
+  const { secret } = ctx;
+  secret.identity = secret.madeHere = secret.onKept = secret.keptKey = secret.authorCsr = null;
 }
 
 /** Whether this device keeps a key for this TV. */

@@ -4,7 +4,7 @@
 import { parseDuid } from "@tizenshelf/core/dist/device";
 import { privateLan } from "./lan";
 import { toLock } from "./lock";
-import { moveTv } from "./store";
+import { clearSecrets, moveTv } from "./store";
 import { beside, findStore, storeOnTv, storeReady } from "./there";
 import { words, type Context, type Problem } from "./types";
 
@@ -49,7 +49,7 @@ export async function choose(ctx: Context, ip: string, linked = false): Promise<
   }
   // What was seen of another TV says nothing about this one.
   ctx.secret.duid = ctx.secret.lost = ctx.secret.boot = undefined;
-  ctx.secret.identity = null;
+  clearSecrets(ctx);
   ctx.set({
     tv,
     hostIp,
