@@ -7,7 +7,7 @@
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useRef } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import type { StoreState } from "./api";
+import type { Api, StoreState } from "./api";
 import { SELF_ID } from "./board-model";
 import {
   actionFor,
@@ -218,6 +218,19 @@ function getApp(
   void (update ? store.api.update(entry.id) : store.api.install(entry.id));
 }
 
+/** Open beside Update, as on the app's own page. (The store itself is open.) */
+const openToo = (entry: CatalogEntry, action: Action, api: Api | null): VNode | null =>
+  action === "update" && entry.id !== SELF_ID ? (
+    <Button
+      key="open"
+      id="home-open"
+      group="home-actions"
+      kind="secondary"
+      label={t("common.open")}
+      onSelect={() => void api?.open(entry.id)}
+    />
+  ) : null;
+
 export function Hero(props: {
   entry: CatalogEntry;
   state: StoreState;
@@ -262,7 +275,9 @@ export function Hero(props: {
       <At x={ev.safe.x} y={LINES.buttons} w={1200}>
         <Moves
           class="os-acts"
-          drawn={[String(busy), label, control.stop ? "stop" : "", String(refused)].join("|")}
+          drawn={[String(busy), label, control.stop ? "stop" : "", String(refused), action].join(
+            "|"
+          )}
         >
           {busy ? (
             <JobLine key="line" job={job} asks={control.stop !== null} ms={ms} landed={landed} />
@@ -277,6 +292,7 @@ export function Hero(props: {
               onSelect={toStep ? allow : primary}
             />
           )}
+          {landed ? null : openToo(entry, action, api)}
           <Button
             key="more"
             id="home-details"
