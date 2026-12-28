@@ -55,6 +55,26 @@ test("a TV that was not found cannot be chosen, nor one without a shared network
   assert.equal(engine.state().step, "find");
 });
 
+test("an address of Docker, a virtual machine or a VPN is no home network", () => {
+  const { homeAddresses } = require("../build/host-ip.js");
+  const of = (name, address, internal = false) => ({ name, address, internal });
+  const others = [
+    of("lo", "127.0.0.1", true),
+    of("docker0", "172.17.0.1"),
+    of("br-0a1b2c3d4e5f", "172.18.0.1"),
+    of("virbr0", "192.0.2.1"),
+    of("bridge100", "192.0.2.65"),
+    of("wg0", "10.8.0.2"),
+    of("utun4", "10.2.0.2"),
+    of("vEthernet (WSL (Hyper-V firewall))", "172.28.0.1"),
+    of("VirtualBox Host-Only Network", "192.0.2.129")
+  ];
+  assert.deepEqual(homeAddresses(others), []);
+  // A real adapter, also under a bridge or a switch that a person made.
+  for (const name of ["wlp3s0", "enp5s0", "en0", "br0", "Wi-Fi", "vEthernet (LAN)", undefined])
+    assert.deepEqual(homeAddresses([...others, of(name, "10.0.2.18")]), ["10.0.2.18"], name);
+});
+
 test("a scan with only mobile data asks for Wi-Fi and looks for no TV", async () => {
   let looked = false;
   const engine = createEngine(
