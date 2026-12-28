@@ -1487,6 +1487,8 @@ private fun FindPage(state: EngineState, memory: Memory) {
                 }
             }
         },
+        // The keyboard may leave no room under the field.
+        news = state.problem?.code.takeIf { shown == 5 && it == "NO_TV_AT_ADDRESS" },
     ) {
         AnimatedContent(shown, transitionSpec = { fadeThrough() }, label = "find state") { variant ->
             Column {
@@ -1885,6 +1887,8 @@ private fun SignInPage(state: EngineState, memory: Memory, open: (String) -> Uni
                 }
             }
         },
+        // The keyboard may leave no room under the field.
+        news = code.takeIf { pasting && it == "BAD_ANSWER" },
     ) {
         val wrong = state.problem?.takeIf { it.code == "BAD_ANSWER" }
         when {

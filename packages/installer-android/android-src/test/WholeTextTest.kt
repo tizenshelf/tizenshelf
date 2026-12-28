@@ -165,6 +165,19 @@ class WholeTextTest {
         show(JSONObject(lock).put("problem", silent).toString(), fresh = false)
         assertEquals("a wait asks nothing", 0f, offset().value())
     }
+
+    @Test fun whatWasTypedWrongIsSaidInSight() {
+        start()
+        scale = 2f
+        for ((name, code) in listOf("find-address" to "NO_TV_AT_ADDRESS", "signin-paste" to "BAD_ANSWER")) {
+            val typing = STATES.getValue(name)
+            show(typing.json)
+            for (text in typing.tap) compose.onNodeWithText(text).performClick()
+            val problem = JSONObject().put("code", code).put("words", JSONObject().put("key", "paste_wrong"))
+            show(JSONObject(typing.json).put("problem", problem).toString(), fresh = false)
+            assertTrue("$name: ${compose.wordsUnderActions()} dp under the presses", compose.wordsUnderActions() <= GAP)
+        }
+    }
 }
 
 /** Under a sentence (Body in Screens.kt), in dp. */
