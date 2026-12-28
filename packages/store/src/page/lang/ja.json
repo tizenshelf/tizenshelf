@@ -327,7 +327,7 @@
   "phone.closed": "TizenShelf は閉じています",
   "phone.closedBody": "テレビで開いてください。",
   "phone.code": "テレビのコードを入力",
-  "phone.codeBody": "TizenShelf の「検索」ページにあります。",
+  "phone.codeBody": "テレビのアドレスの横に表示されています。",
   "phone.connected": "接続しました",
   "phone.disconnect": "このスマートフォンの接続を解除",
   "phone.down": "ダウンロード中",

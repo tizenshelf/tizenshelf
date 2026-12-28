@@ -327,7 +327,7 @@
   "phone.closed": "TizenShelf закрыт",
   "phone.closedBody": "Откройте его на телевизоре.",
   "phone.code": "Введите код с телевизора",
-  "phone.codeBody": "Он на странице «Поиск» в TizenShelf.",
+  "phone.codeBody": "Телевизор показывает его рядом с адресом.",
   "phone.connected": "Подключено",
   "phone.disconnect": "Отключить этот телефон",
   "phone.down": "Загрузка",
