@@ -36,6 +36,7 @@ export function showRepair(ctx: Context): void {
     signInUrl: null,
     notices: [],
     repair: null,
+    locked: null,
     keeps,
     renews: !keeps && mayRenew(ctx)
   });
