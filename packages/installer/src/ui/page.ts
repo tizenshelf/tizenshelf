@@ -340,6 +340,9 @@ function guided(
     remote === "sending" && state.remoteFor === "type" && !!state.typed?.parts.some(Boolean);
   // The dialog did not open: the same steps, with the one that opens it by hand.
   const manual = remote === "no-dialog";
+  // A set-up that was begun for the wrong TV opens here again. The last step has nothing before it.
+  const back =
+    state.step === "developer-mode" ? secondary(say(state, "nav_back"), { type: "back" }) : "";
   if (remote === "sent" || manual || lighting) {
     return (
       '<div class="content">' +
@@ -386,7 +389,7 @@ function guided(
     headline(opening.title) +
     opening.intro +
     "</div>" +
-    (working ? "" : actions("", open("pri"))) +
+    (working ? "" : actions(back, open("pri"), back ? READ_FIRST : "")) +
     pressStatus(state, say(state, "guided_once")) +
     after
   );
