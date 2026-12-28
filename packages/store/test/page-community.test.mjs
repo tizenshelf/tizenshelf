@@ -62,11 +62,20 @@ test("a community app asks first: the warning and the access list, then install"
   const page = render(h(AppParts, { entry, state: state([entry]), store: store(state([entry])) }));
   assert.match(page, /Install/);
   const confirm = render(h(CommunityConfirm, { entry, onInstall() {}, onCancel() {} }));
-  assert.match(confirm, /Nobody has reviewed this app/);
+  assert.match(confirm, /Install NOISY-APP\?.*Nobody has reviewed this app\./s);
   assert.match(confirm, /Install anyway/);
   // The hosts a scan found in its code are not shown as the sites it talks to.
   assert.doesNotMatch(confirm, /example\.com/);
   assert.match(confirm, /Sites not checked/);
+});
+
+test("the question before a reviewed app that listens names it, and says once what it does", async () => {
+  const { CommunityConfirm } = await import("../build/page/app-extra.js");
+  const entry = { ...base("hearth", "reviewed"), effects: ["comes-forward", "listens"] };
+  const confirm = render(h(CommunityConfirm, { entry, onInstall() {}, onCancel() {} }));
+  assert.match(confirm, /Install HEARTH\?/);
+  assert.equal(confirm.split("Open to your home network").length, 2);
+  assert.ok(confirm.indexOf("Open to your home") < confirm.indexOf("Comes back by itself"));
 });
 
 test("an installed app no list names is shown as no longer listed", async () => {

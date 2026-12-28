@@ -10,9 +10,8 @@ addStrings({
   "community.notReviewed": "Not reviewed",
   "community.scanClean": "Scan: nothing found",
   "community.scanFindings": "Scan findings: {n}",
-  "community.warnTitle": "Nobody has reviewed this app",
   "community.warn":
-    "TizenShelf only scanned it. It can do what its access list says. Install it only if you trust who made it.",
+    "Nobody has reviewed this app. TizenShelf only scanned it: install it only if you trust who made it.",
   "community.installAnyway": "Install anyway",
   "community.cancel": "Cancel"
 });
