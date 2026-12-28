@@ -6,7 +6,15 @@ import test from "node:test";
 const require = createRequire(import.meta.url);
 const { createAppCheck } = require("../build/service/app-check.js");
 
-function world({ store = { look() {}, pageSeen: () => false, busy: () => false } } = {}) {
+const running = (change) => ({
+  look() {},
+  pageSeen: () => false,
+  updatesItself: () => false,
+  busy: () => false,
+  ...change
+});
+
+function world({ store = running() } = {}) {
   const w = { clock: 0, ended: null, timers: [] };
   w.check = createAppCheck({
     store: () => store,
@@ -45,7 +53,7 @@ test("it stays for the store's page, whether that came first, later or without a
     w.run(600000);
     assert.equal(w.ended, null, order.join());
   }
-  const open = world({ store: { look() {}, pageSeen: () => true, busy: () => false } });
+  const open = world({ store: running({ pageSeen: () => true }) });
   open.check.request("check");
   open.run(600000);
   assert.equal(open.ended, null);
@@ -53,11 +61,23 @@ test("it stays for the store's page, whether that came first, later or without a
 
 test("a job that runs is let finish", () => {
   let busy = true;
-  const w = world({ store: { look() {}, pageSeen: () => false, busy: () => busy } });
+  const w = world({ store: running({ busy: () => busy }) });
   w.check.request("check");
   w.run(40000);
   assert.equal(w.ended, null);
   busy = false;
   w.run(60000);
   assert.equal(w.ended, 45000);
+});
+
+test("it stays for the quiet hours while something is on Automatic, and ends once nothing is", () => {
+  let auto = true;
+  const w = world({ store: running({ updatesItself: () => auto }) });
+  w.check.request("check");
+  w.run(600000);
+  assert.equal(w.ended, null);
+  auto = false;
+  w.check.request("check");
+  w.run(700000);
+  assert.equal(w.ended, 60000);
 });
