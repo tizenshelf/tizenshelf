@@ -128,8 +128,8 @@ apps may update.
 
 ![First run of TizenShelf on a TV: the question when apps may update, with its three answers.](../site/assets/screens/first-run-1600.jpg)
 
-1. **Updates.** Choose **Ask me**, **At night** or **Never by themselves**. One
-   press answers. You can change it in **Settings** (see
+1. **Updates.** Choose **Ask me**, **Automatic** or **Manual**. One press answers.
+   You can change it in **Settings** (see
    [Update settings](using-the-store.md#update-settings)).
 2. **Developer mode.** Only when the TV does not let the store install. The
    screen shows how to point Developer mode back at the TV, and goes on by
