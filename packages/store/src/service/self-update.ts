@@ -12,6 +12,7 @@
 
 import * as crypto from "crypto";
 import * as fs from "fs";
+import * as net from "net";
 import * as path from "path";
 import { fromString } from "@tizenshelf/core/dist/buffers";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
@@ -26,6 +27,7 @@ import { checkArchive, inflateEntry, readZip, writeZip } from "@tizenshelf/core/
 import { makeFolders } from "@tizenshelf/runtime/build/service/files";
 import {
   HELPER_PACKAGE_ID,
+  HELPER_PORT,
   PLAN_FILE,
   PLAN_LIFE_MS,
   SIGNATURE_FILE,
@@ -43,6 +45,8 @@ const RESULT_FILE = "/home/owner/share/tizenshelf-updater/result.json";
 const PACKAGE_TIMEOUT_MS = 180000;
 // A plan with no result this long after it started was abandoned (the helper never ran or died).
 const ABANDONED_MS = 60 * 60 * 1000;
+// An updater ends itself one to two minutes after the last question to it.
+const OLDER_END_S = 150;
 const STAGED_NAME = /^[0-9a-f]{32}\.wgt$/;
 
 export interface SelfUpdateDeps {
@@ -66,6 +70,8 @@ export interface SelfUpdateDeps {
   pendingFile: string;
   /** In the private folder: which helper is installed (a digest of what it was built from). */
   helperFile: string;
+  /** Where the updater answers its page. */
+  updaterPort?: number;
   /** Whether the TV has an app installed. */
   installed(appId: string): Promise<boolean>;
   /** Whether the store's own page is on the screen: the helper opens over everything. */
@@ -228,6 +234,30 @@ function launchHelper(deps: SelfUpdateDeps): Promise<void> {
   });
 }
 
+/**
+ * Waits until no updater answers. Tizen 6.0 keeps a service loaded when its package is replaced: a
+ * plan sent meanwhile meets the older updater, which may take no second one. It is only looked
+ * at, not asked: a question keeps it.
+ */
+function olderEnded(port: number): Promise<void> {
+  return new Promise(function (resolve) {
+    let looks = 0;
+    const look = function (): void {
+      looks += 1;
+      const socket = net.connect(port, "127.0.0.1");
+      socket.on("error", function () {
+        resolve();
+      });
+      socket.on("connect", function () {
+        socket.destroy();
+        if (looks < OLDER_END_S) setTimeout(look, 1000);
+        else resolve();
+      });
+    };
+    look();
+  });
+}
+
 interface Helper {
   /** The signed helper package, of version `counter`. */
   build: (identity: SigningIdentity, counter: number) => Buffer;
@@ -313,13 +343,16 @@ function createHelper(deps: SelfUpdateDeps): Helper {
       .then(
         function () {
           unstage(staged);
-          writeJsonAtomic(deps.helperFile, { key: key, counter: counter });
+          return olderEnded(deps.updaterPort ?? HELPER_PORT);
         },
         function (error: unknown) {
           unstage(staged);
           throw error;
         }
-      );
+      )
+      .then(function () {
+        writeJsonAtomic(deps.helperFile, { key: key, counter: counter });
+      });
   };
 
   // One install at a time: the one after a start and an update's own may meet.
