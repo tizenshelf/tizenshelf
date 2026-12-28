@@ -152,7 +152,7 @@ test("the settings panes render their content from /state", async () => {
   ]) {
     assert.match(about, new RegExp(credit));
   }
-  assert.match(render(h(UnreviewedPane, { state, api: null })), /Nobody has checked these apps/);
+  assert.match(render(h(UnreviewedPane, { state, api: null })), /Nobody has reviewed these apps/);
 });
 
 test("the certificate's date is in the page's language, also while the setting is the TV's", async () => {
