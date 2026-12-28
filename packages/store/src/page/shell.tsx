@@ -175,6 +175,7 @@ export function Shell(props: { store?: Store }): VNode {
     const keyOf = (r: { name: string; params: object }): string =>
       r.name + JSON.stringify(r.params);
     let last = router.current();
+    let depth = router.depth();
     let kept = last.name === "home";
     let homeKey = 0;
     let drawn = 0;
@@ -207,8 +208,11 @@ export function Shell(props: { store?: Store }): VNode {
         }, GONE_MS);
       drawn += 1;
       setOpened(drawn);
-      // a screen opened from the top bar keeps the focus on its tab
-      const back = takeBarKeep() ?? landing(saved[keyOf(last)], last.name);
+      // a screen opened from the top bar keeps the focus on its tab; one opened from another screen
+      // starts at its top, also when it was open before
+      const opens = router.depth() > depth;
+      depth = router.depth();
+      const back = takeBarKeep() ?? (opens ? undefined : landing(saved[keyOf(last)], last.name));
       focusComing(back ?? null);
       // The item takes the focus as the screen is drawn (below). One that is drawn later is
       // tried for until it is there, or until the screen is left (its item must not take the

@@ -453,6 +453,15 @@
       "lands": true
     },
     {
+      "name": "opened-again",
+      "langs": ["en"],
+      "state": { "queue": [] },
+      "keys": ["ArrowEnd", "Enter", "ArrowDown", "ArrowDown", "ArrowDown", "Escape", "Enter"],
+      "focus": "app-primary",
+      "open": "app",
+      "still": true
+    },
+    {
       "name": "preview",
       "state": {
         "previews": [
