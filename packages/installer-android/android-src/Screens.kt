@@ -1138,9 +1138,10 @@ private fun GuidedWords(state: EngineState, address: String, title: String, abov
                                 val (text, inline) = keys(stringResource(R.string.guided_manual))
                                 Act(1, html(R.string.guided_apps))
                                 Act(2, text, inline)
+                                Act(3, AnnotatedString(stringResource(R.string.remote_type, address)))
                             }
-                            Act(if (manual) 3 else 1, html(R.string.auto_check))
-                            Act(if (manual) 4 else 2, AnnotatedString(stringResource(R.string.dev_step_restart)))
+                            Act(if (manual) 4 else 1, html(R.string.auto_check))
+                            Act(if (manual) 5 else 2, AnnotatedString(stringResource(R.string.dev_step_restart)))
                         }
                     }
                 }

@@ -348,7 +348,9 @@ function guided(
       (remote === "sent" || manual
         ? '<ol class="steps">' +
           (manual
-            ? step(sayHtml(state, "guided_apps")) + step(keys(say(state, "guided_manual")))
+            ? step(sayHtml(state, "guided_apps")) +
+              step(keys(say(state, "guided_manual"))) +
+              step(sayHtml(state, "remote_type", address))
             : "") +
           step(sayHtml(state, "auto_check")) +
           step(sayHtml(state, "dev_step_restart")) +
