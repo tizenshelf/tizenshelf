@@ -8,6 +8,16 @@
 import { codedError } from "./errors";
 import { attributeOf, parseXml } from "./xml";
 
+/**
+ * The metadata that names the catalog's version of an app: its widget version only counts the
+ * installs. A store that has no record of the app reads it from the TV.
+ */
+export const VERSION_KEY = "tizenshelf.version";
+
+export function versionMetadata(version: string): string {
+  return '  <tizen:metadata key="' + VERSION_KEY + '" value="' + escapeXml(version) + '"/>';
+}
+
 export interface WidgetConfig {
   /** 10 characters, [A-Za-z0-9]. */
   packageId: string;
@@ -15,6 +25,8 @@ export interface WidgetConfig {
   appName: string;
   /** x.y.z, each part 0-255 as Tizen requires. */
   version: string;
+  /** The app's version in the catalog. */
+  catalogVersion?: string;
   /** An https URL. */
   widgetId: string;
   /** The start page inside the widget. */
@@ -128,6 +140,7 @@ export function buildConfigXml(config: WidgetConfig): string {
   config.privileges.forEach(function (privilege) {
     lines.push('  <tizen:privilege name="' + escapeXml(privilege) + '"/>');
   });
+  if (config.catalogVersion !== undefined) lines.push(versionMetadata(config.catalogVersion));
   const service = config.service;
   if (service) {
     [service.id || pkg + ".Svc"].concat(service.more || []).forEach(function (id) {

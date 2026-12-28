@@ -98,7 +98,8 @@ export function offeredUpdate(record: AppRecord, catalog: CatalogSync): CatalogE
 /**
  * The installed version's entry, when the app was packed with another runtime than the store's
  * (runtimeHash). Packing it again is the store's own upkeep: never shown, for every policy, never
- * a development app or the store, and never once the catalog offers another version.
+ * a development app or the store, never one signed with another key (the TV refuses it, or the app's
+ * data would go), and never once the catalog offers another version.
  */
 export function repackDue(
   record: AppRecord,
@@ -108,6 +109,7 @@ export function repackDue(
   if (record.status !== "installed" || record.dev === true || record.entryId === STORE_ENTRY_ID) {
     return null;
   }
+  if (record.otherKey) return null;
   const entry = catalog.entry(record.entryId);
   if (!entry || record.runtime === runtime) return null;
   return sameVersion(entryVersion(entry), record.version) ? entry : null;

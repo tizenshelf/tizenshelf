@@ -66,6 +66,8 @@ export const PRIVILEGES = [
   "http://tizen.org/privilege/tv.inputdevice",
   "http://tizen.org/privilege/filesystem.read",
   "http://tizen.org/privilege/filesystem.write",
+  // tells which version an app is that an earlier store installed (Tizen 6.0 asks for it)
+  "http://tizen.org/privilege/application.info",
   // partner level, as the certificate Samsung makes for the installer: tells which key signed an app
   "http://tizen.org/privilege/appmanager.certificate",
   "http://developer.samsung.com/privilege/productinfo"

@@ -68,6 +68,10 @@ start the same file by: `.SvcA` and `.SvcB` in the store (one for each version
 in turn), `.Svc2` in the helper and in the apps, `.TsNotice2` in a repacked
 widget. The look for updates starts the store by `.Svc` on every TV.
 
+That version only counts the installs. The packer writes the catalog's version
+into the app's `config.xml`, as the metadata `tizenshelf.version`: a store that
+was removed and set up again reads it there.
+
 A tried app has the version `0.a.b`, a catalog app `1.a.b`. So the approved
 app is always an update of the tried one.
 

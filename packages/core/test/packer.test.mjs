@@ -7,10 +7,11 @@ import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const core = require("../dist/index.js");
-const { packModule, repackWgt, readConfigXml, validateEntry, packageIdFor } = {
-  ...core,
-  readConfigXml: core.configXml.readConfigXml
-};
+const { packModule, repackWgt, readConfigXml, validateEntry, packageIdFor, parseXml, attributeOf } =
+  {
+    ...core,
+    readConfigXml: core.configXml.readConfigXml
+  };
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tizentubeManifest = readFileSync(path.join(here, "fixtures", "tizentube-package.json"));
 
@@ -333,6 +334,31 @@ function wgtFiles() {
     ["signature1.xml", Buffer.from("<old/>")]
   ]);
 }
+
+test("the catalog's version is in every app, in place of a widget's own metadata of that name", () => {
+  const written = (files) =>
+    parseXml(text(files, "config.xml"))
+      .filter((element) => attributeOf(element, "key") === "tizenshelf.version")
+      .map((element) => attributeOf(element, "value"));
+  const entry = entryFor("demo-wgt", "wgt", { hosts: [], privileges: [] });
+  entry.source.version = "v1.8.2-beta.1+7";
+  const files = wgtFiles();
+  files.set(
+    "config.xml",
+    Buffer.from(
+      wgtConfig.replace(
+        "<name>Old</name>",
+        `<name>Old</name><x:metadata xmlns:x="http://tizen.org/ns/widgets" value='9.9.9' key='tizenshelf.version'></x:metadata>
+  <tizen:metadata key="tizenshelf.version" value="8.8.8"/>`
+      )
+    )
+  );
+  assert.deepEqual(written(repackWgt({ entry, files, counter: 1, runtime })), ["v1.8.2-beta.1+7"]);
+  const app = entryFor("demo-app", "tizenbrew-app");
+  assert.deepEqual(written(packModule({ entry: app, files: appModule(), counter: 1, runtime })), [
+    "1.0.0"
+  ]);
+});
 
 test("a catalog widget keeps its files, gets the store's id and version and loses undeclared privileges", () => {
   const entry = entryFor("demo-wgt", "wgt", {

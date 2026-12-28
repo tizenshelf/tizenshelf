@@ -9,10 +9,10 @@
 // The result is a Map of file names to bytes for writeZip and signCheckedWgt.
 
 import * as crypto from "crypto";
-import { isPublicPrivilege, type CatalogEntry } from "./catalog";
+import { entryVersion, isPublicPrivilege, type CatalogEntry } from "./catalog";
 import { fromString } from "./buffers";
 import { REPACK_PRIVILEGES, RUNTIME_PRIVILEGES } from "./privileges";
-import { buildConfigXml, readConfigXml } from "./config-xml";
+import { buildConfigXml, readConfigXml, VERSION_KEY, versionMetadata } from "./config-xml";
 import { codedError } from "./errors";
 import { readModuleManifest, type ModuleManifest } from "./module-source";
 import { packageIdFor, widgetVersionFor } from "./package-id";
@@ -247,6 +247,7 @@ export function packModule(input: PackInput): Map<string, Buffer> {
     packageId,
     appName: entry.name,
     version: widgetVersionFor(input.counter, input.trial),
+    catalogVersion: entryVersion(entry),
     widgetId: "https://tizenshelf.invalid/app/" + packageId,
     contentSrc: "index.html",
     icon: input.icon ? "tizenshelf/icon.png" : "tizenshelf/mark.png",
@@ -336,6 +337,7 @@ function stripped(element: XmlElement, keep: string[]): boolean {
   if (element.local === "app-control") return !contains(keep, "app-control");
   if (contains(STRIPPED, element.local)) return true;
   const key = String(attributeOf(element, "key"));
+  if (key === VERSION_KEY) return true;
   if (element.local !== "metadata" || !BACKGROUND_METADATA.test(key)) return false;
   return !contains(keep, /preview/i.test(key) ? "preview" : "prelaunch");
 }
@@ -442,11 +444,13 @@ function rewriteConfig(
 
   const allowed = union(entry.privileges.filter(isPublicPrivilege), REPACK_PRIVILEGES);
   const origins = hostOrigins(entry.hosts);
+  const catalogVersion = entryVersion(entry);
   const added = allowed
     .map(function (name) {
       return `  <tizen:privilege name="${htmlEscape(name)}"/>\n`;
     })
     .concat(
+      versionMetadata(catalogVersion) + "\n",
       origins.map(function (origin) {
         return `  <access origin="${htmlEscape(origin)}" subdomains="true"/>\n`;
       })
@@ -473,15 +477,16 @@ function rewriteConfig(
   });
   edits.push({ start: root.closeStart, end: root.closeStart, text: added.join("") });
   xml = edited(xml, edits);
-  checkRewritten(xml, packageId, allowed, origins, policyMode);
+  checkRewritten(xml, packageId, catalogVersion, allowed, origins, policyMode);
   return xml;
 }
 
 // The rewritten config, read again, must hold the store's package everywhere
-// and exactly the privileges and origins the packer wrote, nothing else.
+// and exactly the version, privileges and origins the packer wrote, nothing else.
 function checkRewritten(
   xml: string,
   packageId: string,
+  catalogVersion: string,
   allowed: string[],
   origins: string[],
   policyMode: boolean
@@ -496,6 +501,13 @@ function checkRewritten(
   const same = function (found: string[], expected: string[]): boolean {
     return found.slice().sort().join("\n") === expected.slice().sort().join("\n");
   };
+  const versions = elements
+    .filter(function (element) {
+      return attributeOf(element, "key") === VERSION_KEY;
+    })
+    .map(function (element) {
+      return attributeOf(element, "value") ?? "";
+    });
   const navigation = named(elements, "allow-navigation").map(function (element) {
     return element.text;
   });
@@ -511,6 +523,7 @@ function checkRewritten(
     named(elements, "application").length !== 1 ||
     foreignIds ||
     foreignPackage ||
+    !same(versions, [catalogVersion]) ||
     !same(values("privilege", "name"), allowed) ||
     !same(values("access", "origin"), origins) ||
     !same(navigation, policyMode ? [origins.join(" ")] : [])

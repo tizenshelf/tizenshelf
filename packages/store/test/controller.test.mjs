@@ -3126,6 +3126,30 @@ test("an app the store installed before it was reinstalled is in My apps again, 
   }
 });
 
+test("a found app has the version that was packed into it, when that is a version", async () => {
+  const cases = [
+    ["1.0.0", "1.0.0", null],
+    ["v1.0.0", "v1.0.0", null],
+    ["0.9.0", "0.9.0", "1.0.0"],
+    ["9".repeat(65), "", "1.0.0"],
+    ["1.0.0 <b>", "", "1.0.0"]
+  ];
+  for (const [packed, version, update] of cases) {
+    const s = await running({
+      prepare: (_dataDir, _dir, tv) => {
+        tv.installed.set(FOUND + ".App", { version: "1.0.7", packed });
+      }
+    });
+    try {
+      await s.call("POST", "/catalog/refresh");
+      await s.until(() => demoOf(s));
+      assert.deepEqual([demoOf(s).version, demoOf(s).updateVersion], [version, update], packed);
+    } finally {
+      s.store.stop();
+    }
+  }
+});
+
 test("a tried app is found again: the listed one waits for its approved version, any other opens and goes", async () => {
   const other = "TsTryAAAAA";
   const s = await running({
