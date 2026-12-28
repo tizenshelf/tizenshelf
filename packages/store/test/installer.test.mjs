@@ -1376,6 +1376,32 @@ test("a yes to replace an app removes it only when the TV refuses the new one fo
   }
 });
 
+test("a TV that does not say why it refused leaves the question of the key to its copy of the app", async () => {
+  const answer = async (line, sameKey) => {
+    const s = replacing();
+    if (sameKey) {
+      s.apps.put({ ...s.apps.get("demo-app"), otherKey: undefined });
+      s.tv.certs.clear();
+    }
+    const send = s.deps.sdb.packageCommand;
+    let refused = false;
+    s.deps.sdb.packageCommand = async (command, options) => {
+      if (refused || !command.includes("vd_appinstall")) return send(command, options);
+      refused = true;
+      return { ok: false, code: "INSTALL_FAILED", line, output: line, accepted: true };
+    };
+    return [(await s.replace()).ok, s.tv.commands.some((c) => c.includes("vd_appuninstall"))];
+  };
+  for (const line of ["install failed[118]", "install failed[118012]"]) {
+    assert.deepEqual(await answer(line, false), [true, true], line);
+    assert.deepEqual(await answer(line, true), [false, false], line);
+  }
+  assert.deepEqual(await answer("install failed[118, -4], reason: Load archive", false), [
+    false,
+    false
+  ]);
+});
+
 test("an app that is open, or that the TV keeps, is not replaced", async () => {
   const opened = replacing();
   opened.queue.onChange((event) => {

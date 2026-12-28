@@ -365,6 +365,10 @@ function installProgress(report: Report): (text: string) => void {
   };
 }
 
+// Of a package signed with another key Tizen 4.0 says "install failed[118012]", as of any
+// certificate, and Tizen 3.0 "install failed[118]", as of any fault. There the TV's copy decides.
+const UNCLEAR_REFUSAL = /install failed\s*\[\s*118(?:012)?\s*\]/i;
+
 /** Resolves once the TV's answer says the package is installed; rejects with its reason. */
 function confirmInstall(
   d: InstallerDeps,
@@ -485,7 +489,10 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
     .then(undefined, function (error: unknown) {
       // The person agreed to lose the old copy. It goes only when the TV will not take the new one
       // over it for its key, and not for a certificate that the TV would refuse next.
-      const refused = (error as Partial<CodedError>).code === "INSTALL_REFUSED_AUTHOR";
+      const { code, message } = error as Partial<CodedError>;
+      const refused =
+        code === "INSTALL_REFUSED_AUTHOR" ||
+        (before !== null && UNCLEAR_REFUSAL.test(message ?? "") && signedByOther(d, before));
       if (input.replace !== true || !refused) throw error;
       if (certificateEnded(d)) {
         throw codedError("INSTALL_REFUSED_CERT", "The store's certificate has run out");
