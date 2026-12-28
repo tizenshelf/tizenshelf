@@ -428,6 +428,15 @@ function primaryLabel(
   return t("common." + action);
 }
 
+/** This is the store's own page, and its main button would open the store. */
+const isStoreOpen = (
+  id: string,
+  action: Action,
+  problem: string | undefined,
+  failed: Failure | undefined
+): boolean =>
+  id === SELF_ID && action === "open" && (problem === undefined || cannotRetry(action, failed));
+
 interface Beside {
   id: string;
   label: string;
@@ -435,7 +444,7 @@ interface Beside {
 }
 
 /**
- * The button beside the main one: Open while an update waits, or Install
+ * The button beside the main one: Open while an update waits (the store itself is open), or Install
  * again beside Open.
  */
 function besideMain(
@@ -444,7 +453,7 @@ function besideMain(
   views: ReturnType<typeof useViews>
 ): Beside | null {
   const api = props.store.api;
-  if (actionFor(props.state, e.id) === "update")
+  if (actionFor(props.state, e.id) === "update" && e.id !== SELF_ID)
     return { id: "app-open", label: t("common.open"), run: () => void api?.open(e.id) };
   if (!canInstallAgain(props.state, e.id) || refusal(props.state)) return null;
   return {
@@ -680,7 +689,8 @@ function problemOf(store: StoreView, e: CatalogEntry, action: Action): Problem {
  * The buttons: the main one with its job's line before it, then Stop, or Remove and the way to a
  * phone (after a failure, and without a phone page, Report). With a button beside the main one,
  * only Remove follows: a fourth would lie on the app's picture, and Report is at the page's end too.
- * An app that this TV cannot run has one button, the way back to the others.
+ * An app that this TV cannot run has one button, the way back to the others. The store itself has
+ * no Open, and its Remove comes last.
  */
 function appActions(p: {
   installed: AppView | null;
@@ -690,6 +700,8 @@ function appActions(p: {
   ms: number;
   control: JobControl;
   label: string | null;
+  /** The store's own page, with nothing to update or repeat (isStoreOpen). */
+  isOpen: boolean;
   onPrimary: () => void;
   beside: Beside | null;
   open: (next: View) => void;
@@ -701,6 +713,7 @@ function appActions(p: {
   const { installed, control, open } = p;
   const words = p.busy ? control.label : p.label;
   const rest = p.busy ? "job" : [installed !== null, p.beside?.id, !!p.failed, !!p.onPhone].join();
+  const isStore = installed?.entryId === SELF_ID;
   const remove =
     installed && !p.busy ? (
       <Button
@@ -711,7 +724,7 @@ function appActions(p: {
         label={t("common.remove")}
         onSelect={() => {
           // the store's own removal has its own question, in Settings
-          if (installed.entryId === SELF_ID) router.push("settings", { pane: "remove", ask: "1" });
+          if (isStore) router.push("settings", { pane: "remove", ask: "1" });
           else open("remove");
         }}
       />
@@ -722,6 +735,7 @@ function appActions(p: {
         key="way"
         id={ON_PHONE}
         group="app-actions"
+        initial={p.isOpen}
         kind="secondary"
         label={t("app.phone")}
         onSelect={p.onPhone}
@@ -731,6 +745,7 @@ function appActions(p: {
         key="way"
         id="app-report-btn"
         group="app-actions"
+        initial={p.isOpen}
         kind="secondary"
         label={t(p.failed ? "report.title" : "settings.about.report")}
         onSelect={() => {
@@ -743,7 +758,7 @@ function appActions(p: {
       {p.busy ? (
         <JobLine key="line" job={p.job} asks={control.stop !== null} ms={p.ms} landed={p.landed} />
       ) : null}
-      {words === null ? (
+      {p.isOpen ? null : words === null ? (
         <Button
           id="app-more"
           group="app-actions"
@@ -783,8 +798,8 @@ function appActions(p: {
           onSelect={p.beside.run}
         />
       ) : null}
-      {remove}
-      {way}
+      {/* (on the store's own page nobody comes to Remove by pressing OK) */}
+      {isStore ? [way, remove] : [remove, way]}
     </Moves>
   );
 }
@@ -965,6 +980,7 @@ export function AppParts(props: {
               ms: ms,
               control: control,
               label: primaryLabel(problem, action, isGone(failed, installed), failed),
+              isOpen: isStoreOpen(e.id, action, problem, failed),
               onPrimary: press,
               beside: besideMain(props, e, views),
               open: open,

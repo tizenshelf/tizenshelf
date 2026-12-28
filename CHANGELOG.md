@@ -99,6 +99,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - Back from the page of an app that you opened with **More** in My apps comes to the row of that app,
   not to the first one
 - The page of an app that you opened from My apps, Search or Testing lights that tab, not Home
+- The page of TizenShelf itself has no **Open** button any more, and its **Remove** comes last
 - In the quiet hours TizenShelf updates itself last, and an app that you install or update meanwhile
   waits until that is done. Before, the update of the store could cut the next one off
 - An update in the quiet hours that meets a short fault, such as a network that is not back yet, is
