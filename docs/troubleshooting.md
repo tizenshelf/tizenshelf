@@ -405,6 +405,18 @@ Nothing more is necessary. The store offers the update again later.
 
 ### Store update
 
+**"The update did not finish."** Choose **Try again** once. If the message
+comes back, the TV has to restart. Some TVs from 2021 (Tizen 6.0) stop
+starting the services of apps, and only a restart ends that:
+
+1. Restart the TV: hold the power button on the remote until the TV turns off
+   and on again, about 5 seconds. A short press only puts the TV to sleep.
+2. Open TizenShelf.
+3. Choose **Update now**, or **Update** on Home.
+
+Your apps and their data stay. On these TVs, an app can also stay on
+**"Starting …"** for the same reason, and the same restart helps.
+
 **"The update of TizenShelf to … did not install."** The store could not
 install its own new version. Choose **Update** in the row of the health
 check to try again.
