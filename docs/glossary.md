@@ -22,7 +22,7 @@ screen.
 | maintainer          | A person with write access to the TizenShelf repositories. Maintainers review code pull requests.              | —                                  |
 | review card         | The bot comment on a catalog pull request that shows the result of the scan.                                   | report comment                     |
 | update bot          | The `tizenshelf-update` GitHub App. It opens pull requests for new versions.                                   | bump bot                           |
-| badge               | **Verified**, **Reviewed** or **Community**. See [Badges](trust.md#badges).                                    | label, tier                        |
+| badge               | **Verified**, **Reviewed** or **Not reviewed**. See [Badges](trust.md#badges).                                 | label, tier                        |
 | host                | A server name that an app may reach. The store's screens call hosts **sites**.                                 | domain, origin                     |
 | privilege           | A Tizen permission in `config.xml`. The store's screens call privileges **access**.                            | permission                         |
 | certificate         | The author and distributor certificates that Samsung made for one TV. The store signs every app with them.     | key, cert                          |

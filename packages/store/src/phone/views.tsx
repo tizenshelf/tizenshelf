@@ -26,7 +26,6 @@ addStrings({
   "phone.yourTv": "Your TV",
   "phone.onTv": "On your TV",
   "phone.install": "Install on the TV",
-  "phone.unreviewed": "Nobody has reviewed this app",
   "phone.down": "Downloading",
   "phone.downPct": "Downloading {n} %",
   "phone.sign": "Signing for this TV",
@@ -726,7 +725,7 @@ export function AppBar(props: {
         return view(
           entry.badge === "community" ? (
             <Marked icon="warn" amber>
-              {t("phone.unreviewed")}
+              {t("common.community")}
             </Marked>
           ) : (
             <Marked icon="shield">{t("common.reviewed")}</Marked>

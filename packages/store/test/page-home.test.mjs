@@ -173,7 +173,7 @@ test("the shelf and All apps: one card per app with its category, the shelf mirr
   assert.equal(grid(0).match(/id="f-home-all-/g).length, 6);
   assert.match(grid(0), /class="hm-grid"/);
   assert.doesNotMatch(grid(0), /home-community/);
-  assert.match(grid(3), /id="f-home-community"[\s\S]*Community · 3/);
+  assert.match(grid(3), /id="f-home-community"[\s\S]*Not reviewed · 3/);
   setLanguage("ar");
   try {
     assert.match(render(h(Shelf, { entries: more, col: 7 })), /translateX\(592px\)/);
