@@ -9,6 +9,10 @@ const document = fakeDocument();
 globalThis.document = document;
 const { askForFullRate } = require("../build/page/display-rate.js");
 
+const onTizen = (version) => {
+  globalThis.window = { tizen: { systeminfo: { getCapability: () => version } } };
+};
+
 const ask = (played) => {
   const before = document.body.childNodes.length;
   const create = document.createElement;
@@ -20,7 +24,7 @@ const ask = (played) => {
   };
   askForFullRate();
   document.createElement = create;
-  assert.equal(document.body.childNodes.length, before + 1);
+  assert.equal(document.body.childNodes.length, before + (video ? 1 : 0));
   return video;
 };
 
@@ -34,4 +38,16 @@ test("the video plays muted and leaves the page when it ends or cannot play", as
   const refused = ask(() => Promise.reject(new Error("NotAllowedError")));
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(refused.parentNode, null);
+});
+
+test("a TV before Tizen 7 gets no video, whose service can hold the page", (t) => {
+  t.after(() => delete globalThis.window);
+  for (const [version, films] of [
+    ["6.5", false],
+    ["7.0", true],
+    ["9.0", true]
+  ]) {
+    onTizen(version);
+    assert.equal(ask(() => Promise.resolve()) !== null, films, version);
+  }
 });
