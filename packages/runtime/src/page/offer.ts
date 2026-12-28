@@ -33,7 +33,8 @@ function openStore(offer: Offer): void {
     const app = tizen.application.getCurrentApplication();
     tizen.application.launchAppControl(
       new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/view", null, null, null, [
-        new tizen.ApplicationControlData("update", [offer.packageId])
+        new tizen.ApplicationControlData("update", [offer.packageId]),
+        new tizen.ApplicationControlData("id", [new Date().getTime().toString(36)])
       ]),
       STORE_APP,
       function () {

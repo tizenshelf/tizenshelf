@@ -8,7 +8,15 @@ import { isRightToLeft, say, wordsFor, type Words } from "@tizenshelf/runtime/bu
 import { BASE } from "../page/address";
 import type { StoreView, Store } from "../page/state";
 import { failWords } from "./fail-words";
-import { asked, hostWindow, SELF, UPDATING, type Asked, type Host } from "../page/updater-host";
+import {
+  asked,
+  hostWindow,
+  onOpened,
+  SELF,
+  UPDATING,
+  type Asked,
+  type Host
+} from "../page/updater-host";
 import { createAsker, type Asker } from "./ask";
 import { createScreen, prepare, type Spot, type UpdateScreen } from "./screen";
 
@@ -484,8 +492,14 @@ function appName(caller: string): string {
   }
 }
 
+/** The request that was taken last: the TV keeps it until the next one. */
+let taken = "";
+
 function updateApp(u: Shown, host: Host, asker: Asker): void {
   const request = asked();
+  const mark = [request.packageId, request.caller, request.id].join(" ");
+  if (mark === taken) return;
+  taken = mark;
   if (!request.packageId) return;
   asker.skip();
   if (u.screen) return;
@@ -574,7 +588,7 @@ function run(host: Host): void {
   });
   prepare();
   if (!resume(u, host)) updateApp(u, host, asker);
-  window.addEventListener("appcontrol", () => {
+  onOpened(() => {
     updateApp(u, host, asker);
   });
   setTimeout(() => {
