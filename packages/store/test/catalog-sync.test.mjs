@@ -247,6 +247,22 @@ test("a TV clock more than an hour off is named as the reason, from the site's o
     await right.refresh();
     assert.equal(right.clockWrong(), false);
   }
+  // Set back after that answer, and put right again: known at once, without another download.
+  let off = 0;
+  const moved = sync(
+    {
+      ...site,
+      fetch: (url, max, onBytes, cancel, head) => (
+        head?.told?.({ date: NOW.toUTCString() }),
+        site.fetch(url)
+      )
+    },
+    path.join(tempDir(), "catalog"),
+    { now: () => new Date(NOW.getTime() + off * HOUR) }
+  );
+  await moved.refresh();
+  const said = [-48, 0].map((hours) => ((off = hours), moved.clockWrong()));
+  assert.deepEqual(said, [true, false]);
   // A clock off by months: no certificate is valid, so no answer comes to compare with.
   for (const message of ["certificate is not yet valid", "certificate has expired"]) {
     const years = sync(
@@ -627,6 +643,22 @@ test("a real clock set back does not keep an old catalog fresh for installs and 
   // A copy stamped ahead of the store's time (a time since healed) is not taken as fresh either.
   store = NOW.getTime() - 2 * 3600 * 1000;
   assert.deepEqual([catalog.usable(), catalog.fresh()], [false, false]);
+});
+
+test("a real clock set back hides no app that this tv already had", async () => {
+  const site = await catalogSite({ "alpha-app": {}, "everyone-app": { stamp: STAMPS.everyone } });
+  let real = NOW;
+  const catalog = sync(site, path.join(tempDir(), "catalog"), {
+    now: () => real,
+    storeNow: () => NOW
+  });
+  await catalog.refresh();
+  real = new Date("2026-11-29T00:00:00Z");
+  assert.deepEqual(
+    catalog.current().entries.map((entry) => entry.id),
+    ["alpha-app", "everyone-app"]
+  );
+  assert.ok(catalog.entry("everyone-app"));
 });
 
 test("an auto-merged update stays staged: the app keeps its listed version until the new one reaches this tv", async () => {

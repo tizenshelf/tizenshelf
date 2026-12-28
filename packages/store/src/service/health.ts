@@ -177,7 +177,7 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
     }
     const view = deps.catalog.current();
     let catalog: HealthRow;
-    if ((!view || view.stale) && deps.catalog.clockWrong()) {
+    if (deps.catalog.clockWrong()) {
       catalog = {
         id: "catalog",
         ok: false,
