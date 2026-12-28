@@ -662,3 +662,25 @@ test("once the key is kept under the lock, no copy without it stays on the disk 
       assert.equal(ctx.secret[name], null, name);
   }
 });
+
+test("a TV that has another author's TizenShelf gets the question before the kept key replaces it, on every Tizen", async (t) => {
+  // Nobody looks at the TV before this install: the kept key is taken for the one that is there. Tizen 3.0
+  // and 4.0 refuse it without a reason, 5.0 and 5.5 name it.
+  for (const answer of [
+    "install failed[118]\n",
+    "install failed[118012]\n",
+    "install failed[118, -12], reason: same id and different certificate\n",
+    REFUSED
+  ]) {
+    const keys = await afterFirst();
+    const { engine, sdbd } = await setUp(keys, { has: true, over: answer });
+    t.after(() => sdbd.close());
+    await engine.act({ type: "install" });
+    assert.equal(engine.state().problem?.code, "INSTALL_REFUSED_AUTHOR", answer);
+    const removed = () => sdbd.seen.some((command) => command.includes("uninstall"));
+    assert.equal(removed(), false, answer);
+    assert.equal(keys.kept.size, 1);
+    await engine.act({ type: "replace" });
+    assert.equal(removed(), true, answer);
+  }
+});
