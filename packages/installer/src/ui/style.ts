@@ -256,7 +256,7 @@ kbd{font:inherit;font-size:${rem(size.small - 2)};font-weight:${font.strong};dis
 .waiting .dot{margin:0}
 .body.after{margin-top:${px(size.space3 - 4)}}
 
-.list{display:grid;gap:${px(size.space1 + 2)};margin:${px(size.space2 + 6)} 0 0;padding:0;border:0;min-width:0;max-width:${rem(size.line)}}
+.list{display:grid;grid-auto-rows:max-content;gap:${px(size.space1 + 2)};margin:${px(size.space2 + 6)} 0 0;padding:0;border:0;min-width:0;max-width:${rem(size.line)}}
 .list.one,.tvrow{min-height:${px(72)};padding:${px(size.space2 - 2)} ${px(size.space2 + 2)};border-radius:${px(18)};box-shadow:inset 0 0 0 ${px(1)} var(--h)}
 .list.one{gap:0;background:var(--r);box-shadow:inset 0 0 0 ${px(1.5)} var(--t2)}
 .tvn{display:block;font-weight:${font.strong}}
