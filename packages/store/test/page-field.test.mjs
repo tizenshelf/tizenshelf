@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { inflateSync } from "node:zlib";
 import {
+  blackCorners,
   contrast,
   FIELD_CONTRAST,
   FIELD_FLOOR,
@@ -144,4 +145,19 @@ test("a plate has the strongest of a picture's hues, not their mix; an empty pic
   );
   assert.equal(isEmpty(few((N * N) / 2).flat()), false);
   assert.equal(isEmpty(few(20).flat()), true);
+});
+
+test("a rounded picture saved on black is told from a black one and from a square one", () => {
+  const painted = (edge, corner) =>
+    icon({ edge, inner: [90, 40, 160] }).map((v, i, all) =>
+      all[i - (i % 4) + 3] === 0 ? [...corner, 255][i % 4] : v
+    );
+  assert.equal(blackCorners(painted([16, 8, 39], [0, 0, 0]), N), true);
+  assert.equal(blackCorners(painted([0, 0, 0], [0, 0, 0]), N), false, "a black icon");
+  assert.equal(blackCorners(painted([16, 8, 39], [16, 8, 39]), N), false, "square");
+  assert.equal(
+    blackCorners(icon({ edge: [16, 8, 39], inner: [0, 0, 0] }), N),
+    false,
+    "see-through"
+  );
 });

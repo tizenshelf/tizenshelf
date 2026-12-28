@@ -250,3 +250,15 @@ export function fieldOf(pixels: ArrayLike<number> | null, n: number, fallback: n
     0;
   return { rgb: at(l), ratio: ratioAt(l), box: shares };
 }
+
+export const isBlack = (px: ArrayLike<number>, i: number): boolean =>
+  px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2] < 12;
+/** A rounded picture saved on black: black in its four corners, and not in the middle of a side. */
+export function blackCorners(px: ArrayLike<number>, n: number): boolean {
+  const mid = n >> 1;
+  const last = n - 1;
+  return (
+    [0, last, last * n, n * n - 1].every((i) => px[i * 4 + 3] > 250 && isBlack(px, i)) &&
+    ![mid, mid * n, mid * n + last, last * n + mid].some((i) => isBlack(px, i))
+  );
+}

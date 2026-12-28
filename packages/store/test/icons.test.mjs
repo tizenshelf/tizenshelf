@@ -362,7 +362,7 @@ test("an app without an icon: its letter tile's drawings are kept by the page's 
   // (the page names the tile from the app's id and first letter: kit.tsx letterHash)
   const name = letterOf(app);
   assert.equal(name, sha256Hex("app-l\n" + String("\u00c9".charCodeAt(0))));
-  const card = name + ".card2-square.png";
+  const card = name + ".card3-square.png";
   const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]);
   assert.equal(cache.keepMade(card, pngBytes), false, "before the app is listed");
   await cache.sync([app]);

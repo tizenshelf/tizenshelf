@@ -134,7 +134,7 @@ test("what is drawn once of a kept picture goes to the store, and a later start 
     // (an app shown as a card gets its icon's sized copy too, made after what was asked for)
     await until(() => sent.length === 3, "the icon's sized copy is kept");
     sent.sort((x, y) => (x[0] < y[0] ? -1 : 1));
-    assert.match(sent[0][0], /^c{64}\.card2-(square|rounded|logo)\.png$/);
+    assert.match(sent[0][0], /^c{64}\.card3-(square|rounded|logo)\.png$/);
     assert.equal(sent[0][1], "image/png", "a card is kept lossless");
     assert.deepEqual(sent[1], [icon + ".icon1.png", "image/png"]);
     assert.match(sent[2][0], /^c{64}\.tile1\.png$/);
@@ -167,7 +167,7 @@ test("a letter tile drawn for an icon that did not load is never kept as that ic
 
 test("pictures that did not load come once the service answers again", async (t) => {
   const icon = "http://x/icon/" + "e".repeat(64);
-  const file = "f".repeat(64) + ".card2-square.png";
+  const file = "f".repeat(64) + ".card3-square.png";
   setIconSources({ ...SOURCES, gone: icon, filed: "http://x/icon/" + "f".repeat(64) });
   art.setMade([file]);
   const root = doc.body.appendChild(doc.createElement("div"));
