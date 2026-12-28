@@ -323,5 +323,14 @@
   "repair_keeps": "Instalacioni program još ima njegov sertifikat. Podešavanja i aplikacije ostaju.",
   "repair_new": "Ponovo se prijavljujete na Samsung. Zatim vas instalacioni program pita pre nego što ukloni staru kopiju.",
   "repair_renew": "Obnovi sertifikat",
-  "repair_renew_hint": "Prvo obnovite sertifikat: ništa se ne briše. Instalirajte ponovo samo ako to ne pomogne."
+  "repair_renew_hint": "Prvo obnovite sertifikat: ništa se ne briše. Instalirajte ponovo samo ako to ne pomogne.",
+  "compare_title": "Uporedite dva broja",
+  "compare_body": "Televizor prikazuje broj. Da li je isti kao ovaj?",
+  "compare_same": "Isti su",
+  "compare_not_same": "Nisu isti",
+  "compare_differs_title": "Brojevi nisu isti",
+  "compare_differs_body": "Drugi uređaj je možda između ovog uređaja i televizora. Sertifikat nije poslat. Proverite mrežu, pa pokušajte ponovo.",
+  "fail_other_store_title": "Ovaj TizenShelf ima drugi sertifikat",
+  "fail_other_store_body": "Sertifikat nije poslat. Drugi uređaj je možda u međuvremenu podesio televizor. Napravite novi sertifikat da ga zamenite.",
+  "repair_no_renewal": "TizenShelf na televizoru nije obnovio svoj sertifikat."
 }

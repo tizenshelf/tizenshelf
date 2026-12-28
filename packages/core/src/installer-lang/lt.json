@@ -323,5 +323,14 @@
   "repair_keeps": "Diegimo programa dar turi jos sertifikatą. Nustatymai ir programos lieka.",
   "repair_new": "Dar kartą prisijungiate prie Samsung. Tada diegimo programa paklaus jūsų prieš pašalindama seną kopiją.",
   "repair_renew": "Atnaujinti sertifikatą",
-  "repair_renew_hint": "Pirmiausia atnaujinkite sertifikatą: niekas neištrinama. Diekite dar kartą tik tada, jei tai nepadeda."
+  "repair_renew_hint": "Pirmiausia atnaujinkite sertifikatą: niekas neištrinama. Diekite dar kartą tik tada, jei tai nepadeda.",
+  "compare_title": "Palyginkite du skaičius",
+  "compare_body": "Televizorius rodo skaičių. Ar jis toks pat kaip šis?",
+  "compare_same": "Jie vienodi",
+  "compare_not_same": "Jie skiriasi",
+  "compare_differs_title": "Skaičiai nesutampa",
+  "compare_differs_body": "Tarp šio įrenginio ir televizoriaus gali būti kitas įrenginys. Sertifikatas neišsiųstas. Patikrinkite tinklą ir bandykite dar kartą.",
+  "fail_other_store_title": "Ši TizenShelf turi kitą sertifikatą",
+  "fail_other_store_body": "Sertifikatas neišsiųstas. Galbūt tuo metu televizorių nustatė kitas įrenginys. Sukurkite naują sertifikatą, kad ją pakeistumėte.",
+  "repair_no_renewal": "TizenShelf televizoriuje neatnaujino savo sertifikato."
 }

@@ -275,6 +275,8 @@ export async function startIdentity(ctx: Context): Promise<void> {
   const saved = certificateFor(ctx, tv.ip);
   // A renewed certificate has no key to install with, and one with a key is no renewal.
   if (saved && (repair === null || isRenewal(saved) === (repair === "renew"))) {
+    // The temp folder has only what this set-up made; the kept key never lies there.
+    if (saved !== ctx.secret.identity) ctx.secret.madeHere = saved;
     await useIdentity(ctx, saved);
     return;
   }
@@ -359,7 +361,10 @@ export async function submitAnswer(ctx: Context, text: string): Promise<void> {
       ctx.secret.onKept = identity;
       forgetIdentity(ctx.deps.dir, tv.ip);
       markInstalled(ctx.deps.dir, tv.ip);
-    } else saveIdentity(ctx.deps.dir, tv.ip, identity);
+    } else {
+      saveIdentity(ctx.deps.dir, tv.ip, identity);
+      ctx.secret.madeHere = identity;
+    }
     ctx.set({ busy: null });
   } catch (error) {
     const code = String((error as { code?: unknown }).code);

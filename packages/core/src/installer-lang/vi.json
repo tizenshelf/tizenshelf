@@ -323,5 +323,14 @@
   "repair_keeps": "Trình cài đặt vẫn còn chứng chỉ của nó. Cài đặt và ứng dụng được giữ nguyên.",
   "repair_new": "Bạn đăng nhập lại vào Samsung. Sau đó trình cài đặt hỏi bạn trước khi gỡ bản cũ.",
   "repair_renew": "Gia hạn chứng chỉ",
-  "repair_renew_hint": "Hãy gia hạn chứng chỉ trước: không có gì bị xóa. Chỉ cài đặt lại nếu cách đó không giúp được."
+  "repair_renew_hint": "Hãy gia hạn chứng chỉ trước: không có gì bị xóa. Chỉ cài đặt lại nếu cách đó không giúp được.",
+  "compare_title": "So sánh hai số",
+  "compare_body": "TV đang hiện một số. Số đó có giống số này không?",
+  "compare_same": "Giống nhau",
+  "compare_not_same": "Không giống nhau",
+  "compare_differs_title": "Hai số không giống nhau",
+  "compare_differs_body": "Có thể có thiết bị khác ở giữa thiết bị này và TV. Chứng chỉ chưa được gửi. Hãy kiểm tra mạng rồi thử lại.",
+  "fail_other_store_title": "TizenShelf này có chứng chỉ khác",
+  "fail_other_store_body": "Chứng chỉ chưa được gửi. Có thể thiết bị khác đã thiết lập TV trong lúc đó. Hãy tạo chứng chỉ mới để thay thế.",
+  "repair_no_renewal": "TizenShelf trên TV đã không gia hạn chứng chỉ của nó."
 }

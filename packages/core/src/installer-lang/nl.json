@@ -323,5 +323,14 @@
   "repair_keeps": "Het installatieprogramma heeft het certificaat nog. Instellingen en apps blijven.",
   "repair_new": "Je logt opnieuw in bij Samsung. Daarna vraagt het installatieprogramma het je voordat het de oude kopie verwijdert.",
   "repair_renew": "Certificaat vernieuwen",
-  "repair_renew_hint": "Vernieuw eerst het certificaat: er wordt niets gewist. Installeer alleen opnieuw als dat niet helpt."
+  "repair_renew_hint": "Vernieuw eerst het certificaat: er wordt niets gewist. Installeer alleen opnieuw als dat niet helpt.",
+  "compare_title": "Vergelijk de twee nummers",
+  "compare_body": "De tv toont een nummer. Is het hetzelfde als dit?",
+  "compare_same": "Ze zijn gelijk",
+  "compare_not_same": "Ze zijn niet gelijk",
+  "compare_differs_title": "De nummers zijn niet gelijk",
+  "compare_differs_body": "Misschien zit er een ander apparaat tussen dit apparaat en de tv. Het certificaat is niet verzonden. Controleer je netwerk en probeer het opnieuw.",
+  "fail_other_store_title": "Deze TizenShelf heeft een ander certificaat",
+  "fail_other_store_body": "Het certificaat is niet verzonden. Misschien heeft een ander apparaat de tv intussen ingesteld. Maak een nieuw certificaat om het te vervangen.",
+  "repair_no_renewal": "TizenShelf op de tv heeft zijn certificaat niet vernieuwd."
 }

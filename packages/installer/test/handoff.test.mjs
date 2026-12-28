@@ -1,15 +1,14 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import http from "node:http";
 import path from "node:path";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { fakeDeps, LISTED, tempDir } from "./helpers.mjs";
+import { fakeDeps, httpCall as call, LISTED, storeThatAsks, tempDir } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
-const { ackMac } = require("../build/engine/handoff-server.js");
+const { ackMac, serveHandoff } = require("../build/engine/handoff-server.js");
 const { createIdentityStore } = require("../../store/build/service/identity-store.js");
 const { readPkcs12 } = require("@tizenshelf/core");
 
@@ -45,20 +44,6 @@ const IDENTITY_FILE = {
   distributor: plainKey(read("distributor-forge.p12")),
   createdAt: "2026-12-01T10:00:00Z"
 };
-
-function call(url, { method = "GET", body, headers = {} } = {}) {
-  return new Promise((resolve, reject) => {
-    const req = http.request(url, { method, headers, agent: false }, (response) => {
-      const chunks = [];
-      response.on("data", (chunk) => chunks.push(chunk));
-      response.on("end", () =>
-        resolve({ status: response.statusCode, body: Buffer.concat(chunks) })
-      );
-    });
-    req.on("error", reject);
-    req.end(body);
-  });
-}
 
 // Walks a new certificate to the handoff step. `log` records, in order, what the installer asks of the TV.
 async function atHandoff(overrides = {}, tv = TV, listed = "") {
@@ -123,16 +108,6 @@ async function run(setup, playStore) {
   await installing;
   return { descriptor, pointer, outcome };
 }
-
-const goodAck = (d) => ({
-  method: "POST",
-  body: JSON.stringify({
-    mac: crypto
-      .createHmac("sha256", Buffer.from(d.key, "hex"))
-      .update("ack" + d.serveId)
-      .digest("hex")
-  })
-});
 
 test("the real store takes what the installer leaves, with the real parser and acknowledgement", async () => {
   const { takeHandoff } = require("../../store/build/service/handoff.js");
@@ -265,10 +240,7 @@ test("work shows from the install's first line to the handoff's end, or a phone 
   });
   const busy = [];
   setup.engine.subscribe((state) => busy.push(state.busy !== null));
-  await run(setup, async (d) => {
-    await call(d.url);
-    return call(d.ack, goodAck(d));
-  });
+  await run(setup, storeThatAsks());
   assert.equal(setup.engine.state().step, "lock");
   assert.equal(busy.indexOf(false), busy.length - 1, busy.join());
 });
@@ -285,19 +257,6 @@ test("a phone whose address changes as the install ends does not stay at work", 
   await setup.engine.act({ type: "install" });
   assert.equal(setup.engine.state().step, "developer-mode");
   assert.equal(setup.engine.state().busy, null);
-});
-
-test("a store that already had a certificate says so, and only Developer Mode is left", async () => {
-  const setup = await atHandoff();
-  await run(setup, (d) =>
-    call(d.url).then(() =>
-      call(d.ack, {
-        method: "POST",
-        body: JSON.stringify({ mac: ackMac(Buffer.from(d.key, "hex"), d.serveId, "notneeded") })
-      })
-    )
-  );
-  assert.equal(setup.engine.state().step, "lock");
 });
 
 test("an address outside the home-network ranges is refused before anything is served", async () => {
@@ -319,49 +278,23 @@ test("a push that fails while sdbd is busy is tried again", async () => {
       return Promise.resolve();
     }
   });
-  await run(setup, async (d) => {
-    await call(d.url);
-    return call(d.ack, goodAck(d));
-  });
-  assert.equal(setup.engine.state().step, "lock");
-});
-
-test("a fetch finished just before the wait ends still gets its acknowledgement", async () => {
-  const setup = await atHandoff({ handoffWaitMs: 150, handoffAckMs: 1000 });
-  await run(setup, async (d) => {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    await call(d.url);
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    return call(d.ack, goodAck(d));
-  });
+  await run(setup, storeThatAsks());
   assert.equal(setup.engine.state().step, "lock");
 });
 
 test("the store takes the certificate, proves it, and only then is Developer Mode next", async () => {
   const setup = await atHandoff();
-  const { descriptor, pointer, outcome } = await run(setup, async (d) => {
-    const fetched = await call(d.url);
-    const dir = tempDir("store ");
-    const store = createIdentityStore({ dir, sharedFile: path.join(dir, "none.json") });
-    // What the store's first start does with the descriptor.
-    const identity = store.importFromHandoff(fetched.body, Buffer.from(d.key, "hex"));
-    const ack = await call(d.ack, goodAck(d));
-    return { fetched, identity, ack };
-  });
-  assert.equal(outcome.ack.status, 204);
-  assert.equal(outcome.identity.author.keyPem, IDENTITY_FILE.author.key);
+  const { descriptor, pointer } = await run(setup, storeThatAsks());
   assert.equal(setup.engine.state().step, "lock");
-  // The format the store side is told: hex names and key, pointer and descriptor.
+  // The format the store side is told: hex names, pointer and descriptor.
   assert.match(pointer.file, /^[0-9a-f]{32}\.json$/);
   assert.equal(pointer.v, 1);
   assert.match(descriptor.serveId, /^[0-9a-f]{32}$/);
-  assert.match(descriptor.key, /^[0-9a-f]{64}$/);
+  assert.match(descriptor.commit, /^[0-9a-f]{64}$/);
   assert.equal(
     descriptor.url.replace(/:\d+/, ":PORT"),
     "http://127.0.0.1:PORT/handoff/" + descriptor.serveId
   );
-  assert.equal(descriptor.ack, descriptor.url + "/ack");
-  assert.deepEqual(Object.keys(descriptor).sort(), ["ack", "key", "serveId", "url", "v"]);
   // The files are on the TV before the store is started or reopened, and both are owner-only.
   const at = (test) => setup.log.findIndex((entry) => test(entry[1] ?? ""));
   assert.ok(at((n) => n === POINTER) < at((n) => n.includes("was_execute")));
@@ -378,24 +311,6 @@ test("the store takes the certificate, proves it, and only then is Developer Mod
     .readdirSync(setup.deps.dir)
     .flatMap((name) => fs.readdirSync(path.join(setup.deps.dir, name)));
   assert.ok(!kept.includes("identity.json") && !kept.includes("identity.key"));
-});
-
-test("a fetch that is never acknowledged means someone else may have the certificate", async () => {
-  const setup = await atHandoff({ handoffAckMs: 80 });
-  const seen = [];
-  setup.engine.subscribe((state) => seen.push(state));
-  await run(setup, (d) => call(d.url));
-  const state = setup.engine.state();
-  assert.equal(state.problem.code, "HANDOFF_CONTESTED");
-  assert.equal(state.step, "sign-in");
-  assert.equal(state.identity, null);
-  // The way to a new certificate is open, and no state between says that all is well.
-  assert.match(state.signInUrl, /^https:\/\/account\.samsung\.com\//);
-  assert.ok(seen.every((one) => one.step !== "sign-in" || one.problem));
-  // The descriptor and the pointer were overwritten, so the key is gone from the TV.
-  const pushes = setup.log.filter((e) => e[0] === "push");
-  assert.equal(setup.files[POINTER], "{}");
-  assert.ok(pushes.length >= 4);
 });
 
 test("a renewal refused after a restart of the installer asks the store for its key again", async () => {
@@ -427,82 +342,72 @@ test("a renewal refused after a restart of the installer asks the store for its 
   assert.equal(engine.state().step, "warning", "asked for its key, this store does not answer");
 });
 
-test("a second finished fetch, a wrong MAC and an acknowledgement before any fetch are all refused", async () => {
-  const second = await atHandoff();
-  await run(second, async (d) => {
-    await call(d.url);
-    return (await call(d.url)).status;
-  });
-  assert.equal(second.engine.state().problem.code, "HANDOFF_CONTESTED");
-
-  const wrong = await atHandoff();
-  const outcome = await run(wrong, async (d) => {
-    await call(d.url);
-    return call(d.ack, { method: "POST", body: JSON.stringify({ mac: "0".repeat(64) }) });
-  });
-  assert.equal(outcome.outcome.status, 403);
-  assert.equal(wrong.engine.state().problem.code, "HANDOFF_CONTESTED");
-
-  const early = await atHandoff();
-  const eager = await run(early, (d) => call(d.ack, goodAck(d)));
-  assert.equal(eager.outcome.status, 403);
-  assert.equal(early.engine.state().problem.code, "HANDOFF_CONTESTED");
-});
-
-test("another computer asking is refused and contests the handoff", async () => {
-  // The installer expects the TV at another address than the one the request comes from.
-  const elsewhere = { ...TV, ip: "192.0.2.9" };
-  const setup = await atHandoff(
-    { discover: () => Promise.resolve([elsewhere]), probeTv: () => Promise.resolve(elsewhere) },
-    elsewhere
-  );
-  const { outcome } = await run(setup, (d) => call(d.url));
-  assert.equal(outcome.status, 403);
-  assert.equal(setup.engine.state().problem.code, "HANDOFF_CONTESTED");
-});
-
-test("a store that never connects is told apart, with the files neutralised", async () => {
-  const setup = await atHandoff({ handoffWaitMs: 80 });
-  await run(setup, null);
-  const state = setup.engine.state();
-  assert.equal(state.step, "handoff");
-  assert.equal(state.problem.code, "HANDOFF_TIMEOUT");
-  assert.equal(setup.files[POINTER], "{}");
-  assert.equal(state.busy, null);
-});
-
-test("only the two routes exist, only with the right method, and a silent client does not hold the server", async () => {
-  const setup = await atHandoff({ handoffAckMs: 100 });
-  const { outcome } = await run(setup, async (d) => {
-    const origin = new URL(d.url).origin;
-    const net = await import("node:net");
-    const idle = net.connect(new URL(d.url).port, "127.0.0.1");
-    idle.on("error", () => {});
-    const results = {
-      miss: (await call(origin + "/handoff/" + "0".repeat(32))).status,
-      root: (await call(origin + "/")).status,
-      query: (await call(d.url + "?x=1")).status,
-      post: (await call(d.url, { method: "POST", body: "{}" })).status,
-      put: (await call(d.ack, { method: "PUT" })).status,
-      get: (await call(d.ack)).status
-    };
-    // The real fetch still works while the idle connection hangs about.
-    results.real = (await call(d.url)).status;
-    idle.destroy();
-    return results;
-  });
-  assert.deepEqual(outcome, {
-    miss: 404,
-    root: 404,
-    query: 404,
-    post: 404,
-    put: 404,
-    get: 404,
-    real: 200
-  });
-});
-
 test("the MAC is HMAC-SHA256 over 'ack' and the serve id", () => {
   const key = Buffer.alloc(32, 7);
   assert.equal(ackMac(key, "abc"), crypto.createHmac("sha256", key).update("ackabc").digest("hex"));
+});
+
+const KEY = Buffer.alloc(32, 7);
+const SERVE_ID = "ab".repeat(16);
+const mac = (word) => JSON.stringify({ mac: ackMac(KEY, SERVE_ID, word) });
+
+/** The first exchange's server with a renewal on it, and its address. */
+async function renewalServed(options = {}) {
+  const server = await serveHandoff({
+    host: "127.0.0.1",
+    tvIp: "127.0.0.1",
+    serveId: SERVE_ID,
+    key: KEY,
+    body: Buffer.from("sealed"),
+    ackWaitMs: 10000,
+    ...options
+  });
+  return { server, url: "http://127.0.0.1:" + String(server.port) + "/handoff/" + SERVE_ID };
+}
+const ack = (url, body) => call(url + "/ack", { method: "POST", body });
+
+test("a renewal is given once, and its acknowledgement proves the key", async () => {
+  for (const [word, told] of [
+    ["ack", "acked"],
+    ["notneeded", "notNeeded"]
+  ]) {
+    const { server, url } = await renewalServed();
+    assert.deepEqual(await call(url), { status: 200, body: "sealed" });
+    assert.equal((await ack(url, mac(word))).status, 204);
+    await server[told];
+    await server.close();
+  }
+});
+
+test("a renewal read twice, without an answer, from elsewhere or with a wrong MAC is contested", async () => {
+  const cases = [
+    [{}, async (url) => (await call(url), (await call(url)).status), 410],
+    [{ ackWaitMs: 10 }, async (url) => (await call(url)).status, 200],
+    [{ tvIp: "192.0.2.9" }, async (url) => (await call(url)).status, 403],
+    [{}, async (url) => (await call(url), (await ack(url, mac("other"))).status), 403],
+    [{}, async (url) => (await ack(url, mac("ack"))).status, 403]
+  ];
+  for (const [options, act, status] of cases) {
+    const { server, url } = await renewalServed(options);
+    assert.equal(await act(url), status);
+    await server.contested;
+    await server.close();
+  }
+});
+
+test("only the routes of the exchange exist, only with the right method", async () => {
+  const { server, url } = await renewalServed();
+  const origin = new URL(url).origin;
+  const others = [
+    [origin + "/", "GET"],
+    [origin + "/handoff/" + "0".repeat(32), "GET"],
+    [url + "?x=1", "GET"],
+    [url, "POST"],
+    [url + "/ack", "PUT"],
+    [url + "/ack", "GET"]
+  ];
+  for (const [address, method] of others)
+    assert.equal((await call(address, { method })).status, 404, method + " " + address);
+  assert.equal((await call(url)).status, 200);
+  await server.close();
 });

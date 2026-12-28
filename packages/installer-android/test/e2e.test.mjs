@@ -12,6 +12,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { build } from "esbuild";
+import { exchangeHost } from "../../installer/test/helpers.mjs";
 import { bundleOptions } from "../scripts/bundle.mjs";
 
 const require = createRequire(import.meta.url);
@@ -150,7 +151,8 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
   const emit = { handlers: {} };
   const send = (event, payload) =>
     (emit.handlers[event] ?? []).forEach((handler) => handler(payload));
-  let served = null;
+  const exchange = exchangeHost(send);
+  let taken = null;
   let hostPcIp = PHONE_IP;
   let silent = 0;
   let clockMs = 0;
@@ -164,13 +166,8 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
       // The store starts, reads the pointer and the descriptor it names, and takes the certificate.
       const pointer = JSON.parse(tv.files.get(POINTER_PATH).toString("utf8"));
       const descriptor = JSON.parse(tv.files.get(SDK_TOOLS + pointer.file).toString("utf8"));
-      assert.equal(descriptor.serveId, served.serveId);
-      assert.equal(descriptor.key, served.key);
       assert.ok(descriptor.url.startsWith("http://" + PHONE_IP + ":"));
-      setTimeout(() => {
-        send("fetched", { id: 1 });
-        send("acked", { id: 1 });
-      }, 10);
+      taken = exchange.take(descriptor);
       return "launch app\n";
     }
     return "";
@@ -243,11 +240,9 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
           : { status: 404, body: "" }
       );
     },
-    serveOnce: (options) => {
-      served = options;
-      return Promise.resolve({ id: 1, port: 41000 });
-    },
-    stopServing: () => Promise.resolve(),
+    serveExchange: exchange.serve,
+    answerExchange: exchange.answer,
+    stopServing: async () => ({ fetched: await exchange.stop() }),
     listenSignIn: () => Promise.resolve(),
     stopSignIn: () => Promise.resolve()
   };
@@ -336,6 +331,7 @@ test("the shipped engine bundle finds the TV, installs TizenShelf and hands over
   // which this TV takes at once: it refuses this phone, while its REST answer still gives the
   // address it started with. Only its restart, with 127.0.0.1, ends the step.
   await until((state) => state.step === "lock", "the step back to 127.0.0.1");
+  assert.ok((await taken).given.author.key === identity.author.keyPem);
   tv.server.close();
   act({ type: "check" });
   await new Promise((resolve) => setTimeout(resolve, 3500));

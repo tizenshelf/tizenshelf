@@ -323,5 +323,14 @@
   "repair_keeps": "Installationsprogrammet har stadig dets certifikat. Indstillinger og apps bliver.",
   "repair_new": "Du logger ind hos Samsung igen. Derefter spørger installationsprogrammet dig, før det fjerner den gamle kopi.",
   "repair_renew": "Forny certifikatet",
-  "repair_renew_hint": "Forny først certifikatet: intet slettes. Installer kun igen, hvis det ikke hjælper."
+  "repair_renew_hint": "Forny først certifikatet: intet slettes. Installer kun igen, hvis det ikke hjælper.",
+  "compare_title": "Sammenlign de to tal",
+  "compare_body": "Tv'et viser et tal. Er det det samme som dette?",
+  "compare_same": "De er ens",
+  "compare_not_same": "De er ikke ens",
+  "compare_differs_title": "Tallene er ikke ens",
+  "compare_differs_body": "Der kan være en anden enhed mellem denne og tv'et. Certifikatet blev ikke sendt. Kontrollér dit netværk, og prøv igen.",
+  "fail_other_store_title": "Denne TizenShelf har et andet certifikat",
+  "fail_other_store_body": "Certifikatet blev ikke sendt. En anden enhed har måske sat tv'et op i mellemtiden. Lav et nyt certifikat for at erstatte det.",
+  "repair_no_renewal": "TizenShelf på tv'et fornyede ikke sit certifikat."
 }

@@ -2,6 +2,7 @@
 // The installer's step machine: find, developer-mode, sign-in, install, handoff, done.
 
 import { checkDeveloperMode } from "./developer-mode";
+import { sayCompared } from "./exchange";
 import { choose, chooseAddress, chooseLinked, followTv, NO_ADDRESS, scan } from "./find";
 import { handoff } from "./handoff";
 import { cancel, install, replace } from "./install";
@@ -47,6 +48,8 @@ export type Action =
   | { type: "install" }
   | { type: "replace" }
   | { type: "handoff" }
+  | { type: "same" }
+  | { type: "not-same" }
   | { type: "open-store" }
   | { type: "set-up-again" }
   | { type: "renew" }
@@ -186,7 +189,17 @@ async function repairWith(context: Context, repair: "install" | "renew"): Promis
 /** The actions that wait for their turn; the others are answered at once (act). */
 type Queued = Exclude<
   Action,
-  { type: "cancel" | "open-store" | "tv-set-up" | "tv-type-address" | "tv-no-dialog" | "wake" }
+  {
+    type:
+      | "cancel"
+      | "same"
+      | "not-same"
+      | "open-store"
+      | "tv-set-up"
+      | "tv-type-address"
+      | "tv-no-dialog"
+      | "wake";
+  }
 >;
 
 async function perform(context: Context, action: Queued): Promise<void> {
@@ -372,6 +385,7 @@ export function createEngine(deps: Deps): Engine {
         cancel(context);
         return;
       }
+      if (sayCompared(context, action)) return;
       // The page is in front again after a time away, where its timers were slowed or stopped: the
       // check that is waiting for its turn runs now, and a set-up cut meanwhile starts again.
       if (action.type === "wake") {

@@ -2,7 +2,6 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
-import http from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
@@ -10,15 +9,16 @@ import {
   DONE,
   fakeDeps,
   fakeSdbd,
+  httpCall as call,
   identityFile as fixture,
   LISTED,
   OTHERS,
-  REFUSED
+  REFUSED,
+  storeThatAsks
 } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
-const { ackMac } = require("../build/engine/handoff-server.js");
 const { POINTER_PATH, SDK_TOOLS } = require("../build/engine/handoff.js");
 const { authorCsrPem, buildAuthorCsr } = require("@tizenshelf/core/dist/samsung-cert");
 const { certificateNotAfter } = require("@tizenshelf/core/dist/device");
@@ -68,21 +68,10 @@ function fakeKeys() {
   };
 }
 
-function call(url, method = "GET", body = "") {
-  return new Promise((resolve, reject) => {
-    const request = http.request(url, { method, agent: false }, (response) => {
-      const chunks = [];
-      response.on("data", (chunk) => chunks.push(chunk));
-      response.on("end", () => resolve(Buffer.concat(chunks)));
-    });
-    request.on("error", reject);
-    request.end(body);
-  });
-}
-
 /**
  * A set-up on a TV, up to what follows Developer Mode. Nothing of an earlier one is in its folder.
- * `tv.says`: the store's word for each certificate that it fetched, "ack" by default.
+ * `tv.store`: how the store takes it (helpers.mjs, storeThatAsks). The person finds the same number on
+ * both screens; `compared` counts how often they were asked.
  */
 async function setUp(keys, tv = {}, overrides = {}) {
   const sdbd = await fakeSdbd((command) => {
@@ -97,6 +86,7 @@ async function setUp(keys, tv = {}, overrides = {}) {
   const signedWith = [];
   const requests = [];
   const given = [];
+  const taking = [];
   const deps = fakeDeps({
     ...sdbd.deps,
     keys,
@@ -130,25 +120,41 @@ async function setUp(keys, tv = {}, overrides = {}) {
           .createHmac("sha256", Buffer.from(d.key, "hex"))
           .update(word)
           .digest("hex");
-        await call(d.url + "/csr/" + mac, "POST", tv.csr);
+        await call(d.url + "/csr/" + mac, { method: "POST", body: tv.csr });
         return { ok: true, code: null, line: "" };
       }
-      const sealed = JSON.parse(await call(d.url));
+      if (d.v === 2) {
+        // In the background, as on a TV: the person has to answer meanwhile.
+        taking.push(storeThatAsks(tv.store)(d).then((result) => given.push(result.given)));
+        return { ok: true, code: null, line: "" };
+      }
+      const sealed = JSON.parse((await call(d.url)).body);
       const key = Buffer.from(d.key, "hex");
       const open = crypto.createDecipheriv("aes-256-gcm", key, Buffer.from(sealed.iv, "base64"));
       open.setAuthTag(Buffer.from(sealed.tag, "base64"));
       given.push(JSON.parse(open.update(sealed.data, "base64", "utf8") + open.final("utf8")));
-      const word = tv.says?.(given.at(-1)) ?? "ack";
-      const mac = word === "wrong" ? "0".repeat(64) : ackMac(key, d.serveId, word);
-      await call(d.ack, "POST", JSON.stringify({ mac }));
+      const body = JSON.stringify({
+        mac: crypto
+          .createHmac("sha256", key)
+          .update("ack" + d.serveId)
+          .digest("hex")
+      });
+      await call(d.ack, { method: "POST", body });
       return { ok: true, code: null, line: "" };
     },
     ...overrides
   });
   const engine = createEngine(deps);
+  const person = { compared: 0 };
+  engine.subscribe((state) => {
+    if (!state.compare) return;
+    person.compared += 1;
+    void engine.act({ type: "same" });
+  });
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: TV.ip });
-  return { engine, deps, sdbd, signedWith, requests, given };
+  const taken = () => Promise.all(taking);
+  return { engine, deps, sdbd, signedWith, requests, given, taken, person };
 }
 
 /** A phone that set this TV up once, with Samsung's sign-in. */
@@ -169,13 +175,14 @@ async function afterFirst() {
 test("the same TV again: no sign-in, the same author key, and nothing is removed", async () => {
   for (const has of [false, true]) {
     const keys = await afterFirst();
-    const { engine, sdbd, signedWith } = await setUp(keys, { has });
+    const { engine, sdbd, signedWith, person } = await setUp(keys, { has });
     assert.equal(engine.state().step, "install");
     assert.ok(engine.state().identity.validUntil, "the page says that it has a certificate");
     await engine.act({ type: "install" });
     sdbd.close();
     assert.equal(engine.state().step, "lock");
     assert.equal(keys.asked, 1);
+    assert.equal(person.compared, 1, "the kept key goes only after the number");
     assert.ok(signedWith.length === 1 && signedWith[0] === identityFile.author.key);
     assert.ok(!sdbd.seen.some((command) => command.includes("uninstall")));
   }
@@ -263,9 +270,13 @@ test("a key that Android ended is dropped, and the loss is said on the way", asy
 test("a certificate that ran out is made again for the kept key, and the store there takes it", async () => {
   const keys = await afterFirst();
   // The store on the TV has a certificate: it takes a renewal for its key, and needs nothing else.
-  const tv = { has: true, says: (given) => (given.renewal ? "ack" : "notneeded") };
+  const old = Buffer.from(identityFile.author.chain[0], "base64");
+  old[old.length - 1] ^= 1;
+  const tv = { has: true, store: { has: old.toString("base64") } };
   const now = () => AFTER;
-  const { engine, sdbd, requests, given, signedWith } = await setUp(keys, tv, { now });
+  const { engine, sdbd, requests, given, taken, signedWith, person } = await setUp(keys, tv, {
+    now
+  });
   assert.equal(engine.state().step, "sign-in");
   assert.equal(engine.state().keeps, true, "the page says so and offers a new one");
   await engine.act(ANSWER);
@@ -275,20 +286,20 @@ test("a certificate that ran out is made again for the kept key, and the store t
   sdbd.close();
   assert.equal(engine.state().step, "lock");
   assert.ok(signedWith[0] === identityFile.author.key);
+  await taken();
   assert.deepEqual(
     given.map((one) => [!!one.renewal, !!one.author.key]),
-    [
-      [false, true],
-      [true, false]
-    ]
+    [[true, false]],
+    "the key is on the TV: it does not go there again"
   );
+  assert.equal(person.compared, 0);
   assert.ok(!sdbd.seen.some((command) => command.includes("uninstall")));
 });
 
 test("a kept key of another author than the TV's, or that others may have, is forgotten", async () => {
   const cases = [
     [{ has: true, over: REFUSED }, "INSTALL_REFUSED_AUTHOR"],
-    [{ says: () => "wrong" }, "HANDOFF_CONTESTED"]
+    [{ store: { ack: "0".repeat(64) } }, "HANDOFF_CONTESTED"]
   ];
   for (const [tv, code] of cases) {
     const keys = await afterFirst();

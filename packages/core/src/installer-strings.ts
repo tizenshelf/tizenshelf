@@ -132,6 +132,7 @@ export const INSTALLER_STRINGS = {
   repair_renew: "Renew the certificate",
   repair_renew_hint:
     "Renew the certificate first: nothing is deleted. Install again only if that does not help.",
+  repair_no_renewal: "TizenShelf on the TV did not renew its certificate.",
   update_title: "Update TizenShelf on the TV",
   update_body: "TizenShelf is open on the TV. Take the remote: the rest happens there.",
   update_list: "Open <b>My apps</b>, then <b>Updates</b>.",
@@ -295,6 +296,19 @@ export const INSTALLER_STRINGS = {
     "The TV never connected to {here}. Open TizenShelf on the TV, then try again.",
   fail_handoff_address:
     "{Here}'s address on the TV's {network} is not a home-network address, and the TV takes a certificate from no other address. Connect {here} to the same router as the TV, without a VPN, then try again.",
+
+  fail_other_store_title: "This TizenShelf has another certificate",
+  fail_other_store_body:
+    "The certificate was not sent. Another device may have set up the TV in the meantime. Make a new certificate to replace it.",
+
+  // The key kept for this TV goes to it only after the person compared the number
+  compare_title: "Compare the two numbers",
+  compare_body: "The TV shows a number. Is it the same as this one?",
+  compare_same: "They are the same",
+  compare_not_same: "They are not the same",
+  compare_differs_title: "The numbers are not the same",
+  compare_differs_body:
+    "Another device may be between this one and the TV. The certificate was not sent. Check your network, then try again.",
 
   // 5. Developer mode back to the TV
   lock_title: "Point Developer mode back at the TV",
