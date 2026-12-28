@@ -3511,6 +3511,43 @@ for (const stopAt of ["vd_appuninstall", "vd_appinstall"]) {
   });
 }
 
+test("an app on the tv keeps its name and picture while the catalog does not offer it", async () => {
+  const picture = png(256);
+  const sha256 = core.hash.sha256Hex(picture);
+  const url = "https://example.invalid/shy.png";
+  const version = "1.0.0";
+  const s = await running({
+    entries: {
+      "shy-app": {
+        name: "Shy",
+        icon: { url, sha256, size: picture.length },
+        source: { type: "npm", package: "shy-app", version, maintainers: ["a"] },
+        // (only the early group has it yet)
+        stamp: { approvedBy: "auto", mergedAt: "2026-11-30T06:00:00Z" }
+      }
+    },
+    serve: { [url]: picture },
+    prepare: (dataDir, _dir, tv) => {
+      const packageId = core.packageIdFor("shy-app");
+      tv.installed.set(packageId + ".App", { version: core.widgetVersionFor(3) });
+      const record = { ...installed("shy-app", version), packageId, counter: 3 };
+      writeFileSync(
+        path.join(dataDir, "apps.json"),
+        JSON.stringify({ apps: { "shy-app": record } })
+      );
+    }
+  });
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => s.store.state().icons["shy-app"] === sha256);
+    const state = s.store.state();
+    assert.ok(!state.catalog.entries.some((item) => item.id === "shy-app"), "it is not offered");
+    assert.equal(state.apps.find((app) => app.entryId === "shy-app").name, "Shy");
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("an app that the catalog has no more opens and is removed in the store", async () => {
   const s = await running({
     prepare: (dataDir, _dir, tv) => {

@@ -87,6 +87,8 @@ export interface CatalogSync {
   knownEntry(id: string): CatalogEntry | null;
   /** An app the last good catalog names, reviewed or in the community rows, offered or not. */
   listed(id: string): CatalogEntry | null;
+  /** Like `listed`, and an app on the TV that the catalog lists no more: for its name and picture only. */
+  remembered: (id: string) => CatalogEntry | null;
   /** Whether an app that the catalog lists, or ever withdrew, has this package id. */
   names(packageId: string): boolean;
   /** Whether a version of an entry is revoked, by the entry or by the signed revocation list. */
@@ -141,6 +143,8 @@ export interface CatalogSyncDeps {
   /** Told the expiry of each timestamp that verified: a signed bound on the time (see clock.ts). */
   verified?(timestampExpires: number): void;
   earlyGroup(): boolean;
+  /** Whether this app is on the TV. */
+  onTv?: (id: string) => boolean;
   /** The TV's Tizen version; null when it does not say. */
   platformVersion?: () => string | null;
   /** Sigstore's trusted root (trusted_root.json); the bundled one when left out. */
@@ -151,6 +155,8 @@ interface Saved {
   entries: CatalogEntry[];
   revocations: RevocationList;
   community?: CommunityRow[];
+  /** Apps on the TV that the catalog lists no more, as it last listed them. */
+  unlisted?: CatalogEntry[];
   fetchedAt: string;
   version?: number;
   expires: string;
@@ -348,6 +354,15 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
     });
     return known(id) ?? row ?? null;
   };
+  // What the saved copy says of the apps on the TV that are not in `now`, the ids of a new one.
+  const leftOut = function (now: string[]): CatalogEntry[] {
+    if (!saved) return [];
+    return [...saved.entries, ...(saved.community ?? []), ...(saved.unlisted ?? [])].filter(
+      function (entry) {
+        return !contains(now, entry.id) && deps.onTv?.(entry.id) === true;
+      }
+    );
+  };
   const clockWrong = function (): boolean {
     return clockAhead || deps.now().getTime() < siteTime - CORRECTION_MS;
   };
@@ -484,6 +499,11 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
           entries: entries,
           revocations: results[1],
           community: results[2],
+          unlisted: leftOut(
+            [...entries, ...results[2]].map(function (entry) {
+              return entry.id;
+            })
+          ),
           fetchedAt: storeNow().toISOString(),
           version: catalog.state.targetsVersion,
           expires: catalog.expires,
@@ -554,6 +574,12 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
     clockWrong: clockWrong,
     knownEntry: known,
     listed: listed,
+    remembered: function (id) {
+      const left = (saved?.unlisted ?? []).find(function (entry) {
+        return entry.id === id;
+      });
+      return listed(id) ?? left ?? null;
+    },
     names: function (packageId) {
       if (!saved) return false;
       const ids: { id: string }[] = [

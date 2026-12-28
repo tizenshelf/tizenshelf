@@ -206,6 +206,22 @@ function withPictures(
   };
 }
 
+/** The apps of `shown`, and those on the TV that it leaves out: they keep their name and picture. */
+function withInstalled(
+  shown: () => CatalogEntry[],
+  apps: AppsStore,
+  catalog: CatalogSync
+): () => CatalogEntry[] {
+  return function () {
+    const entries = shown();
+    apps.list().forEach(function (record) {
+      const entry = catalog.remembered(record.entryId);
+      if (entry && !entries.some((one) => one.id === entry.id)) entries.push(entry);
+    });
+    return entries;
+  };
+}
+
 /** Logs each step of the running job once, with the ms since its first: the log times every job. */
 function stepLog(log: StoreDeps["log"]): (event: JobEvent) => void {
   let lastStep = "";
@@ -307,12 +323,11 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     now: deps.now,
     storeNow: now,
     // A store time a signed timestamp shows to be far ahead (a real clock once set forward) heals.
-    verified: function (timestampExpires) {
+    verified: (timestampExpires) => {
       now.heal(timestampExpires);
     },
-    earlyGroup: function () {
-      return settings.get().earlyGroup;
-    },
+    earlyGroup: () => settings.get().earlyGroup,
+    onTv: (id) => apps.get(id) !== null,
     platformVersion: deps.tizen.platformVersion,
     root: deps.root
   });
@@ -322,6 +337,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     const view = catalog.current();
     return (view ? view.entries.concat(view.community) : []).concat(testing.entries());
   };
+  const pictured = withInstalled(shown, apps, catalog);
   const asks = createAsks({
     file: dir + "/asks.json",
     noticeFile: deps.noticeFile,
@@ -380,7 +396,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     trials: jobs.trials,
     queue: queue,
     platformVersion: deps.tizen.platformVersion,
-    emit: withPictures(emit, icons, shown),
+    emit: withPictures(emit, icons, pictured),
     log: log
   });
   const mirror = createStatusMirror(PACKAGE_ID, now);
@@ -421,7 +437,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   const refresher = createCatalogRefresh({
     catalog: catalog,
     icons: icons,
-    shown: shown,
+    shown: pictured,
     emit: emit,
     now: deps.now,
     storeNow: now,
@@ -476,7 +492,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
     tv: ready.answer,
     phone: () => phoneWindow.current(),
     loading: refresher.loading,
-    shown: shown
+    shown: pictured
   });
   const phoneWindow = createPhoneWindow({
     dir: dir,
