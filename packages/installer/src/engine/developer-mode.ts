@@ -5,9 +5,12 @@ import { parseDuid } from "@tizenshelf/core/dist/device";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
 import { followTv, NO_ADDRESS } from "./find";
 import { afterKeys, hasAddress, OWN_ADDRESSES, restartedInStep } from "./lock";
+import { fromTheStart } from "./remote";
 import { words, type Context, type Problem, type Row } from "./types";
 
 const PROBE_TIMEOUT_MS = 4000;
+/** What the TV started with is not what the steps ask for. */
+const STARTED_WRONG = ["DEVELOPER_MODE_OFF", "HOST_IP_LOCAL", "HOST_IP_OTHER"];
 const NO_ANSWER: Problem = { code: "TV_NO_ANSWER", words: words("problem_network_body") };
 
 /**
@@ -101,7 +104,15 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
     : failure === "SDB_TIMEOUT"
       ? NO_ANSWER
       : null;
-  ctx.set({ busy: null, hostIp, duid: null, problem, rows: rows(null) });
+  const wrong = problem !== null && STARTED_WRONG.includes(problem.code);
+  ctx.set({
+    busy: null,
+    hostIp,
+    duid: null,
+    problem,
+    rows: rows(null),
+    ...(wrong ? fromTheStart(ctx) : {})
+  });
   return false;
 }
 
