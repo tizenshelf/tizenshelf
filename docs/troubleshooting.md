@@ -317,8 +317,9 @@ again by itself.
 
 ### Close the app
 
-**"The app is open on the TV."** The store does not update, undo or remove an
-app while it runs. Close the app, then try again.
+**"The app is open on the TV."** The store closes an app only while the store
+itself is on the screen. You asked from a phone, for example, while the app
+was open. Close the app, then try again.
 
 **"The TV is still busy with this app."** The TV installs, updates or removes
 it now, or that job waits. Try again when it is done.
