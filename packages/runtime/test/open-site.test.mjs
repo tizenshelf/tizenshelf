@@ -31,22 +31,23 @@ const server = createServer((request, response) => {
   // as youtube.com does
   if (request.headers.host === "site.test")
     return response.writeHead(301, { Location: MOVED[request.url] }).end();
+  if (/^\/host(\.js)?$/.test(request.url)) return servePackage(request.url, response);
+  if (request.headers.host === "login.test")
+    return response.writeHead(200, { "Content-Type": "text/html", ...site.login }).end("Sign in");
   if (request.url === "/robots.txt") return response.writeHead(200, site.robotsHeaders).end();
   return response.writeHead(200, { "Content-Type": "text/html", ...site.headers }).end(SITE);
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 // a file that skips its tests ends all the same
 server.unref();
+const launch = (...args) =>
+  chromium.launch({
+    executablePath: findChromium(),
+    args: [`--host-resolver-rules=MAP *.test 127.0.0.1:${server.address().port}`, ...args]
+  });
 const browser = skip
   ? null
-  : await chromium.launch({
-      executablePath: findChromium(),
-      args: [
-        "--disable-web-security",
-        "--disable-site-isolation-trials",
-        `--host-resolver-rules=MAP *.test 127.0.0.1:${server.address().port}`
-      ]
-    });
+  : await launch("--disable-web-security", "--disable-site-isolation-trials");
 after(() => browser?.close());
 
 const NAME = "</script><b id=no>Demo & \u2028";
@@ -77,7 +78,14 @@ const TIZEN = `window.tizen = {
   }
 };`;
 
+/** The host document, on its own: only an app's page may read any page, and this one is none. */
+const HOST = `<!doctype html><body><div id="os-start"><h1></h1><p></p></div><script>
+  window.__tizenshelfHost = { website: "http://www.site.test/tv", script: "", service: "A.Svc",
+    name: "Demo", words: { "start.app.failed": "{name} could not start" } };
+</script><script src="/host.js"></script></body>`;
+
 function servePackage(url, response) {
+  if (url === "/host") return response.writeHead(200, { "Content-Type": "text/html" }).end(HOST);
   if (url === "/") return response.writeHead(200, { "Content-Type": "text/html" }).end(PAGE);
   if (url === "/module/mod.js") return response.end(MOD);
   const name = path.basename(url);
@@ -172,7 +180,10 @@ test("a site that cannot be in a frame goes on with DevTools", { skip }, async (
   // as mewdew does, and as twitch.tv does for its robots.txt alone
   for (const answers of [
     { headers: { "X-Frame-Options": "DENY" } },
-    { robotsHeaders: { "X-Frame-Options": "SAMEORIGIN" } }
+    { robotsHeaders: { "X-Frame-Options": "SAMEORIGIN" } },
+    // the host document would have this policy, and none of its scripts
+    { robotsHeaders: { "Content-Security-Policy": "default-src 'none'" } },
+    { robotsHeaders: { "Content-Security-Policy": "require-trusted-types-for 'script'" } }
   ]) {
     const own = await tv(answers);
     const page = await own.open();
@@ -181,6 +192,59 @@ test("a site that cannot be in a frame goes on with DevTools", { skip }, async (
     await own.close();
   }
 });
+
+test(
+  "a site that goes to a sign-in elsewhere is started again with DevTools",
+  { skip },
+  async (t) => {
+    const strict = await launch();
+    t.after(() => strict.close());
+    for (const login of [{}, { "X-Frame-Options": "DENY" }]) {
+      site = { asked: [], login };
+      const page = await strict.newPage();
+      await page.addInitScript(`if (window === top) { ${TIZEN} }`);
+      await page.goto("http://www.site.test/host");
+      const start = page.locator("#os-start");
+      await start.waitFor({ state: "hidden" });
+      await page.frames()[1].evaluate(() => (window.location.href = "http://login.test/"));
+      await page.waitForFunction(() => window.sent.includes("relaunch-debug"));
+      assert.equal(await start.locator("h1").textContent(), "");
+      assert.equal(await page.evaluate(() => localStorage["tizenshelf.failed"]), "elsewhere");
+      await page.evaluate(() => localStorage.clear());
+      await page.close();
+    }
+    // the network goes: that is no other page
+    const page = await strict.newPage();
+    await page.addInitScript(TIZEN);
+    await page.goto("http://www.site.test/host");
+    await page.locator("#os-start").waitFor({ state: "hidden" });
+    site.down = true;
+    await page.evaluate(() => (document.querySelector("iframe").src = "http://www.site.test/tv?2"));
+    await title(page);
+    assert.ok(!(await page.evaluate(() => window.sent.includes("relaunch-debug"))));
+  }
+);
+
+test(
+  "the start after that goes on with DevTools, and the one after it in one window",
+  { skip },
+  async () => {
+    const own = await tv();
+    const first = await own.open();
+    await uncovered(first);
+    await first.evaluate(() => {
+      localStorage.removeItem("tizenshelf.offer");
+      localStorage.setItem("tizenshelf.failed", "elsewhere");
+    });
+    await first.close();
+    const second = await own.open();
+    await second.waitForFunction(() => window.sent.includes("begin"));
+    assert.equal(new URL(second.url()).host, "app.test");
+    await second.close();
+    await uncovered(await own.open());
+    await own.close();
+  }
+);
 
 test("a site that is down says so, and OK opens it once it is back", { skip }, async () => {
   const own = await tv({ down: true });

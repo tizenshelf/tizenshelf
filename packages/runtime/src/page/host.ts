@@ -3,9 +3,10 @@
 // The website is in a frame under the app's start screen, which goes once the website shows
 // something. The mod is added to each document the website loads, so also after it loads itself again.
 
-import { FAILED, type HostStart } from "./host-start";
+import { askSite } from "./ask-site";
+import { ELSEWHERE, FAILED, type HostStart } from "./host-start";
 import { screenIn } from "./start-screen";
-import { leave } from "./tizen-calls";
+import { leave, sendToService } from "./tizen-calls";
 import { keepUpdate, lookForUpdate } from "./update";
 
 interface TrustedTypes {
@@ -20,6 +21,7 @@ const MOD_LATEST_MS = 15000;
 // A loaded website that has no words yet may still be at its own logo, as YouTube is. One that never
 // has any is shown after this.
 const WORDS_LATEST_MS = 5000;
+const ANSWER_LATEST_MS = 6000;
 const OK_KEY = 13;
 const BACK_KEY = 10009;
 
@@ -54,6 +56,8 @@ function showSite(start: HostStart, root: HTMLElement): void {
   let awaited = false;
   let covered = true;
   let failed = false;
+  // the service was asked to start the app again with DevTools
+  let relaunching = false;
   let nextLook: ReturnType<typeof setTimeout>;
   let limit: ReturnType<typeof setTimeout>;
   let wordless: ReturnType<typeof setTimeout>;
@@ -112,13 +116,71 @@ function showSite(start: HostStart, root: HTMLElement): void {
     clearTimeout(nextLook);
     const page = frame.contentDocument;
     if (!page) {
-      // the browser's error page: the website cannot be reached, or refuses the frame
-      fail();
+      // Not to be read. What came shows once it is loaded; nothing comes when the app closes.
+      clearTimeout(limit);
+      limit = setTimeout(lost, MOD_LATEST_MS);
+      cover();
       return;
     }
     if (awaited && takesMod(page)) addMod(page);
     if (!awaited && covered && showsText(page)) uncover();
     if (awaited || covered) nextLook = setTimeout(look, LOOK_MS);
+  }
+
+  function cover(): void {
+    covered = true;
+    clearTimeout(wordless);
+    screen.starting();
+    root.style.display = "";
+  }
+
+  // The website's pagehide comes with this, and waits for a document: the waits end after it.
+  function closeSite(): void {
+    if (frame.parentNode) document.body.removeChild(frame);
+    clearTimeout(nextLook);
+    clearTimeout(limit);
+    clearTimeout(wordless);
+    cover();
+    window.focus();
+  }
+
+  // The browser's error page looks like any other page that cannot be read. When the website answers,
+  // the frame has a page that needs a window of its own, as a site opened with DevTools has.
+  function lost(): void {
+    closeSite();
+    // (he left the app: nothing brings it back but he)
+    if (document.hidden) {
+      fail();
+      return;
+    }
+    askSite(location.origin + "/robots.txt").then(relaunch, fail);
+  }
+
+  function relaunch(): void {
+    relaunching = true;
+    localStorage.setItem(FAILED, ELSEWHERE);
+    const settle = function (answered: boolean): void {
+      if (!relaunching) return;
+      clearTimeout(unanswered);
+      if (answered) {
+        leave();
+        return;
+      }
+      cancelRelaunch();
+      fail();
+    };
+    const unanswered = setTimeout(function () {
+      settle(false);
+    }, ANSWER_LATEST_MS);
+    sendToService(start.service, "relaunch-debug", undefined, function (answer) {
+      settle(answer.length > 0);
+    });
+  }
+
+  // Else the service would bring the app back once it is left.
+  function cancelRelaunch(): void {
+    if (relaunching) sendToService(start.service, "cancel");
+    relaunching = false;
   }
 
   function uncover(): void {
@@ -140,7 +202,10 @@ function showSite(start: HostStart, root: HTMLElement): void {
     frame.src = start.website;
     frame.onload = function () {
       look();
-      if (failed) return;
+      if (!frame.contentDocument) {
+        lost();
+        return;
+      }
       // loaded, and no document of the website: an error page that this one may read
       if (awaited) fail();
       else if (covered) wordless = setTimeout(uncover, WORDS_LATEST_MS);
@@ -151,25 +216,21 @@ function showSite(start: HostStart, root: HTMLElement): void {
   }
 
   function fail(): void {
+    closeSite();
     failed = true;
-    covered = true;
-    // The website's pagehide comes with this, and waits for a document: the waits end after it.
-    document.body.removeChild(frame);
-    clearTimeout(nextLook);
-    clearTimeout(limit);
-    clearTimeout(wordless);
     // No document of the website at all: its address may have changed, and the next start asks for it.
     // Not when one came and went, as it does each time the app closes.
-    if (!modded) localStorage.setItem(FAILED, "1");
+    if (!modded && !localStorage.getItem(FAILED)) localStorage.setItem(FAILED, "1");
     screen.failed(true);
-    root.style.display = "";
-    window.focus();
   }
 
   window.addEventListener("focus", keysToSite);
   window.addEventListener("keydown", function (event) {
     if (!covered) return;
-    if (event.keyCode === BACK_KEY) leave();
+    if (event.keyCode === BACK_KEY) {
+      cancelRelaunch();
+      leave();
+    }
     if (event.keyCode === OK_KEY && failed) open();
   });
   open();

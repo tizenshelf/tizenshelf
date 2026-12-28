@@ -12,6 +12,7 @@ const bundle = readFileSync(path.join(here, "..", "dist", "host.js"), "utf8");
 const MOD = "window.mod = 1;";
 const MOD_LATEST_MS = 15000;
 const WORDS_LATEST_MS = 5000;
+const ANSWER_LATEST_MS = 6000;
 
 function drawnScreen() {
   const root = new FakeElement("div");
@@ -19,7 +20,13 @@ function drawnScreen() {
   return root;
 }
 
-function run({ atDocumentStart = false, answers = [["fresh"]], optionsForm = true } = {}) {
+// `reachable`: whether the website answers a question; `answers`: the service's, in turn.
+function run({
+  atDocumentStart = false,
+  answers = [["fresh"]],
+  optionsForm = true,
+  reachable = false
+} = {}) {
   const root = drawnScreen();
   const body = new FakeElement("body");
   const timers = new Map();
@@ -69,8 +76,27 @@ function run({ atDocumentStart = false, answers = [["fresh"]], optionsForm = tru
       calls.push(["post", message, target, transfer]);
     }
   };
+  class XMLHttpRequest {
+    static HEADERS_RECEIVED = 2;
+    open(method, address) {
+      calls.push(method + " " + address);
+      this.responseURL = address;
+    }
+    send() {
+      if (!reachable) return this.onerror();
+      this.readyState = 2;
+      this.status = 200;
+      this.onreadystatechange();
+    }
+    getResponseHeader() {
+      return null;
+    }
+    abort() {}
+  }
   vm.runInNewContext(bundle, {
     window,
+    URL,
+    XMLHttpRequest,
     document: page,
     location: { origin: "https://www.site.example" },
     localStorage: fakeStorage(stored),
@@ -89,7 +115,8 @@ function run({ atDocumentStart = false, answers = [["fresh"]], optionsForm = tru
       application: {
         launchAppControl: (control, id, ok, fail, reply) => {
           calls.push(id + " " + control.data[0].value[0]);
-          if (reply) reply.onsuccess([{ key: "answer", value: answers.shift() }]);
+          const value = reply && answers.shift();
+          if (value) reply.onsuccess([{ key: "answer", value }]);
         },
         getCurrentApplication: () => ({ exit: () => calls.push("exit") })
       }
@@ -100,6 +127,7 @@ function run({ atDocumentStart = false, answers = [["fresh"]], optionsForm = tru
   };
   return {
     window,
+    page,
     root,
     calls,
     stored,
@@ -109,6 +137,14 @@ function run({ atDocumentStart = false, answers = [["fresh"]], optionsForm = tru
     look: () => tick(10),
     latest: () => tick(MOD_LATEST_MS),
     wordless: () => tick(WORDS_LATEST_MS),
+    unanswered: () => tick(ANSWER_LATEST_MS),
+    /** A page that cannot be read has loaded in the frame, and the website was asked. */
+    async lose() {
+      this.load(null);
+      this.look();
+      frames.at(-1).onload();
+      await new Promise(setImmediate);
+    },
     /** The site loads a document; null is one that cannot be read. */
     load(site) {
       const frame = frames.at(-1);
@@ -213,11 +249,10 @@ test("each document the site loads has the mod, also after it loads itself again
   assert.ok(!covered(result), "the start screen does not come back");
 });
 
-test("a site that cannot be reached or framed, at the start or later, fails with a way out", () => {
+test("a site that cannot be reached, at the start or later, fails with a way out", async () => {
   const result = run();
   for (const start of ["first", "again"]) {
-    result.load(null);
-    result.look();
+    await result.lose();
     assert.equal(startShown(result.root).title, "Demo could not start", start);
     assert.equal(result.stored["tizenshelf.failed"], "1");
     assert.equal(result.timers.size, 0);
@@ -229,11 +264,65 @@ test("a site that cannot be reached or framed, at the start or later, fails with
   result.load(siteDocument({ text: "here" }));
   result.look();
   assert.ok(!covered(result));
-  result.load(null);
-  result.look();
+  await result.lose();
   assert.ok(covered(result), "a later reload that fails");
+  assert.equal(startShown(result.root).title, "Demo could not start");
   result.key(10009);
   assert.equal(result.calls.at(-1), "exit");
+});
+
+test("a site that goes to a page of another origin is started again with DevTools", async () => {
+  const result = run({ reachable: true, answers: [["fresh"], ["exit", "fresh"]] });
+  result.load(siteDocument({ text: "here" }));
+  result.look();
+  result.calls.length = 0;
+  await result.lose();
+  assert.ok(covered(result));
+  assert.equal(startShown(result.root).title, "", "nothing says that it could not start");
+  assert.equal(result.stored["tizenshelf.failed"], "elsewhere");
+  assert.deepEqual(
+    result.calls.filter((call) => !/^focus/.test(call)),
+    ["HEAD https://www.site.example/robots.txt", "TsAAAAAAAA.Svc relaunch-debug", "exit"]
+  );
+});
+
+test("a page of another origin that never ends its load has the same limit as the first one", async () => {
+  const result = run({ reachable: true, answers: [["fresh"], ["exit", "fresh"]] });
+  result.load(siteDocument({ text: "here" }));
+  result.look();
+  result.load(null);
+  result.look();
+  assert.ok(!result.calls.includes("TsAAAAAAAA.Svc relaunch-debug"));
+  result.latest();
+  await new Promise(setImmediate);
+  assert.equal(result.calls.at(-2), "TsAAAAAAAA.Svc relaunch-debug");
+  assert.equal(result.calls.at(-1), "exit");
+});
+
+test("an app that he left is not started again", async () => {
+  const result = run({ reachable: true });
+  result.load(siteDocument({ text: "here" }));
+  result.look();
+  result.page.hidden = true;
+  await result.lose();
+  assert.ok(!result.calls.includes("TsAAAAAAAA.Svc relaunch-debug"));
+  assert.equal(startShown(result.root).title, "Demo could not start");
+});
+
+test("a service that does not answer brings no app back: the person has the way out", async () => {
+  const result = run({ reachable: true, answers: [["fresh"]] });
+  result.load(siteDocument({ text: "here" }));
+  result.look();
+  await result.lose();
+  assert.ok(!result.calls.includes("exit"));
+  result.unanswered();
+  assert.equal(result.calls.at(-2), "TsAAAAAAAA.Svc cancel");
+  assert.equal(startShown(result.root).title, "Demo could not start");
+  // the same when he goes back while it is asked
+  result.key(13);
+  await result.lose();
+  result.key(10009);
+  assert.deepEqual(result.calls.slice(-2), ["TsAAAAAAAA.Svc cancel", "exit"]);
 });
 
 test("a site whose document never takes the mod fails after 15 s", () => {
@@ -265,9 +354,11 @@ test("the website's page that goes with the app is not a failed start", () => {
   const result = run();
   result.load(siteDocument({ text: "here" }));
   result.look();
+  result.calls.length = 0;
   result.load(null);
   result.look();
   assert.equal(result.stored["tizenshelf.failed"], undefined);
+  assert.deepEqual(result.calls, [], "and the app is not started again");
 });
 
 test("an engine without the options form of postMessage gets it", () => {
