@@ -87,6 +87,8 @@ export interface Words {
   summary: string;
   maker?: string;
   small?: boolean;
+  /** A question about an app: two lines, so that a long name does not push out what is asked. */
+  asks?: boolean;
 }
 
 /** What stands there while the place is about a computer: how to begin, or its question. */
@@ -110,6 +112,15 @@ export function removeAllWords(apps: TestApp[]): Words {
     summary:
       t("testing.removeAllText") +
       (stored ? " " + t("testing.removeAllStore", { name: quoted(stored.name) }) : "")
+  };
+}
+
+/** The question before one app goes. */
+export function removeWords(app: TestApp): Words {
+  return {
+    name: t("myApps.removeAsk", { name: app.name }),
+    summary: t("replace.lost"),
+    asks: true
   };
 }
 

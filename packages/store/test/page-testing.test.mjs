@@ -399,6 +399,30 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   assert.equal(doc.getElementById("f-set-dev-removeall"), null);
   await press("rail-testing");
 
+  // Remove on its page asks too: Keep and Back lead back to that button. Once it is gone, OK does
+  // not try it again: the focus is on the next app
+  const removals = () => fake.log.requests.filter((r) => r[1] === "/remove").length;
+  set([onTv("try_7", { name: "App 7", trial })], answer(rows));
+  await press("tg-c-all");
+  await press("tg-t-try_7");
+  for (const no of [focus.select, router.back]) {
+    await press("tg-b-3");
+    await sees("Remove App 7 from this TV?");
+    await sees(t("replace.lost"));
+    assert.equal(focus.current(), "tg-b-1");
+    no();
+    await until(() => focus.current() === "tg-b-3", "Remove has the focus again");
+  }
+  assert.equal(removals(), 2);
+  await press("tg-b-3");
+  await sees("Remove App 7 from this TV?");
+  await press("tg-b-2");
+  await until(() => removals() === 3, "it was removed");
+  set([], answer(rows));
+  await until(() => focus.current() === "tg-b-2", "Next has the focus");
+  assert.match(words(doc.getElementById("f-tg-b-1")), new RegExp(t("testing.try")));
+  router.back();
+
   // a computer: how to begin, then the question; the way in closes with the place
   set([], answer(rows));
   await until(() => focus.set("tg-c-pc"), "the computer's place is on screen");
