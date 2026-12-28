@@ -661,6 +661,31 @@ test("a real clock set back hides no app that this tv already had", async () => 
   assert.ok(catalog.entry("everyone-app"));
 });
 
+test("the store remembers an app that left the catalog while it is on the tv", async () => {
+  const site = await catalogSite({ "alpha-app": {} });
+  const stateDir = path.join(tempDir(), "catalog");
+  await sync(site, stateDir).refresh();
+  // as an earlier refresh saved it, when the catalog still had two more
+  const file = path.join(stateDir, "view.json");
+  const view = JSON.parse(readFileSync(file, "utf8"));
+  view.entries.push(entry("gone-app", { name: "Gone" }), entry("other-app", { name: "Other" }));
+  writeFileSync(file, JSON.stringify(view));
+  let onTv = ["gone-app"];
+  const catalog = sync(site, stateDir, { onTv: (id) => onTv.includes(id) });
+  await catalog.refresh();
+  assert.equal(catalog.listed("gone-app"), null);
+  assert.equal(catalog.remembered("gone-app").name, "Gone");
+  assert.equal(catalog.remembered("other-app"), null);
+  assert.equal(catalog.remembered("alpha-app").id, "alpha-app");
+  // over a second refresh and a restart too, until the app is removed
+  await catalog.refresh();
+  const restarted = sync(site, stateDir, { onTv: (id) => onTv.includes(id) });
+  assert.equal(restarted.remembered("gone-app").name, "Gone");
+  onTv = [];
+  await restarted.refresh();
+  assert.equal(restarted.remembered("gone-app"), null);
+});
+
 test("an auto-merged update stays staged: the app keeps its listed version until the new one reaches this tv", async () => {
   const source = (tag) => ({
     type: "github-release",

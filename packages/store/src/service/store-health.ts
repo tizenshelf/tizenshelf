@@ -71,7 +71,7 @@ export function createStoreHealth(d: StoreHealthDeps): StoreHealth {
   };
   /** An app as a person knows it: its catalog name, else the id. */
   const nameOf = function (entryId: string): string {
-    const entry = d.catalog.knownEntry(entryId);
+    const entry = d.catalog.remembered(entryId);
     return entry ? entry.name : entryId;
   };
   const ownRows = function (): HealthRow[] {

@@ -36,7 +36,7 @@ export interface StateDeps {
   phone: () => PhoneServer | null;
   /** True while the first download runs with no saved catalog. */
   loading: () => boolean;
-  /** Every app the store can show. */
+  /** Every app the store can show, and those on the TV. */
   shown: () => CatalogEntry[];
 }
 
@@ -97,6 +97,7 @@ export function createStateView(d: StateDeps): () => StoreState {
     delete shown.upkeep;
     return {
       ...shown,
+      name: record.name ?? d.catalog.remembered(record.entryId)?.name,
       updateVersion: next ? entryVersion(next) : null,
       // Set when the page is to ask about it: not while the TV refuses every update.
       ask:
