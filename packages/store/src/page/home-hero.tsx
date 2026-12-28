@@ -41,7 +41,7 @@ import {
 const LONG_NAME = 16;
 
 /** Where the words end, the buttons start and the status stands; the room under them is the screen's. */
-export const LINES = { words: 446, buttons: 466, status: 558, below: 628 };
+export const LINES = { words: 446, buttons: 460, status: 548, below: 628 };
 
 addCss(
   // the words grow upwards from their last line, so a long name never meets the buttons. The
