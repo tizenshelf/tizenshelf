@@ -7,7 +7,7 @@ import { parseStoreOnTv, type StoreOnTv } from "@tizenshelf/core/dist/tv-discove
 import { isNewer } from "../update-check";
 import type { Context, InstallerState } from "./types";
 
-const ASK_TIMEOUT_MS = 2000;
+export const ASK_TIMEOUT_MS = 2000;
 const OPEN_TIMEOUT_MS = 5000;
 /** TizenShelf tries the TV before it answers: a TV that refuses it costs it up to 4 s. */
 const READY_TIMEOUT_MS = 6000;

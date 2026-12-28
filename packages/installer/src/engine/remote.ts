@@ -2,14 +2,50 @@
 // On the Developer Mode step and the last step, this device presses keys on the TV for the person:
 // "set-up" presses 1 2 3 4 5 (and Enter where the TV needs it) in Apps, which opens the Developer
 // Mode dialog; "type" types the address into it. The TV reports nothing of its dialog, so the person
-// says whether it opened, checks the address, chooses OK and restarts the TV.
+// says whether it opened, checks the address, chooses OK and restarts the TV. Just before the keys the
+// TV is asked which app is in front: none go into another app than Apps.
 
-import { addressKeys, developerModeKeys } from "@tizenshelf/core/dist/tv-remote";
+import { codedError } from "@tizenshelf/core/dist/errors";
+import { STORE_APP_ID } from "@tizenshelf/core/dist/tv-discovery";
+import {
+  addressKeys,
+  APPS_IDS,
+  developerModeKeys,
+  saysInFront
+} from "@tizenshelf/core/dist/tv-remote";
 import { OWN_ADDRESSES } from "./lock";
 import { loadRemoteToken, saveRemoteToken } from "./store";
+import { ASK_TIMEOUT_MS, SPARE_MS, within } from "./there";
 import type { Context, InstallerState } from "./types";
 
 const UNDER_WAY: InstallerState["remote"][] = ["connecting", "allow", "sending"];
+
+/** How often a TV that has named the app in front is asked again while its REST port is silent. */
+const FRONT_TRIES = 5;
+
+/**
+ * Rejects when the TV says that another app than Apps is in front. Some TVs never name the app in front
+ * (a Tizen 9 TV says no of every app): their no says nothing, and the person's own look at the TV is
+ * all there is. A TV that named one before is believed, and asked again while it is silent after keys.
+ */
+async function onlyInApps(ctx: Context, ip: string): Promise<void> {
+  for (let tries = 0; tries < FRONT_TRIES; tries += 1) {
+    const [store, ...apps] = await Promise.all(
+      [STORE_APP_ID, ...APPS_IDS].map(async (id) => {
+        const text = await within(
+          ASK_TIMEOUT_MS + SPARE_MS,
+          ctx.deps.askForApp(ip, id, ASK_TIMEOUT_MS)
+        );
+        return text === null ? null : saysInFront(text, id);
+      })
+    );
+    if (store || apps.includes(true)) ctx.secret.namesFront = true;
+    if (store) throw codedError("REMOTE_ELSEWHERE", "TizenShelf is in front on the TV");
+    if (apps.includes(true) || !ctx.secret.namesFront) return;
+    if (apps.includes(false)) throw codedError("REMOTE_ELSEWHERE", "Apps is not in front");
+  }
+  throw codedError("REMOTE_SILENT", "The TV does not say which app is in front");
+}
 
 /**
  * The page is in front again: a press cut while the TV was out of reach (a phone app in the
@@ -76,6 +112,11 @@ export async function pressOnTv(ctx: Context, what: "set-up" | "type"): Promise<
   };
   const keys = what === "type" ? addressKeys(address) : developerModeKeys(tv.year ?? null);
   let token = loadRemoteToken(ctx.deps.dir, tv.ip);
+  // Kept before the keys go: the TV asks the person once, whatever becomes of the press.
+  const keep = (next: string | null): void => {
+    if (next && next !== token) saveRemoteToken(ctx.deps.dir, tv.ip, next);
+    token = next ?? token;
+  };
   const send = async (): Promise<void> => {
     ctx.secret.keysAt = ctx.deps.now().getTime();
     const next = await ctx.deps
@@ -88,17 +129,22 @@ export async function pressOnTv(ctx: Context, what: "set-up" | "type"): Promise<
         },
         (index) => {
           if (what === "type") say({ typed: typedBy(keys.slice(0, index + 1)) });
+        },
+        async (given) => {
+          keep(given);
+          await onlyInApps(ctx, tv.ip);
         }
       )
       .finally(() => {
         ctx.secret.keysAt = ctx.deps.now().getTime();
       });
-    if (next && next !== token) saveRemoteToken(ctx.deps.dir, tv.ip, next);
-    token = next ?? token;
+    keep(next);
   };
   const failed = (error: unknown): void => {
-    const denied = (error as { code?: unknown }).code === "REMOTE_DENIED";
-    say({ remote: denied ? "denied" : "failed" });
+    const { code } = error as { code?: unknown };
+    // The dialog is not there: the page goes back to where Apps is opened.
+    if (code === "REMOTE_ELSEWHERE") say({ remote: "elsewhere", remoteFor: "set-up", typed: null });
+    else say({ remote: code === "REMOTE_DENIED" ? "denied" : "failed" });
   };
   try {
     await send();

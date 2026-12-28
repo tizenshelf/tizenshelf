@@ -394,6 +394,8 @@ function pressStatus(state: InstallerState, idle = ""): string {
   else if (remote === "allow") said = answer("ask", icon(TV), sayHtml(state, "remote_allow"));
   else if (remote === "sending") said = answer("work", DOT, sayHtml(state, "remote_sending"));
   else if (remote === "denied") said = answer("bad", icon(ERROR), sayHtml(state, "remote_denied"));
+  else if (remote === "elsewhere")
+    said = answer("bad", icon(ERROR), sayHtml(state, "remote_elsewhere"));
   else if (remote === "failed" || state.remoteStop === "silent") {
     said = answer("bad", icon(ERROR), sayHtml(state, "remote_failed"));
   }

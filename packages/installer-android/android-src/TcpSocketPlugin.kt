@@ -70,8 +70,10 @@ private val TV_REST = Regex("^http://([0-9.]+):(?:(8001)/api/v2/|(2792)/ready)$"
 private const val READY_PORT = 2792
 private const val MAX_TV_ANSWER = 64 * 1024
 
-/** The one app the TV's REST port may be asked about (packages/core/src/tv-discovery.ts). */
+/** The one app the TV's REST port may be asked to open (packages/core/src/tv-discovery.ts). */
 private const val STORE_APP = "TizenShelf.App"
+/** The TV's Apps, which may only be asked about (packages/core/src/tv-remote.ts, APPS_IDS). */
+private val APPS_IDS = setOf("org.volt.apps", "com.samsung.tv.store")
 private const val SIGN_IN_PATH = "/signin/callback"
 private val PUBLIC_KEY = Regex("[0-9a-f]{130}")
 private val ACK_MAC = Regex("\"mac\"\\s*:\\s*\"([0-9a-f]{64})\"")
@@ -907,8 +909,9 @@ class TcpSocketPlugin : Plugin() {
         val host = call.getString("host")
         val id = call.getString("id")
         val method = call.getString("method")
-        if (!privateHost(host) || id != STORE_APP || method !in setOf("GET", "POST")) {
-            call.reject("Only TizenShelf on a TV on the home network can be asked")
+        val allowed = (id == STORE_APP && method in setOf("GET", "POST")) || (id in APPS_IDS && method == "GET")
+        if (!privateHost(host) || !allowed) {
+            call.reject("Only TizenShelf and Apps on a TV on the home network can be asked")
             return
         }
         tvRest(call, host!!, method!!, "/api/v2/applications/$id", call.getInt("timeoutMs", 2000)!!)

@@ -277,6 +277,7 @@
   "remote_sending": "Invio dei tasti alla TV",
   "remote_denied": "La TV non l'ha consentito. Premi di nuovo, poi scegli <b>Consenti</b>.",
   "remote_failed": "La TV non risponde. È accesa? Premi di nuovo.",
+  "remote_elsewhere": "Sulla TV è aperta un'altra app. Apri <b>Apps</b> sulla TV, poi premi di nuovo.",
   "auto_check": "Controlla che la TV mostri questo indirizzo, poi scegli <b>OK</b>.",
   "guided_apps": "Sulla TV, apri <b>Apps</b>. Sulle TV più recenti, aprici <b>Impostazioni app</b>.",
   "guided_open": "Apri la Developer mode",

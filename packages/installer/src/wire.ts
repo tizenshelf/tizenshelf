@@ -91,6 +91,10 @@ export function productionDeps(dir: string, assets: Assets): Deps {
     probeTv,
     askForStore: (ip, open, timeoutMs) =>
       privateLan(ip) ? askForStore(ip, open, timeoutMs) : Promise.resolve(null),
+    askForApp: (ip, id, timeoutMs) =>
+      privateLan(ip)
+        ? tvRest(ip, "/api/v2/applications/" + id, "GET", timeoutMs)
+        : Promise.resolve(null),
     askReady: (ip, timeoutMs) =>
       privateLan(ip) ? tvRest(ip, READY_PATH, "GET", timeoutMs, READY_PORT) : Promise.resolve(null),
     version: VERSION,
@@ -116,8 +120,8 @@ export function productionDeps(dir: string, assets: Assets): Deps {
     serveHandoff,
     serveExchange,
     pollMs: POLL_MS,
-    sendKeys: (tvIp, token, keys, onStep, onKey) =>
-      sendKeys(remoteSocket, tvIp, token, keys, { onStep, onKey })
+    sendKeys: (tvIp, token, keys, onStep, onKey, before) =>
+      sendKeys(remoteSocket, tvIp, token, keys, { onStep, onKey, before })
   };
 }
 

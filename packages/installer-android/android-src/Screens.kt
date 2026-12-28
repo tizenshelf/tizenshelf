@@ -1105,7 +1105,7 @@ private fun stage(state: EngineState): Stage = when {
 private val pressing = setOf("connecting", "allow", "sending")
 
 /** What the TV did with a press that asks something of the person. */
-private val needsPerson = setOf("allow", "denied", "failed")
+private val needsPerson = setOf("allow", "denied", "failed", "elsewhere")
 
 /**
  * The words of the stage the person is at. [title] and [above] head the open stage (a wrong address
@@ -1220,6 +1220,7 @@ private fun GuidedStatus(state: EngineState, always: Boolean, foot: @Composable 
         state.remote == "allow" -> R.string.remote_allow
         state.remote == "sending" -> R.string.remote_sending
         state.remote == "denied" -> R.string.remote_denied
+        state.remote == "elsewhere" -> R.string.remote_elsewhere
         state.remote == "failed" || state.remoteStop == "silent" -> R.string.remote_failed
         else -> null
     }
@@ -1229,7 +1230,7 @@ private fun GuidedStatus(state: EngineState, always: Boolean, foot: @Composable 
             when (shown) {
                 null -> if (idle != null) Text(idle, style = MaterialTheme.typography.bodyMedium, color = LocalExtra.current.muted, modifier = Modifier.heightIn(min = 32.dp))
                 R.string.remote_allow -> Answer(Icons.tv, shown, strong = true)
-                R.string.remote_denied, R.string.remote_failed -> Answer(Icons.error, shown, LocalExtra.current.bad)
+                R.string.remote_denied, R.string.remote_failed, R.string.remote_elsewhere -> Answer(Icons.error, shown, LocalExtra.current.bad)
                 else -> Answer(null, shown)
             }
         }
