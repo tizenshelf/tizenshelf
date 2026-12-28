@@ -584,7 +584,7 @@
   "settings.phones.yes": "Vergeten",
   "settings.remove": "TizenShelf verwijderen",
   "settings.remove.apps": "Ook de apps verwijderen ({n})",
-  "settings.remove.appsOff": "Ze blijven, maar niets werkt ze bij. Als je TizenShelf opnieuw installeert met dezelfde Android-telefoon, blijven hun gegevens. Op elke andere manier verdwijnen ze dan.",
+  "settings.remove.appsOff": "Ze blijven, maar krijgen geen updates. Stel TizenShelf opnieuw in met dezelfde Android-telefoon, anders wist de volgende update van elke app de gegevens ervan.",
   "settings.remove.appsOn": "Ze verdwijnen met hun gegevens.",
   "settings.remove.ask": "TizenShelf van deze tv verwijderen?",
   "settings.remove.goes": "TizenShelf en de instellingen",

@@ -584,7 +584,7 @@
   "settings.phones.yes": "Oblida",
   "settings.remove": "Elimina TizenShelf",
   "settings.remove.apps": "Elimina també les seves aplicacions ({n})",
-  "settings.remove.appsOff": "Es queden, però res no les actualitza. Si tornes a instal·lar TizenShelf amb el mateix telèfon Android, les seves dades es conserven. De qualsevol altra manera, es perden.",
+  "settings.remove.appsOff": "Es queden, però sense actualitzacions. Torna a configurar TizenShelf amb el mateix telèfon Android; si no, la pròxima actualització de cada aplicació n'esborra les dades.",
   "settings.remove.appsOn": "Se'n van amb les seves dades.",
   "settings.remove.ask": "Vols eliminar TizenShelf d'aquest televisor?",
   "settings.remove.goes": "TizenShelf i la seva configuració",

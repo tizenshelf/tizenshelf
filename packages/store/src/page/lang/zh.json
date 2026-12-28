@@ -584,7 +584,7 @@
   "settings.phones.yes": "忘記",
   "settings.remove": "移除 TizenShelf",
   "settings.remove.apps": "同時移除它的 App（{n}）",
-  "settings.remove.appsOff": "App 會保留，但不再有更新。如果您用同一支 Android 手機再次安裝 TizenShelf，它們的資料會保留。若用其他方式，資料屆時會消失。",
+  "settings.remove.appsOff": "App 會保留，但不會收到更新。請用同一支 Android 手機重新設定 TizenShelf，否則每個 App 的下一次更新都會刪除其資料。",
   "settings.remove.appsOn": "App 會連同資料一起移除。",
   "settings.remove.ask": "要從這台電視移除 TizenShelf 嗎？",
   "settings.remove.goes": "TizenShelf 及其設定",

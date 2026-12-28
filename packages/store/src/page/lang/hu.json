@@ -584,7 +584,7 @@
   "settings.phones.yes": "Elfelejtés",
   "settings.remove": "TizenShelf eltávolítása",
   "settings.remove.apps": "Az alkalmazásai is legyenek eltávolítva ({n})",
-  "settings.remove.appsOff": "Maradnak, de semmi sem frissíti őket. Ha ugyanazzal az androidos telefonnal telepíted újra a TizenShelfet, az adataik megmaradnak. Minden más módon elvesznek.",
+  "settings.remove.appsOff": "Maradnak, de nem kapnak frissítést. Állítsd be újra a TizenShelfet ugyanazzal az androidos telefonnal, különben minden alkalmazás következő frissítése törli az adatait.",
   "settings.remove.appsOn": "Az adataikkal együtt eltűnnek.",
   "settings.remove.ask": "Eltávolítja a TizenShelfet erről a tévéről?",
   "settings.remove.goes": "A TizenShelf és a beállításai",
