@@ -51,7 +51,7 @@ addStrings({
   "phone.closedBody": "Open it on the TV.",
   "phone.trying": "Trying again",
   "phone.code": "Type the code on your TV",
-  "phone.codeBody": "It is on the Search page of TizenShelf.",
+  "phone.codeBody": "The TV shows it next to the address.",
   "phone.badCode": "That code is not right. Check the TV.",
   "phone.locked": "Too many wrong codes",
   "phone.lockedBody": "You can try again in {time}.",

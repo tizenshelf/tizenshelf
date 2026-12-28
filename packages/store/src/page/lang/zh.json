@@ -327,7 +327,7 @@
   "phone.closed": "TizenShelf 已關閉",
   "phone.closedBody": "請在電視上開啟它。",
   "phone.code": "輸入電視上的代碼",
-  "phone.codeBody": "代碼在 TizenShelf 的「搜尋」頁面。",
+  "phone.codeBody": "電視會在網址旁邊顯示代碼。",
   "phone.connected": "已連線",
   "phone.disconnect": "中斷這部手機的連線",
   "phone.down": "正在下载",
