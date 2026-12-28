@@ -1759,12 +1759,16 @@ test("an update that was cut off and took the app is told, and Install brings th
     await s.call("POST", "/settings", ALWAYS_QUIET);
     await s.store.scheduler.tick(NOW);
     assert.equal(await demo(), undefined, "the person decides about an update that was cut off");
+    // My apps still has it
+    const lost = async () => (await s.call("GET", "/state")).body.lost.map((app) => app.entryId);
+    assert.deepEqual(await lost(), ["demo-app"]);
 
     assert.equal((await s.call("POST", "/install", { entryId: "demo-app" })).status, 200);
     await s.idle();
     const back = await demo();
     assert.deepEqual([back.status, back.version, back.counter], ["installed", "1.0.0", 5]);
     assert.equal(back.policy, "manual", "the person's rule for the app is kept");
+    assert.deepEqual(await lost(), []);
     assert.equal(back.previous, undefined);
     const packageId = core.packageIdFor("demo-app");
     assert.deepEqual(
@@ -1776,6 +1780,18 @@ test("an update that was cut off and took the app is told, and Install brings th
       "nothing of an app that was on the TV before is uninstalled"
     );
     assert.deepEqual((await s.call("GET", "/state")).body.failures, {});
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("an app that a cut update took can be let go", async () => {
+  const s = await running({ prepare: cutUpdate("0.9.5") });
+  try {
+    assert.equal((await s.call("POST", "/remove", { entryId: "demo-app" })).status, 200);
+    await s.idle();
+    const { lost, failures } = (await s.call("GET", "/state")).body;
+    assert.deepEqual([lost, failures], [[], {}]);
   } finally {
     s.store.stop();
   }

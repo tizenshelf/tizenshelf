@@ -9,7 +9,8 @@ import type { LiveJob } from "./state";
 import type { TestEntry } from "./testing-model";
 
 export type Filter = "all" | "updates" | "installing";
-export type Status = "running" | "waiting" | "updated" | "available" | "current" | "unlisted";
+export type Status =
+  "running" | "waiting" | "updated" | "available" | "lost" | "current" | "unlisted";
 export type TimeKind = "now" | "next" | "later" | "time" | "none";
 
 export interface BoardRow {
@@ -57,13 +58,15 @@ const RANK: Record<Status, number> = {
   waiting: 1,
   updated: 2,
   available: 3,
-  current: 4,
-  unlisted: 5
+  lost: 4,
+  current: 5,
+  unlisted: 6
 };
 
-function rowStatus(app: AppView, isRunning: boolean, isQueued: boolean): Status {
+function rowStatus(app: AppView, isRunning: boolean, isQueued: boolean, lost: boolean): Status {
   if (isRunning) return "running";
   if (isQueued) return "waiting";
+  if (lost) return "lost";
   if (app.previous) return "updated";
   if (app.updateVersion !== null) return "available";
   if (app.unlisted === true) return "unlisted";
@@ -114,11 +117,14 @@ function boardRow(facts: BoardFacts, app: AppView): BoardRow {
   // took, and that the service has not confirmed since it started anew)
   const isQueued =
     facts.queued.includes(app.entryId) && (live === undefined || live.step === "queued");
+  const lost = facts.state.lost?.includes(app) === true;
   const isRunning =
     !isQueued &&
-    (live !== undefined || facts.running.includes(app.entryId) || app.status === "installing");
+    (live !== undefined ||
+      facts.running.includes(app.entryId) ||
+      (app.status === "installing" && !lost));
   const job = facts.state.queue.find((j) => j.entryId === app.entryId);
-  const status = rowStatus(app, isRunning, isQueued);
+  const status = rowStatus(app, isRunning, isQueued, lost);
   const versions = rowVersions(app, status);
   const known = facts.names[app.entryId] as { name: string; category: string } | undefined;
   const timeKind = rowTime(status, facts.queued, app.entryId);
@@ -143,9 +149,9 @@ function boardRow(facts: BoardFacts, app: AppView): BoardRow {
           : { kind: app.version ? "update" : "install", step: "install" }))
       : undefined,
     undoUntil: app.previous ? app.previous.expires : null,
-    canUpdate: app.updateVersion !== null && !isRunning && !isQueued,
+    canUpdate: app.updateVersion !== null && !isRunning && !isQueued && !lost,
     replace: app.otherKey,
-    withdrawn: app.withdrawn ?? null,
+    withdrawn: lost ? null : (app.withdrawn ?? null),
     coming: app.packageId === "",
     self: app.entryId === SELF_ID
   };
@@ -153,10 +159,9 @@ function boardRow(facts: BoardFacts, app: AppView): BoardRow {
 
 /** Apps on their way to the TV for the first time: the service keeps no record of them yet. */
 function comingApps(state: StoreState): AppView[] {
+  const known = state.apps.concat(state.lost ?? []);
   return state.queue
-    .filter(
-      (job) => job.kind === "install" && !state.apps.some((app) => app.entryId === job.entryId)
-    )
+    .filter((job) => job.kind === "install" && !known.some((app) => app.entryId === job.entryId))
     .map((job) => ({
       entryId: job.entryId,
       packageId: "",
@@ -197,7 +202,7 @@ export function boardRows(
     running: state.queue.filter((j) => j.state === "running").map((j) => j.entryId)
   };
   return state.apps
-    .concat(comingApps(state))
+    .concat(state.lost ?? [], comingApps(state))
     .map((app) => boardRow(facts, app))
     .filter((r) => inFilter(filter, r))
     .map((r, i) => ({ r: r, i: i }))

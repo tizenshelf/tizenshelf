@@ -132,7 +132,7 @@ async function press(vnodeRoot, ids) {
 const service = () => {
   const calls = [];
   const api = { calls };
-  for (const m of ["undo", "update", "remove", "setPolicy", "open"])
+  for (const m of ["undo", "update", "remove", "setPolicy", "open", "install"])
     api[m] = (...a) => {
       calls.push([m, ...a]);
       return Promise.resolve();
@@ -162,6 +162,38 @@ test("OK on a row presses its one action, and the focused row offers More", asyn
   );
   assert.equal(primaryOf({ ...rows[4], withdrawn: "x" }), "remove");
   focus.clear();
+});
+
+test("an app that a cut install took keeps its row, to install it or to let it go", async () => {
+  await import("../build/page/screens/index.js");
+  const { Board, Sheet } = await import("../build/page/board-view.js");
+  const api = service();
+  const gone = {
+    ...state.apps[4],
+    entryId: "gone",
+    status: "installing",
+    updateVersion: "9.0.0",
+    withdrawn: "x"
+  };
+  const cut = { ...state, apps: [], queue: [], lost: [gone] };
+  const [row] = boardRows(cut, {});
+  assert.deepEqual([row.status, row.canUpdate, primaryOf(row)], ["lost", false, "install"]);
+  assert.equal(rowLine(row), "It did not install");
+  await press(h(Board, { state: cut, jobs: {}, api }), ["row-gone"]);
+  const sheet = h(Sheet, { row, ask: false, api, onClose() {} });
+  assert.doesNotMatch(render(sheet), /Automatic|Open</);
+  await press(sheet, ["sheet-open", "sheet-remove"]);
+  assert.deepEqual(api.calls, [
+    ["install", "gone"],
+    ["install", "gone"],
+    ["remove", "gone"]
+  ]);
+  // while its install runs it is one row
+  const job = { entryId: "gone", kind: "install", reason: "user", state: "running" };
+  assert.deepEqual(
+    boardRows({ ...cut, queue: [job] }, {}).map((r) => r.status),
+    ["running"]
+  );
 });
 
 test("the sheet calls the service, and Remove asks before it removes", async () => {
