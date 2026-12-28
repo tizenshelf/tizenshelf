@@ -38,6 +38,9 @@ export function trialPackageIdFor(key: string): string {
   return "TsTry" + packageIdFor(key).slice(2, 7);
 }
 
+/** The Tizen id of an app that a TizenShelf installed or tried, whatever certificate it had. */
+export const PACKED_APP_ID = /^Ts(?:Try[A-Z2-7]{5}|[A-Z2-7]{8})\./;
+
 /**
  * The widget version for the store's install counter n (1, 2, ...):
  * 1.<n / 256>.<n % 256>, so every install is an upgrade to the TV whatever the

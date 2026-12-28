@@ -8,6 +8,7 @@ import { installedHere, keepKey, leaveKey, markInstalled, onKeptKey } from "./st
 import { mayRenew } from "./repair";
 import { newerThanHere, storeOnTv } from "./there";
 import type { InstallerString } from "@tizenshelf/core/dist/installer-strings";
+import { PACKED_APP_ID } from "@tizenshelf/core/dist/package-id";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { words, type Context, type Problem } from "./types";
 
@@ -68,21 +69,33 @@ function failure(code: string, line: string): Problem {
 }
 
 /**
- * Whether the TV lists TizenShelf (sdbd's `vd_applist`, one block per app with its
- * `app_tizen_id`). The list has no author, so this alone does not say whose it is; null when the
- * TV does not answer.
+ * Whether the TV lists TizenShelf, and apps that one installed (sdbd's `vd_applist`, one block per
+ * app with its `app_tizen_id`). The list has no author, so this alone does not say whose they are;
+ * null when the TV does not answer.
  */
-export async function listed(ctx: Context, host: string): Promise<boolean | null> {
+export async function onTv(
+  ctx: Context,
+  host: string
+): Promise<{ store: boolean; apps: boolean } | null> {
   try {
     const output = await ctx.deps.sdbShell("0 vd_applist", {
       host,
       timeoutMs: LIST_TIMEOUT_MS,
       attempts: 1
     });
-    return new RegExp("app_tizen_id\\s*=\\s*" + PACKAGE_ID + "\\.App\\b").test(output);
+    const ids = [...output.matchAll(/app_tizen_id\s*=\s*([\w.]+)/g)].map((match) => match[1]);
+    return {
+      store: ids.includes(PACKAGE_ID + ".App"),
+      apps: ids.some((id) => PACKED_APP_ID.test(id))
+    };
   } catch {
     return null;
   }
+}
+
+/** Whether the TV lists TizenShelf; null when it does not answer. */
+export async function listed(ctx: Context, host: string): Promise<boolean | null> {
+  return (await onTv(ctx, host))?.store ?? null;
 }
 
 /**
