@@ -1819,7 +1819,13 @@ private fun ReadyPage(state: EngineState, onAck: () -> Unit) {
                     onAck()
                 },
             )
-            if (installNext || state.forKept || state.locked != null) Secondary(stringResource(R.string.new_certificate), { Engine.act("new-certificate") })
+            if (installNext || state.forKept || state.locked != null) {
+                Secondary(stringResource(R.string.new_certificate), {
+                    Engine.act("new-certificate")
+                    // Read here: the sign-in opens at once. The other two show what they leave until the engine answers.
+                    if (state.locked != null) onAck()
+                })
+            }
         },
     ) {
         Headline(stringResource(R.string.ready_title))
@@ -1962,13 +1968,13 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                     "INSTALL_REFUSED_AUTHOR" -> if (state.renews) {
                         Primary(stringResource(R.string.repair_renew), { Engine.act("renew") })
                         Secondary(stringResource(R.string.replace_action), { Engine.act("replace") })
+                        Secondary(stringResource(R.string.nav_back), { Engine.act("back") })
                     } else {
                         Primary(stringResource(R.string.replace_action), { Engine.act("replace") })
                         Secondary(stringResource(R.string.nav_back), { Engine.act("back") })
                     }
                     // Another installer has to run: this one can only go back.
                     "STORE_NEWER" -> Primary(stringResource(R.string.nav_back), { Engine.act("back") })
-                        Secondary(stringResource(R.string.nav_back), { Engine.act("back") })
                     "REMOVE_FAILED" -> Primary(stringResource(R.string.try_again), { Engine.act("replace") })
                     "INSTALL_CANCELLED" -> Primary(stringResource(R.string.install_again), { Engine.act("install") })
                     else -> Primary(stringResource(R.string.try_again), { if (state.step == "handoff") Engine.act("handoff") else Engine.act("install") })
