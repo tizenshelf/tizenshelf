@@ -283,6 +283,7 @@
   "offer.note": "You can update it in TizenShelf, in My apps.",
   "offer.now": "Update now",
   "offer.text": "{name} closes, updates and opens again.",
+  "offer.title": "TizenShelf has an update for {name}",
   "pc.allow": "Allow",
   "pc.allowed": "Allowed. Waiting for the app",
   "pc.ask": "Is this your computer?",

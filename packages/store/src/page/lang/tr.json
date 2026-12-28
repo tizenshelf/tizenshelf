@@ -283,6 +283,7 @@
   "offer.note": "TizenShelf'te Uygulamalarım bölümünden güncelleyebilirsiniz.",
   "offer.now": "Şimdi güncelle",
   "offer.text": "{name} kapanır, güncellenir ve yeniden açılır.",
+  "offer.title": "TizenShelf'te {name} için güncelleme var",
   "pc.allow": "İzin ver",
   "pc.allowed": "İzin verildi. Uygulama bekleniyor",
   "pc.ask": "Bu sizin bilgisayarınız mı?",

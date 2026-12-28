@@ -14,7 +14,6 @@ export interface Offer {
   icon: string;
   name: string;
   packageId: string;
-  version: string;
   /** The store's language, or "auto" for the TV's. */
   language: string;
   keys: Keys;
@@ -58,7 +57,7 @@ if (offer) {
   showCard({
     base: offer.base,
     icon: offer.icon,
-    title: say(words, "app.ready", offer.name + " " + offer.version.replace(/^v(?=\d)/, "")),
+    title: say(words, "offer.title", offer.name),
     text: say(words, "offer.text", offer.name),
     note: say(words, "offer.note"),
     now: say(words, "offer.now"),

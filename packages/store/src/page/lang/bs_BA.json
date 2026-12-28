@@ -283,6 +283,7 @@
   "offer.note": "Možete je ažurirati u aplikaciji TizenShelf, u Mojim aplikacijama.",
   "offer.now": "Ažuriraj sada",
   "offer.text": "{name} se zatvara, ažurira i ponovo otvara.",
+  "offer.title": "TizenShelf ima ažuriranje za {name}",
   "pc.allow": "Dozvoli",
   "pc.allowed": "Dozvoljeno. Čeka se aplikacija",
   "pc.ask": "Da li je ovo vaš računar?",

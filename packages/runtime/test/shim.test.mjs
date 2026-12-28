@@ -515,8 +515,8 @@ test("an update loads the offer, which takes keys only if none was pressed befor
   assert.equal(result.root[0].src, "tizenshelf/offer.js");
   const offer = result.window.__tizenshelfOffer;
   assert.deepEqual(
-    [offer.name, offer.packageId, offer.version, offer.language, offer.icon, offer.base],
-    ["Demo", "TsAAAAAAAA", "1.9.0", "de", "icon.png", "tizenshelf/"]
+    [offer.name, offer.packageId, offer.language, offer.icon, offer.base],
+    ["Demo", "TsAAAAAAAA", "de", "icon.png", "tizenshelf/"]
   );
   assert.equal(offer.keys.pressed(), false);
   result.listeners["window:keydown"][0]();
@@ -569,7 +569,7 @@ test("a site mod keeps the update it hears of as it leaves, and offers it when i
   delete storage["os.start.TsAAAAAAAA"];
   const next = run({ storage, answer: ["store", "fresh", "1.9.0", "de"] });
   assert.deepEqual(commands(next), [], "the start waits for the answer");
-  assert.equal(next.window.__tizenshelfOffer.version, "1.9.0");
+  assert.equal(next.window.__tizenshelfOffer.language, "de");
   next.window.__tizenshelfOffer.later();
   assert.deepEqual(commands(next)[0], "TsAAAAAAAA.Svc cmd=begin");
   delete storage["os.start.TsAAAAAAAA"];

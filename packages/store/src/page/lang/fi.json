@@ -283,6 +283,7 @@
   "offer.note": "Voit päivittää sen TizenShelfissä kohdassa Omat sovellukset.",
   "offer.now": "Päivitä nyt",
   "offer.text": "{name} sulkeutuu, päivittyy ja avautuu uudelleen.",
+  "offer.title": "TizenShelfillä on päivitys sovellukselle {name}",
   "pc.allow": "Salli",
   "pc.allowed": "Sallittu. Odotetaan sovellusta",
   "pc.ask": "Onko tämä sinun tietokoneesi?",
