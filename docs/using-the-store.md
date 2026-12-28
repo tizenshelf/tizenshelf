@@ -182,7 +182,8 @@ You can undo an update only when all of these are true:
 - The kept file of the previous version did not change on the TV.
 
 After an undo, the store does not offer the same update again. It offers the
-next new version.
+next new version. To install the undone version after all, choose **More** on the
+app's row, then **Update**.
 
 ## Remove an app
 
