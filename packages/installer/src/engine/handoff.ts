@@ -13,7 +13,7 @@ import { addressMoved } from "./developer-mode";
 import { giveCertificate } from "./exchange";
 import { privateLan } from "./lan";
 import { certificateLost } from "./sign-in";
-import { clearSecrets, forgetIdentity, isRenewal, keepKey, toHandoff } from "./store";
+import { clearSecrets, forgetIdentity, isRenewal, keepKey, rememberTv, toHandoff } from "./store";
 import { words, type Context, type HandoffServer } from "./types";
 
 export const SDK_TOOLS = "/home/owner/share/tmp/sdk_tools/";
@@ -31,7 +31,10 @@ const CSR_WAIT_MS = 30000;
 /** The store has its certificate: it leaves the temp folder, and Developer Mode goes back to the TV (lock.ts). */
 export function finish(ctx: Context): void {
   const tv = ctx.state().tv;
-  if (tv) forgetIdentity(ctx.deps.dir, tv.ip);
+  if (tv) {
+    forgetIdentity(ctx.deps.dir, tv.ip);
+    rememberTv(ctx.deps.dir, tv);
+  }
   clearSecrets(ctx);
   ctx.set({ busy: null, problem: null, step: "lock" });
 }

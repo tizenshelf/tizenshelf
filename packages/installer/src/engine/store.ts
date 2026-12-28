@@ -70,6 +70,22 @@ export function moveTv(root: string, from: string, to: string): void {
   for (const name of fs.readdirSync(old)) fs.renameSync(path.join(old, name), path.join(now, name));
 }
 
+/** Remembers the TV that was set up, by its own id where it has one: its address may change. */
+export function rememberTv(root: string, tv: Tv): void {
+  help(() => {
+    fs.writeFileSync(path.join(root, "last-tv"), tv.id ?? tv.ip, { mode: 0o600 });
+  });
+}
+
+/** Whether this is the TV that this device set up last. */
+export function isLastTv(root: string, tv: Tv): boolean {
+  try {
+    return fs.readFileSync(path.join(root, "last-tv"), "utf8") === (tv.id ?? tv.ip);
+  } catch {
+    return false;
+  }
+}
+
 /** What stays on disk after this long is a leftover, and goes. */
 // Short: the certificate and its key sit side by side here until the store has them.
 export const KEEP_MS = 6 * 60 * 60 * 1000;

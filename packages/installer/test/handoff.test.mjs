@@ -8,6 +8,7 @@ import { fakeDeps, httpCall as call, LISTED, storeThatAsks, tempDir } from "./he
 
 const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
+const { isLastTv } = require("../build/engine/store.js");
 const { ackMac, serveHandoff } = require("../build/engine/handoff-server.js");
 const { createIdentityStore } = require("../../store/build/service/identity-store.js");
 const { readPkcs12 } = require("@tizenshelf/core");
@@ -136,6 +137,7 @@ test("the real store takes what the installer leaves, with the real parser and a
   assert.deepEqual(result, { state: "ok" });
   assert.equal(store.loadIdentity().author.keyPem, IDENTITY_FILE.author.key);
   assert.equal(setup.engine.state().step, "lock");
+  assert.ok(isLastTv(setup.deps.dir, TV), "the next start finds this TV first");
 });
 
 test("a renewal the person chose takes the store's request for its key: nothing is installed, and the store keeps its key", async () => {
@@ -308,8 +310,9 @@ test("the store takes the certificate, proves it, and only then is Developer Mod
   );
   // The certificate no longer sits in the temp folder.
   const kept = fs
-    .readdirSync(setup.deps.dir)
-    .flatMap((name) => fs.readdirSync(path.join(setup.deps.dir, name)));
+    .readdirSync(setup.deps.dir, { recursive: true })
+    .map((name) => path.basename(name));
+  assert.ok(kept.includes("state.json"));
   assert.ok(!kept.includes("identity.json") && !kept.includes("identity.key"));
 });
 
