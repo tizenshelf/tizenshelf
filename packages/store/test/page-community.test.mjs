@@ -75,7 +75,7 @@ test("the question before a reviewed app that listens names it, and says once wh
   const confirm = render(h(CommunityConfirm, { entry, onInstall() {}, onCancel() {} }));
   assert.match(confirm, /Install HEARTH\?/);
   assert.equal(confirm.split("Open to your home network").length, 2);
-  assert.ok(confirm.indexOf("Open to your home") < confirm.indexOf("Comes back by itself"));
+  assert.ok(confirm.indexOf("Open to your home") < confirm.indexOf("Can open by itself"));
 });
 
 test("an installed app no list names is shown as no longer listed", async () => {
