@@ -40,6 +40,33 @@ test("the TV asks once; after that its yes is remembered", async () => {
   }
 });
 
+test("another TV at the address does not get the secret of the first", async () => {
+  const tv = await fakeTv();
+  const given = [];
+  const deps = {
+    ...tv.deps,
+    send: (method, url, options) => {
+      if (options?.headers?.Authorization) given.push(url);
+      return tv.deps.send(method, url, options);
+    }
+  };
+  const connect = () => connectTv({ tv: tv.address, code: "K7QF" }, quiet, deps);
+  try {
+    await connect();
+    await connect();
+    assert.equal(given.length, 1, "the same TV is known by its secret");
+    // the router gave the address to another TV, and then to one that says no id
+    for (const device of [{ id: "uuid:another-tv", modelName: "QE55" }, { modelName: "QE55" }]) {
+      tv.device = device;
+      await connect();
+      assert.equal(given.length, 1, JSON.stringify(device));
+    }
+    assert.equal(tv.bodies("POST /computer").length, 3);
+  } finally {
+    tv.close();
+  }
+});
+
 test("a no, no answer, a wrong code and Testing off are told apart", async () => {
   for (const [change, code, message] of [
     [{ answers: [{ state: "refused" }] }, undefined, /said no/],
@@ -67,7 +94,7 @@ test("without --tv the one TV with an open store is found", async () => {
       // a machine that is off, and one with another program on the port
       if (ip === "192.0.2.6") return Promise.resolve({ status: 200, body: {}, from: "" });
       if (!real.includes(ip)) return Promise.reject(new Error("no answer"));
-      return defaultSend(method, url.replace(/192\.0\.2\.\d:2792/, tv.address), options);
+      return tv.deps.send(method, url.replace(/192\.0\.2\.\d:2792/, tv.address), options);
     }
   };
   try {
@@ -94,7 +121,7 @@ function losing(tv, lose) {
     send: (method, url, options) =>
       lose(method, new URL(url).pathname + new URL(url).search)
         ? Promise.reject(new Error("The TV did not answer"))
-        : defaultSend(method, url, options)
+        : tv.deps.send(method, url, options)
   };
 }
 

@@ -1,5 +1,6 @@
 import http from "node:http";
 import path from "node:path";
+import { defaultSend } from "../dist/tv.js";
 import { tempDir } from "./helpers.mjs";
 
 const SECRET = "5".repeat(64);
@@ -9,6 +10,8 @@ export async function fakeTv(change = {}) {
   const tv = {
     testing: true,
     code: "K7QF",
+    // its answer on Samsung's own port 8001
+    device: { id: "uuid:tv-of-the-test", modelName: "QE55" },
     // what becomes of a question, and of an install
     answers: [{ state: "waiting" }, { state: "allowed", secret: SECRET }],
     jobs: [{ state: "running", step: "sign" }, { state: "done" }],
@@ -63,6 +66,10 @@ export async function fakeTv(change = {}) {
   tv.close = () => server.close();
   tv.bodies = (key) => tv.seen.filter(([route]) => route === key).map(([, body]) => body);
   tv.deps = {
+    send: (method, url, options) =>
+      url.endsWith(":8001/api/v2/")
+        ? Promise.resolve({ status: 200, body: { device: tv.device }, from: "" })
+        : defaultSend(method, url, options),
     secretsFile: path.join(tempDir(), "cache", "tvs.json"),
     sleep: () => new Promise((resolve) => setTimeout(resolve, 1))
   };
