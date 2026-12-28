@@ -8,6 +8,8 @@ export interface NetworkInterfaceInfo {
   internal: boolean;
   address: string;
   netmask: string;
+  /** The adapter's name. Android gives none: it leaves out mobile data and VPNs itself. */
+  name?: string;
 }
 
 /** What an event brings: the socket or server, and what it is about. */

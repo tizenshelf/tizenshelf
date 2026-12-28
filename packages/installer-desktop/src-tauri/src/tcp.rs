@@ -1226,6 +1226,7 @@ pub struct Interface {
     internal: bool,
     pub address: String,
     netmask: String,
+    name: String,
 }
 
 pub fn interfaces() -> Vec<Interface> {
@@ -1238,6 +1239,7 @@ pub fn interfaces() -> Vec<Interface> {
                 internal: entry.is_loopback(),
                 address: v4.ip.to_string(),
                 netmask: v4.netmask.to_string(),
+                name: entry.name.clone(),
             }),
             _ => None,
         })
