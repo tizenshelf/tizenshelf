@@ -20,7 +20,7 @@ import { longDate } from "./certificate";
 import { SELF_ID } from "../../board-model";
 import { two } from "../../entry-info";
 import { Icon } from "../../icons";
-import { failText, tvFromRows, useTvWatch } from "../../install-problem";
+import { failText, useTvWatch } from "../../install-problem";
 import { Bone, Loading, RunLine, useLoad, useShown } from "../../loading";
 
 addStrings({
@@ -114,6 +114,9 @@ export function healthTitle(id: string): string {
 function clock(d: Date): string {
   return two(d.getHours()) + ":" + two(d.getMinutes());
 }
+
+/** The faults that can end while the page is open, without a press on it. */
+const HEALS = ["developer-mode", "install-service", "free-space", "catalog", "tampered"];
 
 /** The checks the service always runs, in its order: they have their rows while they run. */
 const CHECKS = [
@@ -332,16 +335,26 @@ export function HealthPane(props: {
       void run(() => api.update(SELF_ID).then(load.reload));
     }
   };
-  // the TV refuses the store: asked again by itself, without a word, until it takes it or the
-  // reason changes; a restart takes the store with it, standby does not
+  // what can end without the store is asked again by itself, without a word, until the answer
+  // changes; a restart takes the store with it, standby does not
   const said = JSON.stringify(rows?.map((r) => r.code));
-  useTvWatch(
-    !!api && !!rows && !tvFromRows(rows),
-    () => (api && !load.busy ? api.health() : Promise.reject(new Error("busy"))),
-    (now) => {
-      if (JSON.stringify(now.map((r) => r.code)) !== said) load.reload();
+  const faults = (rows ?? []).filter((r) => !r.ok).map((r) => r.id);
+  const downloading = useRef(false);
+  const askAgain = (): Promise<HealthRow[]> => {
+    if (!api || load.busy) return Promise.reject(new Error("busy"));
+    // (the check only tells how the last download went)
+    if (faults.includes("catalog") && !downloading.current) {
+      downloading.current = true;
+      const ended = (): void => {
+        downloading.current = false;
+      };
+      void api.retryCatalog().then(ended, ended);
     }
-  );
+    return api.health();
+  };
+  useTvWatch(!!api && faults.some((id) => HEALS.includes(id)), askAgain, (now) => {
+    if (JSON.stringify(now.map((r) => r.code)) !== said) load.reload();
+  });
   const start = rows && startAt(rows);
   const bad = rows ? rows.filter((r) => !r.ok) : [];
   if (help && bad.length > 0)

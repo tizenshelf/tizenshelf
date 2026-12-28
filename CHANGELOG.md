@@ -139,6 +139,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   a copy of its row showed for a moment at the top left of the screen
 - The name of the next step of an install comes when the last one has gone, not over it
 - Home shows an app that you just installed as installed from its first moment
+- The health check goes on by itself when the network or the space is back. Before, it said what to
+  fix until you pressed **Check again**
 
 ## [0.10.1] - 2026-12-16
 
