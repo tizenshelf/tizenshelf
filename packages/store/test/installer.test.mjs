@@ -1440,6 +1440,25 @@ test("an app with a version, or none, the store never gives is not installed ove
   assert.deepEqual(s.tv.commands, []);
 });
 
+test("what the person asks of the store in front of them ends the app they left in the background", async () => {
+  const s = setup();
+  const left = () => s.tv.running.add(PACKAGE_ID + ".App");
+  await s.queue.enqueue(job("install"));
+  s.catalog.publish(moduleArtifact("demo-app", "2.0.0"));
+  s.tv.storeInFront = true;
+  left();
+  // nobody asked for this one
+  assert.equal((await s.queue.enqueue(job("update", "quiet-hours"))).code, "BUSY_APP_RUNNING");
+  assert.equal(s.tv.running.size, 1);
+  assert.equal((await s.queue.enqueue(job("update"))).ok, true);
+  assert.equal(s.tv.running.size, 0);
+  assert.equal(s.apps.get("demo-app").version, "2.0.0");
+  left();
+  assert.equal((await s.queue.enqueue(job("remove"))).ok, true);
+  assert.equal(s.tv.running.size, 0);
+  assert.equal(s.apps.get("demo-app"), null);
+});
+
 test("an app that is opened while its update downloads is not installed over", async () => {
   const s = setup();
   await s.queue.enqueue(job("install"));

@@ -298,11 +298,6 @@ test("a store starts, syncs the catalog, installs, changes policy, undoes nothin
     // Nothing to undo after a first install; nothing to update either.
     assert.equal((await s.call("POST", "/undo", { entryId: "demo-app" })).status, 409);
 
-    // A running app cannot be updated or removed.
-    s.tv.running.add(core.packageIdFor("demo-app") + ".App");
-    assert.equal((await s.call("POST", "/update", { entryId: "demo-app" })).status, 409);
-    assert.equal((await s.call("POST", "/remove", { entryId: "demo-app" })).status, 409);
-    s.tv.running.clear();
     assert.equal((await s.call("POST", "/update", { entryId: "demo-app" })).status, 200);
     await s.idle();
     assert.equal(

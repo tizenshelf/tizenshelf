@@ -849,6 +849,12 @@ var checks = [
       var isRunning_ = function () {
         return Promise.resolve(false);
       };
+      var endApp_ = function () {
+        return Promise.resolve();
+      };
+      var storeInFront_ = function () {
+        return true;
+      };
       var now_ = function () {
         return new Date("2026-12-01T12:00:00Z");
       };
@@ -869,6 +875,8 @@ var checks = [
           }
         },
         isRunning: isRunning_,
+        endApp: endApp_,
+        storeInFront: storeInFront_,
         appInfo: function () {
           return Promise.resolve(null);
         },
@@ -888,6 +896,8 @@ var checks = [
         installer: installer,
         identity: identity_,
         isRunning: isRunning_,
+        endApp: endApp_,
+        storeInFront: storeInFront_,
         now: now_
       });
       var percents = [];

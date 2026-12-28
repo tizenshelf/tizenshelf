@@ -184,6 +184,7 @@ export function createJobs(d: JobsDeps): Jobs {
     },
     trialName: trials.nameFor,
     endApp: endApp,
+    storeInFront: d.storeInFront,
     // a tried app installs from its own entry, never from the catalog's
     catalog: {
       ...d.catalog,
@@ -293,6 +294,8 @@ export function createJobs(d: JobsDeps): Jobs {
     installer: installer,
     identity: d.identity,
     isRunning: isRunning,
+    endApp: endApp,
+    storeInFront: d.storeInFront,
     now: d.now
   });
   const begin = function (job: Job): void {

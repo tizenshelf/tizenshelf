@@ -9,7 +9,14 @@ import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { signCheckedWgt } from "@tizenshelf/core/dist/sign";
 import { appIdOf, type AppRecord, type AppsStore, type PreviousVersion } from "./apps";
 import { outOfDate, type CatalogSync } from "./catalog-sync";
-import { withVersion, type Installer, type Job, type JobResult, type StepEvent } from "./installer";
+import {
+  closed,
+  withVersion,
+  type Installer,
+  type Job,
+  type JobResult,
+  type StepEvent
+} from "./installer";
 
 export interface UndoDeps {
   apps: AppsStore;
@@ -17,6 +24,8 @@ export interface UndoDeps {
   installer: Installer;
   identity(): SigningIdentity | null;
   isRunning(appId: string): Promise<boolean>;
+  endApp: (appId: string) => Promise<boolean>;
+  storeInFront: () => boolean;
   now(): Date;
 }
 
@@ -61,8 +70,7 @@ export function createUndo(deps: UndoDeps): Undo {
 
   const perform = function (job: Job, report: (event: StepEvent) => void): Promise<void> {
     const found = check(job.entryId);
-    return deps.isRunning(appIdOf(found.record)).then(function (busy) {
-      if (busy) throw codedError("BUSY_APP_RUNNING", "Close the app first, then undo the update");
+    return closed(deps, appIdOf(found.record), job).then(function () {
       const identity = deps.identity();
       if (!identity)
         throw codedError("NO_IDENTITY", "The TV has no certificate to sign apps with yet");
@@ -81,7 +89,8 @@ export function createUndo(deps: UndoDeps): Undo {
               version: found.previous.version,
               counter: counter,
               signed: signed,
-              mode: "undo"
+              mode: "undo",
+              reason: job.reason
             },
             report
           );
