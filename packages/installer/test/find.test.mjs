@@ -7,6 +7,7 @@ import { fakeDeps, TV } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
+const { markInstalled, saveRemoteToken } = require("../build/engine/store.js");
 
 /** A TV that does not trust this device yet: one that does goes on past Developer Mode. */
 const refuses = () => Promise.reject(Object.assign(new Error("no"), { code: "SDB_CLOSED" }));
@@ -166,4 +167,17 @@ test("a TV typed in by its address is asked, then chosen", async () => {
   assert.equal(engine.state().step, "developer-mode");
   assert.deepEqual(engine.state().tvs, [TV]);
   engine.stop();
+});
+
+test("of several TVs, the one that this device set up is first", async () => {
+  const other = { ...TV, ip: "192.0.2.5", id: "other" };
+  const deps = fakeDeps({ discover: () => Promise.resolve([other, TV]) });
+  saveRemoteToken(deps.dir, TV.ip, "token");
+  markInstalled(deps.dir, TV.ip);
+  const engine = createEngine(deps);
+  await engine.act({ type: "scan" });
+  assert.deepEqual(
+    engine.state().tvs.map((tv) => tv.ip),
+    [TV.ip, other.ip]
+  );
 });
