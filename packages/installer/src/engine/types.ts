@@ -109,6 +109,8 @@ export interface InstallerState {
   keeps: boolean;
   /** On the sign-in step: the new certificate is for the key kept for this TV. A new key is a choice. */
   forKept: boolean;
+  /** The sign-in is for a new key while the one kept for this TV can still be unlocked: back leads to it. */
+  keyWaits: boolean;
   /**
    * On the sign-in step: the key kept for this TV waits for the person to pass the device's lock, or for
    * a new key. "first": the lock was not asked for yet; "again": the person did not pass it.
@@ -426,6 +428,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     repair: null,
     keeps: false,
     forKept: false,
+    keyWaits: false,
     locked: null,
     renews: false,
     compare: null,

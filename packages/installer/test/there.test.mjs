@@ -236,6 +236,11 @@ test("install again installs, though TizenShelf on the TV would take a renewed c
   await engine.act({ type: "install" });
   assert.equal(engine.state().problem.code, "INSTALL_REFUSED_AUTHOR");
   assert.deepEqual(tv.installs, [], "nothing is removed before the person agreed");
+  await engine.act({ type: "back" });
+  assert.equal(engine.state().step, "there", "a no leads to what the TV has");
+  await engine.act({ type: "set-up-again" });
+  await engine.act({ type: "set-up-again" });
+  await engine.act({ type: "install" });
   await engine.act({ type: "replace" });
   assert.deepEqual(tv.installs, ["vd_appinstall", "vd_appuninstall", "vd_appinstall"]);
   assert.equal(engine.state().step, "lock");

@@ -385,7 +385,7 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
 
     val back: (() -> Unit)? = when (page) {
         Page.THERE, Page.REPAIR, Page.DEVELOPER, Page.READY, Page.WARNING -> { { Engine.act("back") } }
-        Page.SIGN_IN -> { { acked = false } }
+        Page.SIGN_IN -> if (state.keyWaits) { { Engine.act("back") } } else { { acked = false } }
         Page.LOCK -> if (state.store != null) { { Engine.act("back") } } else null
         Page.INSTALL -> if (!state.writing && previousStep(state.step, state.store != null) != null) { { Engine.act("back") } } else null
         else -> null
@@ -1963,6 +1963,7 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                         Secondary(stringResource(R.string.replace_action), { Engine.act("replace") })
                     } else {
                         Primary(stringResource(R.string.replace_action), { Engine.act("replace") })
+                        Secondary(stringResource(R.string.nav_back), { Engine.act("back") })
                     }
                     // Another installer has to run: this one can only go back.
                     "STORE_NEWER" -> Primary(stringResource(R.string.nav_back), { Engine.act("back") })

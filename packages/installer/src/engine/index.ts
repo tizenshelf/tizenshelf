@@ -10,7 +10,14 @@ import { linkedTv } from "./lan";
 import { backToRestart, checkLocked, lockedByHand, pointBack, stillAsks } from "./lock";
 import { noDialog, pressOnTv, resumeOnTv } from "./remote";
 import { mayRepair, showRepair, startRepair } from "./repair";
-import { newCertificate, signInAnew, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
+import {
+  newCertificate,
+  signInAnew,
+  signInBlocked,
+  startIdentity,
+  submitAnswer,
+  waitForLock
+} from "./sign-in";
 import { cleanOld, forgetIdentity, resume, save } from "./store";
 import { checkUpdated, openOnTv, showStore } from "./there";
 import {
@@ -158,7 +165,16 @@ function goBack(context: Context): void {
     backToRestart(context);
     return;
   }
-  const { store } = context.state();
+  const { store, problem, keyWaits } = context.state();
+  if (context.state().step === "sign-in" && keyWaits) {
+    waitForLock(context, "first");
+    return;
+  }
+  // No to the removal: back to what the TV has, not to the steps before the install.
+  if (store && problem?.code === "INSTALL_REFUSED_AUTHOR") {
+    showStore(context, store.version);
+    return;
+  }
   const step = previousStep(context.state().step, !!store);
   if (!step) return;
   if (step === "repair") {
