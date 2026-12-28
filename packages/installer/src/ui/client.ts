@@ -346,6 +346,8 @@ export const CLIENT_SCRIPT = `(function () {
   }
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") close();
+    // A key that is held down repeats: it is one step back.
+    if (event.repeat) return;
     if ((event.altKey && event.key === "ArrowLeft") || event.key === "BrowserBack") back();
   });
   document.addEventListener("mouseup", function (event) {
