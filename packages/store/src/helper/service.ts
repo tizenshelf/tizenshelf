@@ -234,6 +234,15 @@ function readJson(file: string | null): unknown {
   }
 }
 
+function readKeys(file: string): HelperKeys | null {
+  const keys = readJson(file) as Record<string, unknown> | null;
+  return keys &&
+    /^[0-9a-f]{32}$/.test(text(keys.token)) &&
+    text(keys.certificate).startsWith("-----BEGIN CERTIFICATE-----")
+    ? (keys as unknown as HelperKeys)
+    : null;
+}
+
 /** Below zero when widget version `a` is older than `b`, above when newer. */
 function compareVersions(a: string, b: string): number {
   const x = a.split(".");
@@ -391,15 +400,9 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
   let askedAt = startedAt;
   let installFrom = "";
   let current: Plan | null = null;
-  const keysOf = function (): HelperKeys | null {
-    const keys = readJson(deps.paths.keys) as Record<string, unknown> | null;
-    return keys &&
-      /^[0-9a-f]{32}$/.test(text(keys.token)) &&
-      text(keys.certificate).startsWith("-----BEGIN CERTIFICATE-----")
-      ? (keys as unknown as HelperKeys)
-      : null;
-  };
-  const keys = keysOf();
+  // the signature of the plan that run() looked at last (the store writes it after the plan)
+  let lookedAt: string | null = null;
+  const keys = readKeys(deps.paths.keys);
 
   const setStep = function (step: UpdaterState["step"], errorCode?: string): void {
     state.step = step;
@@ -638,6 +641,7 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
       removeSelf();
       return;
     }
+    lookedAt = readSmallFile(deps.paths.signature);
     const accepted = keys
       ? acceptPlan(keys, deps.paths, deps.now(), deps.storeVersion(), function (plan) {
           return landUntil[lockOf(plan)] !== undefined;
@@ -683,6 +687,13 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
         else finish(plan);
       });
     });
+  };
+  // Tizen 6.0 tells a service that is loaded nothing of a later launch: after an update this one
+  // still says "done" to the page that the next plan opened. So the page's question starts that plan.
+  const runNewPlan = function (): void {
+    if (running) return;
+    const signature = readSmallFile(deps.paths.signature);
+    if (signature !== null && signature !== lookedAt) run();
   };
   // For the instance that has just got the port, before it answers: a lock that is there then is of
   // one that ended during its install (a crash, a power cut), and the update can go on. The TV may
@@ -740,6 +751,7 @@ export function createUpdater(options?: Partial<UpdaterDeps>): Updater {
           pageAt = Number((/[?&]page=([0-9]{1,15})(&|$)/.exec(url) || [])[1]) || 0;
           tried = (/[?&]tried=([a-z0-9.,-]{1,200})(&|$)/.exec(url) || [])[1] || "";
         }
+        runNewPlan();
         send(response, 200, {
           returnValue: true,
           step: state.step,
