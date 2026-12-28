@@ -142,6 +142,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - The health check goes on by itself when the network or the space is back. Before, it said what to
   fix until you pressed **Check again**
 - With Developer mode off, the steps say to turn it on. Before, they said to leave it on
+- The dot on My apps also stands for an app that the TV lost while it was installed
 
 ## [0.10.1] - 2026-12-16
 

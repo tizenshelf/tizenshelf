@@ -140,12 +140,20 @@ function Screens({ home, route, opened, gone }: Drawn): VNode {
   );
 }
 
+/** What My apps has for the person, in words, or undefined. */
+const waitsInMyApps = (state: StoreState): string | undefined =>
+  state.lost?.length
+    ? t("fail.title")
+    : state.apps.some((app) => app.updateVersion !== null)
+      ? t("common.updateAvailable")
+      : undefined;
+
 /** The bar over a screen; a bare one shows the mark itself. */
 const topBar = (screen: Screen | null, state: StoreState): VNode | null =>
   screen?.bare ? null : (
     <TopBar
       selected={router.tab()}
-      updates={state.apps.some((app) => app.updateVersion !== null)}
+      waits={waitsInMyApps(state)}
       testing={state.settings.testing ? (newWaits(state) ? "new" : "on") : undefined}
       brandOnly={screen?.scene}
       staleSince={staleSince(state.catalog)}

@@ -162,13 +162,13 @@ function useTestingTab(on: boolean): { current: HTMLDivElement | null } {
 }
 
 /**
- * The top bar: the mark, then Home / My apps (a dot: an update waits) / Search / Settings in one
+ * The top bar: the mark, then Home / My apps (a dot: something waits there) / Search / Settings in one
  * pill centred at the top. Focus ids stay "rail-*". `hidden` while the page is scrolled down.
  */
 export function TopBar(props: {
   selected?: RailItem;
-  /** An installed app has an update. */
-  updates?: boolean;
+  /** What waits in My apps, in words for Voice Guide. */
+  waits?: string;
   /** Testing is on: "new" when apps came since the last visit. */
   testing?: "on" | "new";
   brandOnly?: boolean;
@@ -215,8 +215,8 @@ export function TopBar(props: {
                 key={tab.id}
                 id={"rail-" + tab.id}
                 label={
-                  tab.id === "my-apps" && props.updates
-                    ? t(tab.key) + ", " + t("common.updateAvailable")
+                  tab.id === "my-apps" && props.waits
+                    ? t(tab.key) + ", " + props.waits
                     : tab.id === "testing" && props.testing === "new"
                       ? t("rail.testingNew")
                       : undefined
@@ -240,7 +240,7 @@ export function TopBar(props: {
                 ) : (
                   <span>{t(tab.key)}</span>
                 )}
-                {(tab.id === "my-apps" && props.updates) ||
+                {(tab.id === "my-apps" && props.waits) ||
                 (tab.id === "testing" && props.testing === "new") ? (
                   <i />
                 ) : null}

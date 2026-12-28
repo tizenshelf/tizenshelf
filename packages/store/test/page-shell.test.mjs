@@ -231,7 +231,7 @@ test("the top bar: tabs that go to their screens, steps away and back", async ()
       selects[v.props.id] = v.props.onSelect;
     if (before) before(v);
   };
-  const bar = render(h(TopBar, { selected: "my-apps", updates: true }));
+  const bar = render(h(TopBar, { selected: "my-apps", waits: "Update available" }));
   options.vnode = before;
   assert.match(bar, /id="os-bar"/);
   assert.match(bar, /id="f-rail-my-apps"[^>]*aria-label="My apps, Update available"/);
