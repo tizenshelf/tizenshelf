@@ -24,7 +24,7 @@ import { Focusable, registerDrawn } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { Icon } from "./icons";
 import { At, Button, Empty, Label } from "./kit";
-import { router } from "./router";
+import { router, type Params } from "./router";
 import { ScrollArea } from "./scroll";
 import { FRAME, TOP, colX, ev, spanW, type as typeScale } from "./tokens";
 import type { LiveJob } from "./state";
@@ -221,6 +221,11 @@ export function Board(props: {
             setSheet(null);
             if (!focus.set("act-" + sheetRow.id + ":more")) focus.set("row-" + sheetRow.id);
           }}
+          onLeave={(screen, params) => {
+            // (the sheet is not there when the person comes back: the row is what they left)
+            focus.set("row-" + sheetRow.id);
+            router.push(screen, params);
+          }}
         />
       ) : null}
     </div>
@@ -305,6 +310,8 @@ export function Sheet(props: {
   api: Api | null;
   onAsk: (ask: boolean) => void;
   onClose: () => void;
+  /** Opens another screen; Back from it comes to the row. */
+  onLeave: (screen: string, params: Params) => void;
 }): VNode {
   const r = props.row;
   const api = props.api;
@@ -389,7 +396,7 @@ export function Sheet(props: {
               initial={r.self}
               label={t("myApps.appPage")}
               onSelect={() => {
-                router.push("app", { id: r.id });
+                props.onLeave("app", { id: r.id });
               }}
             />
             <h3 class="ma-sl">{t("myApps.setting")}</h3>
@@ -422,10 +429,8 @@ export function Sheet(props: {
               label={t("common.remove")}
               onSelect={() => {
                 // the store's own removal has its own question, in Settings
-                if (r.self) {
-                  close();
-                  router.push("settings", { pane: "remove", ask: "1" });
-                } else props.onAsk(true);
+                if (r.self) props.onLeave("settings", { pane: "remove", ask: "1" });
+                else props.onAsk(true);
               }}
             />
           </div>
