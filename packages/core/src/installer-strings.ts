@@ -144,7 +144,7 @@ export const INSTALLER_STRINGS = {
   // 2. Developer mode
   dev_title: "Turn on Developer mode",
   dev_step_restart:
-    "Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
+    "Restart the TV: hold the power button on the remote until the TV turns off and on again.",
   dev_waiting: "Waiting for your TV",
   dev_waiting_restart: "Waiting for the TV to restart",
   dev_checking: "Checking the TV",
@@ -152,7 +152,7 @@ export const INSTALLER_STRINGS = {
   dev_check_now: "Check now",
   check_again: "Check again",
   dev_still_waiting:
-    "Still no answer. Most often the address on the TV has a typo, or the power button was not held for about 5 seconds.",
+    "Still no answer. Most often the address on the TV has a typo, or the power button was let go before the TV came back on.",
   problem_address_title: "Check the TV's address",
   problem_address_has: "The TV has {1} as Host PC IP. Change it to {here}'s address.",
   problem_address_unknown:
@@ -338,7 +338,7 @@ export const INSTALLER_STRINGS = {
   remote_denied: "The TV did not allow it. Press again, then choose <b>Allow</b>.",
   remote_failed: "The TV did not answer. Is it on? Press again.",
   remote_elsewhere: "Another app is open on the TV. Open <b>Apps</b> there, then press again.",
-  auto_check: "Check that the TV shows this address, then choose <b>OK</b>.",
+  auto_check: "Check that the TV shows this address, then choose <b>OK</b> below it, on the left.",
   guided_apps: "On the TV, open <b>Apps</b>. On newer TVs, open <b>App settings</b> in it.",
   guided_open: "Open Developer mode",
   guided_once: "Press once, then look at the TV.",
