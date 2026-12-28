@@ -581,7 +581,7 @@
   "settings.phones.ask": "Tüm telefonlar unutulsun mu?",
   "settings.phones.askLead": "Geri dönmek için telefon yeni kodu taramalı.",
   "settings.phones.forget": "Telefonları unut",
-  "settings.phones.lead": "Bir telefon son kullanımdan sonra 30 gün bağlı kalır.",
+  "settings.phones.lead": "Telefonunuzdan uygulama arayın ve yükleyin. Bir telefon son kullanımdan sonra 30 gün bağlı kalır.",
   "settings.phones.none": "Yok",
   "settings.phones.yes": "Unut",
   "settings.remove": "TizenShelf'i kaldır",

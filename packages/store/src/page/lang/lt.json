@@ -581,7 +581,7 @@
   "settings.phones.ask": "Pamiršti visus telefonus?",
   "settings.phones.askLead": "Kad grįžtų, telefonas turi nuskaityti naują kodą.",
   "settings.phones.forget": "Pamiršti telefonus",
-  "settings.phones.lead": "Telefonas lieka prijungtas 30 dienų po paskutinio naudojimo.",
+  "settings.phones.lead": "Ieškokite programų ir diekite jas iš telefono. Telefonas lieka prijungtas 30 dienų po paskutinio naudojimo.",
   "settings.phones.none": "Nėra",
   "settings.phones.yes": "Pamiršti",
   "settings.remove": "Pašalinti TizenShelf",

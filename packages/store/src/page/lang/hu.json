@@ -581,7 +581,7 @@
   "settings.phones.ask": "Elfelejted az összes telefont?",
   "settings.phones.askLead": "A visszatéréshez a telefonnak be kell olvasnia az új kódot.",
   "settings.phones.forget": "Telefonok elfelejtése",
-  "settings.phones.lead": "A telefon az utolsó használat után 30 napig marad csatlakoztatva.",
+  "settings.phones.lead": "Keress és telepíts alkalmazásokat a telefonodról. A telefon az utolsó használat után 30 napig marad csatlakoztatva.",
   "settings.phones.none": "Nincs",
   "settings.phones.yes": "Elfelejtés",
   "settings.remove": "TizenShelf eltávolítása",

@@ -581,7 +581,7 @@
   "settings.phones.ask": "Unohdetaanko kaikki puhelimet?",
   "settings.phones.askLead": "Palatakseen puhelimen on skannattava uusi koodi.",
   "settings.phones.forget": "Unohda puhelimet",
-  "settings.phones.lead": "Puhelin pysyy yhdistettynä 30 päivää viimeisestä käytöstä.",
+  "settings.phones.lead": "Etsi ja asenna sovelluksia puhelimella. Puhelin pysyy yhdistettynä 30 päivää viimeisestä käytöstä.",
   "settings.phones.none": "Ei yhtään",
   "settings.phones.yes": "Unohda",
   "settings.remove": "Poista TizenShelf",

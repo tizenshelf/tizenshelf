@@ -581,7 +581,7 @@
   "settings.phones.ask": "ลืมโทรศัพท์ทั้งหมดหรือไม่",
   "settings.phones.askLead": "หากต้องการกลับมา โทรศัพท์ต้องสแกนรหัสใหม่",
   "settings.phones.forget": "ลืมโทรศัพท์",
-  "settings.phones.lead": "โทรศัพท์จะเชื่อมต่ออยู่ 30 วันหลังการใช้ครั้งล่าสุด",
+  "settings.phones.lead": "ค้นหาและติดตั้งแอปจากโทรศัพท์ของคุณ โทรศัพท์จะเชื่อมต่ออยู่ 30 วันหลังการใช้ครั้งล่าสุด",
   "settings.phones.none": "ไม่มี",
   "settings.phones.yes": "ลืม",
   "settings.remove": "ลบ TizenShelf",

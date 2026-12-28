@@ -581,7 +581,7 @@
   "settings.phones.ask": "Заборавити све телефоне?",
   "settings.phones.askLead": "За повратак телефон мора да скенира нови код.",
   "settings.phones.forget": "Заборави телефоне",
-  "settings.phones.lead": "Телефон остаје повезан 30 дана после последње употребе.",
+  "settings.phones.lead": "Тражите и инсталирајте апликације са телефона. Телефон остаје повезан 30 дана после последње употребе.",
   "settings.phones.none": "Ниједан",
   "settings.phones.yes": "Заборави",
   "settings.remove": "Уклони TizenShelf",
