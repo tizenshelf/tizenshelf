@@ -587,6 +587,7 @@ test("one page per act on the TV; what a press does is a line of its own, never 
   assert.equal(button(manual, "tv-type-address"), "Type 192.0.2.18");
   assert.equal(button(manual, "tv-set-up"), "Open Developer mode");
   // By hand it is all of it: the address, OK and the restart.
+  assert.match(manual, /<kbd>5<\/kbd>[^]*Type 192\.0\.2\.18[^]*shows this address/);
   assert.match(manual, /aria-label="192\.0\.2\.18">[^]*choose <b>OK<\/b>[^]*Restart the TV/);
   assert.doesNotMatch(manual, /Is Developer mode open/);
   // Typed: the person checks the address, large, chooses OK and restarts. Nothing says it is saved.
