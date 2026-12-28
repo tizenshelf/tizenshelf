@@ -373,6 +373,7 @@ test("a service an app's check started ends itself; a request that still comes s
     store.opened = (packageId) => store.callers.push(packageId);
     store.stop = () => (store.stops += 1);
     store.pageSeen = () => false;
+    store.updatesItself = () => false;
     store.busy = () => false;
     starts.at(-1).resolve(store);
     await turn();

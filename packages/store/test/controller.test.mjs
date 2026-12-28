@@ -493,7 +493,10 @@ test("a store started with a new runtime packs a manual app again unseen, and un
   await s.idle();
   await s.call("POST", "/update", { entryId: "demo-app" });
   await s.idle();
+  await s.call("POST", "/policy", { entryId: "demo-app", policy: "auto" });
+  assert.equal(s.store.updatesItself(), true);
   await s.call("POST", "/policy", { entryId: "demo-app", policy: "manual" });
+  assert.equal(s.store.updatesItself(), false);
   s.store.stop();
   const files = runtimeFiles(path.join(widgetDir, "runtime"));
   const shim = Buffer.concat([files.pageShim, Buffer.from("\n// fixed")]);

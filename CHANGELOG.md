@@ -105,6 +105,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   waits until that is done. Before, the update of the store could cut the next one off
 - An update in the quiet hours that meets a short fault, such as a network that is not back yet, is
   tried again in the same night. Before, it waited until the next night
+- After a restart of the TV, **Automatic** starts again when you open TizenShelf. On TVs from 2023
+  (Tizen 7.0), opening one of its apps is now enough too
 - When an app cannot be opened, updated or removed, the message says why, for example that the app
   is still open. It also stands whole on TVs that cut the edges of the picture
 - The question before an install names the app

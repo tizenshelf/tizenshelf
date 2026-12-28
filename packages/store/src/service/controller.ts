@@ -9,7 +9,7 @@ import { parseCertificate } from "@tizenshelf/core/dist/x509";
 import { fromString } from "@tizenshelf/core/dist/buffers";
 import { createActions } from "./actions";
 import { startApi, API_PORT, type RunningApi, type StoreEvent } from "./api";
-import { createAppsStore, noteOpened } from "./apps";
+import { createAppsStore, noteOpened, type AppsStore } from "./apps";
 import { createAsks } from "./asks";
 import { createCatalogRefresh, REFRESH_MS, REFRESH_RETRY_MS } from "./catalog-refresh";
 import { createCatalogSync, MIRRORS, versionBelow, type CatalogSync } from "./catalog-sync";
@@ -101,6 +101,8 @@ export interface RunningStore {
   opened(packageId: string): void;
   /** Whether the store's own page was open since the start. */
   pageSeen(): boolean;
+  /** Whether the store or an app is on "Automatic": the quiet hours need this service. */
+  updatesItself(): boolean;
   /** Whether a job waits or runs. */
   busy(): boolean;
   stop(): void;
@@ -261,6 +263,12 @@ function compareWithTv(
     finder.lookAgain();
     jobs.installer.reconcile().then(jobs.tellFailures).then(health.checkTampered, failed);
   };
+}
+
+function someAutomatic(apps: AppsStore): boolean {
+  return apps.list().some(function (record) {
+    return record.policy === "auto";
+  });
 }
 
 /** Starts the service: the API first, so a second start of the service finds the port taken and does nothing. */
@@ -625,6 +633,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       pageSeen: function () {
         return pageSeen;
       },
+      updatesItself: () => someAutomatic(apps),
       busy: function () {
         return queue.list().length > 0;
       },

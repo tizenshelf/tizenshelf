@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // An app's look for updates as it opens: its page starts this service with "check", no store on
 // screen. The service refreshes the catalog, writes the notice file and, if nothing else needs it,
-// ends itself.
+// ends itself. With an update on "Automatic" it stays for the quiet hours: after a restart of the TV
+// this may be its only start. Up to Tizen 6.5 no app may start this service: there the person opens
+// the store.
 
 import type { RunningStore } from "./controller";
 
@@ -27,7 +29,7 @@ export function createAppCheck(deps: AppCheckDeps): AppCheck {
   let waiting = false;
   const tryEnd = function (): void {
     const store = deps.store();
-    if (stays || store?.pageSeen()) {
+    if (stays || store?.pageSeen() || store?.updatesItself()) {
       waiting = false;
       return;
     }
