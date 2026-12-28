@@ -276,6 +276,7 @@ test("a TV that was only in standby does not end the step: the restart is still 
   state = await slept.pass(3);
   assert.equal(state.step, "done");
   assert.equal(state.restartSeen, true);
+  assert.equal(state.opening, "open", "the end says that TizenShelf is open on the TV");
 });
 
 test("no answer from TizenShelf never ends the step: after a minute the person is asked", async () => {
