@@ -301,7 +301,8 @@ export function createJobs(d: JobsDeps): Jobs {
         kind: job.kind,
         entry: job.entryId,
         ok: result.ok,
-        code: result.code ?? null
+        code: result.code ?? null,
+        why: result.message
       });
     });
   };
