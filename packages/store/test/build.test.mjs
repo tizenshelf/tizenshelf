@@ -84,13 +84,15 @@ test("a test build can carry a throwaway catalog, and nothing else can", async (
     config,
     JSON.stringify({
       mirrors: ["http://192.0.2.7:8000/", "http://192.0.2.7:8000/"],
-      root: { signed: {} }
+      root: { signed: {} },
+      tickMs: 54321
     })
   );
   const env = { TIZENSHELF_TEST_BUILD: "1", TIZENSHELF_TEST_CONFIG: config };
   const { file } = await buildWidget({ outDir: dir, env });
   assert.match(entryText(readFileSync(file), "service/service.js"), /http:\/\/192\.0\.2\.7:8000\//);
   assert.match(entryText(readFileSync(file), "service/service.js"), /testArtifactUrl/);
+  assert.match(entryText(readFileSync(file), "service/service.js"), /54321/);
   const plain = await buildWidget({ outDir: dir, env: {} });
   const shipped = entryText(readFileSync(plain.file), "service/service.js");
   assert.doesNotMatch(shipped, /192\.0\.2\.7/);
