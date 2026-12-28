@@ -342,7 +342,7 @@ test("the phone's calls map replies to results", async () => {
     assert.deepEqual(await run(401, {}, () => net.loadState()), { is: "code" });
     assert.deepEqual(await run(404, {}, () => net.loadState()), { is: "ended" });
     assert.deepEqual(await run(500, {}, () => net.loadState()), { is: "lost" });
-    assert.deepEqual(await run(200, { apps: [] }, () => net.loadState()), { apps: [] });
+    assert.deepEqual(await run(200, state(), () => net.loadState()), state());
     assert.equal(await run(200, {}, () => net.ask("install")), "");
     assert.equal(await run(409, { code: "NOT_AGREED" }, () => net.ask("install")), "NOT_AGREED");
     assert.equal(await run(500, {}, () => net.ask("install")), "INTERNAL");
@@ -367,7 +367,7 @@ test("an app page's QR opens that app: the id after the code, only in an id's sh
 });
 
 test("a stream that falls silent, ends or forgets the phone says so once", async (t) => {
-  const { listen } = await import("../build/phone/net.js");
+  const { listen, loadState } = await import("../build/phone/net.js");
   const heard = [];
   let stream;
   const clock = fakeClock(t, ["setTimeout"]);
@@ -407,6 +407,18 @@ test("a stream that falls silent, ends or forgets the phone says so once", async
     );
     clock.tick(200);
     assert.deepEqual(heard.splice(0), ["state", "demo-app", "home", "shut", "silent"]);
+    // while it unpacks and signs an app it has no time for a word: longer for a larger one
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async () => ({ ok: true, json: async () => state() });
+    await loadState();
+    globalThis.fetch = realFetch;
+    start();
+    stream.on.queue({ data: '{"entryId":"demo-app","step":"sign"}' });
+    clock.tick(7000);
+    assert.deepEqual(heard.splice(0), ["demo-app"]);
+    stream.on.queue({ data: '{"entryId":"demo-app","step":"done"}' });
+    clock.tick(2600);
+    assert.deepEqual(heard.splice(0), ["demo-app", "shut", "silent"]);
     for (const how of ["closed", "forgotten"]) {
       start();
       stream.on[how]({ data: "" });
