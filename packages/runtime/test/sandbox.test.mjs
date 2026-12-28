@@ -539,19 +539,22 @@ const TIZENTUBE = path.join(here, "fixtures", "foxreis-tizentube-1.15.2.tgz");
 const TIZENTUBE_SHA512 =
   "sha512-0nUrGh0TFV4PkE5nX9ZT6uZ3KwSqN4gxCVqlqnOoBUtcj+Wtnv66w4f5K2WEX83VQovVMR7H6weFO+D7dZR70w==";
 
+/** The first free port from `port` on: far below those that the system gives to other tests' `listen(0)`. */
+function firstFreePort(port) {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.once("error", () => resolve(firstFreePort(port + 1)));
+    server.listen(port, () => server.close(() => resolve(port)));
+  });
+}
+
 test("TizenTube 1.15.2's real service starts in the guarded sandbox and listens", async () => {
   const tgz = readFileSync(TIZENTUBE);
   assert.equal("sha512-" + createHash("sha512").update(tgz).digest("base64"), TIZENTUBE_SHA512);
   const files = require("@tizenshelf/core").readTarGz(tgz, { maxBytes: 4 * 1024 * 1024 });
   const serviceFile = path.join(tempDir("os-tt-"), "service.js");
   writeFileSync(serviceFile, files.get("dist/service.js"));
-  const port = await new Promise((resolve) => {
-    const s = net.createServer();
-    s.listen(0, "127.0.0.1", () => {
-      const { port } = s.address();
-      s.close(() => resolve(port));
-    });
-  });
+  const port = await firstFreePort(8085);
   const { execFile } = await import("node:child_process");
   const output = await new Promise((resolve, reject) => {
     execFile(
