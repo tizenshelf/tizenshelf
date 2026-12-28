@@ -16,6 +16,7 @@ const widgetDir = path.join(here, "..", "build");
 const entry = path.join(widgetDir, "service", "index.js");
 
 const controller = require("../build/service/controller.js");
+const port = require("../build/service/port.js");
 const privateData = require("../build/service/private-data.js");
 const { packageCommand, sdbShell } = require("@tizenshelf/core/dist/sdb");
 
@@ -402,6 +403,42 @@ test("a service an app's check started ends itself; a request that still comes s
   service.onRequest();
   wait();
   assert.equal(page.stops, 0, "one the store's page started stays");
+});
+
+test("a service without the port passes an app's look on to the one that has it", async (t) => {
+  const told = [];
+  t.mock.method(port, "tellTwin", async (...args) => void told.push(args));
+  const dir = dataDir();
+  found = () => dir;
+  const service = load();
+  let caller = "Abc123defg.App";
+  globalThis.tizen = {
+    application: {
+      getCurrentApplication: () => ({
+        exit: () => undefined,
+        getRequestedAppControl: () => ({
+          appControl: { data: [{ key: "cmd", value: ["check"] }] },
+          callerAppId: caller
+        })
+      })
+    }
+  };
+  t.after(() => {
+    service.onExit();
+    delete globalThis.tizen;
+  });
+  service.onStart();
+  service.onRequest();
+  await turn();
+  assert.deepEqual(told, [], "not before it knows that the port is taken");
+  starts[0].resolve(null);
+  await turn();
+  caller = undefined;
+  service.onRequest();
+  assert.deepEqual(told, [
+    [dir, 2790, "Abc123defg"],
+    [dir, 2790, ""]
+  ]);
 });
 
 test("the service ends when the TV removes its package, or puts it there again", async (t) => {

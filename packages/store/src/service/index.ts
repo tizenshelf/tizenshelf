@@ -8,10 +8,12 @@ import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
 import { runtimeFiles } from "@tizenshelf/runtime/build/files";
 import { createLogSink } from "@tizenshelf/runtime/build/service/log";
 import { createAppCheck, type AppCheck } from "./app-check";
+import { API_PORT } from "./api";
 import { createFetch } from "./catalog-sync";
 import { readWidgetVersion } from "./jobs";
 import { startStore, type RunningStore } from "./controller";
 import { NOTICE_FILE } from "./notice-file";
+import { tellTwin } from "./port";
 import { findDataDir } from "./private-data";
 import { createTizenFacade, locateDataDir } from "./tizen-facade";
 import { hasOwnAddress, tvName } from "./tv-rest";
@@ -26,6 +28,8 @@ process.on("uncaughtExceptionMonitor", function (error) {
   sink.log("service-crash", error.stack);
 });
 let store: RunningStore | null = null;
+// The private folder, once it is known.
+let folder: string | null = null;
 let starting = false;
 let stopped = false;
 // Counts the starts: one that waits for the port gives up when another start follows it.
@@ -72,6 +76,7 @@ export function onStart(): void {
         return;
       }
       sink.attach(dataDir);
+      folder = dataDir;
       begin(dataDir, facade);
     },
     function (error: unknown) {
@@ -171,11 +176,13 @@ function requested(): { command?: string; caller?: string } {
   }
 }
 
-// The package of an app that asked as it opened, until the store that it started runs.
+// The package of an app that asked as it opened ("" when the TV does not name it), until the store
+// knows: this one, or a twin that has the port.
 let opened: string | undefined;
 function tellOpened(): void {
-  if (!store || !opened) return;
-  store.opened(opened);
+  if (opened === undefined || starting || folder === null) return;
+  if (!store) void tellTwin(folder, API_PORT, opened);
+  else if (opened) store.opened(opened);
   opened = undefined;
 }
 
@@ -209,7 +216,7 @@ export function onRequest(): void {
   sink.log("request", command === "check" ? command : undefined);
   if (startOnRequest) onStart();
   check.request(command);
-  if (command === "check" && caller) opened = caller.split(".")[0];
+  if (command === "check") opened = caller?.split(".")[0] ?? "";
   tellOpened();
   // A retry of the installer reopens the page: the look for its handoff starts again.
   if (store) store.checkHandoff();

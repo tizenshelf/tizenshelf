@@ -41,6 +41,8 @@ export interface ActionsDeps {
   /** An app was opened. */
   opened: (packageId: string) => void;
   refreshCatalog: () => Promise<void>;
+  /** Refreshes a catalog that is not fresh any more. */
+  refreshOld: () => void;
   health: Pick<StoreHealth, "check" | "checkTampered">;
   ready: Pick<Ready, "look">;
 }
@@ -211,6 +213,11 @@ export function createActions(d: ActionsDeps): Actions {
       }, resolved);
     },
     refreshCatalog: d.refreshCatalog,
+    opened: function (packageId) {
+      d.refreshOld();
+      d.opened(packageId);
+      return Promise.resolve();
+    },
     look: function () {
       void d.ready.look();
       return d.health.checkTampered();

@@ -36,6 +36,7 @@ const require = createRequire(import.meta.url);
 const core = require("@tizenshelf/core");
 const { startStore } = require("../build/service/controller.js");
 const { createIdentityStore } = require("../build/service/identity-store.js");
+const { tellTwin } = require("../build/service/port.js");
 const { runtimeFiles } = require("@tizenshelf/runtime/build/files");
 
 const { stage: widgetDir } = await buildWidget({ outDir: tempDir("os-ctl-build-"), env: {} });
@@ -1034,6 +1035,30 @@ test("a second instance of the service writes nothing, and takes over when the f
     await s.until(() => looks.length > seen);
   } finally {
     next.stop();
+  }
+});
+
+test("a service without the port passes an app's look on to the store that has it, and to nobody else", async () => {
+  let now = NOW;
+  const s = await running({ refreshMs: 3600000, now: () => now });
+  const asked = [];
+  const impostor = http.createServer((request, response) => {
+    asked.push(request.method + " " + request.url.split("?")[0]);
+    response.end('{"proof":"abc"}');
+  });
+  try {
+    const fetchedAt = () => s.store.state().catalog?.fetchedAt;
+    await s.until(fetchedAt);
+    now = new Date(NOW.getTime() + 20 * 60000);
+    await tellTwin(s.dataDir, s.store.api.port, "Abc123defg");
+    await s.until(() => fetchedAt() === now.toISOString());
+
+    await new Promise((resolve) => impostor.listen(0, "127.0.0.1", resolve));
+    await tellTwin(s.dataDir, impostor.address().port, "Abc123defg");
+    assert.deepEqual(asked, ["GET /whoami"], "the token is not for a program that has none");
+  } finally {
+    impostor.close();
+    s.store.stop();
   }
 });
 

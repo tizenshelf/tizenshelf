@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The store's local port: the start that listens owns it and writes the token; a start that finds
 // it taken asks whether a twin of this service holds it, or another program. It takes over from a
-// twin when that one ends: Tizen 6.0 can run the service under two ids at once (page/address.ts).
+// twin when that one ends: the TV can run the service under two ids at once (page/address.ts).
 // Another program's port it tries again later.
 
 import * as fs from "fs";
+import * as http from "http";
 import { readSmallFile } from "@tizenshelf/runtime/build/service/files";
 import { probePort } from "./api";
 import { createToken, loadToken, TOKEN_FILE } from "./private-data";
@@ -61,9 +62,35 @@ function heldByOther(d: PortDeps): void {
 }
 
 /** Whether a twin of this service has the port: only one can prove that it holds the token. */
-function heldByTwin(d: PortDeps): Promise<boolean> {
+function heldByTwin(d: Pick<PortDeps, "dataDir" | "port">): Promise<boolean> {
   const token = readSmallFile(d.dataDir + "/" + TOKEN_FILE);
   return token === null ? Promise.resolve(false) : probePort(d.port, token.trim());
+}
+
+/**
+ * Passes an app's look for updates on to the twin that has the port, which this start of the
+ * service cannot answer. The token goes only to a twin: it proved that it has the same one.
+ */
+export function tellTwin(dataDir: string, port: number, packageId: string): Promise<void> {
+  return heldByTwin({ dataDir: dataDir, port: port }).then(function (twin) {
+    if (!twin) return;
+    const request = http.request(
+      {
+        host: "127.0.0.1",
+        port: port,
+        path: "/opened",
+        method: "POST",
+        headers: { "X-TizenShelf-Token": loadToken(dataDir), "Content-Type": "application/json" }
+      },
+      function (response) {
+        response.resume();
+      }
+    );
+    request.on("error", function () {
+      // it ended meanwhile: the app looks again when it opens next
+    });
+    request.end(JSON.stringify({ packageId: packageId }));
+  });
 }
 
 function afterTwin(d: PortDeps): void {
