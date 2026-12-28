@@ -43,6 +43,7 @@
 //   the top bar), "reads": ".ap-tv li" (long text: each of these is whole on the screen at some stop on
 //   the way down with Down alone, and again on the way up),
 //   "kept": "img.os-art" (opened again until it shows this: pictures drawn before and kept),
+//   "tizen": "6.5" (the TV says that it has this version; without it, none),
 //   "pending": ["/health"] (routes that never answer: the loading state), "fail": ["/health"] (routes
 //   that answer 500, with "code": "BUSY_APP_RUNNING" when it is given), "service": "starting" | "impostor" | "port" (the start screen: /state never
 //   answers, /whoami fails its proof, or the service's port note says another program holds its port) } ] }
@@ -952,6 +953,7 @@ todo.forEach((r, i) => {
 
 const initScript = (lang) => `window.__verifyLang = ${JSON.stringify(lang)};
 var renders = ${JSON.stringify(Object.fromEntries([...renders].map(([id, r]) => [id, r.fx.service ?? ""])))};
+var tizens = ${JSON.stringify(Object.fromEntries([...renders].map(([id, r]) => [id, r.fx.tizen])))};
 window.__r = (location.search.match(/[?&]r=(\\d+)/) || [])[1];
 var doc = crypto.getRandomValues(new Uint32Array(1))[0];
 var tag = function (u) { return u + (u.indexOf("?") < 0 ? "?" : "&") + "r=" + window.__r + "&doc=" + doc; };
@@ -968,7 +970,10 @@ window.tizen = {
     }
     ok({ readAsText: function (cb) { cb(${JSON.stringify(TOKEN)} + "\\n"); } });
   } },
-  systeminfo: { getPropertyValue: function (p, ok) { ok({ language: ${JSON.stringify(lang)} }); } }
+  systeminfo: {
+    getPropertyValue: function (p, ok) { ok({ language: ${JSON.stringify(lang)} }); },
+    getCapability: function () { return tizens[window.__r]; }
+  }
 };
 window.__mut = 0;
 window.__cls = {};

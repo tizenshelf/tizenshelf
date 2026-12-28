@@ -51,6 +51,19 @@ test("the certificate's answer says when it ends, and warns two weeks before", a
   assert.deepEqual(read({ present: false, deviceIds: [], signsApps: false }), ["No", true]);
 });
 
+test("a TV that cannot wake the store by itself says so, and a newer one does not", async (t) => {
+  const { RestartLimit } = await import("../build/page/limit.js");
+  const said = (version) => {
+    globalThis.window = { tizen: { systeminfo: { getCapability: () => version } } };
+    return render(h(RestartLimit, {}));
+  };
+  const before = globalThis.window;
+  t.after(() => (globalThis.window = before));
+  assert.match(said("6.5"), /After the TV restarts.*Open TizenShelf once/);
+  assert.equal(said("7.0"), "");
+  assert.equal(said("10.0"), "");
+});
+
 test("the settings panes render their content from /state", async () => {
   await import("../build/page/screens/index.js");
   const { UpdatesPane } = await import("../build/page/screens/settings/updates.js");

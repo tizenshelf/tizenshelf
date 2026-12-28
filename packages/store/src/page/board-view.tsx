@@ -23,6 +23,7 @@ import { focus } from "./focus";
 import { Focusable, registerDrawn } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { Icon } from "./icons";
+import { RestartLimit, SelfLimit } from "./limit";
 import { At, Button, Empty, Label } from "./kit";
 import { router, type Params } from "./router";
 import { ScrollArea } from "./scroll";
@@ -432,6 +433,9 @@ export function Sheet(props: {
                 } else props.onAsk(true);
               }}
             />
+            {r.policy === "auto" && !lost ? (
+              <div class="ma-lim">{r.self ? <SelfLimit /> : <RestartLimit short />}</div>
+            ) : null}
           </div>
         )}
       </At>
@@ -492,7 +496,7 @@ addCss(
     ".ma-dim{z-index:5;background:rgba(0,0,0,.4);animation:ma-dim 250ms " +
       ev.fadeEase +
       " backwards}",
-    ".ma-sheet{z-index:6;padding-top:120px;padding-left:64px;padding-right:96px;background:#1d1b19;animation:ma-in 250ms " +
+    ".ma-sheet{z-index:6;padding-top:104px;padding-left:64px;padding-right:96px;background:#1d1b19;animation:ma-in 250ms " +
       ev.ease +
       " backwards}",
     ".ma-sh{display:flex;align-items:center;margin-bottom:32px}",
@@ -512,6 +516,10 @@ addCss(
       ev.muted +
       "}",
     ".ma-sr svg{margin-left:16px}",
+    // (at the panel's foot: nothing moves when it comes)
+    ".ma-lim{position:absolute;left:64px;right:96px;bottom:" +
+      String(FRAME.safeY) +
+      "px}.ma-lim>.os-lim{line-height:1.25}",
     ".ma-sl{margin:24px 0 4px;font-size:" +
       String(typeScale.secondary) +
       "px;font-weight:600;color:" +

@@ -5,6 +5,10 @@
       "name": "updates"
     },
     {
+      "name": "updates-older-tv",
+      "tizen": "6.5"
+    },
+    {
       "name": "list",
       "saved": "auto",
       "state": {
