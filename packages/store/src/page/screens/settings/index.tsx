@@ -149,7 +149,15 @@ function usePane(opened: PaneId): {
     };
     const off = focus.onChange((id) => {
       if (list.current) list.current.className = inList(id) ? "set-l in" : "set-l";
-      if (id === null || !inList(id)) return;
+      if (id === null || !inList(id)) {
+        // (opened on a question in the page: the list had the focus only until that was drawn)
+        if (timer !== undefined && id !== null && !id.startsWith("rail-")) {
+          stop();
+          wanted.current = drawn.current;
+          show(true);
+        }
+        return;
+      }
       const to = id.slice(LIST.length) as PaneId;
       last = { store: sharedStore(), pane: to };
       if (to === wanted.current) return;

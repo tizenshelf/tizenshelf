@@ -412,6 +412,27 @@
       "keys": ["Enter"]
     },
     {
+      "name": "store-remove",
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "tizenshelf",
+            "packageId": "TizenShelf",
+            "version": "0.7.0",
+            "counter": 1,
+            "status": "installed",
+            "policy": "auto",
+            "installedAt": "2026-12-06T12:00:00",
+            "updateVersion": null
+          }
+        ]
+      },
+      "keys": ["Enter", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter"],
+      "focus": "rm-keep",
+      "open": "settings"
+    },
+    {
       "name": "up-to-tab",
       "route": "home",
       "keys": ["ArrowUp", "ArrowEnd", "Enter", "ArrowUp", "ArrowUp"],
