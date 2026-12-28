@@ -18,6 +18,7 @@ import type { Assets } from "./assets";
 import { hostIpFor } from "./host-ip";
 import { privateLan } from "./engine/lan";
 import { POLL_MS } from "./engine/index";
+import { serveExchange } from "./engine/exchange-server";
 import { serveHandoff } from "./engine/handoff-server";
 import type { Deps } from "./engine/types";
 import { VERSION } from "./update-check";
@@ -113,6 +114,7 @@ export function productionDeps(dir: string, assets: Assets): Deps {
     handoffWaitMs: HANDOFF_WAIT_MS,
     handoffAckMs: HANDOFF_ACK_MS,
     serveHandoff,
+    serveExchange,
     pollMs: POLL_MS,
     sendKeys: (tvIp, token, keys, onStep, onKey) =>
       sendKeys(remoteSocket, tvIp, token, keys, { onStep, onKey })

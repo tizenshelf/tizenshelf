@@ -15,7 +15,7 @@ import {
   signInNonce
 } from "@tizenshelf/installer/build/engine/sign-in";
 import { VERSION } from "@tizenshelf/installer/build/update-check";
-import type { Deps, Device, Keys } from "@tizenshelf/installer/build/engine/types";
+import type { Deps, Device, Keys, ServeExchange } from "@tizenshelf/installer/build/engine/types";
 import { packageCommand, sdbShell } from "@tizenshelf/core/dist/sdb";
 import { sdbPush } from "@tizenshelf/core/dist/sdb-sync";
 import { requestIdentity } from "@tizenshelf/core/dist/samsung-cert";
@@ -27,7 +27,8 @@ import authorCa from "../../core/ca/vd_tizen_dev_author_ca.cer";
 import distributorCa from "../../core/ca/vd_tizen_dev_partner2.crt";
 import type { Socket as NodeSocket } from "node:net";
 import { Socket } from "./shims/net";
-import { Tcp } from "./tcp";
+import { Tcp, type Payload } from "./tcp";
+import type { PluginListenerHandle } from "@capacitor/core";
 
 const HANDOFF_WAIT_MS = 3 * 60 * 1000;
 const HANDOFF_ACK_MS = 30 * 1000;
@@ -62,6 +63,41 @@ async function generateKeyPair(): Promise<{ privateKeyPem: string; publicKeyDer:
     publicKeyDer: spki
   };
 }
+
+/** The second exchange of docs/handoff.md, on the plugin's server. */
+const serveExchange: ServeExchange = async ({ pub, ...options }) => {
+  let mine = 0;
+  const listening: Promise<PluginListenerHandle>[] = [];
+  // Nobody knows the address to ask before this device wrote it on the TV: no event comes too early.
+  const heard = (event: "asked" | "acked" | "contested" | "told"): Promise<Payload> =>
+    new Promise((resolve) => {
+      listening.push(
+        Tcp.addListener(event, (payload) => {
+          if (payload.id === mine) resolve(payload);
+        })
+      );
+    });
+  const asked = heard("asked").then(({ pub = "", has = "" }) => ({ pub, has }));
+  const signal = async (event: "acked" | "contested" | "told"): Promise<void> => {
+    await heard(event);
+  };
+  const [acked, contested, told] = [signal("acked"), signal("contested"), signal("told")];
+  const handles = await Promise.all(listening);
+  const { id, port } = await Tcp.serveExchange({ ...options, public: pub });
+  mine = id;
+  return {
+    port,
+    asked,
+    acked,
+    contested,
+    told,
+    answer: (next) => Tcp.answerExchange({ id, body: "", ack: "", ...next }),
+    close: async () => {
+      for (const handle of handles) await handle.remove();
+      return (await Tcp.stopServing({ id })).fetched;
+    }
+  };
+};
 
 /** The engine, and how the screens give it an action: settled once the engine has it. */
 export interface Host {
@@ -202,6 +238,7 @@ export async function startEngine(device: Device, keys?: Keys): Promise<Host> {
         }
       };
     },
+    serveExchange,
     handoffAckMs: HANDOFF_ACK_MS,
     handoffWaitMs: HANDOFF_WAIT_MS,
     pollMs: POLL_MS,

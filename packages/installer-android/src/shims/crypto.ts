@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The part of Node's crypto that the engine calls in the page, built on @noble (audited) and des.js:
-// hashes, PBKDF2, random bytes, AES-GCM, AES-CBC and 3DES-CBC (signing keys in PKCS#12 files),
+// hashes, HMAC, ECDH on P-256, PBKDF2, random bytes, AES-GCM, AES-CBC and 3DES-CBC (signing keys in PKCS#12 files),
 // RSA-SHA512 signatures (widget signatures and the certificate request) and their check (the
 // request that the store on the TV sends for a renewal), and ECDSA P-256 and P-384 checks (the Sigstore signature of the desktop installer's updates). Anything else throws.
 
 import { cbc, gcm } from "@noble/ciphers/aes.js";
 import { p256, p384 } from "@noble/curves/nist.js";
+import { hmac } from "@noble/hashes/hmac.js";
 import { sha1 } from "@noble/hashes/legacy.js";
 import { pbkdf2 } from "@noble/hashes/pbkdf2.js";
 import { sha256, sha384, sha512 } from "@noble/hashes/sha2.js";
@@ -57,6 +58,50 @@ class Hash {
 
 export function createHash(algorithm: string): Hash {
   return new Hash(algorithm);
+}
+
+class Hmac {
+  private readonly state;
+  constructor(algorithm: string, key: Data) {
+    this.state = hmac.create(hashFor(algorithm), bytes(key));
+  }
+  update(data: Data, encoding?: BufferEncoding): this {
+    this.state.update(bytes(data, encoding));
+    return this;
+  }
+  digest(): Buffer;
+  digest(encoding: BufferEncoding): string;
+  digest(encoding?: BufferEncoding): Buffer | string {
+    return output(this.state.digest(), encoding);
+  }
+}
+
+export function createHmac(algorithm: string, key: Data): Hmac {
+  return new Hmac(algorithm, key);
+}
+
+/** A one-time key on P-256 for the second handoff exchange (docs/handoff.md). */
+class Ecdh {
+  private secret: Uint8Array = p256.utils.randomSecretKey();
+  generateKeys(): Buffer {
+    this.secret = p256.utils.randomSecretKey();
+    return this.getPublicKey();
+  }
+  setPrivateKey(key: Data, encoding?: BufferEncoding): void {
+    this.secret = bytes(key, encoding);
+  }
+  getPublicKey(): Buffer {
+    return Buffer.from(p256.getPublicKey(this.secret, false));
+  }
+  /** The x coordinate of the shared point; throws for a key that is not on the curve. */
+  computeSecret(theirs: Uint8Array): Buffer {
+    return Buffer.from(p256.getSharedSecret(this.secret, theirs, false).subarray(1, 33));
+  }
+}
+
+export function createECDH(curve: string): Ecdh {
+  if (curve !== "prime256v1") throw new Error("Unsupported curve: " + curve);
+  return new Ecdh();
 }
 
 export function pbkdf2Sync(
