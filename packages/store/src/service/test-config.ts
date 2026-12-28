@@ -14,6 +14,8 @@ export interface TestConfig {
   mirrors: [string, string];
   /** The trusted root metadata of the throwaway catalog. */
   root: object;
+  /** How often the store looks for updates to do, so that a check does not wait five minutes for it. */
+  tickMs?: number;
 }
 
 export function testConfig(): TestConfig | null {

@@ -105,7 +105,7 @@ function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): v
       tvName: function () {
         return tvName();
       },
-      ...(test ? { mirrors: test.mirrors, root: test.root } : {}),
+      ...(test ? { mirrors: test.mirrors, root: test.root, tickMs: test.tickMs } : {}),
       wanted: function () {
         if (stopped || thisStart !== lastStart) return false;
         // Waiting code that outlived its package's update must not run the store.
