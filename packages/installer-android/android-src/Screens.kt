@@ -153,6 +153,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.ui.unit.dp
@@ -182,7 +183,7 @@ private fun helpFor(page: Page): String = HELP_URL + when (page) {
     Page.THERE, Page.REPAIR, Page.WARNING -> "#tizenshelf-is-already-on-the-tv"
     Page.DEVELOPER, Page.READY -> "#turn-on-developer-mode"
     Page.SIGN_IN -> "#sign-in-to-samsung"
-    Page.INSTALL -> "#installing-tizenshelf"
+    Page.INSTALL, Page.COMPARE -> "#installing-tizenshelf"
     Page.LOCK, Page.DONE -> "#point-developer-mode-back-at-the-tv"
 }
 /** The Host PC IP the store needs: the TV itself. */
@@ -204,7 +205,7 @@ private const val STILL_WAITING_MS = 3 * 60 * 1000L
 private const val RETURN_WAIT_MS = 3000L
 
 /** The screens, in order; the engine's steps map onto them (pageFor). */
-enum class Page { FIND, THERE, REPAIR, DEVELOPER, READY, WARNING, SIGN_IN, INSTALL, LOCK, DONE }
+enum class Page { FIND, THERE, REPAIR, DEVELOPER, READY, WARNING, SIGN_IN, INSTALL, COMPARE, LOCK, DONE }
 
 /** What the screens remember beyond the engine's state. */
 @Stable
@@ -230,7 +231,7 @@ fun pageFor(state: EngineState, acked: Boolean): Page = when (state.step) {
     "developer-mode" -> Page.DEVELOPER
     "sign-in" -> if (acked && !state.locked) Page.SIGN_IN else Page.READY
     "install" -> if (acked || state.busy != null || state.problem != null) Page.INSTALL else Page.READY
-    "handoff" -> Page.INSTALL
+    "handoff" -> if (state.compare != null) Page.COMPARE else Page.INSTALL
     "lock" -> Page.LOCK
     else -> Page.DONE
 }
@@ -327,13 +328,13 @@ private fun Flow(state: EngineState, open: (String) -> Unit, leave: () -> Unit) 
         if (rejects(code)) view.buzz(confirm = false)
     }
     LaunchedEffect(state.step) { if (state.step != "sign-in") memory.pasteOpen = false }
-    // The remote in one hand, eyes on the TV: the phone stays awake while Developer Mode is set up.
-    val remoteInHand = page == Page.DEVELOPER || page == Page.LOCK
+    // Eyes on the TV: the phone stays awake while Developer Mode is set up and the numbers are compared.
+    val eyesOnTv = page == Page.DEVELOPER || page == Page.COMPARE || page == Page.LOCK
     // The wait for the TV starts once the address is typed; paused after a back, the phone is not
     // waiting for the TV: no "still no answer" either.
     val waiting = page == Page.DEVELOPER && !state.paused && state.remote == "sent"
-    DisposableEffect(remoteInHand) {
-        view.keepScreenOn = remoteInHand
+    DisposableEffect(eyesOnTv) {
+        view.keepScreenOn = eyesOnTv
         onDispose { view.keepScreenOn = false }
     }
     // A TV that is off is restarting, which takes longer than LATE_MS: nothing is asked meanwhile.
@@ -642,6 +643,7 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): ArtSpec {
             }
             ArtSpec(TvView(Scene.HOME, shelf = true, share = share, failed = code != null && !state.writing), stringResource(R.string.art_installing_desc))
         }
+        Page.COMPARE -> ArtSpec(TvView(Scene.HOME, shelf = true, share = 1f), stringResource(R.string.art_installing_desc))
         Page.LOCK -> ArtSpec(dialogView(if (afterRestart(state)) state.copy(remote = "sent") else state, LOCAL_IP, null), stringResource(R.string.art_lock))
         Page.DONE -> if (state.proven) {
             ArtSpec(TvView(Scene.HOME, shelf = true, focused = true), stringResource(R.string.art_done))
@@ -662,7 +664,7 @@ private fun stepNumber(page: Page): Int? = when (page) {
     Page.FIND, Page.THERE, Page.REPAIR -> 1
     Page.DEVELOPER, Page.READY -> 2
     Page.WARNING, Page.SIGN_IN -> 3
-    Page.INSTALL -> 4
+    Page.INSTALL, Page.COMPARE -> 4
     Page.LOCK -> 5
     Page.DONE -> null
 }
@@ -838,6 +840,7 @@ private fun PageBody(page: Page, state: EngineState, memory: Memory, open: (Stri
             Page.WARNING -> WarningPage(onAck)
             Page.SIGN_IN -> SignInPage(state, memory, open)
             Page.INSTALL -> InstallPage(state, open)
+            Page.COMPARE -> ComparePage(state.compare.orEmpty())
             Page.LOCK -> LockPage(state)
             Page.DONE -> DonePage(state, leave)
         }
@@ -1879,7 +1882,7 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
         actions = {
             if (failed) {
                 when (code) {
-                    "INSTALL_REFUSED_CERT" -> Primary(stringResource(R.string.new_certificate), { Engine.act("new-certificate") })
+                    "INSTALL_REFUSED_CERT", "HANDOFF_OTHER_CERT" -> Primary(stringResource(R.string.new_certificate), { Engine.act("new-certificate") })
                     // The way that deletes nothing first; the other yes removes the old copy and installs.
                     "INSTALL_REFUSED_AUTHOR" -> if (state.renews) {
                         Primary(stringResource(R.string.repair_renew), { Engine.act("renew") })
@@ -1933,6 +1936,8 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                         "INSTALL_REFUSED_PLATFORM" -> R.string.fail_platform_title to R.string.fail_platform_body
                         "REMOVE_FAILED" -> R.string.fail_remove_title to R.string.fail_remove_body
                         "INSTALL_CANCELLED" -> R.string.fail_cancelled_title to R.string.fail_cancelled_body
+                        "HANDOFF_OTHER_CERT" -> R.string.fail_other_store_title to R.string.fail_other_store_body
+                        "HANDOFF_NOT_SAME" -> R.string.compare_differs_title to R.string.compare_differs_body
                         "HANDOFF_FAILED" -> R.string.fail_handoff_title to R.string.fail_handoff_body
                         "HANDOFF_TIMEOUT", "HANDOFF_ADDRESS" -> R.string.fail_handoff_title to null
                         else -> R.string.fail_generic_title to null
@@ -1955,6 +1960,30 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                 }
             }
         }
+    }
+}
+
+/**
+ * The certificate that this phone kept is about to go to a TV that has none: only the person can see
+ * whether the device that asks is the TV in the room.
+ */
+@Composable
+private fun ComparePage(number: String) {
+    StepFrame(
+        actions = {
+            Primary(stringResource(R.string.compare_same), { Engine.act("same") })
+            Secondary(stringResource(R.string.compare_not_same), { Engine.act("not-same") })
+        },
+    ) {
+        Headline(stringResource(R.string.compare_title))
+        Body(stringResource(R.string.compare_body))
+        // A digit at a time, as the TV says it too.
+        Text(
+            number,
+            style = AddressLargeStyle.copy(fontSize = 48.sp, lineHeight = 56.sp, letterSpacing = 0.08.em, textDirection = TextDirection.Ltr),
+            maxLines = 1,
+            modifier = Modifier.semantics { contentDescription = number.toList().joinToString(" ") },
+        )
     }
 }
 
