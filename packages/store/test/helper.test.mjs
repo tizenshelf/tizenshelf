@@ -211,6 +211,34 @@ test("a removal uninstalls the store, deletes its shared files, then the helper 
     assert.equal(exited, true);
   }));
 
+test("a removal right after an update is done by the service that the TV did not tell of it", () =>
+  withPlan(basePlan, async (paths) => {
+    const sdb = fakeSdb();
+    let version = "1.2.2";
+    const updater = makeUpdater({ sdb, paths, storeVersion: () => version, setTimeout: () => {} });
+    const ask = () => call(updater, { url: "/state?page=1&tried=launch.1" }).body.step;
+    updater.run();
+    await settle(updater, "done");
+    version = "1.2.3";
+    assert.equal(ask(), "done", "the page of the update still asks");
+    sdb.commands.length = 0;
+    writePlan(paths, { ...removePlan, version });
+    assert.equal(ask(), "removing");
+    await settle(updater, "removed");
+    assert.equal(sdb.commands[0], "0 vd_appuninstall TizenShelf");
+  }));
+
+test("a page's questions do not try a failed plan again", () =>
+  withPlan(basePlan, async (paths) => {
+    const sdb = fakeSdb({ vd_appinstall: { ok: false, code: "INSTALL_REFUSED_AUTHOR" } });
+    const updater = makeUpdater({ sdb, paths, setTimeout: () => {} });
+    updater.run();
+    await settle(updater, "failed");
+    const tries = sdb.commands.length;
+    assert.equal(call(updater, { url: "/state" }).body.step, "failed");
+    assert.equal(sdb.commands.length, tries);
+  }));
+
 test("an updater that the TV keeps after a removal says so, and tries again", () =>
   withPlan(removePlan, async (paths) => {
     const sdb = fakeSdb();

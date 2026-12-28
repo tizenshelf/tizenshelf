@@ -92,6 +92,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   remove it, and when it is approved by then, the update to its approved version is offered. When you
   try it again, it is the same app with its data
 - **Remove TizenShelf** says so when the TV keeps its updater, and can try again
+- On TVs from 2021 (Tizen 6.0), **Remove TizenShelf** also works in the minute after its update
 - After a new install of TizenShelf, My apps shows the version of each app that this version or a
   later one installed, and offers an update only when there is one. An app of an older version is
   "Installed": with **Automatic** it gets the version of the catalog in the quiet hours
