@@ -146,6 +146,9 @@ export function httpFetch(
         hostname: parsed.hostname,
         port: parsed.port,
         path: parsed.path,
+        // Node 18 (Tizen 9) gives up when a server's first address does not answer, the IPv6 one also in a
+        // home whose IPv6 leads nowhere. Older ones ask the IPv4 one first, newer ones each in turn.
+        autoSelectFamily: true,
         // GitHub's API refuses a request that does not name its client
         headers: {
           "User-Agent": "TizenShelf",
