@@ -184,11 +184,13 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     });
     return waiting;
   };
-  // An app is told of its update when it opens, unless the person updates it by hand.
+  // An app is told of its update when it opens, unless the person updates it by hand. One signed with
+  // another key is not: its card says "closes, updates and opens again", and the update removes its
+  // data. The store asks for that itself.
   const notice = function (): void {
     const list = waitingNow()
       .filter(function (item) {
-        return item.record.policy !== "manual";
+        return item.record.policy !== "manual" && !item.record.otherKey;
       })
       .map(function (item) {
         const version = entryVersion(item.entry);

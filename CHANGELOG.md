@@ -115,6 +115,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - One thing has one name in the whole store: an app that nobody has reviewed is "Not reviewed", and
   the choice for updates has the words of Settings
 - An app that asks you to update it says that TizenShelf offers the update
+- An app that an earlier TizenShelf installed no longer says that it "closes, updates and opens again":
+  its update deletes its data, and the store asks for that itself
 - **Remove TizenShelf** says what becomes of the apps that stay
 - When **Remove and install** was cut off, the app stays in My apps, with **Install**
 - The address for your phone also opens when you type it with the gap that the TV shows. For a wrong

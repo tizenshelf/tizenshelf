@@ -689,6 +689,16 @@ test("a timer ticks until it is stopped", async () => {
   assert.equal(ticks, seen);
 });
 
+test("an app signed with another key is not told of an update that would delete its data", () => {
+  const s = setup();
+  s.apps.put({ ...s.apps.get("ask-app"), otherKey: true });
+  s.scheduler.notice();
+  assert.deepEqual(
+    s.notices[0].map((app) => app.packageId),
+    [core.packageIdFor("auto-app")]
+  );
+});
+
 test("the notice file is shared-readable, and a packed app's runtime reads it", () => {
   const dir = tempDir("os-notice-");
   const file = path.join(dir, "tizenshelf", "updates.json");
