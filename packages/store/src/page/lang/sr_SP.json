@@ -584,7 +584,7 @@
   "settings.phones.yes": "Заборави",
   "settings.remove": "Уклони TizenShelf",
   "settings.remove.apps": "Уклони и његове апликације ({n})",
-  "settings.remove.appsOff": "Остају, али их ништа не ажурира. Ако поново инсталирате TizenShelf истим Android телефоном, њихови подаци остају. На сваки други начин тада нестају.",
+  "settings.remove.appsOff": "Остају, али без ажурирања. Поново подесите TizenShelf истим Android телефоном, иначе следеће ажурирање сваке апликације брише њене податке.",
   "settings.remove.appsOn": "Уклањају се са својим подацима.",
   "settings.remove.ask": "Уклонити TizenShelf са овог ТВ-а?",
   "settings.remove.goes": "TizenShelf и његова подешавања",

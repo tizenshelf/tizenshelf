@@ -584,7 +584,7 @@
   "settings.phones.yes": "Zapomnij",
   "settings.remove": "Usuń TizenShelf",
   "settings.remove.apps": "Usuń też jego aplikacje ({n})",
-  "settings.remove.appsOff": "Zostaną, ale nic ich nie zaktualizuje. Jeśli zainstalujesz TizenShelf ponownie tym samym telefonem z Androidem, ich dane zostaną. W każdy inny sposób wtedy znikną.",
+  "settings.remove.appsOff": "Zostaną, ale bez aktualizacji. Skonfiguruj TizenShelf ponownie tym samym telefonem z Androidem, inaczej następna aktualizacja każdej aplikacji usunie jej dane.",
   "settings.remove.appsOn": "Znikną razem z danymi.",
   "settings.remove.ask": "Usunąć TizenShelf z tego telewizora?",
   "settings.remove.goes": "TizenShelf i jego ustawienia",

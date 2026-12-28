@@ -584,7 +584,7 @@
   "settings.phones.yes": "Unut",
   "settings.remove": "TizenShelf'i kaldır",
   "settings.remove.apps": "Uygulamalarını da kaldır ({n})",
-  "settings.remove.appsOff": "Kalırlar, ama hiçbir şey onları güncellemez. TizenShelf'i aynı Android telefonla yeniden yüklerseniz verileri kalır. Başka bir yolla yüklerseniz silinir.",
+  "settings.remove.appsOff": "Kalırlar, ama güncelleme almazlar. TizenShelf'i aynı Android telefonla yeniden kurun; yoksa her uygulamanın sonraki güncellemesi verilerini siler.",
   "settings.remove.appsOn": "Verileriyle birlikte kaldırılırlar.",
   "settings.remove.ask": "TizenShelf bu televizyondan kaldırılsın mı?",
   "settings.remove.goes": "TizenShelf ve ayarları",

@@ -584,7 +584,7 @@
   "settings.phones.yes": "نسيان",
   "settings.remove": "إزالة TizenShelf",
   "settings.remove.apps": "إزالة تطبيقاته أيضًا ({n})",
-  "settings.remove.appsOff": "تبقى، لكن لا شيء يحدّثها. إذا ثبّتّ TizenShelf مرة أخرى بهاتف Android نفسه، فستبقى بياناتها. وبأي طريقة أخرى تُحذف عندها.",
+  "settings.remove.appsOff": "تبقى، لكن من دون تحديثات. أعِد إعداد TizenShelf بهاتف Android نفسه، وإلا فسيحذف التحديث التالي لكل تطبيق بياناته.",
   "settings.remove.appsOn": "تُزال مع بياناتها.",
   "settings.remove.ask": "إزالة TizenShelf من هذا التلفاز؟",
   "settings.remove.goes": "TizenShelf وإعداداته",

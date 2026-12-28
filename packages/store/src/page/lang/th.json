@@ -584,7 +584,7 @@
   "settings.phones.yes": "ลืม",
   "settings.remove": "ลบ TizenShelf",
   "settings.remove.apps": "ลบแอปของมันด้วย ({n})",
-  "settings.remove.appsOff": "แอปยังอยู่ แต่จะไม่มีอะไรอัปเดตให้ หากติดตั้ง TizenShelf อีกครั้งด้วยโทรศัพท์ Android เครื่องเดิม ข้อมูลของแอปจะยังอยู่ หากใช้วิธีอื่น ข้อมูลจะหายไป",
+  "settings.remove.appsOff": "แอปยังอยู่ แต่จะไม่ได้รับอัปเดต ตั้งค่า TizenShelf อีกครั้งด้วยโทรศัพท์ Android เครื่องเดิม มิฉะนั้นการอัปเดตครั้งถัดไปของแต่ละแอปจะลบข้อมูลของแอปนั้น",
   "settings.remove.appsOn": "แอปจะถูกลบพร้อมข้อมูล",
   "settings.remove.ask": "ลบ TizenShelf ออกจากทีวีนี้หรือไม่",
   "settings.remove.goes": "TizenShelf และการตั้งค่า",

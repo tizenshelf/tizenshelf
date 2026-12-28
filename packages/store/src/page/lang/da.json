@@ -584,7 +584,7 @@
   "settings.phones.yes": "Glem",
   "settings.remove": "Fjern TizenShelf",
   "settings.remove.apps": "Fjern også dens apps ({n})",
-  "settings.remove.appsOff": "De bliver, men intet opdaterer dem. Hvis du installerer TizenShelf igen med den samme Android-telefon, bliver deres data. På enhver anden måde forsvinder de.",
+  "settings.remove.appsOff": "De bliver, men får ingen opdateringer. Sæt TizenShelf op igen med den samme Android-telefon, ellers sletter hver apps næste opdatering dens data.",
   "settings.remove.appsOn": "De fjernes med deres data.",
   "settings.remove.ask": "Fjern TizenShelf fra dette tv?",
   "settings.remove.goes": "TizenShelf og dens indstillinger",

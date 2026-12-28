@@ -23,7 +23,7 @@ addStrings({
   "settings.remove.apps": "Also remove its apps ({n})",
   "settings.remove.appsOn": "They go with their data.",
   "settings.remove.appsOff":
-    "They stay, but nothing updates them. If you install TizenShelf again with the same Android phone, their data stays. Any other way, it goes then.",
+    "They stay, but get no updates. Set TizenShelf up again with the same Android phone, or each app's next update deletes its data.",
   "settings.remove.stay": "Keep TizenShelf"
 });
 
