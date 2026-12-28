@@ -2,7 +2,7 @@
 // Whole journeys through the page as a person makes them: the real engine and the real page server,
 // a headless browser clicking, and a fake TV behind the engine's deps whose answers each journey sets.
 // Skipped where no Chromium is installed (Node 20 in CI).
-/* global document -- the functions page.waitForFunction runs are run in the page. */
+/* global document, getComputedStyle -- the functions page.waitForFunction runs are run in the page. */
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
@@ -229,6 +229,36 @@ test("from the first page to Done, with the lock step", { skip }, async (t) => {
   tv.restart();
   await heading(page, "TizenShelf is on your TV");
 });
+
+test(
+  "every text follows the system's text size, and none leaves a narrow window",
+  { skip },
+  async (t) => {
+    const { tv, page } = await open(t);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const sizes = () =>
+      page.evaluate(() => {
+        const words = [...document.querySelectorAll("body *")].filter(
+          (e) => !e.closest(".win, .parts, script") && e.textContent.trim()
+        );
+        return words.map((e) => [e.className, parseFloat(getComputedStyle(e).fontSize)]);
+      });
+    const check = async () => {
+      const before = await sizes();
+      // What the browser does with a larger default size: the root's font size grows.
+      await page.evaluate(() => (document.documentElement.style.fontSize = "130%"));
+      (await sizes()).forEach(([name, size], i) =>
+        assert.ok(Math.abs(size - before[i][1] * 1.3) < 0.1, `${name}: ${before[i][1]} to ${size}`)
+      );
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+      await page.evaluate(() => (document.documentElement.style.fontSize = ""));
+    };
+    await heading(page, "Is this your TV?");
+    await check();
+    await toSignIn(page, tv);
+    await check();
+  }
+);
 
 // At the installer's own pace: Developer Mode is checked every 3 s.
 test("back and forth between the steps", { skip }, async (t) => {
