@@ -581,7 +581,7 @@
   "settings.phones.ask": "Забыть все телефоны?",
   "settings.phones.askLead": "Чтобы вернуться, телефон должен отсканировать новый код.",
   "settings.phones.forget": "Забыть телефоны",
-  "settings.phones.lead": "Телефон остаётся подключённым 30 дней после последнего использования.",
+  "settings.phones.lead": "Ищите и устанавливайте приложения с телефона. Телефон остаётся подключённым 30 дней после последнего использования.",
   "settings.phones.none": "Нет",
   "settings.phones.yes": "Забыть",
   "settings.remove": "Удалить TizenShelf",

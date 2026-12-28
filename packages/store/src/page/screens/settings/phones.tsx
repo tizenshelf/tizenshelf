@@ -19,7 +19,8 @@ import { Address, addressOf, phoneOf } from "../../search-view";
 addStrings({
   "settings.phones": "Phones",
   "settings.phones.none": "None",
-  "settings.phones.lead": "A phone stays connected for 30 days after its last use.",
+  "settings.phones.lead":
+    "Find and install apps from your phone. A phone stays connected for 30 days after its last use.",
   "settings.phones.forget": "Forget phones",
   "settings.phones.ask": "Forget all phones?",
   "settings.phones.askLead": "To come back, a phone must scan the new code.",

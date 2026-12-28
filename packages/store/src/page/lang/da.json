@@ -581,7 +581,7 @@
   "settings.phones.ask": "Glem alle telefoner?",
   "settings.phones.askLead": "For at komme tilbage skal telefonen scanne den nye kode.",
   "settings.phones.forget": "Glem telefoner",
-  "settings.phones.lead": "En telefon forbliver forbundet i 30 dage efter sidste brug.",
+  "settings.phones.lead": "Find og installer apps fra din telefon. En telefon forbliver forbundet i 30 dage efter sidste brug.",
   "settings.phones.none": "Ingen",
   "settings.phones.yes": "Glem",
   "settings.remove": "Fjern TizenShelf",

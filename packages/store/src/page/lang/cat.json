@@ -581,7 +581,7 @@
   "settings.phones.ask": "Vols oblidar tots els mòbils?",
   "settings.phones.askLead": "Per tornar, el mòbil ha d'escanejar el codi nou.",
   "settings.phones.forget": "Oblida els mòbils",
-  "settings.phones.lead": "Un mòbil queda connectat 30 dies després de l'últim ús.",
+  "settings.phones.lead": "Cerca i instal·la aplicacions des del mòbil. Un mòbil queda connectat 30 dies després de l'últim ús.",
   "settings.phones.none": "Cap",
   "settings.phones.yes": "Oblida",
   "settings.remove": "Elimina TizenShelf",

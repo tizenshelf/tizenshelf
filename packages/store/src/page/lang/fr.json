@@ -581,7 +581,7 @@
   "settings.phones.ask": "Oublier tous les téléphones ?",
   "settings.phones.askLead": "Pour revenir, un téléphone doit scanner le nouveau code.",
   "settings.phones.forget": "Oublier les téléphones",
-  "settings.phones.lead": "Un téléphone reste connecté 30 jours après sa dernière utilisation.",
+  "settings.phones.lead": "Cherchez et installez des apps depuis votre téléphone. Un téléphone reste connecté 30 jours après sa dernière utilisation.",
   "settings.phones.none": "Aucun",
   "settings.phones.yes": "Oublier",
   "settings.remove": "Supprimer TizenShelf",
