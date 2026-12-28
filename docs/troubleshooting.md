@@ -446,7 +446,10 @@ phone or computer and choose **It does not work**, then **Install again**.
 
 **The store opens, but its screen stays black.** Restart the TV: hold the power
 button on the remote until the TV turns off and on again. If the screen stays
-black, set TizenShelf up again with the installer.
+black, set TizenShelf up again with the installer. Use the Android phone that
+set up this TV: your apps keep their data, if that phone has a screen lock. With
+a computer or another phone, the installer says what is deleted before it removes
+anything.
 
 ### Older copies
 
