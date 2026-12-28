@@ -96,6 +96,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   "Installed": with **Automatic** it gets the version of the catalog in the quiet hours
 - The page of an app that an earlier TizenShelf installed says so and has **Install again**, also when
   no update waits. It asks first when the data of the app would go
+- Back from the page of an app that you opened with **More** in My apps comes to the row of that app,
+  not to the first one
 - In the quiet hours TizenShelf updates itself last, and an app that you install or update meanwhile
   waits until that is done. Before, the update of the store could cut the next one off
 - An update in the quiet hours that meets a short fault, such as a network that is not back yet, is

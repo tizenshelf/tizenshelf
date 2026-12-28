@@ -167,10 +167,10 @@ test("OK on a row presses its one action, and the focused row offers More", asyn
 test("the sheet calls the service, and Remove asks before it removes", async () => {
   await import("../build/page/screens/index.js");
   const { Sheet } = await import("../build/page/board-view.js");
-  const { router } = await import("../build/page/router.js");
   const api = service();
   const row = boardRows(state, {}).find((r) => r.id === "c");
   const asked = [];
+  const left = [];
   let closed = 0;
   const sheet = (ask) =>
     h(Sheet, {
@@ -178,7 +178,8 @@ test("the sheet calls the service, and Remove asks before it removes", async () 
       ask,
       api,
       onAsk: (a) => asked.push(a),
-      onClose: () => (closed += 1)
+      onClose: () => (closed += 1),
+      onLeave: (screen, params) => left.push([screen, params])
     });
   const html = render(sheet(false));
   assert.match(html, /Undo update.*Until Dec 8/);
@@ -198,13 +199,12 @@ test("the sheet calls the service, and Remove asks before it removes", async () 
     ["undo", "c"]
   ]);
   assert.deepEqual(asked, [true]);
-  assert.deepEqual(router.current(), { name: "app", params: { id: "c" } });
+  assert.deepEqual(left, [["app", { id: "c" }]]);
   assert.match(render(sheet(true)), /Remove Gamma from this TV\?.*Keep/);
   await press(sheet(true), ["sheet-keep", "sheet-remove"]);
   assert.deepEqual(asked, [true, false]);
   assert.deepEqual(api.calls.pop(), ["remove", "c"]);
   assert.equal(closed, 3);
-  router.go("home");
 });
 
 test("rows: a staged next version, clock times, a job with no percent yet, an unreadable date", async () => {

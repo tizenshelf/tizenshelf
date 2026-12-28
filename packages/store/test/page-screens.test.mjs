@@ -421,6 +421,24 @@ test("an app of an unknown version is told as installed, and its page can instal
   );
 });
 
+test("Back from a screen that a row's sheet opened comes to that row", async () => {
+  const catalog = { entries: [entry("old", "reviewed")], fetchedAt: "", expires: "", stale: false };
+  const apps = [app("old"), app("tizenshelf")];
+  for (const [item, screen] of [
+    ["sheet-page", "app"],
+    ["sheet-remove", "settings"]
+  ]) {
+    await refresh({ apps, catalog });
+    await go("my-apps");
+    await reach("act-tizenshelf:more", "row-tizenshelf");
+    await press("act-tizenshelf:more");
+    await press(item);
+    await on(screen);
+    while (router.current().name === screen) router.back();
+    await focused("row-tizenshelf");
+  }
+});
+
 test("an update refused for its key opens the question, no failure", async () => {
   const catalog = { entries: [entry("old", "reviewed")], fetchedAt: "", expires: "", stale: false };
   const refusal = { old: { kind: "install", code: "INSTALL_REFUSED_AUTHOR" } };
