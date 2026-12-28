@@ -8,7 +8,8 @@ import { afterKeys, hasAddress, OWN_ADDRESSES, restartedInStep } from "./lock";
 import { fromTheStart } from "./remote";
 import { words, type Context, type Problem, type Row } from "./types";
 
-const PROBE_TIMEOUT_MS = 4000;
+/** How long the TV may take to say its id: it does so at once where it trusts this device. */
+export const PROBE_TIMEOUT_MS = 4000;
 /** What the TV started with is not what the steps ask for. */
 const STARTED_WRONG = ["DEVELOPER_MODE_OFF", "HOST_IP_LOCAL", "HOST_IP_OTHER"];
 const NO_ANSWER: Problem = { code: "TV_NO_ANSWER", words: words("problem_network_body") };

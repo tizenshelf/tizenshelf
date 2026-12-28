@@ -2,10 +2,11 @@
 // Step 3: the certificate. The one this installer saved for the TV, or a new one from Samsung's sign-in.
 
 import * as crypto from "node:crypto";
-import { certificateDeviceIds, certificateNotAfter } from "@tizenshelf/core/dist/device";
+import { certificateDeviceIds, certificateNotAfter, parseDuid } from "@tizenshelf/core/dist/device";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { parseAccessInfo, readAuthorCsr, type KeyPair } from "@tizenshelf/core/dist/samsung-cert";
 import { sayGiven } from "./exchange";
+import { PROBE_TIMEOUT_MS } from "./developer-mode";
 import { askCsr, handoff } from "./handoff";
 import { listed, newerOnTv, onTv } from "./install";
 import { comparesKey, showNoRenewal, showRepair } from "./repair";
@@ -107,6 +108,20 @@ function toSignIn(
 }
 
 /**
+ * The Developer Mode that the TV started with, which changes only when it starts again; null while the
+ * TV does not let this device in.
+ */
+async function startedWith(ctx: Context, host: string): Promise<string | null> {
+  const [live, duid] = await Promise.all([
+    ctx.deps.probeTv(host),
+    ctx.deps
+      .sdbShell("0 getduid", { host, timeoutMs: PROBE_TIMEOUT_MS, attempts: 1 })
+      .then(parseDuid, () => null)
+  ]);
+  return live && duid ? String(live.developerMode) + " " + (live.developerIp ?? "") : null;
+}
+
+/**
  * Asks for Samsung's sign-in: for a new key, or for a renewal when the person chose that and the store on
  * the TV gave a request for its key. A store that gave none has to be removed for a new key: the person
  * is warned first. A TizenShelf that only the TV's list names is a choice too: the page "repair".
@@ -134,11 +149,18 @@ async function askForSignIn(ctx: Context, host: string, lost = false): Promise<v
   }
   if (repair === "renew") {
     if (there !== false) {
+      const started = await startedWith(ctx, host);
       const answer = await askCsr(ctx);
       // Only a request for TizenShelf, signed by its own key, goes to Samsung.
       ctx.secret.authorCsr = answer === null ? null : readAuthorCsr(answer);
       if (ctx.secret.authorCsr) {
         toSignIn(ctx, []);
+        return;
+      }
+      // A TV that trusts this device from the OK on may be in the restart that the steps ask for: its
+      // silence says nothing of the certificate. The step waits for the TV, and asks it again.
+      if (started === null || (await startedWith(ctx, host)) !== started) {
+        ctx.set({ step: "developer-mode", busy: null, duid: null });
         return;
       }
       ctx.secret.noCsr = true;
