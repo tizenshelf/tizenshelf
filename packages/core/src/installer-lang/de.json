@@ -138,6 +138,7 @@
   "sign_in_title": "Bei Samsung anmelden",
   "sign_in_body": "Samsung stellt das Zertifikat aus, mit dem dein Fernseher Apps prüft. Dein Passwort geht nur an Samsung.",
   "sign_in_reinstall": "Ein neues Zertifikat bedeutet: Apps, die mit einem anderen installiert wurden, etwa Nuvio oder TizenBrew, müssen neu installiert werden.",
+  "sign_in_no_lock": "Dieses Handy hat keine Displaysperre und kann das Zertifikat deshalb nicht behalten. Mit einer Sperre behalten deine Apps ihre Daten, falls TizenShelf einmal neu eingerichtet wird.",
   "sign_in_asking": "Das Zertifikat wird bei Samsung angefragt",
   "sign_in_paste_instead": "Stattdessen einfügen",
   "sign_in_go": "Anmelden",

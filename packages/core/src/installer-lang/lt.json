@@ -138,6 +138,7 @@
   "sign_in_title": "Prisijunkite prie Samsung",
   "sign_in_body": "Samsung išduoda sertifikatą, pagal kurį televizorius tikrina programas. Slaptažodis keliauja tik Samsung.",
   "sign_in_reinstall": "Naujas sertifikatas reiškia, kad programas, įdiegtas su kitu sertifikatu, pavyzdžiui, Nuvio ar TizenBrew, reikės įdiegti iš naujo.",
+  "sign_in_no_lock": "Šis telefonas neturi ekrano užrakto, todėl negali saugoti sertifikato. Su užraktu jūsų programos išsaugo duomenis, jei TizenShelf kada nors bus nustatoma iš naujo.",
   "sign_in_asking": "Samsung prašoma sertifikato",
   "sign_in_paste_instead": "Įklijuoti ranka",
   "sign_in_go": "Prisijungti",

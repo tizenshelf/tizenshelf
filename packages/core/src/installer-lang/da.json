@@ -138,6 +138,7 @@
   "sign_in_title": "Log ind hos Samsung",
   "sign_in_body": "Samsung udsteder det certifikat, som dit tv tjekker apps med. Din adgangskode går kun til Samsung.",
   "sign_in_reinstall": "Et nyt certifikat betyder, at apps, der er installeret med et andet, for eksempel Nuvio eller TizenBrew, skal installeres igen.",
+  "sign_in_no_lock": "Denne telefon har ingen skærmlås, så den kan ikke gemme certifikatet. Med en skærmlås beholder dine apps deres data, hvis TizenShelf en dag sættes op igen.",
   "sign_in_asking": "Beder Samsung om certifikatet",
   "sign_in_paste_instead": "Indsæt i stedet",
   "sign_in_go": "Log ind",

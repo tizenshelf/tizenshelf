@@ -138,6 +138,7 @@
   "sign_in_title": "Prijavite se na Samsung nalog",
   "sign_in_body": "Samsung izdaje sertifikat prema kojem televizor proverava aplikacije. Lozinka ide samo kompaniji Samsung.",
   "sign_in_reinstall": "Novi sertifikat znači da aplikacije instalirane sa drugim sertifikatom, na primer Nuvio ili TizenBrew, moraju ponovo da se instaliraju.",
+  "sign_in_no_lock": "Ovaj telefon nema zaključavanje ekrana, pa ne može da čuva sertifikat. Sa njim vaše aplikacije zadržavaju podatke ako se TizenShelf ikada ponovo podešava.",
   "sign_in_asking": "Traženje sertifikata od kompanije Samsung",
   "sign_in_paste_instead": "Nalepi ručno",
   "sign_in_go": "Prijavi se",

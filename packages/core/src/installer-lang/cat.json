@@ -138,6 +138,7 @@
   "sign_in_title": "Inicia la sessió a Samsung",
   "sign_in_body": "Samsung crea el certificat amb què el teu televisor comprova les apps. La contrasenya només va a Samsung.",
   "sign_in_reinstall": "Amb un certificat nou, les apps instal·lades amb un altre, com Nuvio o TizenBrew, s'han de tornar a instal·lar.",
+  "sign_in_no_lock": "Aquest telèfon no té bloqueig de pantalla i no pot guardar el certificat. Amb un bloqueig, les teves apps conserven les dades si mai es torna a configurar TizenShelf.",
   "sign_in_asking": "S'està demanant el certificat a Samsung",
   "sign_in_paste_instead": "Enganxa-la a mà",
   "sign_in_go": "Inicia la sessió",

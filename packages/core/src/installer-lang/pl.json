@@ -138,6 +138,7 @@
   "sign_in_title": "Zaloguj się na konto Samsung",
   "sign_in_body": "Samsung wystawia certyfikat, na podstawie którego telewizor sprawdza aplikacje. Hasło trafia tylko do Samsunga.",
   "sign_in_reinstall": "Nowy certyfikat oznacza, że aplikacje zainstalowane z innym certyfikatem, na przykład Nuvio lub TizenBrew, trzeba zainstalować ponownie.",
+  "sign_in_no_lock": "Ten telefon nie ma blokady ekranu, więc nie może przechować certyfikatu. Z blokadą aplikacje zachowają dane, jeśli TizenShelf będzie kiedyś konfigurowany ponownie.",
   "sign_in_asking": "Pobieranie certyfikatu od Samsunga",
   "sign_in_paste_instead": "Wklej ręcznie",
   "sign_in_go": "Zaloguj się",

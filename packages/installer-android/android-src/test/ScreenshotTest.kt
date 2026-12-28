@@ -3,6 +3,7 @@
 // and on Android 15 (drawn edge to edge); a small phone at text size 1.3 draws the longest steps again.
 package io.github.tizenshelf.tizenshelf.installer
 
+import android.app.KeyguardManager
 import android.content.ComponentName
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -62,9 +63,16 @@ private fun JSONObject.signed(): JSONObject = atTv().put("duid", "D").put("ident
 
 /**
  * A state as the engine sends it; [tap] is what the person presses first, in order, [waitMs] how long passes,
- * [localNetworkRefused] whether the person said no to Android's nearby devices dialog.
+ * [localNetworkRefused] whether the person said no to Android's nearby devices dialog, [lock] whether the
+ * phone has a screen lock.
  */
-class Shot(val json: String, val tap: List<String> = emptyList(), val waitMs: Long = 0, val localNetworkRefused: Boolean = false)
+class Shot(
+    val json: String,
+    val tap: List<String> = emptyList(),
+    val waitMs: Long = 0,
+    val localNetworkRefused: Boolean = false,
+    val lock: Boolean = true
+)
 
 /** The states the screens draw differently; the same list the phone sweep fakes. */
 val STATES: Map<String, Shot> = linkedMapOf(
@@ -125,6 +133,14 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "ready-lock-first" to Shot(state("sign-in") { atTv().put("duid", "D").put("locked", "first") }),
     "ready-locked" to Shot(state("sign-in") { atTv().put("duid", "D").put("locked", "again") }),
     "signin" to Shot(state("sign-in") { atTv().put("duid", "D").put("signInUrl", SIGN_IN) }, tap = listOf("Continue")),
+    "signin-no-lock" to Shot(
+        state("sign-in") {
+            atTv().put("duid", "D").put("signInUrl", SIGN_IN)
+                .put("notices", JSONArray().put(words("sign_in_reinstall")))
+        },
+        tap = listOf("Continue"),
+        lock = false
+    ),
     "signin-paste" to Shot(state("sign-in") { atTv().put("duid", "D").put("signInUrl", SIGN_IN) }, tap = listOf("Continue", "Paste instead")),
     "signin-refused" to Shot(
         state("sign-in") {
@@ -213,6 +229,9 @@ internal fun ComposeTestRule.wordsUnderActions(): Float {
     return (end - onNodeWithTag("actions").fetchSemanticsNode().positionInRoot.y) / density.density
 }
 
+internal fun setScreenLock(on: Boolean) =
+    shadowOf(RuntimeEnvironment.getApplication().getSystemService(KeyguardManager::class.java)).setIsDeviceSecure(on)
+
 abstract class ScreenshotTest(private val android: String) {
     private val compose = createAndroidComposeRule<ComponentActivity>()
 
@@ -241,6 +260,7 @@ abstract class ScreenshotTest(private val android: String) {
                 val it = STATES.getValue(name)
                 compose.runOnUiThread {
                     LocalNetwork.refused = it.localNetworkRefused
+                    setScreenLock(it.lock)
                     Engine.inject(it.json)
                     scale = size
                     shot++

@@ -138,6 +138,7 @@
   "sign_in_title": "Connectez-vous à Samsung",
   "sign_in_body": "Samsung crée le certificat avec lequel votre téléviseur vérifie les apps. Votre mot de passe n'est envoyé qu'à Samsung.",
   "sign_in_reinstall": "Avec un nouveau certificat, les apps installées avec un autre, comme Nuvio ou TizenBrew, doivent être réinstallées.",
+  "sign_in_no_lock": "Ce téléphone n'a pas de verrouillage d'écran, il ne peut donc pas garder le certificat. Avec un verrouillage, vos apps gardent leurs données si TizenShelf est un jour réinstallé.",
   "sign_in_asking": "Demande du certificat à Samsung",
   "sign_in_paste_instead": "Coller à la place",
   "sign_in_go": "Se connecter",
