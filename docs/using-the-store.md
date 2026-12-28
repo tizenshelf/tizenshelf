@@ -113,6 +113,10 @@ not open, it asks you the next time you open it.
 The store checks these rules again before each update. TizenShelf does not
 turn the TV on to install updates.
 
+After the TV restarted, for example after a power cut, automatic updates go on
+once you open TizenShelf. On TVs from 2023 (Tizen 7.0 or newer), it is enough
+to open an app that the store installed.
+
 ### Get new versions two days early
 
 Turn on **Get new versions two days early** to get some versions sooner. This
