@@ -690,6 +690,7 @@
   "tv.step1": "Televizoriuje atidarykite Apps. Naujesniuose televizoriuose ten atidarykite App settings.",
   "tv.step2": "Nuotolinio valdymo pulte paspauskite 1 2 3 4 5. App settings lange paspauskite 123, įveskite 1 2 3 4 5 ir pasirinkite Done.",
   "tv.step3": "Palikite kūrėjo režimą įjungtą ir įveskite 127.0.0.1 kaip Host PC IP.",
+  "tv.step3.off": "Įjunkite kūrėjo režimą ir įveskite 127.0.0.1 kaip Host PC IP.",
   "tv.step4": "Paleiskite televizorių iš naujo: laikykite nuotolinio valdymo pulto maitinimo mygtuką, kol televizorius išsijungs ir vėl įsijungs, apie 5 sekundes.",
   "tv.title": "Nukreipkite kūrėjo režimą atgal į televizorių",
   "updater.dark": "Ekranas akimirkai užtems, kol televizorius persijungs.",

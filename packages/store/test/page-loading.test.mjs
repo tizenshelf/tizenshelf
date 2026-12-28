@@ -143,7 +143,7 @@ test("Settings > Health check: named rows while it runs, then the rows; errors a
       () => box.querySelectorAll(".os-ld")[0]?.getAttribute("class") === "os-ld",
       "shown"
     );
-    for (const name of ["Developer Mode", "Free space", "Shared certificate copy"])
+    for (const name of ["Developer mode", "Free space", "Shared certificate copy"])
       assert.ok(seen(name));
     await sees(t("settings.health.slow"));
     globalThis.setTimeout = realTimeout;

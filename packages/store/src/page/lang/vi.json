@@ -690,6 +690,7 @@
   "tv.step1": "Trên TV, mở Ứng dụng. Trên TV đời mới, mở App settings trong đó.",
   "tv.step2": "Trên điều khiển, nhấn 1 2 3 4 5. Trong App settings, nhấn 123, nhập 1 2 3 4 5, rồi chọn Done.",
   "tv.step3": "Để chế độ nhà phát triển bật và nhập 127.0.0.1 làm Host PC IP.",
+  "tv.step3.off": "Bật chế độ nhà phát triển và nhập 127.0.0.1 làm Host PC IP.",
   "tv.step4": "Khởi động lại TV: giữ nút nguồn trên điều khiển cho đến khi TV tắt rồi bật lại, khoảng 5 giây.",
   "tv.title": "Trỏ chế độ nhà phát triển về lại TV",
   "updater.dark": "Màn hình sẽ tối đi một lát khi TV chuyển đổi.",

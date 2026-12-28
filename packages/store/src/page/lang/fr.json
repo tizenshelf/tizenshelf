@@ -690,6 +690,7 @@
   "tv.step1": "Sur le téléviseur, ouvrez Apps. Sur les téléviseurs récents, ouvrez-y App settings.",
   "tv.step2": "Sur la télécommande, appuyez sur 1 2 3 4 5. Dans App settings, appuyez sur 123, saisissez 1 2 3 4 5, puis choisissez Done.",
   "tv.step3": "Laissez le mode Développeur activé et saisissez 127.0.0.1 comme Host PC IP.",
+  "tv.step3.off": "Activez le mode Développeur et saisissez 127.0.0.1 comme Host PC IP.",
   "tv.step4": "Redémarrez le téléviseur : maintenez le bouton d'alimentation de la télécommande jusqu'à ce qu'il s'éteigne et se rallume, environ 5 secondes.",
   "tv.title": "Rétablissez le mode Développeur vers le téléviseur",
   "updater.dark": "L'écran devient noir un instant pendant que la télé change d'application.",

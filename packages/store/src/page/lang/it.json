@@ -690,6 +690,7 @@
   "tv.step1": "Sulla TV, apri Apps. Sulle TV più recenti, aprici Impostazioni app.",
   "tv.step2": "Sul telecomando, premi 1 2 3 4 5. In Impostazioni app, premi 123, scrivi 1 2 3 4 5, poi scegli Fine.",
   "tv.step3": "Lascia attiva la Modalità sviluppatore e inserisci 127.0.0.1 come Host PC IP.",
+  "tv.step3.off": "Attiva la Modalità sviluppatore e inserisci 127.0.0.1 come Host PC IP.",
   "tv.step4": "Riavvia la TV: tieni premuto il tasto di accensione del telecomando finché la TV non si spegne e si riaccende, circa 5 secondi.",
   "tv.title": "Riporta la Modalità sviluppatore sulla TV",
   "updater.dark": "Lo schermo diventa nero per un attimo mentre la TV cambia app.",

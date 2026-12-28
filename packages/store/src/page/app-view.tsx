@@ -575,7 +575,7 @@ function Refused(props: { tv: TvRefusal | null; onAgain: () => void }): VNode {
         {restart ? (
           [<p key="w">{t("health.needs-restart")}</p>, <p key="r">{t("tv.step4")}</p>]
         ) : (
-          <StepList count={4} />
+          <StepList count={4} tv={props.tv} />
         )}
       </Focusable>
       {restart ? (

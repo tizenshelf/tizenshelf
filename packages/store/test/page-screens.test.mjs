@@ -790,6 +790,10 @@ test("a TV that refuses the store: said at once, back and open again too, and go
   await press("home-primary");
   await on("tv");
   await has(t("tv.step3"));
+  // (nothing listens on the TV)
+  tell({ ...no, code: "SDB_UNREACHABLE" });
+  await has(t("tv.step3.off"));
+  tell(no);
   await press("fr-later");
   await on("home");
   await focused("home-primary");
