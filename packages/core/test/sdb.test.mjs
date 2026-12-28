@@ -221,7 +221,9 @@ test("an install that the TV did not begin is sent again, four times at most", a
     return [result.code, sdbd.seen.commands];
   };
   const copyLost = "install failed[0, -12], reason: Check certificate error : ";
-  for (const line of ["download failed[18]", copyLost])
+  // the row that a removal left behind when the power went
+  const leftOver = "install failed[118, -22], reason: Security error: Invalid function parameter";
+  for (const line of ["download failed[18]", copyLost, leftOver])
     assert.deepEqual(await install(line, ["spend time for wascmd is [900]ms\n"]), [null, 2], line);
   assert.deepEqual(await install("download failed[18]"), ["INSTALL_FAILED", 4]);
   assert.deepEqual(await install(copyLost), ["INSTALL_REFUSED_CERT", 4]);

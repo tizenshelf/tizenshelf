@@ -153,6 +153,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   any language
 - Chinese, Japanese, Thai and Arabic names keep the tops of their letters in every place
 - On TVs before Tizen 7, the store also opens while the TV's video service hangs
+- An app that a power cut took while it was removed installs at the first press
 
 ## [0.10.1] - 2026-12-16
 

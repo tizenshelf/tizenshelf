@@ -312,7 +312,10 @@ const PACKAGE_COMMAND_DONE_LINE = new RegExp(
 // each in a child process, and now and then it misses the end of one ("waitpid() failed" in the log
 // of Tizen 5.0 and 5.5: up to 6 of 25 installs). It then answers one of these, the second as if the
 // certificate were wrong. Nothing on the TV has changed, and the same command works.
-const NOT_BEGUN = /download failed\s*\[\s*18\s*\]|install failed\s*\[\s*0\s*,\s*-12\s*\]/i;
+// A power cut in a removal leaves the app's row in the security database of Tizen 10: "install
+// failed[118, -22]" is the answer that also clears it, and the same command works then.
+const NOT_BEGUN =
+  /download failed\s*\[\s*18\s*\]|install failed\s*\[\s*(?:0\s*,\s*-12|118\s*,\s*-22)\s*\]/i;
 const TRIES = 4;
 const FAILED_LINE =
   /install failed|uninstall failed|download failed|check certificate error|invalid certificate chain|error/i;
