@@ -13,7 +13,7 @@ import { addressMoved } from "./developer-mode";
 import { giveCertificate } from "./exchange";
 import { privateLan } from "./lan";
 import { certificateLost } from "./sign-in";
-import { forgetIdentity, isRenewal, keepKey, toHandoff } from "./store";
+import { clearSecrets, forgetIdentity, isRenewal, keepKey, toHandoff } from "./store";
 import { words, type Context, type HandoffServer } from "./types";
 
 export const SDK_TOOLS = "/home/owner/share/tmp/sdk_tools/";
@@ -32,7 +32,7 @@ const CSR_WAIT_MS = 30000;
 export function finish(ctx: Context): void {
   const tv = ctx.state().tv;
   if (tv) forgetIdentity(ctx.deps.dir, tv.ip);
-  ctx.secret.identity = null;
+  clearSecrets(ctx);
   ctx.set({ busy: null, problem: null, step: "lock" });
 }
 
