@@ -4,7 +4,7 @@
 import { parseDuid } from "@tizenshelf/core/dist/device";
 import { privateLan } from "./lan";
 import { toLock } from "./lock";
-import { clearSecrets, installedHere, moveTv } from "./store";
+import { clearSecrets, isLastTv, moveTv } from "./store";
 import { beside, findStore, storeOnTv, storeReady } from "./there";
 import { words, type Context, type Problem } from "./types";
 
@@ -23,8 +23,8 @@ export async function scan(ctx: Context): Promise<void> {
   ctx.set({ busy: words("find_looking"), problem: null });
   const tvs = await ctx.deps.discover();
   // The first one is chosen for the person: the TV that this device set up before.
-  const ours = (tv: { ip: string }): number => (installedHere(ctx.deps.dir, tv.ip) ? 0 : 1);
-  tvs.sort((a, b) => ours(a) - ours(b));
+  const last = tvs.findIndex((tv) => isLastTv(ctx.deps.dir, tv));
+  if (last > 0) tvs.unshift(...tvs.splice(last, 1));
   ctx.set({
     tvs,
     busy: null,
