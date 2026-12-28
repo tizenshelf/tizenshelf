@@ -104,7 +104,9 @@ export function createStoreHealth(d: StoreHealthDeps): StoreHealth {
       d.log("tampered", { entry: item.entryId, found: item.found, expected: item.expected });
       d.mirror("tampered", { entry: item.entryId });
       // Put the recorded version back, a few times at most: a TV that refuses stays flagged.
-      if (attempts < MAX_REPAIRS && !d.queue.active(item.entryId)) {
+      // One signed with another key is refused each time; it waits for the person's yes.
+      const refused = d.apps.get(item.entryId)?.otherKey === true;
+      if (attempts < MAX_REPAIRS && !refused && !d.queue.active(item.entryId)) {
         repairs.set(item.entryId, attempts + 1);
         d.begin({ kind: "repair", entryId: item.entryId, reason: "repair" });
       }
