@@ -6,6 +6,12 @@ import type { Words } from "./words";
 /** In the website's storage: the host document could not show the website the last time. */
 export const FAILED = "tizenshelf.failed";
 
+/**
+ * The value of FAILED when the website is there but went to a page that this document cannot read:
+ * one of another origin, such as a sign-in, or one that refuses the frame. DevTools can show both.
+ */
+export const ELSEWHERE = "elsewhere";
+
 /** What open-site.ts leaves for this script, as window.__tizenshelfHost. */
 export interface HostStart {
   website: string;

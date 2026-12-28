@@ -7,7 +7,7 @@
 // there, as an object address the app's window then goes to.
 
 import { askSite } from "./ask-site";
-import { FAILED, type HostStart } from "./host-start";
+import { ELSEWHERE, FAILED, type HostStart } from "./host-start";
 
 export interface SiteMod extends Omit<HostStart, "script"> {
   /** The address of the mod's script in the package. */
@@ -61,7 +61,21 @@ function readAs(address: string, how: "readAsText" | "readAsDataURL"): Promise<s
 
 type OriginWindow = Window & typeof globalThis;
 
-/** The window of a page of `origin`, in a hidden frame; null when it cannot be read there. */
+// The host document takes over the policy of the page that makes it. A strict one, or one that asks for
+// trusted types, would stop its scripts without a word.
+function runsScripts(page: Document): boolean {
+  const view = page.defaultView as (Window & { tizenshelfRuns?: true }) | null;
+  try {
+    const script = page.createElement("script");
+    script.text = "window.tizenshelfRuns=true";
+    page.documentElement.appendChild(script);
+  } catch {
+    // trusted types
+  }
+  return view?.tizenshelfRuns === true;
+}
+
+/** The window of a page of `origin`, in a hidden frame; null when no host document can come of it. */
 function originPage(origin: string): Promise<OriginWindow | null> {
   return new Promise(function (resolve, reject) {
     const frame = document.createElement("iframe");
@@ -71,7 +85,8 @@ function originPage(origin: string): Promise<OriginWindow | null> {
       clearTimeout(limit);
       const page = frame.contentDocument;
       // the browser's own error page is none of the website's
-      resolve(page && /^https?:/.test(page.URL) ? page.defaultView : null);
+      const fits = page && /^https?:/.test(page.URL) && runsScripts(page);
+      resolve(fits ? page.defaultView : null);
     };
     frame.src = origin + "/robots.txt";
     document.body.appendChild(frame);
@@ -93,9 +108,13 @@ function originOf(website: string): Promise<OriginWindow | null> {
   const kept = localStorage.getItem(ORIGIN);
   if (!kept) return ask();
   return originPage(kept).then(function (page) {
-    if (page && !page.localStorage.getItem(FAILED)) return page;
+    const failed = page?.localStorage.getItem(FAILED);
+    if (page && !failed) return page;
     if (page) page.localStorage.removeItem(FAILED);
-    return ask();
+    if (failed !== ELSEWHERE) return ask();
+    // with DevTools this time; the next start asks again
+    localStorage.removeItem(ORIGIN);
+    return null;
   }, ask);
 }
 
