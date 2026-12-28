@@ -463,6 +463,7 @@
   "refuse.githubText": "請過幾分鐘再試一次。",
   "refuse.gone": "它已不在等候",
   "refuse.goneText": "它的拉取請求已關閉或核准。",
+  "refuse.newest": "最新版本需要更新的電視。",
   "refuse.scan": "檢查尚未完成",
   "refuse.scanText": "檢查讀取最新組建後即可試用。",
   "refuse.tizen": "需要更新的電視",

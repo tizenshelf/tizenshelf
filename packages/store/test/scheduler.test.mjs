@@ -16,7 +16,12 @@ const require = createRequire(import.meta.url);
 const core = require("@tizenshelf/core");
 const { createAppsStore, noteOpened } = require("../build/service/apps.js");
 const { writeNoticeFile } = require("../build/service/notice-file.js");
-const { createScheduler, inQuietHours, offeredUpdate } = require("../build/service/scheduler.js");
+const {
+  createScheduler,
+  inQuietHours,
+  needsNewerTv,
+  offeredUpdate
+} = require("../build/service/scheduler.js");
 const { laterVersion } = require("../build/service/catalog-sync.js");
 const { createSettings, DEFAULT_SETTINGS } = require("../build/service/settings.js");
 const { dueNotice } = require("../../runtime/build/service/notice.js");
@@ -66,6 +71,18 @@ function setup({
   });
   return { apps, catalog, enqueued, notices, scheduler, state, dir };
 }
+
+test("a later version that needs a newer TV is told, not offered", () => {
+  const app = { ...record("demo", "ask", "1.0.0"), status: "installed" };
+  const has = (version, needs) => {
+    const entry = { id: "demo", source: { type: "npm", version } };
+    const catalog = { entry: () => entry, refuses: () => needs };
+    return [needsNewerTv(app, catalog), offeredUpdate(app, catalog) !== null];
+  };
+  assert.deepEqual(has("1.1.0", { tizen: "5.5" }), [true, false]);
+  assert.deepEqual(has("1.1.0", null), [false, true]);
+  assert.deepEqual(has("1.0.0", { tizen: "5.5" }), [false, false], "it has the newest");
+});
 
 test("only a later version is offered: never a lower or the same one", () => {
   const offered = (installed, version) => {

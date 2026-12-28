@@ -66,6 +66,44 @@
       }
     },
     {
+      "name": "newest-needs-newer-tv",
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "jellyfin",
+            "packageId": "sample.jellyfin",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": null,
+            "needsNewerTv": true
+          },
+          {
+            "entryId": "nuvio",
+            "packageId": "sample.nuvio",
+            "version": "1.2.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": null
+          }
+        ]
+      },
+      "entries": [
+        {
+          "id": "jellyfin",
+          "minTizen": "5.5",
+          "refuse": {
+            "tizen": "5.5"
+          }
+        }
+      ]
+    },
+    {
       "name": "other-key-sheet",
       "state": {
         "queue": [],

@@ -463,6 +463,7 @@
   "refuse.githubText": "Torna-ho a provar d'aquí a uns minuts.",
   "refuse.gone": "Ja no està en espera",
   "refuse.goneText": "La seva pull request s'ha tancat o aprovat.",
+  "refuse.newest": "La versió més nova necessita un televisor més nou.",
   "refuse.scan": "El seu control no ha acabat",
   "refuse.scanText": "La podràs provar quan el control hagi llegit l'última compilació.",
   "refuse.tizen": "Necessita un televisor més nou",
