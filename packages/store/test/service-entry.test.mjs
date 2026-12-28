@@ -41,6 +41,7 @@ after(() => {
 });
 
 function load() {
+  process.removeAllListeners("uncaughtExceptionMonitor");
   delete require.cache[entry];
   delete globalThis.tizen;
   return require(entry);
@@ -92,9 +93,20 @@ test("the store starts once in its private folder, with the TV's world, and stop
   assert.equal(store.handoffs, 1);
   assert.deepEqual(
     events(dir).map(([event]) => event),
-    ["service-start", "request", "request"]
+    ["service-start", "request", "service-exit", "request"]
   );
   assert.deepEqual(events(dir)[0][1], { node: process.version, owner: true });
+});
+
+test("a crash of the service stands in its log", async () => {
+  const dir = dataDir();
+  found = () => dir;
+  load().onStart();
+  await turn();
+  process.emit("uncaughtExceptionMonitor", new Error("no such tv"));
+  const [event, stack] = events(dir).at(-1);
+  assert.equal(event, "service-crash");
+  assert.match(stack, /no such tv[\s\S]*service-entry\.test/);
 });
 
 test("without a private folder nothing starts, and a later start tries again", async () => {

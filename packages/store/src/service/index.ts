@@ -21,6 +21,10 @@ const STAGE_DIR = "/home/owner/share/tmp/sdk_tools";
 const sink = createLogSink(function () {
   return new Date().getTime();
 });
+// Only told, never held back: the service ends as before (from Node 12.17 on; older ones tell nothing).
+process.on("uncaughtExceptionMonitor", function (error) {
+  sink.log("service-crash", error.stack);
+});
 let store: RunningStore | null = null;
 let starting = false;
 let stopped = false;
@@ -219,5 +223,6 @@ export function onStop(): void {
 }
 
 export function onExit(): void {
+  sink.log("service-exit");
   onStop();
 }
