@@ -272,6 +272,7 @@ function SettingsScreen(props: { pane?: PaneId; ask?: boolean }): VNode | null {
                   <RemovePane
                     state={state}
                     api={store.api}
+                    job={store.jobs[SELF]}
                     failed={store.failed?.[SELF]}
                     ask={props.ask}
                   />
