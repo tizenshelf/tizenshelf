@@ -1242,7 +1242,7 @@
           }
         }
       ],
-      "keys": ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowStart", "Enter", "Escape"],
+      "keys": ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowStart", "Enter", "Escape"],
       "focus": "app-phone",
       "lands": true
     },
