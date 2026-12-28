@@ -336,6 +336,10 @@ try again.
 while an app was on its way to the TV. The apps that were there have not
 changed. Try again.
 
+On a TV with Tizen 3.0, an app can open black after its install was cut off.
+Open the page of the app in the store, choose **Remove**, then **Install**.
+This deletes the app's data.
+
 ### Updated too often
 
 **"This app was updated too many times on this TV."** The TV counts each
@@ -407,6 +411,10 @@ check to try again.
 **The store does not open after an update.** If the store does not open, and
 it did not put the previous version back, run the installer again on your
 phone or computer and choose **It does not work**.
+
+**The store opens, but its screen stays black.** Restart the TV: hold the power
+button on the remote until the TV turns off and on again. If the screen stays
+black, set TizenShelf up again with the installer.
 
 ### Older copies
 
