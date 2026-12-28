@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import dns from "node:dns";
 import { EventEmitter } from "node:events";
 import http from "node:http";
 import https from "node:https";
@@ -27,6 +28,22 @@ async function serve(handler) {
     }
   };
 }
+
+test("a server whose first address does not answer is asked at its next one", async (t) => {
+  const server = await serve((request, response) => response.end("hello"));
+  // A home whose IPv6 leads nowhere: nobody listens on the first address.
+  t.mock.method(dns, "lookup", (name, options, done) => {
+    const addresses = [
+      { address: "::1", family: 6 },
+      { address: "127.0.0.1", family: 4 }
+    ];
+    if (options.all) done(null, addresses);
+    else done(null, addresses[0].address, addresses[0].family);
+  });
+  const url = server.base.replace("127.0.0.1", "server.test");
+  assert.equal((await httpFetch(url, 100)).toString(), "hello");
+  await server.close();
+});
 
 test("a small file is returned, a 404 is null, other statuses fail", async () => {
   const server = await serve((request, response) => {
