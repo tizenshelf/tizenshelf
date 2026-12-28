@@ -72,6 +72,15 @@
         "tv": { "takes": false, "code": "SDB_CLOSED", "restart": false, "address": "10.0.0.50" }
       },
       "focus": "fr-later"
+    },
+    {
+      "name": "compare",
+      "state": {
+        "compare": "048213"
+      },
+      "keys": ["ArrowDown", "Enter", "Escape"],
+      "shows": ".cmp",
+      "open": "first-run"
     }
   ]
 }

@@ -131,6 +131,8 @@
   "community.scanClean": "Scansione: nulla trovato",
   "community.scanFindings": "Problemi trovati dalla scansione: {n}",
   "community.warn": "Nessuno ha revisionato questa app. TizenShelf l’ha solo scansionata: installala solo se ti fidi di chi l’ha creata.",
+  "compare.body": "L'installer mostra lo stesso numero? Rispondi lì.",
+  "compare.title": "Confronta i due numeri",
   "fail.BUSY_APP_RUNNING": "L'app è aperta sulla TV. Chiudila, poi riprova.",
   "fail.CATALOG_EXPIRED": "Il catalogo non è aggiornato. Collega la TV a internet, poi riprova.",
   "fail.CATALOG_LATE": "L'elenco delle app non è aggiornato. TizenShelf riprova da solo.",

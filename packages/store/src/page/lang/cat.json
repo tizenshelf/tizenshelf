@@ -131,6 +131,8 @@
   "community.scanClean": "Anàlisi: no s'ha trobat res",
   "community.scanFindings": "Troballes de l'anàlisi: {n}",
   "community.warn": "Ningú no ha revisat aquesta aplicació. TizenShelf només l'ha analitzada: instal·la-la només si confies en qui la va fer.",
+  "compare.body": "L'instal·lador mostra el mateix número? Respon allà.",
+  "compare.title": "Compara els dos números",
   "fail.BUSY_APP_RUNNING": "L'app és oberta al televisor. Tanca-la i torna-ho a provar.",
   "fail.CATALOG_EXPIRED": "El catàleg no està al dia. Connecta el televisor a internet i torna-ho a provar.",
   "fail.CATALOG_LATE": "La llista d'apps no està al dia. TizenShelf ho torna a provar sol.",

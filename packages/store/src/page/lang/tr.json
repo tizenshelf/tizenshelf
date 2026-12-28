@@ -131,6 +131,8 @@
   "community.scanClean": "Tarama: bir şey bulunmadı",
   "community.scanFindings": "Tarama: {n} bulgu",
   "community.warn": "Bu uygulamayı kimse incelemedi. TizenShelf onu yalnızca taradı: yalnızca yapanına güveniyorsanız yükleyin.",
+  "compare.body": "Yükleyici aynı numarayı gösteriyor mu? Orada yanıtlayın.",
+  "compare.title": "İki numarayı karşılaştırın",
   "fail.BUSY_APP_RUNNING": "Uygulama televizörde açık. Kapatın ve yeniden deneyin.",
   "fail.CATALOG_EXPIRED": "Katalog güncel değil. Televizörü internete bağlayın ve yeniden deneyin.",
   "fail.CATALOG_LATE": "Uygulama listesi güncel değil. TizenShelf kendisi yeniden dener.",

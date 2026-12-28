@@ -131,6 +131,8 @@
   "community.scanClean": "Patikra: nieko nerasta",
   "community.scanFindings": "Patikra: radinių {n}",
   "community.warn": "Šios programos niekas neperžiūrėjo. „TizenShelf“ ją tik nuskaitė: diekite ją tik tada, jei pasitikite jos kūrėju.",
+  "compare.body": "Ar diegimo programa rodo tą patį skaičių? Atsakykite ten.",
+  "compare.title": "Palyginkite du skaičius",
   "fail.BUSY_APP_RUNNING": "Programėlė atidaryta televizoriuje. Uždarykite ją ir bandykite dar kartą.",
   "fail.CATALOG_EXPIRED": "Katalogas pasenęs. Prijunkite televizorių prie interneto ir bandykite dar kartą.",
   "fail.CATALOG_LATE": "Programų sąrašas pasenęs. TizenShelf pats bandys dar kartą.",

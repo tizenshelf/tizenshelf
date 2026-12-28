@@ -74,6 +74,24 @@ test("the shell keeps the start until the first real data can render", async () 
   store.stop();
 });
 
+test("the number of a handoff shows over everything, also over the start while the list loads", async () => {
+  const { Shell } = await import("../build/page/shell.js");
+  const fake = fakeIo();
+  const store = createStore(fake.io);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  const view = store.view();
+  const shown = (patch) => {
+    const state = { ...view.state, ...patch };
+    return render(h(Shell, { store: { ...store, view: () => ({ ...view, state }) } }));
+  };
+  assert.match(shown({ compare: "048213" }), /class="cmp ev".*<b dir="ltr">048213<\/b>/);
+  const loading = shown({ compare: "048213", catalog: null, catalogLoading: true });
+  assert.match(loading, /<b dir="ltr">048213<\/b>/);
+  assert.doesNotMatch(shown({ compare: null }), /class="cmp/);
+  store.stop();
+});
+
 test("a catalog the store could not update for a day says so in the top bar, with its date", async () => {
   const { Shell } = await import("../build/page/shell.js");
   const fake = fakeIo();

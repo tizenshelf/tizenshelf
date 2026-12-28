@@ -131,6 +131,8 @@
   "community.scanClean": "Scan: niets gevonden",
   "community.scanFindings": "Scanbevindingen: {n}",
   "community.warn": "Niemand heeft deze app beoordeeld. TizenShelf heeft hem alleen gescand: installeer hem alleen als je de maker vertrouwt.",
+  "compare.body": "Toont het installatieprogramma hetzelfde nummer? Antwoord daar.",
+  "compare.title": "Vergelijk de twee nummers",
   "fail.BUSY_APP_RUNNING": "De app is geopend op de tv. Sluit hem en probeer het opnieuw.",
   "fail.CATALOG_EXPIRED": "De catalogus is verouderd. Verbind de tv met internet en probeer het opnieuw.",
   "fail.CATALOG_LATE": "De lijst met apps is verouderd. TizenShelf probeert het zelf opnieuw.",

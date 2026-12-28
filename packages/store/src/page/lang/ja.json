@@ -131,6 +131,8 @@
   "community.scanClean": "スキャン: 問題は見つかりませんでした",
   "community.scanFindings": "スキャンで{n}件検出",
   "community.warn": "このアプリは誰も審査していません。TizenShelf はスキャンしただけです。作者を信頼できる場合のみインストールしてください。",
+  "compare.body": "インストーラーに同じ番号が表示されていますか？ そちらで答えてください。",
+  "compare.title": "2つの番号を比べてください",
   "fail.BUSY_APP_RUNNING": "アプリがテレビで開いています。閉じてから、もう一度お試しください。",
   "fail.CATALOG_EXPIRED": "カタログが古くなっています。テレビをインターネットに接続してから、もう一度お試しください。",
   "fail.CATALOG_LATE": "アプリの一覧が最新ではありません。TizenShelf が自動で再試行します。",
