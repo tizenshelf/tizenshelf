@@ -573,12 +573,14 @@ export function focusWalk() {
   // (a screenshot on the whole screen takes the arrows; an open sheet keeps the arrows to itself)
   if (document.querySelector(".ap-full")) return Promise.resolve({ bad: [], moves: {} });
   var sheet = document.querySelector(".ma-sheet");
+  // (a question asked from another screen has only its answers; Back leads there again)
+  var asked = window.__os.router.current().params.ask;
   var ids = Array.prototype.map
     .call(document.querySelectorAll('[id^="f-"]'), function (e) {
       return e.id.slice(2);
     })
     .filter(function (id) {
-      return !bar(id) && (!sheet || sheet.contains(el(id)));
+      return !bar(id) && !(asked && row(id)) && (!sheet || sheet.contains(el(id)));
     });
   var order = ids
     .filter(function (id) {
