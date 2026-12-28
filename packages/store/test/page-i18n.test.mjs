@@ -27,6 +27,13 @@ test("one language file per TizenBrew locale but Klingon", () => {
   assert.deepEqual(files.sort(), tizenbrew.sort());
 });
 
+test("the Traditional Chinese texts have no Simplified letters", () => {
+  // The letters of the words that the store uses most, in the script of the mainland.
+  const simplified = /[这为电视应还没开备检图测试发显请输录装队从]/;
+  const found = Object.entries(read("zh.json")).filter(([, text]) => simplified.test(text));
+  assert.deepEqual(found, []);
+});
+
 test("every language has every English key, no extras, and the same placeholders", async () => {
   const english = englishStrings();
   assert.deepEqual(
