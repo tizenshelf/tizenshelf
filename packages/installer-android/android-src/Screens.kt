@@ -1968,6 +1968,7 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                     }
                     // Another installer has to run: this one can only go back.
                     "STORE_NEWER" -> Primary(stringResource(R.string.nav_back), { Engine.act("back") })
+                        Secondary(stringResource(R.string.nav_back), { Engine.act("back") })
                     "REMOVE_FAILED" -> Primary(stringResource(R.string.try_again), { Engine.act("replace") })
                     "INSTALL_CANCELLED" -> Primary(stringResource(R.string.install_again), { Engine.act("install") })
                     else -> Primary(stringResource(R.string.try_again), { if (state.step == "handoff") Engine.act("handoff") else Engine.act("install") })
