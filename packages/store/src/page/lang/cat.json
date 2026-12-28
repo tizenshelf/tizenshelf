@@ -593,7 +593,7 @@
   "settings.remove.updater": "El seu actualitzador, que no surt a Aplicacions",
   "settings.shown": "Visibles",
   "settings.unreviewed": "Aplicacions sense revisar",
-  "settings.unreviewed.risk": "Ningú no ha comprovat aquestes aplicacions. Instal·la’n una només si confies en qui l’ha feta.",
+  "settings.unreviewed.risk": "Ningú no ha revisat aquestes aplicacions. Instal·la’n una només si confies en qui l’ha feta.",
   "settings.unreviewed.switch": "Mostra les aplicacions sense revisar",
   "settings.updates": "Actualitzacions i hores de silenci",
   "settings.updates.early": "Rep les versions noves dos dies abans",
