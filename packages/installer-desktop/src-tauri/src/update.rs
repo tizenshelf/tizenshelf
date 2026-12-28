@@ -125,14 +125,34 @@ pub fn download(tag: &str, sha256: &str) -> Result<PathBuf, String> {
     if !hash.eq_ignore_ascii_case(sha256) {
         return Err(format!("{name} is not the file of the signed list"));
     }
-    save(&std::env::temp_dir(), &name, &bytes)
+    let base = std::env::temp_dir();
+    clean(&base, "");
+    save(&base, tag, &name, &bytes)
+}
+
+/// Every folder of a downloaded package starts with this; the release's tag follows.
+const FOLDER: &str = "tizenshelf-installer-update-";
+
+/// Deletes the packages of release `tag` ("" for all) below `base`. Windows and the software app on
+/// Linux read the package after this program handed it over, so the version it installs deletes it.
+pub fn clean(base: &Path, tag: &str) {
+    let prefix = match tag {
+        "" => FOLDER.to_string(),
+        tag => format!("{FOLDER}{tag}_"),
+    };
+    for entry in std::fs::read_dir(base).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().starts_with(&prefix) {
+            // (another user's folder stays: it cannot be deleted from here)
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
 }
 
 /// Writes the package into a new folder that only this user can change. In a shared /tmp another
 /// user could make a folder of a known name first, and change the file after its hash was checked.
-fn save(base: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
+fn save(base: &Path, tag: &str, name: &str, bytes: &[u8]) -> Result<PathBuf, String> {
     let number = RandomState::new().build_hasher().finish();
-    let dir = base.join(format!("tizenshelf-installer-update-{number:016x}"));
+    let dir = base.join(format!("{FOLDER}{tag}_{number:016x}"));
     #[cfg_attr(not(unix), allow(unused_mut))]
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
@@ -218,6 +238,7 @@ fn replace_app(dmg: &Path) -> Result<(), String> {
     let copied = swap_app(&app, |to| run(Command::new("ditto").arg(&source).arg(to)));
     let _ = run(Command::new("hdiutil").arg("detach").arg(&mount));
     copied?;
+    clean(&std::env::temp_dir(), "");
     run(Command::new("open").arg("-n").arg(&app))
 }
 
@@ -306,8 +327,8 @@ mod tests {
         // Another user of the computer made this folder first.
         let taken = dir.join("tizenshelf-installer-update");
         std::fs::create_dir(&taken).unwrap();
-        let first = save(&dir, "package.deb", b"one").unwrap();
-        let second = save(&dir, "package.deb", b"two").unwrap();
+        let first = save(&dir, "v1.2.3", "package.deb", b"one").unwrap();
+        let second = save(&dir, "v1.2.3", "package.deb", b"two").unwrap();
         for file in [&first, &second] {
             let own = file.parent().unwrap();
             assert_ne!(own, taken);
@@ -316,6 +337,22 @@ mod tests {
         }
         assert_ne!(first, second);
         assert_eq!(std::fs::read(&first).unwrap(), b"one");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_new_version_deletes_the_package_that_installed_it() {
+        let dir = folder("clean");
+        std::fs::create_dir(dir.join("of-another-program")).unwrap();
+        let used = save(&dir, "v1.2.3", "package.deb", b"one").unwrap();
+        let waits = save(&dir, "v1.2.3-rc.1", "package.deb", b"two").unwrap();
+        clean(&dir, "v1.2.3");
+        assert!(!used.exists());
+        assert!(!used.parent().unwrap().exists());
+        // One that the software app may still be asked to install stays until the next download.
+        assert!(waits.exists());
+        clean(&dir, "");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
