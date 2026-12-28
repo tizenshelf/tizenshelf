@@ -49,6 +49,9 @@ test("an app only found on the TV, or updated, is no news", () => {
   const found = state([], { apps: [{ entryId: "tizentube", status: "installed", version: "" }] });
   const known = whatEnded(told([]), found, "", { tizentube: "user" });
   assert.deepEqual(known.ended, []);
+  // (also where its version could be read from it)
+  const app = { ...found.apps[0], version: "1.0", installedAt: "" };
+  assert.deepEqual(whatEnded(told([]), state([], { apps: [app] }), "", {}).ended, []);
   // from then on it is known, also while its update runs and once that ends
   const now = (status, version) => state([], { apps: [{ ...found.apps[0], status, version }] });
   const during = whatEnded(known.told, now("installing", ""), "", {});
