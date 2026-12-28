@@ -90,7 +90,9 @@ opens:
 
 - **Renew the certificate** is the first choice, because it deletes nothing. You
   sign in to Samsung, your apps and settings stay, and the store updates itself.
-  When the store does not answer, or the TV has Tizen 3.0, **"Setting it up
+  When the store does not answer and the phone has the certificate of this TV,
+  the installer says that it was not renewed. Then choose **Install again**.
+  Without that certificate, or on a TV with Tizen 3.0, **"Setting it up
   again deletes its data"** says what is lost, before you sign in. **Back**
   leaves the TV as it is.
 - **Install again** always installs TizenShelf. The Android phone that set up
@@ -529,12 +531,24 @@ then says that it has a certificate for this TV.
 **You cancelled the lock.** The installer waits. Choose **Try again** to unlock, or
 **New certificate** to go on without the old one.
 
+**The TV and the phone show a number.** The phone is about to give its
+certificate to a TV that has none. Look at both. Choose **They are the same** only
+when all six digits are the same.
+
+**The numbers are not the same**, or the TV shows no number. Choose **They are not
+the same**. The phone sends nothing and keeps the certificate. Another device on your network may
+be answering in the TV's place. Look for devices that you do not know, then
+try again.
+
+**"Someone else may have the certificate."** The phone sent the certificate and
+the TV did not confirm it. The phone deletes it, and you sign in to Samsung for a new one.
+
 **You use another phone, or you took the screen lock away.** The installer makes a
 new certificate. Apps from the setup before keep working, but their next update
 deletes their data.
 
 **You think that somebody has the certificate**, for example after a bad app.
-Choose **New certificate** and finish the setup. The installer forgets the old one. Then remove every
+Choose **New certificate** and finish the setup. The installer deletes the old one when the TV took the new one. Then remove every
 app that the old TizenShelf installed, and install it again.
 
 ## The phone page
