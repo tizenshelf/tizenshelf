@@ -348,10 +348,12 @@ export interface Secret {
     step: StepId;
     /** Its last REST answer: Developer mode and Host PC IP. */
     answer?: string;
-    /** Its last check got no answer, while this device was on its network. */
-    silent?: boolean;
+    /** How many checks in a row got no answer, while this device was on its network. */
+    silent?: number;
     /** It restarted during the step. */
     restarted?: boolean;
+    /** Keys were sent to it in the step. */
+    asked?: boolean;
   };
   /** When this device last sent keys to the TV (remote.ts): its REST goes silent for a while after. */
   keysAt?: number;

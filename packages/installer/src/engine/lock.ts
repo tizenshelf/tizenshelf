@@ -70,9 +70,10 @@ export function afterKeys(ctx: Context): boolean {
 }
 
 /**
- * Whether the TV has restarted since the step began, from what it reports only: it was silent and
- * answers again, or its REST answer changed, which it does only when it starts. Once seen it stays
- * seen for the step: what the TV says from then on is what it started with after the person's change.
+ * Whether the TV has restarted since the step began, from what it reports only: it was silent for more
+ * than one check and answers again (one answer that is lost on the way is no restart), or its REST answer
+ * changed, which it does only when it starts. Once seen it stays seen for the step: what the TV says from
+ * then on is what it started with after the person's change.
  */
 export function restartedInStep(ctx: Context, live: Tv | null): boolean {
   const { step, tv } = ctx.state();
@@ -80,12 +81,12 @@ export function restartedInStep(ctx: Context, live: Tv | null): boolean {
   const boot = ctx.secret.boot;
   if (!live) {
     // Off the TV's network, or just after keys, the silence says nothing about the TV.
-    if (tv && ctx.deps.hostIpFor(tv.ip) && !afterKeys(ctx)) boot.silent = true;
+    if (tv && ctx.deps.hostIpFor(tv.ip) && !afterKeys(ctx)) boot.silent = (boot.silent ?? 0) + 1;
     return boot.restarted === true;
   }
   const answer = (live.developerMode ? "on " : "off ") + (live.developerIp ?? "");
-  if (boot.silent || (boot.answer !== undefined && boot.answer !== answer)) boot.restarted = true;
-  boot.silent = false;
+  if ((boot.silent ?? 0) > 1 || (boot.answer ?? answer) !== answer) boot.restarted = true;
+  boot.silent = 0;
   boot.answer = answer;
   return boot.restarted === true;
 }

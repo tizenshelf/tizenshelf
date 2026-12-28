@@ -38,14 +38,21 @@ test("a TV whose sdbd answers moves on, with the rows the store shows", async ()
   assert.deepEqual(calls[0], ["0 getduid", { host: TV.ip, timeoutMs: 4000 }]);
 });
 
-/** The Developer Mode step on a TV that answers `before`, restarts, then answers `after`. */
+/** The Developer Mode step on a TV that got keys, restarts, then answers `after`. */
 async function restartedTo(after, overrides = {}) {
   let live = { ...TV, developerIp: "192.0.2.50" };
-  const engine = await atDeveloperMode({ probeTv: () => Promise.resolve(live), ...overrides });
-  await engine.act({ type: "check" });
-  engine.restart = async () => {
+  let clock = 0;
+  const engine = await atDeveloperMode({
+    probeTv: () => Promise.resolve(live),
+    sendKeys: () => Promise.resolve(null),
+    now: () => new Date(clock),
+    ...overrides
+  });
+  await engine.act({ type: "tv-type-address" });
+  engine.restart = async (checks = 2) => {
+    clock += 60_000; // (a TV is silent for a while after keys, without a restart)
     live = null;
-    await engine.act({ type: "check" });
+    for (let n = 0; n < checks; n++) await engine.act({ type: "check" });
     live = after;
     await engine.act({ type: "check" });
   };
@@ -103,24 +110,34 @@ test("a TV that started with a wrong setting: the steps start again, until the n
     { ...TV, developerIp: "192.0.0.0" },
     { ...TV, developerMode: false }
   ]) {
-    let now = 0;
-    const engine = await restartedTo(live, {
-      sdbShell: unreachable,
-      sendKeys: () => Promise.resolve(null),
-      now: () => new Date(now)
-    });
+    const engine = await restartedTo(live, { sdbShell: unreachable });
     const { code } = engine.state().problem;
     // Typed again: what the TV said before this press does not end the page that asks for a restart.
     await engine.act({ type: "tv-type-address" });
     await engine.act({ type: "check" });
     assert.equal(engine.state().remote, "sent");
     assert.equal(engine.state().problem, null);
-    now += 60_000; // (a TV is silent for a while after keys, without a restart)
+    // One answer lost on the way is no restart: the person still chooses OK at the TV.
+    await engine.restart(1);
+    assert.equal(engine.state().remote, "sent");
     await engine.restart();
     assert.equal(engine.state().problem.code, code);
     assert.equal(engine.state().remote, null);
     engine.stop();
   }
+});
+
+test("a TV that restarts before anyone asked for it is not told to turn Developer mode back on", async () => {
+  let live = { ...TV, developerMode: false };
+  const engine = await atDeveloperMode({
+    probeTv: () => Promise.resolve(live),
+    sdbShell: unreachable
+  });
+  for (const answer of [live, null, null, live]) {
+    live = answer;
+    await engine.act({ type: "check" });
+  }
+  assert.equal(engine.state().problem, null);
 });
 
 test("a network that fails is said before a restart too", async () => {

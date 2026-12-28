@@ -57,9 +57,11 @@ function atClock(live, overrides = {}) {
   return {
     engine,
     pass,
+    /** The TV's answer to a check; a TV that is off (null) misses more than one. */
     say: async (answer) => {
       tv.live = answer;
       await engine.act({ type: "check" });
+      if (!answer) await engine.act({ type: "check" });
       return engine.state();
     },
     trust: (address) => (tv.trusts = address),
