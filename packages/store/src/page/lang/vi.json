@@ -463,6 +463,7 @@
   "refuse.githubText": "Thử lại sau vài phút.",
   "refuse.gone": "Nó không còn chờ nữa",
   "refuse.goneText": "Pull request của nó đã đóng hoặc được duyệt.",
+  "refuse.newest": "Phiên bản mới nhất cần TV mới hơn.",
   "refuse.scan": "Chưa kiểm tra xong",
   "refuse.scanText": "Có thể thử khi bước kiểm tra đã đọc bản dựng mới nhất.",
   "refuse.tizen": "Cần TV mới hơn",

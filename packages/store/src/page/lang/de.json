@@ -463,6 +463,7 @@
   "refuse.githubText": "Versuche es in ein paar Minuten noch einmal.",
   "refuse.gone": "Sie wartet nicht mehr",
   "refuse.goneText": "Ihr Pull Request wurde geschlossen oder freigegeben.",
+  "refuse.newest": "Die neueste Version braucht einen neueren Fernseher.",
   "refuse.scan": "Ihre Prüfung ist nicht fertig",
   "refuse.scanText": "Du kannst sie testen, wenn die Prüfung den neuesten Build gelesen hat.",
   "refuse.tizen": "Sie braucht einen neueren TV",

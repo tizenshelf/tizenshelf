@@ -82,6 +82,13 @@ export function inQuietHours(now: Date, start: string, end: string): boolean {
   return from < to ? at >= from && at < to : at >= from || at < to;
 }
 
+/** The entry, when the app is installed and the catalog has a later version of it. */
+function laterEntry(record: AppRecord, catalog: CatalogSync): CatalogEntry | null {
+  if (record.status !== "installed" || (record.version === "" && !record.low)) return null;
+  const entry = catalog.entry(record.entryId);
+  return entry && laterVersion(entryVersion(entry), record.version) ? entry : null;
+}
+
 /**
  * The entry's newer version, when the app is installed and the catalog offers this TV a later one
  * that it can run.
@@ -89,11 +96,15 @@ export function inQuietHours(now: Date, start: string, end: string): boolean {
  * the version, unless it was only tried: the approved version is always newer than that.
  */
 export function offeredUpdate(record: AppRecord, catalog: CatalogSync): CatalogEntry | null {
-  if (record.status !== "installed" || (record.version === "" && !record.low)) return null;
-  const entry = catalog.entry(record.entryId);
-  if (!entry || !laterVersion(entryVersion(entry), record.version)) return null;
-  if (catalog.refuses(entry)) return null;
+  const entry = laterEntry(record, catalog);
+  if (!entry || catalog.refuses(entry)) return null;
   return record.skip !== undefined && sameVersion(entryVersion(entry), record.skip) ? null : entry;
+}
+
+/** Whether the catalog has a later version of the app that needs a newer TV than this one. */
+export function needsNewerTv(record: AppRecord, catalog: CatalogSync): boolean {
+  const entry = laterEntry(record, catalog);
+  return entry !== null && catalog.refuses(entry) !== null;
 }
 
 /**

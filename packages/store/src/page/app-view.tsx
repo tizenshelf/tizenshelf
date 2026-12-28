@@ -497,8 +497,10 @@ function statusOf(
   if (failed !== null) return [{ icon: "warn", tone: "w", text: failed }];
   if (installed?.withdrawn) return [{ icon: "warn", tone: "w", text: t("withdrawn.title") }];
   if (again && installed?.otherKey) return [{ text: t("app.otherKey") }];
-  if (installed?.status === "installed")
-    return [{ icon: "check", tone: "ok", text: t("app.onTv") }];
+  if (installed?.status === "installed") {
+    const there: StatusPart = { icon: "check", tone: "ok", text: t("app.onTv") };
+    return installed.needsNewerTv ? [there, { text: t("refuse.newest") }] : [there];
+  }
   const checked = checkedPart(e);
   if (isPreview(e)) checked.text = e.pull ? t("trust.pull", { n: e.pull }) : t("trust.preview");
   // (a person looked at this version, not only at its listing)

@@ -122,6 +122,7 @@ export function rowLine(r: BoardRow, now = false): string {
     case "unlisted":
       return t("myApps.line.unlisted");
     default:
+      if (r.needsNewerTv) return t("refuse.newest");
       return t(
         versionParts(r.from).kind === "build" ? "myApps.line.currentBuild" : "myApps.line.current",
         {

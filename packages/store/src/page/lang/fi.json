@@ -463,6 +463,7 @@
   "refuse.githubText": "Yritä uudelleen muutaman minuutin kuluttua.",
   "refuse.gone": "Se ei odota enää",
   "refuse.goneText": "Sen pull request suljettiin tai hyväksyttiin.",
+  "refuse.newest": "Uusin versio vaatii uudemman television.",
   "refuse.scan": "Sen tarkistus on kesken",
   "refuse.scanText": "Voit kokeilla sitä, kun tarkistus on lukenut uusimman koontiversion.",
   "refuse.tizen": "Se vaatii uudemman television",

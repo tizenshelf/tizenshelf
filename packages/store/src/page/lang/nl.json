@@ -463,6 +463,7 @@
   "refuse.githubText": "Probeer het over een paar minuten opnieuw.",
   "refuse.gone": "Hij wacht niet meer",
   "refuse.goneText": "De pull request is gesloten of goedgekeurd.",
+  "refuse.newest": "De nieuwste versie heeft een nieuwere tv nodig.",
   "refuse.scan": "De controle is niet klaar",
   "refuse.scanText": "Je kunt hem proberen als de controle de nieuwste build heeft gelezen.",
   "refuse.tizen": "Hij heeft een nieuwere tv nodig",
