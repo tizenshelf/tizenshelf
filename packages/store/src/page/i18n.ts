@@ -317,6 +317,8 @@ export function t(key: string, params?: Record<string, string | number>): string
 
 addStrings({
   "common.install": "Install",
+  "common.again": "Install again",
+  "app.otherKey": "An earlier TizenShelf installed it. Its updates need a new install.",
   "common.open": "Open",
   "common.update": "Update",
   // one app's state, in a row: not a button, not a heading of many apps

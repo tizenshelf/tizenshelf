@@ -92,7 +92,10 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   remove it, and when it is approved by then, the update to its approved version is offered
 - **Remove TizenShelf** says so when the TV keeps its updater, and can try again
 - After a new install of TizenShelf, My apps shows the version of each app that this version or a
-  later one installed, and offers an update only when there is one
+  later one installed, and offers an update only when there is one. An app of an older version is
+  "Installed": with **Automatic** it gets the version of the catalog in the quiet hours
+- The page of an app that an earlier TizenShelf installed says so and has **Install again**, also when
+  no update waits. It asks first when the data of the app would go
 - In the quiet hours TizenShelf updates itself last, and an app that you install or update meanwhile
   waits until that is done. Before, the update of the store could cut the next one off
 - An update in the quiet hours that meets a short fault, such as a network that is not back yet, is

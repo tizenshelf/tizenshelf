@@ -372,6 +372,7 @@ export function Sheet(props: {
           </div>
         ) : (
           <div key="main">
+            {r.replace && r.status === "current" ? <p class="ma-why">{t("app.otherKey")}</p> : null}
             {r.self ? null : (
               <SheetRow
                 id="open"
@@ -518,6 +519,11 @@ addCss(
     ".ma-ask p.ma-lost{font-size:" +
       String(typeScale.secondary) +
       "px;font-weight:400;line-height:1.4;color:" +
+      ev.text2 +
+      "}",
+    ".ma-why{margin:-8px 0 16px;font-size:" +
+      String(typeScale.secondary) +
+      "px;line-height:1.4;color:" +
       ev.text2 +
       "}",
     "html[dir=rtl] .ma-sheet{animation-name:ma-in-r}",

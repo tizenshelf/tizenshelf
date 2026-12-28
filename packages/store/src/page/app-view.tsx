@@ -26,6 +26,7 @@ import {
   dayText,
   actionFor,
   asksFirst,
+  canInstallAgain,
   installedApp,
   isPreview,
   refusedForKey,
@@ -276,11 +277,12 @@ function useViews(first: View): {
   return { view: view, open: open, back: back, off: off, shell: over.current ? "ap-v" : undefined };
 }
 
-/** The question the app's Install or Update asks before it runs; the page itself without one. */
+/** The question the app's Install, Update or Install again asks before it runs; the page itself without one. */
 function questionFor(state: StoreState, e: CatalogEntry): View {
   const action = actionFor(state, e.id);
   if (refusal(state)) return "main";
-  if (action === "update" && installedApp(state, e.id)?.otherKey) return "replace";
+  const over = action === "update" || canInstallAgain(state, e.id);
+  if (over && installedApp(state, e.id)?.otherKey) return "replace";
   return action === "install" && asksFirst(e) ? "confirm" : "main";
 }
 
@@ -426,18 +428,47 @@ function primaryLabel(
   return t("common." + action);
 }
 
-/** Opens the app while an update waits: the main button is the update's. */
-function openBeside(store: StoreView, id: string, action: Action): (() => void) | null {
-  if (action !== "update") return null;
-  return () => {
-    void store.api?.open(id);
+interface Beside {
+  id: string;
+  label: string;
+  run: () => void;
+}
+
+/**
+ * The button beside the main one: Open while an update waits, or Install
+ * again beside Open.
+ */
+function besideMain(
+  props: Primary["props"],
+  e: CatalogEntry,
+  views: ReturnType<typeof useViews>
+): Beside | null {
+  const api = props.store.api;
+  if (actionFor(props.state, e.id) === "update")
+    return { id: "app-open", label: t("common.open"), run: () => void api?.open(e.id) };
+  if (!canInstallAgain(props.state, e.id) || refusal(props.state)) return null;
+  return {
+    id: "app-again",
+    label: t("common.again"),
+    run: () => {
+      if (props.store.failed?.[e.id]) props.store.dismiss(e.id);
+      const question = questionFor(props.state, e);
+      if (question === "main") void api?.update(e.id);
+      else views.open(question);
+    }
   };
 }
 
 /** What is true of the app now, in one line: on the TV, or how it was checked and what to know. */
-function statusOf(e: CatalogEntry, installed: AppView | null, failed: string | null): StatusPart[] {
+function statusOf(
+  e: CatalogEntry,
+  installed: AppView | null,
+  failed: string | null,
+  again: boolean
+): StatusPart[] {
   if (failed !== null) return [{ icon: "warn", tone: "w", text: failed }];
   if (installed?.withdrawn) return [{ icon: "warn", tone: "w", text: t("withdrawn.title") }];
+  if (again && installed?.otherKey) return [{ text: t("app.otherKey") }];
   if (installed?.status === "installed")
     return [{ icon: "check", tone: "ok", text: t("app.onTv") }];
   const checked = checkedPart(e);
@@ -647,8 +678,8 @@ function problemOf(store: StoreView, e: CatalogEntry, action: Action): Problem {
 
 /**
  * The buttons: the main one with its job's line before it, then Stop, or Remove and the way to a
- * phone (after a failure, and without a phone page, Report). While an update waits, Open and
- * Remove: a fourth button would lie on the app's picture, and Report is at the page's end too.
+ * phone (after a failure, and without a phone page, Report). With a button beside the main one,
+ * only Remove follows: a fourth would lie on the app's picture, and Report is at the page's end too.
  * An app that this TV cannot run has one button, the way back to the others.
  */
 function appActions(p: {
@@ -660,7 +691,7 @@ function appActions(p: {
   control: JobControl;
   label: string | null;
   onPrimary: () => void;
-  onOpen: (() => void) | null;
+  beside: Beside | null;
   open: (next: View) => void;
   failed: Failure | undefined;
   preview: boolean;
@@ -669,7 +700,44 @@ function appActions(p: {
 }): VNode {
   const { installed, control, open } = p;
   const words = p.busy ? control.label : p.label;
-  const rest = p.busy ? "job" : [installed !== null, !!p.onOpen, !!p.failed, !!p.onPhone].join();
+  const rest = p.busy ? "job" : [installed !== null, p.beside?.id, !!p.failed, !!p.onPhone].join();
+  const remove =
+    installed && !p.busy ? (
+      <Button
+        key="remove"
+        id="app-remove"
+        group="app-actions"
+        kind="secondary"
+        label={t("common.remove")}
+        onSelect={() => {
+          // the store's own removal has its own question, in Settings
+          if (installed.entryId === SELF_ID) router.push("settings", { pane: "remove", ask: "1" });
+          else open("remove");
+        }}
+      />
+    ) : null;
+  const way =
+    p.busy || p.beside || words === null ? null : p.onPhone && !p.failed ? (
+      <Button
+        key="way"
+        id={ON_PHONE}
+        group="app-actions"
+        kind="secondary"
+        label={t("app.phone")}
+        onSelect={p.onPhone}
+      />
+    ) : p.preview ? null : (
+      <Button
+        key="way"
+        id="app-report-btn"
+        group="app-actions"
+        kind="secondary"
+        label={t(p.failed ? "report.title" : "settings.about.report")}
+        onSelect={() => {
+          open(p.failed ? "failure" : "report");
+        }}
+      />
+    );
   return (
     <Moves class="ap-acts" drawn={[words ?? "", control.stop ? "stop" : "", rest].join("|")}>
       {p.busy ? (
@@ -706,48 +774,17 @@ function appActions(p: {
           onSelect={control.stop}
         />
       ) : null}
-      {p.onOpen && !p.busy ? (
+      {p.beside && !p.busy ? (
         <Button
-          id="app-open"
+          id={p.beside.id}
           group="app-actions"
           kind="secondary"
-          label={t("common.open")}
-          onSelect={p.onOpen}
+          label={p.beside.label}
+          onSelect={p.beside.run}
         />
       ) : null}
-      {installed && !p.busy ? (
-        <Button
-          id="app-remove"
-          group="app-actions"
-          kind="secondary"
-          label={t("common.remove")}
-          onSelect={() => {
-            // the store's own removal has its own question, in Settings
-            if (installed.entryId === SELF_ID)
-              router.push("settings", { pane: "remove", ask: "1" });
-            else open("remove");
-          }}
-        />
-      ) : null}
-      {p.busy || p.onOpen || words === null ? null : p.onPhone && !p.failed ? (
-        <Button
-          id={ON_PHONE}
-          group="app-actions"
-          kind="secondary"
-          label={t("app.phone")}
-          onSelect={p.onPhone}
-        />
-      ) : p.preview ? null : (
-        <Button
-          id="app-report-btn"
-          group="app-actions"
-          kind="secondary"
-          label={t(p.failed ? "report.title" : "settings.about.report")}
-          onSelect={() => {
-            open(p.failed ? "failure" : "report");
-          }}
-        />
-      )}
+      {remove}
+      {way}
     </Moves>
   );
 }
@@ -929,14 +966,18 @@ export function AppParts(props: {
               control: control,
               label: primaryLabel(problem, action, isGone(failed, installed), failed),
               onPrimary: press,
-              onOpen: openBeside(props.store, e.id, action),
+              beside: besideMain(props, e, views),
               open: open,
               failed: told,
               preview: isPreview(e),
               onPhone: code.press
             })}
             <Moves class="ap-st" drawn={busy ? "job" : ""}>
-              {busy ? <Stages job={job} /> : <Status parts={statusOf(e, installed, line)} />}
+              {busy ? (
+                <Stages job={job} />
+              ) : (
+                <Status parts={statusOf(e, installed, line, canInstallAgain(props.state, e.id))} />
+              )}
             </Moves>
             {why ? (
               refusedBy(problem) ? (

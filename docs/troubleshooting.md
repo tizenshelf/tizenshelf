@@ -444,7 +444,7 @@ answer, choose **Back**, open TizenShelf on the TV, then try again.
 **"Remove … and install it again?"** An earlier TizenShelf installed the app,
 and TizenShelf was removed since. The TV takes an update only with the
 certificate of the first install. **Remove and install** removes the app and
-installs the new version. This deletes the app's data on the TV, such as its
+installs it from the catalog. This deletes the app's data on the TV, such as its
 sign-ins. **Not now** changes nothing: the app stays and works.
 
 **"… was removed, but not installed again."** The page says why. Choose
