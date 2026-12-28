@@ -125,7 +125,7 @@
     "computer": "TV của bạn đã tin cậy máy tính này",
     "phone": "TV của bạn đã tin cậy điện thoại này"
   },
-  "ready_body": "Bạn có thể đặt điều khiển xuống.",
+  "ready_body": "Hãy để điều khiển ở gần: bước cuối cùng cần đến nó.",
   "ready_cert_until": {
     "computer": "Máy tính này đã có chứng chỉ cho TV này, còn hiệu lực đến {1}. TizenShelf sẽ được cài đặt bằng chứng chỉ đó.",
     "phone": "Điện thoại này đã có chứng chỉ cho TV này, còn hiệu lực đến {1}. TizenShelf sẽ được cài đặt bằng chứng chỉ đó."
@@ -247,6 +247,7 @@
     "phone": "Địa chỉ của điện thoại này trên Wi-Fi của TV không phải địa chỉ mạng gia đình, và TV không nhận chứng chỉ từ địa chỉ nào khác. Hãy kết nối điện thoại này với cùng router với TV, không dùng VPN, rồi thử lại."
   },
   "lock_title": "Trỏ Developer mode về lại TV",
+  "lock_body": "Sau bước này, TizenShelf tự cài ứng dụng.",
   "lock_waiting": "Đang chờ TV có 127.0.0.1",
   "lock_hint_off": "Developer mode đang tắt. Hãy bật lại: TizenShelf cài ứng dụng qua chế độ này.",
   "lock_hint_not_set": "TV đang để Host PC IP là {1}. Hãy đổi thành 127.0.0.1.",

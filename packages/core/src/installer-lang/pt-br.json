@@ -125,7 +125,7 @@
     "computer": "A sua TV confia neste computador",
     "phone": "A sua TV confia neste celular"
   },
-  "ready_body": "Você pode deixar o controle remoto de lado.",
+  "ready_body": "Deixe o controle remoto por perto: você vai precisar dele na última etapa.",
   "ready_cert_until": {
     "computer": "Este computador já tem um certificado para esta TV, válido até {1}. O TizenShelf será instalado com ele.",
     "phone": "Este celular já tem um certificado para esta TV, válido até {1}. O TizenShelf será instalado com ele."
@@ -247,6 +247,7 @@
     "phone": "O endereço deste celular no Wi-Fi da TV não é um endereço de rede doméstica, e a TV não aceita certificado de nenhum outro endereço. Conecte este celular ao mesmo roteador que a TV, sem VPN, e tente de novo."
   },
   "lock_title": "Aponte o Developer mode de volta para a TV",
+  "lock_body": "Depois desta etapa, o TizenShelf instala os apps sozinho.",
   "lock_waiting": "Esperando a TV ter 127.0.0.1",
   "lock_hint_off": "O Developer mode está desativado. Ative de novo: o TizenShelf instala os apps por meio dele.",
   "lock_hint_not_set": "A TV tem {1} como Host PC IP. Troque por 127.0.0.1.",

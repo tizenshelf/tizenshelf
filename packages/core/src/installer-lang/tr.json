@@ -125,7 +125,7 @@
     "computer": "TV'niz bu bilgisayara güveniyor",
     "phone": "TV'niz bu telefona güveniyor"
   },
-  "ready_body": "Kumandayı bırakabilirsiniz.",
+  "ready_body": "Kumandayı yakınınızda tutun: son adımda gerekecek.",
   "ready_cert_until": {
     "computer": "Bu bilgisayarda bu TV için zaten bir sertifika var; {1} tarihine kadar geçerli. TizenShelf bununla yüklenir.",
     "phone": "Bu telefonda bu TV için zaten bir sertifika var; {1} tarihine kadar geçerli. TizenShelf bununla yüklenir."
@@ -247,6 +247,7 @@
     "phone": "Bu telefonun TV'nin Wi-Fi ağındaki adresi bir ev ağı adresi değil ve TV başka hiçbir adresten sertifika almaz. Bu telefonu VPN olmadan TV ile aynı yönlendiriciye bağlayın, sonra yeniden deneyin."
   },
   "lock_title": "Developer mode yeniden TV'yi göstersin",
+  "lock_body": "Bu adımdan sonra TizenShelf uygulamaları kendisi yükler.",
   "lock_waiting": "TV'de 127.0.0.1 olması bekleniyor",
   "lock_hint_off": "Developer mode kapalı. Yeniden açın: TizenShelf uygulamaları bunun üzerinden yükler.",
   "lock_hint_not_set": "TV'de Host PC IP olarak {1} yazıyor. Bunu 127.0.0.1 yapın.",

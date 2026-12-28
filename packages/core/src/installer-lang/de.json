@@ -125,7 +125,7 @@
     "computer": "Dein Fernseher vertraut diesem Computer",
     "phone": "Dein Fernseher vertraut diesem Handy"
   },
-  "ready_body": "Du kannst die Fernbedienung weglegen.",
+  "ready_body": "Behalte die Fernbedienung in der Nähe: Du brauchst sie im letzten Schritt.",
   "ready_cert_until": {
     "computer": "Dieser Computer hat schon ein Zertifikat für diesen Fernseher, gültig bis {1}. TizenShelf wird damit installiert.",
     "phone": "Dieses Handy hat schon ein Zertifikat für diesen Fernseher, gültig bis {1}. TizenShelf wird damit installiert."
@@ -247,6 +247,7 @@
     "phone": "Die Adresse dieses Handys im WLAN des Fernsehers ist keine Heimnetzadresse, und der Fernseher nimmt von keiner anderen Adresse ein Zertifikat an. Verbinde dieses Handy ohne VPN mit demselben Router wie den Fernseher und versuche es dann erneut."
   },
   "lock_title": "Developer mode wieder auf den Fernseher richten",
+  "lock_body": "Nach diesem Schritt installiert TizenShelf Apps selbst.",
   "lock_waiting": "Warten, bis der Fernseher 127.0.0.1 hat",
   "lock_hint_off": "Developer mode ist aus. Schalte ihn wieder ein: TizenShelf installiert Apps darüber.",
   "lock_hint_not_set": "Der Fernseher hat {1} als Host PC IP. Ändere sie auf 127.0.0.1.",

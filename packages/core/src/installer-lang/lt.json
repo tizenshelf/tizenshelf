@@ -125,7 +125,7 @@
     "computer": "Televizorius pasitiki šiuo kompiuteriu",
     "phone": "Televizorius pasitiki šiuo telefonu"
   },
-  "ready_body": "Nuotolinio valdymo pultą galite padėti.",
+  "ready_body": "Laikykite nuotolinio valdymo pultą po ranka: jo prireiks paskutiniame žingsnyje.",
   "ready_cert_until": {
     "computer": "Šiame kompiuteryje jau yra šio televizoriaus sertifikatas, galiojantis iki {1}. TizenShelf bus įdiegta su juo.",
     "phone": "Šiame telefone jau yra šio televizoriaus sertifikatas, galiojantis iki {1}. TizenShelf bus įdiegta su juo."
@@ -247,6 +247,7 @@
     "phone": "Šio telefono adresas televizoriaus Wi-Fi tinkle nėra namų tinklo adresas, o iš jokio kito adreso televizorius sertifikato nepriima. Prijunkite šį telefoną prie to paties maršrutizatoriaus kaip televizorius, be VPN, ir bandykite dar kartą."
   },
   "lock_title": "Nukreipkite kūrėjo režimą atgal į televizorių",
+  "lock_body": "Po šio žingsnio TizenShelf pats diegia programas.",
   "lock_waiting": "Laukiama, kol televizoriuje bus 127.0.0.1",
   "lock_hint_off": "Kūrėjo režimas išjungtas. Įjunkite jį vėl: TizenShelf per jį diegia programas.",
   "lock_hint_not_set": "Televizoriuje kaip Host PC IP nustatytas {1}. Pakeiskite jį į 127.0.0.1.",
