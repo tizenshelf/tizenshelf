@@ -18,10 +18,11 @@ import { parseCertificate } from "@tizenshelf/core/dist/x509";
 import { finish, leaveOnTv, seal } from "./handoff";
 import { comparesKey } from "./repair";
 import { certificateLost } from "./sign-in";
-import { authorKey, toHandoff } from "./store";
+import { authorKey, clearGiven, forgetIdentity, leftGiven, noteGiven, toHandoff } from "./store";
 import {
   words,
   type Context,
+  type Deps,
   type ExchangeAnswer,
   type ExchangeServer,
   type Problem
@@ -103,6 +104,8 @@ function sealed(plain: object, { seal: key }: ExchangeSecrets, serveId: string):
 }
 
 interface Exchange {
+  /** The TV's address. */
+  host: string;
   server: ExchangeServer;
   serveId: string;
   /** This device's one-time key. */
@@ -155,6 +158,9 @@ async function answerStore(ctx: Context, exchange: Exchange): Promise<Problem | 
         return NOT_SAME;
       }
     }
+    // First written down: an installer that is ended now cannot know later who read it.
+    const noted = noteGiven(ctx.deps.dir, exchange.host, ctx.secret.duid ?? "");
+    if (!noted && ctx.deps.keys) return FAILED;
     exchange.given = true;
   }
   await server.answer(sealed(plain, secrets, serveId));
@@ -188,7 +194,7 @@ export async function giveCertificate(
       pub: pub.toString("hex"),
       ackWaitMs: ctx.deps.handoffAckMs
     });
-    exchange = { server, serveId, own, identity, given: false };
+    exchange = { host, server, serveId, own, identity, given: false };
     await files.leave({
       v: 2,
       serveId,
@@ -206,9 +212,31 @@ export async function giveCertificate(
   const fetched = exchange ? await exchange.server.close() : false;
   if (problem === null) {
     finish(ctx);
+    clearGiven(ctx.deps.dir, host);
     return;
   }
   await files.clear();
   if (exchange?.given && fetched) certificateLost(ctx, CONTESTED);
   else ctx.set({ busy: null, problem });
+  clearGiven(ctx.deps.dir, host);
+}
+
+/**
+ * An installer that was ended while a TV could read its certificate does not know who has it: the key goes
+ * at the next start. The note stays until the person is at that TV again and is told (startIdentity).
+ */
+export function dropGiven(deps: Deps): void {
+  for (const { ip, duid } of leftGiven(deps.dir)) {
+    deps.keys?.forget(duid);
+    forgetIdentity(deps.dir, ip);
+  }
+}
+
+/** Tells the person why the certificate of this TV is gone; false when nothing was left open. */
+export function sayGiven(ctx: Context): boolean {
+  const left = leftGiven(ctx.deps.dir).filter(({ duid }) => duid === ctx.secret.duid);
+  if (!left.length) return false;
+  certificateLost(ctx, CONTESTED);
+  for (const { ip } of left) clearGiven(ctx.deps.dir, ip);
+  return true;
 }

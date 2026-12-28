@@ -254,6 +254,40 @@ export function forgetIdentity(root: string, ip: string): void {
   for (const name of SECRET_FILES) fs.rmSync(path.join(tvDir(root, ip), name), { force: true });
 }
 
+// While a TV may read a certificate with its author key (exchange.ts): its address and its id.
+const GIVEN_FILE = "given";
+interface Given {
+  ip: string;
+  duid: string;
+}
+
+/** Notes that a certificate with its author key is about to be given to this TV; false when it cannot. */
+export function noteGiven(root: string, ip: string, duid: string): boolean {
+  const dir = tvDir(root, ip);
+  return help(() => {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(path.join(dir, GIVEN_FILE), JSON.stringify({ ip, duid }), { mode: 0o600 });
+  });
+}
+
+export function clearGiven(root: string, ip: string): void {
+  fs.rmSync(path.join(tvDir(root, ip), GIVEN_FILE), { force: true });
+}
+
+/** The TVs that an installer was giving a certificate to when it was ended. */
+export function leftGiven(root: string): Given[] {
+  const left: Given[] = [];
+  help(() => {
+    for (const name of fs.readdirSync(root)) {
+      help(() => {
+        const note = fs.readFileSync(path.join(root, name, GIVEN_FILE), "utf8");
+        left.push(JSON.parse(note) as Given);
+      });
+    }
+  });
+  return left;
+}
+
 /** Notes that the certificate kept for this TV has installed TizenShelf on it, or that it did not. */
 export function markInstalled(root: string, ip: string, installed = true): void {
   const file = path.join(tvDir(root, ip), "installed");
