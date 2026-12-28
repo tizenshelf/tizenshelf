@@ -12,7 +12,7 @@ import type { IconCache } from "./icons";
 import type { IdentityStore } from "./identity-store";
 import type { PhoneServer } from "./phone-server";
 import type { JobFailure, Queue } from "./queue";
-import { needsNewerTv, offeredUpdate } from "./scheduler";
+import { needsNewerTv, offeredUpdate, undoneUpdate } from "./scheduler";
 import { STORE_ENTRY_ID } from "./self-update";
 import type { SettingsStore } from "./settings";
 import type { StoreHealth } from "./store-health";
@@ -99,6 +99,7 @@ export function createStateView(d: StateDeps): () => StoreState {
       ...shown,
       name: record.name ?? d.catalog.remembered(record.entryId)?.name,
       updateVersion: next ? entryVersion(next) : null,
+      undone: undoneUpdate(record, d.catalog),
       needsNewerTv: needsNewerTv(record, d.catalog),
       // Set when the page is to ask about it: not while the TV refuses every update.
       ask:

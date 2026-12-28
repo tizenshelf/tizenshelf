@@ -234,6 +234,10 @@ test("the sheet calls the service, and Remove asks before it removes", async () 
   ]);
   assert.deepEqual(asked, [true]);
   assert.deepEqual(left, [["app", { id: "c" }]]);
+  const undone = h(Sheet, { row: { ...row, undone: "2.1" }, ask: false, api, onClose() {} });
+  assert.match(render(undone), />Update<.*2\.1/);
+  await press(undone, ["sheet-update"]);
+  assert.deepEqual(api.calls.pop(), ["update", "c"]);
   assert.match(render(sheet(true)), /Remove Gamma from this TV\?.*Keep/);
   await press(sheet(true), ["sheet-keep", "sheet-remove"]);
   assert.deepEqual(asked, [true, false]);
@@ -296,6 +300,10 @@ test("a row's sentence: a running job's step, an app the catalog dropped", () =>
   assert.equal(
     line({ status: "current", from: "v2.0", needsNewerTv: true }),
     "The newest version needs a newer TV."
+  );
+  assert.equal(
+    line({ status: "current", from: "v2.0", undone: "2.1" }),
+    "Version 2.0. Update undone."
   );
   // found on the TV, at a version nobody knows
   assert.equal(line({ status: "current", from: "" }), "Installed");

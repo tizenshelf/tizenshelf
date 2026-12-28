@@ -261,6 +261,7 @@
   "myApps.line.pulled": "已從目錄撤回。{reason}",
   "myApps.line.replace": "有可用的更新，需要您確認。",
   "myApps.line.undo": "可在 {date} 前撤销。",
+  "myApps.line.undone": "版本 {v}。已復原更新。",
   "myApps.line.unlisted": "已不在目錄中。可繼續使用，但不再更新。",
   "myApps.line.update": "有可用的更新：{from} 到 {to}。",
   "myApps.line.updated": "已于 {time} 更新。",
