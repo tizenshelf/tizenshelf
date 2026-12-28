@@ -105,6 +105,7 @@ const base = [
   ".os-btn.pri{flex-shrink:0}",
   // one-line labels (kit Label): ellipsis at rest, the inner span slides while focused (focusable.tsx)
   ".os-mq{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}",
+  ".os-mq[dir]{text-align:-webkit-match-parent}",
   ".os-mq.run{text-overflow:clip}",
   ".os-mq.run>span{display:inline-block}",
   // a screen comes in: it rises a little. Only by transform: a fading full screen is drawn off
