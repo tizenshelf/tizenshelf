@@ -10,6 +10,7 @@ import type { AppView, PhoneLink, StoreState, TvAnswer } from "../page/state-typ
 import type { DevApps } from "./dev-apps";
 import type { IconCache } from "./icons";
 import type { IdentityStore } from "./identity-store";
+import type { Job } from "./installer";
 import type { PhoneServer } from "./phone-server";
 import type { JobFailure, Queue } from "./queue";
 import { needsNewerTv, offeredUpdate, undoneUpdate } from "./scheduler";
@@ -81,6 +82,11 @@ function shownFailures(failures: Record<string, JobFailure>): Record<string, Job
   return shown;
 }
 
+/** A repack is the store's own upkeep: the page never shows it. */
+function isRepack(job: Pick<Job, "reason"> | null): boolean {
+  return job?.reason === "repack";
+}
+
 export function createStateView(d: StateDeps): () => StoreState {
   const listed = function (entryId: string): boolean {
     return (
@@ -95,6 +101,8 @@ export function createStateView(d: StateDeps): () => StoreState {
     delete shown.cut;
     delete shown.broken;
     delete shown.upkeep;
+    // (nor does the app look busy: nothing would tell the page that the repack ended)
+    if (isRepack(d.queue.active(record.entryId))) shown.status = "installed";
     return {
       ...shown,
       name: record.name ?? d.catalog.remembered(record.entryId)?.name,
@@ -134,9 +142,8 @@ export function createStateView(d: StateDeps): () => StoreState {
         })
         .map(viewOf),
       lost: records.filter(isLost).map(viewOf),
-      // a repack is the store's own upkeep: the page never shows it
       queue: d.queue.list().filter(function (job) {
-        return job.reason !== "repack";
+        return !isRepack(job);
       }),
       // The last failure per app, until it is tried again: also for a page that was not listening.
       failures: shownFailures(d.queue.failures()),

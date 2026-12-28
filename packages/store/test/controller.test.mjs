@@ -584,6 +584,10 @@ test("a person goes before a repack: Remove and Open stop it, and Open waits out
     const second = repack();
     release();
     await step("install");
+    // the page is told of no repack, so the app does not look busy to it
+    const { apps, queue: shown } = (await s.call("GET", "/state")).body;
+    const demo = apps.find((app) => app.entryId === "demo-app");
+    assert.deepEqual([demo.status, demo.version, shown], ["installed", "1.0.0", []]);
     const refused = await s.call("POST", "/open", { entryId: "demo-app" });
     assert.deepEqual([refused.status, refused.body.code], [409, "JOB_RUNNING"]);
     done();
