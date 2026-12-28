@@ -346,7 +346,9 @@ function guided(
       addressParts(state, address) +
       (remote === "sent" || manual
         ? '<ol class="steps">' +
-          (manual ? step(keys(say(state, "guided_manual"))) : "") +
+          (manual
+            ? step(sayHtml(state, "guided_apps")) + step(keys(say(state, "guided_manual")))
+            : "") +
           step(sayHtml(state, "auto_check")) +
           step(sayHtml(state, "dev_step_restart")) +
           "</ol>"

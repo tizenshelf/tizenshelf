@@ -287,7 +287,7 @@
   "guided_yes": "Ano, napsat {1}",
   "guided_again": "Napsat znovu",
   "guided_no": "Ne",
-  "guided_manual": "V App settings stiskněte [123], napište [1][2][3][4][5] a zvolte Done.",
+  "guided_manual": "Stiskněte [123], napište [1][2][3][4][5] a zvolte Done.",
   "guided_check_title": "Zkontrolujte adresu a restartujte",
   "there_body": "Verze {1}. V televizoru se aktualizuje sám a ponechá si nastavení i aplikace.",
   "there_current": "Verze {1}. Nic není potřeba instalovat.",

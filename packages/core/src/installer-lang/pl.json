@@ -287,7 +287,7 @@
   "guided_yes": "Tak, wpisz {1}",
   "guided_again": "Wpisz ponownie",
   "guided_no": "Nie",
-  "guided_manual": "W App settings naciśnij [123], wpisz [1][2][3][4][5] i wybierz Done.",
+  "guided_manual": "Naciśnij [123], wpisz [1][2][3][4][5] i wybierz Done.",
   "guided_check_title": "Sprawdź adres, potem uruchom ponownie",
   "there_body": "Wersja {1}. Sam aktualizuje się na telewizorze i zachowuje ustawienia i aplikacje.",
   "there_current": "Wersja {1}. Nie trzeba niczego instalować.",

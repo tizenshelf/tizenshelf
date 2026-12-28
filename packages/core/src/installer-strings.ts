@@ -350,7 +350,7 @@ export const INSTALLER_STRINGS = {
   guided_yes: "Yes, type {1}",
   guided_again: "Type again",
   guided_no: "No",
-  guided_manual: "In App settings, press [123], type [1][2][3][4][5], then choose Done.",
+  guided_manual: "Press [123], type [1][2][3][4][5], then choose Done.",
   guided_check_title: "Check the address, then restart",
 
   // Done

@@ -287,7 +287,7 @@
   "guided_yes": "Sim, escrever {1}",
   "guided_again": "Escrever de novo",
   "guided_no": "Não",
-  "guided_manual": "Em App settings, prima [123], escreva [1][2][3][4][5] e escolha Done.",
+  "guided_manual": "Prima [123], escreva [1][2][3][4][5] e escolha Done.",
   "guided_check_title": "Verifique o endereço e reinicie",
   "there_body": "Versão {1}. Atualiza-se sozinho na TV e mantém as definições e as apps.",
   "there_current": "Versão {1}. Não é preciso instalar nada.",

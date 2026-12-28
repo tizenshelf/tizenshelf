@@ -287,7 +287,7 @@
   "guided_yes": "Sim, digitar {1}",
   "guided_again": "Digitar de novo",
   "guided_no": "Não",
-  "guided_manual": "Em App settings, pressione [123], digite [1][2][3][4][5] e escolha Done.",
+  "guided_manual": "Pressione [123], digite [1][2][3][4][5] e escolha Done.",
   "guided_check_title": "Confira o endereço e reinicie",
   "there_body": "Versão {1}. Ele se atualiza sozinho na TV e mantém as configurações e os apps.",
   "there_current": "Versão {1}. Não há nada para instalar.",

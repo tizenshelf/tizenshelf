@@ -287,7 +287,7 @@
   "guided_yes": "Da, upiši {1}",
   "guided_again": "Upiši ponovo",
   "guided_no": "Ne",
-  "guided_manual": "U Postavkama aplikacija pritisnite [123], upišite [1][2][3][4][5], pa odaberite Done.",
+  "guided_manual": "Pritisnite [123], upišite [1][2][3][4][5], pa odaberite Done.",
   "guided_check_title": "Provjerite adresu, pa ponovo pokrenite",
   "there_body": "Verzija {1}. Ažurira se sam na televizoru i zadržava postavke i aplikacije.",
   "there_current": "Verzija {1}. Ništa ne treba instalirati.",

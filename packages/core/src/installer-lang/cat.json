@@ -287,7 +287,7 @@
   "guided_yes": "Sí, escriu {1}",
   "guided_again": "Torna a escriure",
   "guided_no": "No",
-  "guided_manual": "A App settings, prem [123], escriu [1][2][3][4][5] i tria Done.",
+  "guided_manual": "Prem [123], escriu [1][2][3][4][5] i tria Done.",
   "guided_check_title": "Comprova l'adreça i reinicia",
   "there_body": "Versió {1}. S'actualitza sol al televisor i conserva la configuració i les apps.",
   "there_current": "Versió {1}. No cal instal·lar res.",

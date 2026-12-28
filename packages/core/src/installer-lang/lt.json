@@ -287,7 +287,7 @@
   "guided_yes": "Taip, įvesti {1}",
   "guided_again": "Įvesti dar kartą",
   "guided_no": "Ne",
-  "guided_manual": "App settings lange paspauskite [123], įveskite [1][2][3][4][5] ir pasirinkite Done.",
+  "guided_manual": "Paspauskite [123], įveskite [1][2][3][4][5] ir pasirinkite Done.",
   "guided_check_title": "Patikrinkite adresą ir paleiskite iš naujo",
   "there_body": "Versija {1}. Ji pati atsinaujina televizoriuje ir išsaugo savo nustatymus ir programas.",
   "there_current": "Versija {1}. Nieko diegti nereikia.",
