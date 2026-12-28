@@ -98,6 +98,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.snap
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
@@ -677,6 +680,16 @@ private const val UNRELEASED = "0.0.1"
 /** On a wide window the words stand beside the drawing, in the middle of its height. */
 private val LocalWide = staticCompositionLocalOf { false }
 
+/** Set by a page whose words do not fit above its actions, on the pages that [asksForYes]: the drawing goes. */
+private val LocalCrowded = compositionLocalOf<MutableState<Boolean>?> { null }
+
+/** The pages where a press costs something: the person reads all of it first. */
+private fun asksForYes(page: Page, state: EngineState): Boolean = when (page) {
+    Page.WARNING, Page.REPAIR, Page.COMPARE -> true
+    Page.INSTALL -> state.problem?.code in setOf("INSTALL_REFUSED_AUTHOR", "HANDOFF_OTHER_CERT", "HANDOFF_NOT_SAME")
+    else -> false
+}
+
 /** Help is offered while the person can act on it: not while the TV installs, and not at the end. */
 private fun helpShown(page: Page, state: EngineState): Boolean = when (page) {
     Page.INSTALL -> state.problem != null && !state.writing
@@ -710,8 +723,10 @@ private fun Stack(
         val wide = maxWidth >= 600.dp && maxWidth > maxHeight
         // As high as its picture, one height for every step; large text needs the room more than the drawing does.
         val artHeight = minOf((maxWidth - 24.dp) * WINDOW_RATIO, maxHeight * if (LocalDensity.current.fontScale > 1.5f) 0.26f else 0.36f)
+        val asks = asksForYes(page, state)
+        val crowded = remember(page, asks, LocalConfiguration.current, LocalDensity.current, maxWidth, maxHeight) { mutableStateOf(false) }
         val words = @Composable { shown: Page, own: EngineState ->
-            CompositionLocalProvider(LocalWide provides wide, LocalStill provides still) {
+            CompositionLocalProvider(LocalWide provides wide, LocalStill provides still, LocalCrowded provides crowded.takeIf { asks && shown == page }) {
                 PageBody(shown, own, memory, open, leave, onAck)
             }
         }
@@ -748,20 +763,24 @@ private fun Stack(
         } else {
             Column(Modifier.fillMaxSize()) {
                 top(Modifier)
-                TvWindow(spec.view, spec.description, Modifier.underKeyboard().padding(start = 12.dp, end = 12.dp, top = 14.dp).fillMaxWidth().height(artHeight))
+                val drawn by animateFloatAsState(if (crowded.value) 0f else 1f, if (still) snap() else tween(GROW_MS, easing = ExpoOut), label = "drawing")
+                TvWindow(spec.view, spec.description, Modifier.testTag("drawing").givesRoom { drawn }.padding(start = 12.dp, end = 12.dp, top = 14.dp).fillMaxWidth().height(artHeight))
                 Box(Modifier.weight(1f).fillMaxWidth()) { body() }
             }
         }
     }
 }
 
-/** The drawing gives the keyboard its height, as the keyboard comes: the words and their field go up into its room. */
+/**
+ * The drawing gives the keyboard its height, as the keyboard comes: the words and their field go up into its
+ * room. It also gives the part of its height that is not [drawn] to words that need it.
+ */
 @Composable
-private fun Modifier.underKeyboard(): Modifier {
+private fun Modifier.givesRoom(drawn: () -> Float): Modifier {
     val keyboard = WindowInsets.ime
     return clipToBounds().layout { measurable, constraints ->
         val drawing = measurable.measure(constraints)
-        val height = maxOf(0, drawing.height - keyboard.getBottom(this))
+        val height = maxOf(0, (drawing.height * drawn()).toInt() - keyboard.getBottom(this))
         layout(drawing.width, height) { drawing.place(0, height - drawing.height) }
     }
 }
@@ -889,9 +908,17 @@ private fun StepFrame(
         }
         return
     }
-    // The actions float over the words: the words scroll beneath them, down to the screen's edge, and
+    // The actions stand on the page's ground over the words: the words scroll away beneath them, and
     // end the actions' height (navigation bar included) above it, so the last line clears.
     var bar by remember { mutableIntStateOf(0) }
+    val crowded = LocalCrowded.current
+    // Between the words' end and the first press lie 8 dp and the 28 dp over the actions (both below).
+    val gap = with(LocalDensity.current) { 36.dp.roundToPx() }
+    LaunchedEffect(crowded) {
+        if (crowded == null) return@LaunchedEffect
+        snapshotFlow { scroll.maxValue }.first { it in gap + 1 until Int.MAX_VALUE }
+        crowded.value = true
+    }
     // Whether words run on beneath the presses; read as they are drawn (before the first measure, maxValue is Int.MAX_VALUE).
     val over = remember(scroll) { { scroll.maxValue in 1 until Int.MAX_VALUE } }
     val ground = MaterialTheme.colorScheme.surface
@@ -915,8 +942,8 @@ private fun StepFrame(
             ActionRow(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { bar = it.height }
                     .drawBehind {
-                        // The presses are opaque; the words around them only dim, so the eye goes to the press.
-                        if (over()) drawRect(Brush.verticalGradient(0f to ground.copy(alpha = 0f), 0.75f to ground.copy(alpha = 0.7f), 1f to ground.copy(alpha = 0.85f)))
+                        // The words end over the presses, in a short fade: a line cut there says that there is more.
+                        if (over()) drawRect(Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground), endY = 28.dp.toPx()))
                     }
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                     .entering(2).padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 20.dp).testTag("actions"),
