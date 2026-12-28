@@ -366,6 +366,8 @@
   "phone.version": "Verzija",
   "phone.wifiBody": "Dok radi, svaki telefon ili računar na vašem Wi-Fi-ju može da se poveže s njom.",
   "phone.wifiTitle": "{name}: otvorena za vašu kućnu mrežu",
+  "phone.wrongAddress": "Ovo nije adresa sa televizora",
+  "phone.wrongAddressBody": "Unesite je celu, sa šest cifara na kraju.",
   "phone.yourTv": "Vaš TV",
   "preview.detail": "Niko je još nije odobrio. Nestaje kada se televizor ponovo pokrene.",
   "preview.not": "Nije u katalogu",

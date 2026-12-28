@@ -124,11 +124,13 @@ test("the code uses the allowed alphabet and the url holds six random digits and
   }
   assert.equal(paths.size, 4, "each TV has its own path");
   assert.equal((await call(ctx, { raw: "/p/0000000000000000/" })).status, 404);
-  assert.equal((await call(ctx, { raw: "/" })).status, 404);
-  // the address as the TV shows it, without the last slash, leads to the page
-  const bare = await call(ctx, { raw: ctx.base.pathname.slice(0, -1) });
-  assert.equal(bare.status, 302);
-  assert.equal(bare.headers.location, ctx.base.pathname);
+  // the address as the TV shows it, with its space or without the last slash, leads to the page
+  const spaced = ctx.base.pathname.replace(/^(....)/, "$1%20");
+  for (const raw of [ctx.base.pathname, spaced].flatMap((path) => [path.slice(0, -1), path])) {
+    if (raw === ctx.base.pathname) continue;
+    const reply = await call(ctx, { raw });
+    assert.deepEqual([reply.status, reply.headers.location], [302, ctx.base.pathname], raw);
+  }
   ctx.phone.close();
   for (const other of others) other.phone.close();
 });
@@ -142,6 +144,33 @@ test("six digits are the decimal digits of random hex, drawn again while too few
   assert.match(sixDigits(), /^[0-9]{6}$/);
 });
 
+test("an address typed wrong leads to one page that says so, and gives nothing else", async () => {
+  const ctx = await start();
+  const right = ctx.base.pathname.slice(1, 7);
+  const near = right.slice(0, 5);
+  for (const raw of ["/", "/?x", "/" + near, "/" + right + "1", wrongPath(ctx)]) {
+    const reply = await call(ctx, { raw });
+    assert.deepEqual([reply.status, reply.headers.location, reply.text], [302, "/0/", ""], raw);
+  }
+  // its files come without a guess being counted; nothing else is there
+  for (let i = 0; i < 6; i += 1) assert.equal((await call(ctx, { raw: "/0/" })).status, 200);
+  assert.equal((await call(ctx, { route: "state" })).status, 401);
+  for (const ask of [
+    { raw: "/0/state" },
+    { raw: "/index.html" },
+    { raw: "/", method: "POST", body: {} }
+  ])
+    assert.equal((await call(ctx, ask)).status, 404);
+  // locked out: the page is still there, and six digits get the page that says how long to wait
+  assert.equal((await call(ctx, { raw: "/" + near })).headers.location, "/0/");
+  assert.equal((await call(ctx, { route: "state" })).status, 429);
+  assert.equal((await call(ctx, { raw: "/0/" })).status, 200);
+  assert.equal((await call(ctx, { raw: "/" + near })).headers.location, "/0/");
+  for (const path of [ctx.base.pathname, wrongPath(ctx)])
+    assert.equal((await call(ctx, { raw: path.slice(0, -1) })).headers.location, path);
+  ctx.phone.close();
+});
+
 /** A path of six digits that is not the page's. */
 const wrongPath = (ctx) =>
   "/" + String(1e6 + ((Number(ctx.base.pathname.slice(1, 7)) + 1) % 1e6)).slice(1) + "/";
@@ -153,7 +182,7 @@ test("five wrong paths lock that address for a minute, even for the right path a
     assert.equal((await call(ctx, { raw: "/favicon.ico" })).status, 404);
   assert.equal((await call(ctx, {})).status, 200);
   for (let i = 0; i < 5; i += 1)
-    assert.equal((await call(ctx, { raw: wrongPath(ctx) })).status, 404);
+    assert.equal((await call(ctx, { raw: wrongPath(ctx) })).status, 302);
   ctx.tick(12 * 1000);
   const page = await call(ctx, { route: "state" });
   assert.equal(page.status, 429);
@@ -181,14 +210,14 @@ test("wrong paths from many addresses lock no one else: a phone still opens the 
   for (let host = 2; host <= 6; host += 1) {
     const from = "127.0.0." + String(host);
     for (let i = 0; i < 4; i += 1)
-      assert.equal((await call(ctx, { raw: wrongPath(ctx), from })).status, 404);
+      assert.equal((await call(ctx, { raw: wrongPath(ctx), from })).status, 302);
   }
   assert.equal((await call(ctx, {})).status, 200);
   assert.equal(ctx.phone.code, code, "the code on the TV stays");
   assert.equal((await pairWith(ctx, code)).status, 200);
   // a fifth wrong path still locks the address that guesses, for the right path too
   const from = "127.0.0.2";
-  assert.equal((await call(ctx, { raw: wrongPath(ctx), from })).status, 404);
+  assert.equal((await call(ctx, { raw: wrongPath(ctx), from })).status, 302);
   assert.equal((await call(ctx, { route: "state", from })).status, 429);
   ctx.phone.close();
 });

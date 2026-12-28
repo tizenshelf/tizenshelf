@@ -57,6 +57,8 @@ addStrings({
   "phone.lockedBody": "You can try again in {time}.",
   "phone.ended": "Scan the code again",
   "phone.endedBody": "This phone was disconnected on the TV.",
+  "phone.wrongAddress": "This is not the address on your TV",
+  "phone.wrongAddressBody": "Type all of it, with the six digits at the end.",
   "phone.version": "Version",
   "phone.size": "Size",
   "phone.needs": "You need",
@@ -985,6 +987,14 @@ export function LockedPage(props: { seconds: number; onOver: () => void }): VNod
     </Fragment>
   );
 }
+
+/** For an address typed wrong: it asks the TV nothing. */
+export const WrongAddressPage = (): VNode => (
+  <Fragment>
+    <h1>{t("phone.wrongAddress")}</h1>
+    <p>{t("phone.wrongAddressBody")}</p>
+  </Fragment>
+);
 
 /** `here`: this phone disconnected itself, so nobody did it on the TV. */
 export const EndedPage = (props: { here: boolean }): VNode => (

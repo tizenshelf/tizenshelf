@@ -366,6 +366,8 @@
   "phone.version": "Version",
   "phone.wifiBody": "While it runs, any phone or computer on your Wi-Fi can connect to it.",
   "phone.wifiTitle": "{name} is open to your home network",
+  "phone.wrongAddress": "This is not the address on your TV",
+  "phone.wrongAddressBody": "Type all of it, with the six digits at the end.",
   "phone.yourTv": "Your TV",
   "preview.detail": "Nobody approved it yet. It goes when the TV restarts.",
   "preview.not": "Not in the catalog",

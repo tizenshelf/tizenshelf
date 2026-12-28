@@ -490,6 +490,10 @@ minutes. Enter the code that the TV shows now.
 minute, the TV locks your phone's address. Wait, then enter the code that the
 TV shows now.
 
+**"This is not the address on your TV."** Type the address again, with the six
+digits at its end. The space between the digits may stay. After five wrong
+addresses in one minute, the TV locks your phone's address for a minute.
+
 **"TizenShelf is closed."** The phone page closes one minute after you close
 the store. Open the store on the TV. The page goes on by itself.
 

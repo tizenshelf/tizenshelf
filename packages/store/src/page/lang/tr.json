@@ -366,6 +366,8 @@
   "phone.version": "Sürüm",
   "phone.wifiBody": "Çalıştığı sürece Wi-Fi'nizdeki her telefon veya bilgisayar ona bağlanabilir.",
   "phone.wifiTitle": "{name} ev ağınıza açık",
+  "phone.wrongAddress": "Bu, televizyondaki adres değil",
+  "phone.wrongAddressBody": "Tamamını, sondaki altı rakamla birlikte yazın.",
   "phone.yourTv": "TV'niz",
   "preview.detail": "Henüz kimse onaylamadı. TV yeniden başlayınca kaybolur.",
   "preview.not": "Katalogda değil",

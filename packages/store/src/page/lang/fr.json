@@ -366,6 +366,8 @@
   "phone.version": "Version",
   "phone.wifiBody": "Tant qu'elle tourne, n'importe quel téléphone ou ordinateur de votre Wi-Fi peut s'y connecter.",
   "phone.wifiTitle": "{name} est ouverte à votre réseau domestique",
+  "phone.wrongAddress": "Ce n'est pas l'adresse affichée sur le téléviseur",
+  "phone.wrongAddressBody": "Saisissez-la en entier, avec les six chiffres à la fin.",
   "phone.yourTv": "Votre TV",
   "preview.detail": "Personne ne l'a encore approuvée. Elle disparaît au redémarrage du téléviseur.",
   "preview.not": "Pas dans le catalogue",

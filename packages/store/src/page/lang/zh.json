@@ -366,6 +366,8 @@
   "phone.version": "版本",
   "phone.wifiBody": "執行時，你 Wi-Fi 上的任何手機或電腦都能連線到它。",
   "phone.wifiTitle": "{name} 對您的家用網路開放",
+  "phone.wrongAddress": "这不是电视上显示的地址",
+  "phone.wrongAddressBody": "请完整输入，包括末尾的六位数字。",
   "phone.yourTv": "您的電視",
   "preview.detail": "尚無人核准。電視重新啟動後就會消失。",
   "preview.not": "不在目錄中",

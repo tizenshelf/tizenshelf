@@ -366,6 +366,8 @@
   "phone.version": "Versija",
   "phone.wifiBody": "Kol ji veikia, bet kuris jūsų Wi-Fi telefonas ar kompiuteris gali prie jos prisijungti.",
   "phone.wifiTitle": "„{name}“ atvira jūsų namų tinklui",
+  "phone.wrongAddress": "Tai ne tas adresas, kurį rodo televizorius",
+  "phone.wrongAddressBody": "Įveskite jį visą, su šešiais skaitmenimis gale.",
   "phone.yourTv": "Jūsų televizorius",
   "preview.detail": "Jos dar niekas nepatvirtino. Ji dingsta, kai televizorius paleidžiamas iš naujo.",
   "preview.not": "Ne kataloge",

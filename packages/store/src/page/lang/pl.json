@@ -366,6 +366,8 @@
   "phone.version": "Wersja",
   "phone.wifiBody": "Gdy działa, każdy telefon lub komputer w Twojej sieci Wi-Fi może się z nią połączyć.",
   "phone.wifiTitle": "{name}: otwarta dla sieci domowej",
+  "phone.wrongAddress": "To nie jest adres z telewizora",
+  "phone.wrongAddressBody": "Wpisz go w całości, z sześcioma cyframi na końcu.",
   "phone.yourTv": "Twój telewizor",
   "preview.detail": "Nikt jej jeszcze nie zatwierdził. Znika po ponownym uruchomieniu telewizora.",
   "preview.not": "Nie ma w katalogu",

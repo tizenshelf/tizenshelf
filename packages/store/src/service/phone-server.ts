@@ -50,6 +50,8 @@ const FILES: Record<string, string> = {
   "phone.css": "text/css; charset=utf-8",
   "overpass.woff2": "font/woff2"
 };
+/** The page for an address typed wrong; the TV's own address always has six digits. */
+const WRONG_ADDRESS = "/0/";
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
   "font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -699,23 +701,24 @@ function serveRoute(
   servePaired(run, String(request.method) + " " + route, request, response, phone);
 }
 
-/** A path outside the base: the address without its last slash, or a guess. */
-function outsideBase(
+/**
+ * An address that a person typed: with the space that the TV shows in its digits, without its last
+ * slash, or wrong. Each wrong one leads to the same page, which says nothing about the right one.
+ */
+function openTyped(
   run: PhoneRun,
   request: http.IncomingMessage,
   response: http.ServerResponse,
-  path: string
+  digits: string
 ): void {
-  const base = baseOf(run);
-  if (path === base.slice(0, -1)) {
-    // the address as the TV shows it, without the last slash; not for good: "Forget phones" ends it
-    response.writeHead(302, { Location: base });
-    response.end();
-    return;
-  }
-  // a path of digits is a guess at this one (a browser's own asks, like the icon, are not)
-  if (/^\/[0-9]/.test(path)) run.pairing.wrong(ipOf(request), false);
-  notFound(response);
+  const ip = ipOf(request);
+  // (locked out, any six digits get the page that says how long to wait, the right ones or not)
+  const locked = run.pairing.rest(ip) > 0;
+  const found = locked ? digits.length === 6 : "/" + digits + "/" === baseOf(run);
+  if (!locked && !found && digits !== "") run.pairing.wrong(ip, false);
+  // (not for good: "Forget phones" ends an address)
+  response.writeHead(302, { Location: found ? "/" + digits + "/" : WRONG_ADDRESS });
+  response.end();
 }
 
 /** The one answer for anybody on the network: a boolean, or 503 while nothing sure is known. */
@@ -804,15 +807,24 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     const known = inBase ? deps.phones.find(cookieOf(request)) : null;
     // (the page itself says how long to wait. It comes for any six digits, so it tells nobody
     // whether a guess was right)
-    const file = /^\/[0-9]{6}\/([a-z0-9.]*)$/.exec(path);
-    const isPage = request.method === "GET" && file && (file[1] === "" || has(FILES, file[1]));
-    if (isPage && run.pairing.rest(ipOf(request)) > 0) {
-      serveFile(deps.widgetDir, response, file[1] || "index.html");
+    const file = /^(\/(?:0|[0-9]{6})\/)([a-z0-9.]*)$/.exec(path);
+    const isPage = request.method === "GET" && file && (file[2] === "" || has(FILES, file[2]));
+    if (isPage && (file[1] === WRONG_ADDRESS || run.pairing.rest(ipOf(request)) > 0)) {
+      serveFile(deps.widgetDir, response, file[2] || "index.html");
+      return;
+    }
+    const typed = /^\/([0-9]*)\/?$/.exec(path.replace(/%20/g, ""));
+    if (request.method === "GET" && typed && !inBase) {
+      openTyped(run, request, response, typed[1]);
       return;
     }
     if (!known && refuseWhileLocked(run, request, response)) return;
     if (inBase) serveRoute(run, request, response, path.substring(base.length), known);
-    else outsideBase(run, request, response, path);
+    else {
+      // a path of digits is a guess at this one (a browser's own asks, like the icon, are not)
+      if (/^\/[0-9]/.test(path)) run.pairing.wrong(ipOf(request), false);
+      notFound(response);
+    }
   };
   const server = http.createServer(function (request, response) {
     if (closed) {

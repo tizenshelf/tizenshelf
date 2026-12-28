@@ -17,13 +17,29 @@ import {
   type Refusal
 } from "./net";
 import { type Place, Stage } from "./stage";
-import { CodePage, EndedPage, type Front, LockedPage, type Refused } from "./views";
+import {
+  CodePage,
+  EndedPage,
+  type Front,
+  LockedPage,
+  type Refused,
+  WrongAddressPage
+} from "./views";
 
 /** Why the page shows no apps. "left": the phone disconnected itself. */
-type Door = Exclude<Refusal, { is: "lost" }> | { is: "left" };
+type Shut = Exclude<Refusal, { is: "lost" }> | { is: "left" };
 
 /** The TV is tried again this long after it did not answer. */
 const RETRY_MS = 1000;
+
+/** The page's words while it shows no apps. */
+const Door = (props: { name: string; text: VNode }): VNode => (
+  <div class="f">
+    <div class="v co" key={props.name}>
+      {props.text}
+    </div>
+  </div>
+);
 
 function App(): VNode {
   const address = useRef(readAddress(location.hash));
@@ -31,7 +47,7 @@ function App(): VNode {
   const [front, setFront] = useState<Front | null>(
     address.current.code.length === 4 ? "wait" : null
   );
-  const [door, setDoor] = useState<Door | null>(null);
+  const [door, setDoor] = useState<Shut | null>(null);
   const [wrong, setWrong] = useState("");
   const [busy, setBusy] = useState(false);
   const [place, setPlace] = useState<Place>({});
@@ -201,13 +217,7 @@ function App(): VNode {
       ) : (
         <EndedPage here={door.is === "left"} />
       );
-    return (
-      <div class="f">
-        <div class="v co" key={door.is}>
-          {text}
-        </div>
-      </div>
-    );
+    return <Door name={door.is} text={text} />;
   }
   if (!state && !front) return <div class="f" />;
   return (
@@ -238,5 +248,7 @@ if (root) {
   setLanguage(navigator.language);
   document.documentElement.lang = language();
   document.documentElement.dir = isRtl() ? "rtl" : "ltr";
-  render(<App />, root);
+  // (the phone server sends an address typed wrong to /0/)
+  const wrong = location.pathname === "/0/";
+  render(wrong ? <Door name="address" text={<WrongAddressPage />} /> : <App />, root);
 }
