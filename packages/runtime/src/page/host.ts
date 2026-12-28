@@ -172,14 +172,14 @@ function showSite(start: HostStart, root: HTMLElement): void {
     const unanswered = setTimeout(function () {
       settle(false);
     }, ANSWER_LATEST_MS);
-    sendToService(start.service, "relaunch-debug", undefined, function (answer) {
+    sendToService(start.relauncher, "relaunch-debug", undefined, function (answer) {
       settle(answer.length > 0);
     });
   }
 
   // Else the service would bring the app back once it is left.
   function cancelRelaunch(): void {
-    if (relaunching) sendToService(start.service, "cancel");
+    if (relaunching) sendToService(start.relauncher, "cancel");
     relaunching = false;
   }
 

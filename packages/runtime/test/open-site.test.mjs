@@ -55,7 +55,7 @@ const attribute = (text) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 const PAGE = `<!doctype html><html><head><link rel="stylesheet" href="tizenshelf/start.css"></head>
 <body><div id="os-start"></div><script src="tizenshelf/shim.js" data-mode="mods"
   data-package="TsAAAAAAAA" data-name="${attribute(NAME)}" data-version="1.0.0"
-  data-icon="tizenshelf/icon.png" data-website="http://site.test/tv" data-main="module/mod.js"
+  data-other-service="TsAAAAAAAA.Svc2" data-icon="tizenshelf/icon.png" data-website="http://site.test/tv" data-main="module/mod.js"
 ></script></body></html>`;
 // a mod with everything that could end its script early
 const MOD = `window.mods = (window.mods || 0) + 1; window.text = "</script>\u2028<!--";`;
@@ -80,7 +80,7 @@ const TIZEN = `window.tizen = {
 
 /** The host document, on its own: only an app's page may read any page, and this one is none. */
 const HOST = `<!doctype html><body><div id="os-start"><h1></h1><p></p></div><script>
-  window.__tizenshelfHost = { website: "http://www.site.test/tv", script: "", service: "A.Svc",
+  window.__tizenshelfHost = { website: "http://www.site.test/tv", script: "", service: "A.Svc", relauncher: "A.Svc",
     name: "Demo", words: { "start.app.failed": "{name} could not start" } };
 </script><script src="/host.js"></script></body>`;
 
@@ -98,7 +98,8 @@ function servePackage(url, response) {
 async function tv(answers = {}) {
   site = { ...answers, asked: [] };
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
-  await context.addInitScript(`if (window === top) { ${TIZEN} }`);
+  await context.addInitScript(`if (window === top) { ${TIZEN}
+    tizen.systeminfo = { getCapability: () => "${answers.platform ?? "9.0"}" }; }`);
   const open = async () => {
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
@@ -152,6 +153,28 @@ test(
     });
     await page.waitForFunction(() => window.frames[0].mods === 1);
     await own.close();
+  }
+);
+
+test(
+  "Tizen 6.0 tells a loaded service nothing: DevTools is asked of the other one",
+  {
+    skip
+  },
+  async () => {
+    for (const [platform, relauncher] of [
+      ["6.0", "TsAAAAAAAA.Svc2"],
+      ["9.0", "TsAAAAAAAA.Svc"]
+    ]) {
+      const own = await tv({ platform });
+      const page = await own.open();
+      await uncovered(page);
+      const start = await page.evaluate(() =>
+        Array.from(document.scripts, (script) => script.text).find((text) => /Host=/.test(text))
+      );
+      assert.ok(start.includes(`"relauncher":"${relauncher}"`), platform);
+      await own.close();
+    }
   }
 );
 

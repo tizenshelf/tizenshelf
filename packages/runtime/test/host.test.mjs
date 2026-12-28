@@ -61,6 +61,7 @@ function run({
       script: MOD,
       atDocumentStart,
       service: "TsAAAAAAAA.Svc",
+      relauncher: "TsAAAAAAAA.Svc2",
       name: "Demo",
       words: { "start.app.failed": "{name} could not start", "start.app.retry": "Press OK" }
     },
@@ -282,7 +283,7 @@ test("a site that goes to a page of another origin is started again with DevTool
   assert.equal(result.stored["tizenshelf.failed"], "elsewhere");
   assert.deepEqual(
     result.calls.filter((call) => !/^focus/.test(call)),
-    ["HEAD https://www.site.example/robots.txt", "TsAAAAAAAA.Svc relaunch-debug", "exit"]
+    ["HEAD https://www.site.example/robots.txt", "TsAAAAAAAA.Svc2 relaunch-debug", "exit"]
   );
 });
 
@@ -292,10 +293,10 @@ test("a page of another origin that never ends its load has the same limit as th
   result.look();
   result.load(null);
   result.look();
-  assert.ok(!result.calls.includes("TsAAAAAAAA.Svc relaunch-debug"));
+  assert.ok(!result.calls.includes("TsAAAAAAAA.Svc2 relaunch-debug"));
   result.latest();
   await new Promise(setImmediate);
-  assert.equal(result.calls.at(-2), "TsAAAAAAAA.Svc relaunch-debug");
+  assert.equal(result.calls.at(-2), "TsAAAAAAAA.Svc2 relaunch-debug");
   assert.equal(result.calls.at(-1), "exit");
 });
 
@@ -305,7 +306,7 @@ test("an app that he left is not started again", async () => {
   result.look();
   result.page.hidden = true;
   await result.lose();
-  assert.ok(!result.calls.includes("TsAAAAAAAA.Svc relaunch-debug"));
+  assert.ok(!result.calls.includes("TsAAAAAAAA.Svc2 relaunch-debug"));
   assert.equal(startShown(result.root).title, "Demo could not start");
 });
 
@@ -316,13 +317,13 @@ test("a service that does not answer brings no app back: the person has the way 
   await result.lose();
   assert.ok(!result.calls.includes("exit"));
   result.unanswered();
-  assert.equal(result.calls.at(-2), "TsAAAAAAAA.Svc cancel");
+  assert.equal(result.calls.at(-2), "TsAAAAAAAA.Svc2 cancel");
   assert.equal(startShown(result.root).title, "Demo could not start");
   // the same when he goes back while it is asked
   result.key(13);
   await result.lose();
   result.key(10009);
-  assert.deepEqual(result.calls.slice(-2), ["TsAAAAAAAA.Svc cancel", "exit"]);
+  assert.deepEqual(result.calls.slice(-2), ["TsAAAAAAAA.Svc2 cancel", "exit"]);
 });
 
 test("a site whose document never takes the mod fails after 15 s", () => {

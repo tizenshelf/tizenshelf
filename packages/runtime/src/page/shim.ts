@@ -558,6 +558,9 @@ function openSite(settings: Settings, root: HTMLElement, shown: StartScreen): vo
       main: settings.main,
       atDocumentStart: settings.atDocumentStart,
       service: settings.service,
+      // Tizen 6.0 tells a loaded service nothing more, and the look for an update has loaded the
+      // first one by then. The next page of the app takes this one too (chooseService).
+      relauncher: (blocksServices() && settings.otherService) || settings.service,
       name: settings.name,
       words: wordsFor(TIZENSHELF_WORDS, navigator.language || "en"),
       base: settings.base,
