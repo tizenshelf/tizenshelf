@@ -178,6 +178,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "lock-off" to Shot(state("lock") { signed().problem("LOCK_OFF") }),
     "lock-offline" to Shot(state("lock") { signed().problem("NO_HOST_IP") }),
     "done" to Shot(state("done") { atTv().put("duid", "D").put("restartSeen", true) }),
+    "done-open" to Shot(state("done") { atTv().put("duid", "D").put("restartSeen", true).put("opening", "open") }),
     "done-unseen" to Shot(state("done") { atTv().put("duid", "D") }),
 )
 

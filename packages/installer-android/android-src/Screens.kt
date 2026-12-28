@@ -2104,7 +2104,7 @@ private fun DonePage(state: EngineState, leave: () -> Unit) {
                 },
             ),
         )
-        if (!state.updated) Body(html(if (!seen) R.string.unproven_body else if (renewed) R.string.renewed_body else R.string.done_body))
+        if (!state.updated) Body(html(if (!seen) R.string.unproven_body else if (renewed) R.string.renewed_body else if (state.opening == "open") R.string.there_opened else R.string.done_body))
         if (state.atOnce && !state.updated) Body(html(R.string.done_at_once))
         val version = state.store?.version
         if (state.updated && version != null) Seen(Icons.check, LocalExtra.current.ok, stringResource(R.string.updated_version, version))

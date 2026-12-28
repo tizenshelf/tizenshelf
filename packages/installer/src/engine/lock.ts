@@ -251,7 +251,8 @@ async function finish(ctx: Context, restartSeen: boolean, tv: Tv | null): Promis
     return;
   }
   const atOnce = restartSeen && ctx.secret.boot?.restarted !== true;
-  ctx.set({ busy: null, problem: null, step: "done", atOnce });
+  const opening = ctx.secret.asked?.opened ? "open" : null;
+  ctx.set({ busy: null, problem: null, step: "done", atOnce, opening });
 }
 
 /**

@@ -866,7 +866,12 @@ function done(state: InstallerState, extras: ViewExtras): Page {
   const words = updated
     ? headline(say(state, "updated_title"))
     : headline(say(state, renewed ? "renewed_title" : "done_title")) +
-      body(sayHtml(state, renewed ? "renewed_body" : "done_body")) +
+      body(
+        sayHtml(
+          state,
+          renewed ? "renewed_body" : state.opening === "open" ? "there_opened" : "done_body"
+        )
+      ) +
       (state.atOnce ? body(sayHtml(state, "done_at_once")) : "");
   return {
     art: "done",
