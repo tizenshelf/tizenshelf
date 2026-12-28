@@ -7,7 +7,6 @@ import type { CommunityView } from "./api";
 import { addStrings, t } from "./i18n";
 
 addStrings({
-  "community.notReviewed": "Not reviewed",
   "community.scanClean": "Scan: nothing found",
   "community.scanFindings": "Scan findings: {n}",
   "community.warn":
@@ -29,5 +28,5 @@ export function communityNote(entry: CatalogEntry): string | null {
     row.scan.findings === 0
       ? t("community.scanClean")
       : t("community.scanFindings", { n: row.scan.findings });
-  return t("community.notReviewed") + " · " + scan;
+  return t("common.community") + " · " + scan;
 }

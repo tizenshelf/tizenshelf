@@ -43,8 +43,6 @@ addStrings({
   "myApps.empty.installing": "Nothing is installing.",
   "myApps.appPage": "App page",
   "myApps.setting": "Update setting",
-  "myApps.sheet.auto": "Automatic, at night",
-  "myApps.sheet.manual": "Only when I choose",
   "myApps.undo": "Undo update",
   "myApps.undoUntil": "Until {date}",
   "myApps.removeAsk": "Remove {name} from this TV?",
@@ -268,11 +266,7 @@ function Plate(props: { at: string | undefined }): VNode {
   return <div ref={ref} class="ma-plate" />;
 }
 
-const POLICIES: { id: Policy; key: string }[] = [
-  { id: "auto", key: "myApps.sheet.auto" },
-  { id: "ask", key: "myApps.policy.ask" },
-  { id: "manual", key: "myApps.sheet.manual" }
-];
+const POLICIES: Policy[] = ["auto", "ask", "manual"];
 
 /** One line of the sheet: a plain row with the focus plate; `end` sits at its right. */
 function SheetRow(props: {
@@ -402,14 +396,13 @@ export function Sheet(props: {
             <h3 class="ma-sl">{t("myApps.setting")}</h3>
             {POLICIES.map((p) => (
               <SheetRow
-                key={p.id}
-                id={"policy-" + p.id}
+                key={p}
+                id={"policy-" + p}
                 sub
-                // (the store's own update waits until the store is open, also at night)
-                label={t(r.self && p.id === "auto" ? "myApps.policy.auto" : p.key)}
-                tick={r.policy === p.id}
+                label={t("myApps.policy." + p)}
+                tick={r.policy === p}
                 onSelect={() => {
-                  if (api && r.policy !== p.id) void api.setPolicy(r.id, p.id);
+                  if (api && r.policy !== p) void api.setPolicy(r.id, p);
                 }}
               />
             ))}

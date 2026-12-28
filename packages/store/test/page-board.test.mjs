@@ -183,9 +183,7 @@ test("the sheet calls the service, and Remove asks before it removes", async () 
     });
   const html = render(sheet(false));
   assert.match(html, /Undo update.*Until Dec 8/);
-  assert.match(html, /Automatic, at night/);
-  const own = render(h(Sheet, { row: { ...row, self: true }, api }));
-  assert.doesNotMatch(own, /at night/, "the store's own update waits until the store is open");
+  assert.match(html, />Automatic<.*>Ask me<.*>Manual</s, "the words of Settings");
   await press(sheet(false), [
     "sheet-open",
     "sheet-policy-ask",

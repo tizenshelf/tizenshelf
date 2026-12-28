@@ -141,7 +141,7 @@ test("the list has every app with what the TV says of it, and all of them when n
     });
   const all = await list("");
   assert.match(all, /Choose an app for your TV/);
-  assert.match(all, /Demo App.*Reviewed.*Other.*Community/s);
+  assert.match(all, /Demo App.*>Reviewed<.*Other.*>Not reviewed</s);
   assert.match(await list("", { is: "on" }), /On your TV/);
   assert.match(await list("", { is: "down", share: 0.42 }), /Downloading 42 %/);
   const one = await list("oth");
@@ -239,10 +239,7 @@ test("the bottom of an app's page says what is true and offers the one thing to 
       ...extra
     });
   assert.match(await bar({ is: "free" }), /Reviewed.*Install on the TV/s);
-  assert.match(
-    await bar({ is: "free" }, { entry: entry({ badge: "community" }) }),
-    /Nobody has reviewed this app/
-  );
+  assert.match(await bar({ is: "free" }, { entry: entry({ badge: "community" }) }), /Not reviewed/);
   const down = { is: "down", share: 0.42 };
   assert.match(await bar(down, { mine: true }), /Downloading.*42 %.*Stop/s);
   // another phone's or the TV's own download is not this phone's to stop

@@ -36,18 +36,18 @@ Each app is one JSON file in its `apps/` folder.
 Every app shows its badge, its author and what it can access before you
 install it.
 
-| Badge         | What it means                                                                                                                                                    |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Verified**  | Rebuilt from its source and identical to the published file, clean in the TV emulator, confirmed by its author, and approved by a reviewer once.                 |
-| **Reviewed**  | Scanned, and a reviewer looked at the package and its entry.                                                                                                     |
-| **Community** | Scanned as every app is: the static scan, the malware scanners and the run in the TV emulator. The owner approved the listing. Nobody read the package in depth. |
+| Badge            | What it means                                                                                                                                                    |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Verified**     | Rebuilt from its source and identical to the published file, clean in the TV emulator, confirmed by its author, and approved by a reviewer once.                 |
+| **Reviewed**     | Scanned, and a reviewer looked at the package and its entry.                                                                                                     |
+| **Not reviewed** | Scanned as every app is: the static scan, the malware scanners and the run in the TV emulator. The owner approved the listing. Nobody read the package in depth. |
 
 No app has the **Verified** badge yet. The catalog tools refuse the badge
 without a matching rebuild and the author's confirmation file.
 
-The store shows **Community** apps with the others while **Show unreviewed
+The store shows apps that are **Not reviewed** with the others while **Show unreviewed
 apps** is on, as it is at first, and installs one only after a full warning.
-A Community app gets new versions from the update bot, and the store
+Such an app gets new versions from the update bot, and the store
 installs them as the app's update setting says.
 
 Every day, the catalog searches GitHub and npm for apps and proposes each

@@ -150,7 +150,7 @@ data that we can lose.
   checks the package again right before the install, and deletes it after.
   The store also checks the installed versions. It puts back any app that it
   finds at a lower version.
-- **Community apps.** Nobody reviewed them. The store installs them with the
+- **Apps that are not reviewed.** The store installs them with the
   update policy "ask", whatever your default is, and never updates them by
   itself.
 - **Undo.** One version back, within seven days, from the TV only. Never to a

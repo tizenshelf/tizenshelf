@@ -41,12 +41,12 @@ has the full list.
 ## 3. The review and the badges
 
 Only the apps with the Reviewed badge were read by a person: TizenTube and
-Nuvio today. The other apps are scanned and marked Community. The review card
+Nuvio today. The other apps are scanned and marked Not reviewed. The review card
 on each pull request shows the result of the scan. The badge on the app page
 tells you how far the review went. [Badges](trust.md#badges) says what each
 badge means.
 
-A Community app gets new versions from the update bot, and the store
+An app that is not reviewed gets new versions from the update bot, and the store
 installs them as the app's update setting says.
 
 An update from the update bot can merge without a reviewer only when every

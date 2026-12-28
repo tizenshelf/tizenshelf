@@ -179,7 +179,7 @@ export function checkedPart(e: CatalogEntry): StatusPart {
   if (e.badge === "verified") return { icon: "shieldok", tone: "ok", text: t("common.verified") };
   return e.badge === "reviewed"
     ? { icon: "shield", text: t("common.reviewed") }
-    : { text: t("community.notReviewed") };
+    : { text: t("common.community") };
 }
 
 /** What is true of the app now: why it cannot be had, that it is there, or how it was checked. */

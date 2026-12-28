@@ -49,13 +49,11 @@ checks of each install.
 Each app has an update setting. To change it, open **My apps**, choose
 **More** on the app's row, and choose one under **Update setting**.
 
-| Setting                 | What happens when the catalog has a new version                                              |
-| ----------------------- | -------------------------------------------------------------------------------------------- |
-| **Automatic, at night** | The store installs the update in your quiet hours.                                           |
-| **Ask me**              | The store does not install it. **My apps** shows **Update ready**.                           |
-| **Only when I choose**  | The store does not install it and does not tell the app. **My apps** shows **Update ready**. |
-
-Settings calls the three **Automatic**, **Ask me** and **Manual**.
+| Setting       | What happens when the catalog has a new version                                              |
+| ------------- | -------------------------------------------------------------------------------------------- |
+| **Automatic** | The store installs the update in your quiet hours.                                           |
+| **Ask me**    | The store does not install it. **My apps** shows **Update ready**.                           |
+| **Manual**    | The store does not install it and does not tell the app. **My apps** shows **Update ready**. |
 
 With **Automatic** or **Ask me**, an app also looks for its update when you
 open it, and the store does when you open the store. Each asks once for a
@@ -300,8 +298,8 @@ keep their own language.
 
 ### Unreviewed apps
 
-The catalog also lists apps that nobody reviewed. They have the **Community**
-badge. Before you install one, the store shows a warning and asks you to
+The catalog also lists apps that nobody reviewed. They are marked
+**Not reviewed**. Before you install one, the store shows a warning and asks you to
 choose **Install anyway**. Install one only if you trust the person who made
 it.
 

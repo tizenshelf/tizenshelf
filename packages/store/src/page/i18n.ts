@@ -333,7 +333,7 @@ addStrings({
   "common.back": "Back",
   "common.verified": "Verified",
   "common.reviewed": "Reviewed",
-  "common.community": "Community",
+  "common.community": "Not reviewed",
   "common.video": "Video",
   "common.audio": "Audio",
   "common.photos": "Photos",

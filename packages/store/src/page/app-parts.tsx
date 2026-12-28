@@ -35,7 +35,6 @@ addStrings({
   "app.route": "How it was checked",
   "app.pinned": "One exact file",
   "app.pinnedDetail": "If the file changes, it will not install.",
-  "app.communityStop": "Community",
   "app.communityDetail": "Not reviewed by TizenShelf",
   "preview.not": "Not in the catalog",
   "preview.detail": "Nobody approved it yet. It goes when the TV restarts.",
@@ -463,8 +462,8 @@ export function ChecksList(props: { entry: CatalogEntry; installedAt?: string })
         <Row
           icon="warn"
           tone="w"
-          title={t(isPreview(e) ? "preview.not" : "app.communityStop")}
-          detail={t(isPreview(e) ? "preview.detail" : "app.communityDetail")}
+          title={t(isPreview(e) ? "preview.not" : "app.communityDetail")}
+          detail={isPreview(e) ? t("preview.detail") : ""}
         />
       ) : (
         <Row
