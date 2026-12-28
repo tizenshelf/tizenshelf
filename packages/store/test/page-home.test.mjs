@@ -255,8 +255,9 @@ test("an app whose install failed: the hero tries again and says so, its card sa
   );
   const card = (f) =>
     render(h(AllApps, { entries: [a], community: 0, row: -1, onCommunity() {}, failed: f }));
-  assert.match(card({ a: { kind: "install", code: "NO_IDENTITY" } }), new RegExp(t("fail.title")));
-  assert.doesNotMatch(card({}), new RegExp(t("fail.title")));
+  const said = new RegExp(t("home.notInstalled"));
+  assert.match(card({ a: { kind: "install", code: "NO_IDENTITY" } }), said);
+  assert.doesNotMatch(card({}), said);
   // an app that could not be removed, or put back to its older version, is installed: its button
   // and its card are as before (the app's page says what failed)
   const mine = { ...s, apps: [{ entryId: "a", status: "installed", updateVersion: null }] };
@@ -305,12 +306,15 @@ test("a failed update of an app that is on the TV: no place says that it did not
       h(AppParts, { entry: a, state: s, store })
     ].map((node) => render(node));
   };
-  for (const html of texts([
-    { entryId: "a", status: "installed", version: "1", updateVersion: "2" }
-  ])) {
-    assert.ok(html.includes(t("updater.failed")));
-    assert.ok(!html.includes(t("fail.title")));
-  }
+  // (a tile has no room for the sentence)
+  const update = [t("updater.failed"), t("home.notUpdated"), t("updater.failed")];
+  const install = [t("fail.title"), t("home.notInstalled"), t("fail.title")];
+  texts([{ entryId: "a", status: "installed", version: "1", updateVersion: "2" }]).forEach(
+    (html, i) => {
+      assert.ok(html.includes(update[i]));
+      assert.ok(!html.includes(install[i]));
+    }
+  );
   // the update took the app off the TV first: it is not there
-  for (const html of texts([])) assert.ok(html.includes(t("fail.title")));
+  texts([]).forEach((html, i) => assert.ok(html.includes(install[i])));
 });

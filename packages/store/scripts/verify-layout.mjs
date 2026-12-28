@@ -7,6 +7,10 @@
 //            hides overflow, unless it is a deliberate truncation: an ellipsis on a marquee label
 //            (.os-mq, read in full when focused) or a box marked data-trunc (a summary whose full
 //            text is on another screen), or a card in view without its name
+//   ink      letters whose top or bottom is cut by a box that hides overflow: another script is
+//            taller than the Latin line that the box was made for
+//   tile     the line under a tile's name (what the app is, or how it stands with it) cut at 100 %
+//            in a shipped language (cfg.tile): the language needs a shorter word
 //   overlap  sibling boxes that both carry text overlapping each other, and two pictures (app
 //            icons, images) that do not overlap but stand less than 8 px apart
 //   panel    text or a surface (a box with a fill or a shadow) reaching past the surface it sits on
@@ -28,7 +32,17 @@
 // while content is below.
 
 export function measure(cfg) {
-  var out = { text: [], overlap: [], panel: [], safe: [], grid: [], white: [], states: [] };
+  var out = {
+    text: [],
+    ink: [],
+    tile: [],
+    overlap: [],
+    panel: [],
+    safe: [],
+    grid: [],
+    white: [],
+    states: []
+  };
   var frame = document.querySelector(".os-frame");
   if (!frame) return out;
   var fr = frame.getBoundingClientRect();
@@ -292,6 +306,12 @@ export function measure(cfg) {
         out.safe.push(label(el) + " " + where(tb));
     }
   });
+
+  if (cfg.tile)
+    Array.prototype.forEach.call(frame.querySelectorAll(".hm-card .cat .os-mq"), function (line) {
+      if (shown(line) && line.scrollWidth > line.clientWidth)
+        out.tile.push(label(line) + " " + line.scrollWidth + " px in " + line.clientWidth);
+    });
 
   // ---- text: a card whose picture is in view has its name in view (a name hidden for a row
   // that only peeks at the bottom edge must show once the row is on screen) ----

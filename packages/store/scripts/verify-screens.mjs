@@ -1716,7 +1716,7 @@ async function check(page, r) {
   }
   const rest = await page.addStyleTag({ content: REST_CSS });
   const found = await page.evaluate(
-    `(${measure.toString()})(${JSON.stringify({ grid: GRID, safe: SAFE, whole: r.lang !== "xl", contrast })})`
+    `(${measure.toString()})(${JSON.stringify({ grid: GRID, safe: SAFE, whole: r.lang !== PSEUDO, tile: r.lang !== PSEUDO && r.scale === 100, contrast })})`
   );
   // at rest, as the layout checks saw it (selection-check.mjs)
   if (flag("--snapshot")) {
