@@ -160,6 +160,16 @@ async function thenHandoff(context: Context, installed: Promise<boolean>): Promi
   if ((await installed) && context.state().step === "handoff") await handoff(context);
 }
 
+/**
+ * Back on the page of the TizenShelf that is there. A TV that let this device in (its duid is known)
+ * takes installs from it, and so none from TizenShelf until the set-up is finished.
+ */
+function backToStore(context: Context, version: string): void {
+  const refused = !!context.state().duid;
+  showStore(context, version);
+  context.set({ refused });
+}
+
 function goBack(context: Context): void {
   if (context.state().step === "done") {
     backToRestart(context);
@@ -172,7 +182,7 @@ function goBack(context: Context): void {
   }
   // No to the removal: back to what the TV has, not to the steps before the install.
   if (store && problem?.code === "INSTALL_REFUSED_AUTHOR") {
-    showStore(context, store.version);
+    backToStore(context, store.version);
     return;
   }
   const step = previousStep(context.state().step, !!store);
@@ -183,7 +193,7 @@ function goBack(context: Context): void {
   }
   // Back from the page before the choice: what the TV said of it stays.
   if (step === "there" && store && context.state().step !== "repair") {
-    showStore(context, store.version);
+    backToStore(context, store.version);
     return;
   }
   context.set({
