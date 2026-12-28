@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { fakeDeps, identityFile, LISTED, TV } from "./helpers.mjs";
+import { authorCsr, fakeDeps, identityFile, LISTED, TV } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
@@ -174,14 +174,6 @@ test("a renewal that cannot be goes to the warning, and back leads to the page b
 
 /** A TizenShelf that answers the ask for its certificate request: what a renewal would take. */
 function answering(tv) {
-  const { authorCsrPem, buildAuthorCsr } = require("@tizenshelf/core/dist/samsung-cert");
-  const key = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
-  const csr = authorCsrPem(
-    buildAuthorCsr({
-      privateKeyPem: key.privateKey.export({ type: "pkcs8", format: "pem" }),
-      publicKeyDer: key.publicKey.export({ type: "spki", format: "der" })
-    })
-  );
   const never = new Promise(() => {});
   tv.installs = [];
   return {
@@ -195,7 +187,7 @@ function answering(tv) {
         acked: Promise.resolve(),
         contested: never,
         notNeeded: never,
-        csr: Promise.resolve(csr),
+        csr: Promise.resolve(authorCsr()),
         fetched: () => true,
         close: () => Promise.resolve()
       }),

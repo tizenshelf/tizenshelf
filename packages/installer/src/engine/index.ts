@@ -29,7 +29,10 @@ import {
  * port. The screen follows a change on the TV within this and the TV's answer.
  */
 export const POLL_MS = 1500;
-/** The longest a background check may take, a search for a lost TV included: the next one starts then. */
+/**
+ * The longest a background check may look at the TV, a search for a lost one included: the next one
+ * starts then. What follows once the TV lets this device in has its own ends.
+ */
 const CHECK_LIMIT_MS = 30_000;
 /** Where a check of the TV runs: a person who presses something there does not wait for its answer. */
 const CHECKED: StepId[] = ["developer-mode", "there", "repair", "warning", "lock"];
@@ -362,13 +365,20 @@ export function createEngine(given: Deps): Engine {
 
   // While the Developer Mode step is open the check repeats by itself, in the background: one try,
   // no busy line, never while an action runs.
-  async function quietCheck(context: Context): Promise<void> {
+  async function quietCheck(context: Context, looked: () => void): Promise<void> {
     if (state.step === "lock") await lockCheck(context, true);
     else if (state.step === "there") await checkUpdated(context);
-    else if (await checkDeveloperMode(context, true)) await startIdentity(context);
+    else if (await checkDeveloperMode(context, true)) {
+      looked();
+      await startIdentity(context);
+    }
   }
   function runPoll(): void {
-    const work = start(null, quietCheck);
+    const work = start(null, (own) =>
+      quietCheck(own, () => {
+        clearTimeout(limit);
+      })
+    );
     const limit = setTimeout(() => {
       if (current !== work || !CHECKED.includes(state.step)) return;
       giveUp(work);
