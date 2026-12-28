@@ -328,8 +328,8 @@ export function cutText(text: string): string | null {
   return null;
 }
 
-/** About as many characters of names fill the rest of a line, beside the licence and the date. */
-const NAMES = 80;
+/** About as many characters of names fill their line. */
+const NAMES = 66;
 /** The first names of a list longer than that; null when it fits. */
 function cutLanguages(names: string[]): string[] | null {
   if (names.join(", ").length <= NAMES) return null;
