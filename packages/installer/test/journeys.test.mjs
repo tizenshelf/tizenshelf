@@ -12,7 +12,10 @@ import { fakeDeps, identityFile, TV } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { createEngine } = require("../build/engine/index.js");
+const { initialState } = require("../build/engine/types.js");
+const { renderPage } = require("../build/ui/page.js");
 const { startUiServer } = require("../build/ui/server.js");
+const { stylesheet } = require("../build/ui/style.js");
 
 const chromium = await import("playwright-core").then(
   (module) => module.chromium,
@@ -445,6 +448,49 @@ test("the page says so when the installer stops under it", { skip }, async (t) =
   await server.close();
   await page.waitForSelector(".offline");
 });
+
+test(
+  "a press that may delete stands under the words that say so, at any text size",
+  { skip },
+  async (t) => {
+    browser ??= chromium.launch();
+    const refused = { code: "INSTALL_REFUSED_AUTHOR", words: { key: "try_again", args: [] } };
+    const pages = {
+      replace: { step: "install", problem: refused },
+      warning: { step: "warning" },
+      repair: { step: "repair", renews: true }
+    };
+    // The app's first window at 100, 125 and 200 %, and a small one.
+    for (const [width, height, font] of [
+      [960, 680, 16],
+      [960, 680, 20],
+      [960, 680, 32],
+      [800, 600, 16]
+    ]) {
+      const context = await (await browser).newContext({ viewport: { width, height } });
+      t.after(() => context.close());
+      const page = await context.newPage();
+      const devtools = await context.newCDPSession(page);
+      await devtools.send("Page.enable");
+      await devtools.send("Page.setFontSizes", { fontSizes: { standard: font } });
+      for (const [name, patch] of Object.entries(pages)) {
+        const state = { ...initialState(), tv: TV, hostIp: HERE, ...patch };
+        await page.setContent(renderPage(state, { update: null, lang: "en" }), {
+          waitUntil: "domcontentloaded"
+        });
+        await page.addStyleTag({ content: stylesheet() });
+        const [end, press] = await page.evaluate(() => [
+          document.querySelector(".content").getBoundingClientRect().bottom,
+          document.querySelector(".acts .btn").getBoundingClientRect().top
+        ]);
+        assert.ok(
+          press >= end,
+          name + " at " + [width, height, font].join(" ") + ": " + press + " < " + end
+        );
+      }
+    }
+  }
+);
 
 describe("journeys", { concurrency: Math.max(4, availableParallelism() / 2) }, () => {
   for (const args of tests) nodeTest(...args);

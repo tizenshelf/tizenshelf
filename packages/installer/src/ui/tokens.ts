@@ -163,6 +163,8 @@ export const size = {
   page: 1360,
   /** Below this width the drawing goes above the words. */
   narrow: 900,
+  /** A narrow window less tall than this has no room for the drawing: the words come first. */
+  short: 480,
   /** From here (and this tall) the whole page is drawn larger, as a TV-sized monitor is sat back from. */
   wide: 2200,
   wideHeight: 1200

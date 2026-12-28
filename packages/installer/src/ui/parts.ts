@@ -152,8 +152,10 @@ export function help(state: InstallerState): string {
 
 /**
  * The step's actions, under the words they confirm: the main one first, at the text's left edge,
- * then the quiet ones.
+ * then the quiet ones. In a narrow window they float over the words, but not with READ_FIRST: those
+ * words say what a press may delete.
  */
+export const READ_FIRST = " read";
 export function actions(quiet: string, main: string, extra = ""): string {
   return '<div class="acts' + extra + '">' + main + quiet + "</div>";
 }
