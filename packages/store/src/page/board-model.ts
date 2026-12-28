@@ -2,9 +2,11 @@
 // The My apps board as plain data: which rows, in which order, with which time, versions and status.
 // Pure functions over the /state snapshot and the live queue steps, so they are tested without a DOM.
 
+import { letters } from "@tizenshelf/core/dist/letter-tile";
 import type { AppView, Policy, StoreState } from "./api";
 import { communityOf, entries, previewsOf, two } from "./entry-info";
 import type { LiveJob } from "./state";
+import type { TestEntry } from "./testing-model";
 
 export type Filter = "all" | "updates" | "installing";
 export type Status = "running" | "waiting" | "updated" | "available" | "current" | "unlisted";
@@ -13,6 +15,8 @@ export type TimeKind = "now" | "next" | "later" | "time" | "none";
 export interface BoardRow {
   id: string;
   name: string;
+  /** Of an app that is only tried: what its tile is drawn from. */
+  tile?: TestEntry["tile"];
   category: string;
   packageId: string;
   timeKind: TimeKind;
@@ -82,9 +86,12 @@ function rowTime(status: Status, queued: string[], id: string): TimeKind {
   return "none";
 }
 
+/** An app from a computer; one that is only tried has the name it had where it was tried. */
+const isBuild = (app: AppView): boolean => app.entryId.startsWith("dev-");
+
 function rowName(app: AppView, known: { name: string } | undefined): string {
   if (app.entryId === SELF_ID) return "TizenShelf";
-  return (app.dev === true ? "DEV " : "") + (known ? known.name : (app.name ?? app.entryId));
+  return (isBuild(app) ? "DEV " : "") + (known ? known.name : (app.name ?? app.entryId));
 }
 
 /** What the rows share: the catalog's names, the live steps and the queue's order. */
@@ -94,6 +101,11 @@ interface BoardFacts {
   names: Record<string, { name: string; category: string }>;
   queued: string[];
   running: string[];
+}
+
+function triedTile(app: AppView, name: string): BoardRow["tile"] {
+  if (!app.dev || isBuild(app)) return undefined;
+  return { seed: app.trial?.id ?? app.entryId, letters: letters(name) };
 }
 
 function boardRow(facts: BoardFacts, app: AppView): BoardRow {
@@ -110,9 +122,11 @@ function boardRow(facts: BoardFacts, app: AppView): BoardRow {
   const versions = rowVersions(app, status);
   const known = facts.names[app.entryId] as { name: string; category: string } | undefined;
   const timeKind = rowTime(status, facts.queued, app.entryId);
+  const name = rowName(app, known);
   return {
     id: app.entryId,
-    name: rowName(app, known),
+    name: name,
+    tile: triedTile(app, name),
     category: known ? known.category : "tools",
     packageId: app.packageId,
     timeKind: timeKind,

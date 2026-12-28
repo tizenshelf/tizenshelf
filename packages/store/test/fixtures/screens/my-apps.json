@@ -437,6 +437,56 @@
       "route": "home",
       "keys": ["ArrowUp", "ArrowEnd", "Enter", "ArrowUp", "ArrowUp"],
       "focus": "rail-my-apps"
+    },
+    {
+      "name": "tried",
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "try_tv-tstryabcde",
+            "name": "TV Arcade",
+            "packageId": "TsTryABCDE",
+            "version": "",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T17:58:00Z",
+            "updateVersion": null,
+            "dev": true
+          },
+          {
+            "entryId": "try_270",
+            "name": "Harbour",
+            "packageId": "TsTryFGHIJ",
+            "version": "1.3.2",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T17:58:00Z",
+            "updateVersion": null,
+            "dev": true,
+            "trial": {
+              "id": "harbour-home",
+              "pull": 270,
+              "author": "x",
+              "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          },
+          {
+            "entryId": "dev-kiosk",
+            "name": "Kiosk",
+            "packageId": "TsDevFGHIJ",
+            "version": "1.0.0",
+            "counter": 1,
+            "status": "installed",
+            "policy": "manual",
+            "installedAt": "2026-12-01T17:58:00Z",
+            "updateVersion": null,
+            "dev": true
+          }
+        ]
+      }
     }
   ]
 }

@@ -73,7 +73,7 @@ export function RowIcon(props: { row: BoardRow; size: number }): VNode {
   return props.row.self ? (
     <Mark size={props.size} />
   ) : (
-    <AppIcon id={props.row.id} name={props.row.name} size={props.size} />
+    <AppIcon id={props.row.id} name={props.row.name} size={props.size} tile={props.row.tile} />
   );
 }
 
