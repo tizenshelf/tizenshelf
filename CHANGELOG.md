@@ -159,6 +159,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - The tab "Updates" no longer keeps the apps that were updated before you chose it
 - Arabic texts that begin with a Latin name run from the right, and the list of languages is cut
   after a whole name
+- An app that you open beside its waiting update does not ask about that update again
 
 ## [0.10.1] - 2026-12-16
 

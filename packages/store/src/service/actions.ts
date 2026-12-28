@@ -15,6 +15,7 @@ import type { Job } from "./installer";
 import type { PhoneWindow } from "./phone-window";
 import type { Queue } from "./queue";
 import type { Ready } from "./ready";
+import { offeredUpdate } from "./scheduler";
 import { STORE_ENTRY_ID } from "./self-update";
 import type { SettingsStore } from "./settings";
 import type { StoreHealth } from "./store-health";
@@ -239,6 +240,11 @@ export function createActions(d: ActionsDeps): Actions {
             .giveWay(entryId)
             .then(function (free) {
               if (!free) throw codedError("JOB_RUNNING", "The TV installs that app now");
+              // The store showed the update beside Open: the app does not ask about it again.
+              if (offeredUpdate(record, d.catalog)) {
+                d.asks.asked(entryId);
+                d.tellApps();
+              }
               // A site mod too: its page opens the site itself, and hands over to DevTools only
               // when it cannot.
               return d.tizen.launch(appIdOf(record));
