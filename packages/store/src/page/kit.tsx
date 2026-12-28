@@ -18,6 +18,7 @@ import { Focusable } from "./focusable";
 import { sha256Hex } from "./hmac";
 import { Icon, type IconName } from "./icons";
 import { isRtl } from "./i18n";
+import type { TestEntry } from "./testing-model";
 import { liveRegions, speak } from "./tv-settings";
 import { GRID, TOP, colors, ev, mirrorX, radius, shadows, spanW } from "./tokens";
 
@@ -280,6 +281,8 @@ export function AppIcon(props: {
   size: number;
   glyph?: IconName;
   src?: string;
+  /** Of an app that is only tried: the letters and colours it has in Testing. */
+  tile?: TestEntry["tile"];
 }): VNode {
   const whole = props.src ?? iconSources[props.id];
   const src = whole && (iconSmall[whole] ?? whole);
@@ -293,7 +296,7 @@ export function AppIcon(props: {
       ? "url(" + src + ") center/cover"
       : waiting
         ? ev.plate
-        : letterTileBackground(props.id),
+        : letterTileBackground(props.tile?.seed ?? props.id),
     // no shadow at rest (only a focused thing lifts): a hairline, so a dark icon has an edge
     boxShadow: shadows.edge
   };
@@ -303,7 +306,7 @@ export function AppIcon(props: {
         <Icon name={props.glyph} size={Math.round(props.size * 0.56)} />
       ) : (
         <span style={{ fontSize: Math.round(props.size * 0.5) }}>
-          {props.name.charAt(0).toUpperCase()}
+          {props.tile?.letters ?? props.name.charAt(0).toUpperCase()}
         </span>
       )}
     </div>
