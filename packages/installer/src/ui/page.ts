@@ -152,7 +152,8 @@ function find(state: InstallerState): Page {
     main = actions("", button("pri", say(state, "network_settings"), { "data-settings": "" }));
   } else if (state.tvs.length > 0) {
     content = foundTvs(state) + other;
-    main = actions(again("sec"), findNext(state, busy));
+    // The names before the press: one of several is chosen already.
+    main = actions(again("sec"), findNext(state, busy), state.tvs.length > 1 ? READ_FIRST : "");
   } else {
     art = "no-tv";
     content =
