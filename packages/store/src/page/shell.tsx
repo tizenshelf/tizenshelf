@@ -267,18 +267,7 @@ export function Shell(props: { store?: Store }): VNode {
       : null;
   const { phase, frame } = useArrival(state !== null, route.name, problem !== null);
   return (
-    <div
-      class={
-        "os-frame" +
-        (phase === "leave"
-          ? " arr-l"
-          : phase === "rows"
-            ? " arr"
-            : phase === "hero"
-              ? " arr w"
-              : "")
-      }
-    >
+    <div class={"os-frame" + (phase === "rows" ? " arr" : phase === "hero" ? " arr w" : "")}>
       <Room />
       {problem ? (
         <StartScreen
@@ -288,7 +277,7 @@ export function Shell(props: { store?: Store }): VNode {
           }}
         />
       ) : frame ? (
-        // (its words and places stay a moment under the screen that takes their place)
+        // (its words and places stay a moment under Home, which takes their place)
         <StartFrame key="start" reads={store.status === "ready"} />
       ) : null}
       {problem || !state ? null : (

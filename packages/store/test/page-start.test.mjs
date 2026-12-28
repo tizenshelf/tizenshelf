@@ -37,10 +37,11 @@ test("the start becomes Home in two steps, first run keeps its place, a key ends
   assert.equal(now.frame, false);
   assert.deepEqual([rest, isArriving()], [1, false]);
 
-  // the start into first run: its words go; first run into Home: no start under it
+  // the start into another screen: no words of it under the new ones; first run into Home the same
+  show(false, "whats-new");
+  assert.deepEqual(show(true, "whats-new"), ["", false]);
   show(false, "first-run");
-  assert.deepEqual(show(true, "first-run"), ["leave", true]);
-  await until(() => now.phase === "", "first run stands");
+  assert.deepEqual(show(true, "first-run"), ["", false]);
   assert.deepEqual(show(true, "home"), ["rows", false]);
 
   await new Promise((r) => setTimeout(r, 150)); // (effects run after the draw)

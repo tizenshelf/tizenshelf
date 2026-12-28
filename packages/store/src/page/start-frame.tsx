@@ -24,11 +24,14 @@ addStrings({
 
 /**
  * "wait": nothing to show yet. "rows": Home's icons land while the mark still stands. "hero": the
- * first app takes the mark's place. "leave": another screen comes, the start's words go. "": over.
+ * first app takes the mark's place. "": over, at once where another screen comes: its words stand
+ * where the start's were.
  */
-export type Phase = "wait" | "rows" | "hero" | "leave" | "";
+export type Phase = "wait" | "rows" | "hero" | "";
 /** When each ends, from the arrival's first frame on: one that ended late takes nothing from the next. */
-const END = { rows: 320, hero: 1020, leave: 120 };
+const END = { rows: 320, hero: 1020 };
+/** The start's words go before the first app's come. */
+const GO_MS = 120;
 /** What the first app's words need to come in, however late they began. */
 const WORDS_MS = 420;
 
@@ -66,7 +69,7 @@ export function useArrival(ready: boolean, name: string, stuck: boolean): Arriva
     : !was.ready
       ? name === "home"
         ? "rows"
-        : "leave"
+        : ""
       : ["first-run", "invite"].includes(was.name) && name === "home"
         ? "rows"
         : was.name !== name
@@ -231,7 +234,7 @@ addCss(
   [
     ".st-w h1{position:absolute;left:0;bottom:0;margin:0;font-size:96px;letter-spacing:-.035em;line-height:1.04}",
     ".st-w p{margin:22px 0 0;font-weight:500;line-height:1.35;color:" + ev.text2 + "}",
-    ".st-w h1,.st-w p,.st-w .os-run{transition:" + move("opacity", END.leave, ev.fadeEase) + "}",
+    ".st-w h1,.st-w p,.st-w .os-run{transition:" + move("opacity", GO_MS, ev.fadeEase) + "}",
     // (layers from the first frame: made as they go, the row was drawn again while the icons land)
     ".st-p>div{position:absolute;left:0;display:flex;will-change:opacity}",
     ".st-p i{width:" +
@@ -274,9 +277,8 @@ addCss(
       "}",
     // (the places stand until the cards over them are there)
     ".arr .st-p div{opacity:0;transition:opacity 1ms linear 520ms}",
-    ".arr.w .st-w h1,.arr.w .st-w p,.arr.w .st-w .os-run,.arr-l .st-w h1,.arr-l .st-w p,.arr-l .st-w .os-run,.arr-l .st-p div{opacity:0}",
-    ".arr-l .st-p div{transition:" + move("opacity", END.leave, ev.fadeEase) + "}",
-    ".arr.w .hm-tx h2,.arr.w .hm-tx p" + comes(120),
+    ".arr.w .st-w h1,.arr.w .st-w p,.arr.w .st-w .os-run{opacity:0}",
+    ".arr.w .hm-tx h2,.arr.w .hm-tx p" + comes(GO_MS),
     ".arr.w .hm-hero .os-btn" + comes(160),
     ".arr.w .hm-hero .hm-st{animation:" + rise(200, 200, "os-ld-in") + "}",
     ".arr.w .os-bar{animation:" + rise(200, 0, "os-ld-in") + "}",
