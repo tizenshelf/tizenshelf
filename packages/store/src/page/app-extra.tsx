@@ -14,8 +14,9 @@ import { Qr } from "./search-qr";
 import { FRAME, colX, ev, spanW, type } from "./tokens";
 
 addStrings({
-  "preview.warnTitle": "This app is not in the catalog",
-  "preview.warn": "Nobody checked it. Install it only to test it, and remove it when you are done.",
+  "install.ask": "Install {name}?",
+  "preview.warn":
+    "This app is not in the catalog. Nobody checked it. Install it only to test it, and remove it when you are done.",
   "replace.ask": "Remove {name} and install it again?",
   "replace.why":
     "An earlier TizenShelf installed it with another certificate. The TV takes a new copy only once that one is removed.",
@@ -81,24 +82,26 @@ addCss(
 const TOP = 156;
 const COLUMN = FRAME.h - FRAME.safeY - TOP;
 
-/** The full warning and the access list a community app shows before it installs. */
+/** The question before an install: the warning, if nobody reviewed the app, and what it can reach. */
 export function CommunityConfirm(props: {
   entry: CatalogEntry;
   onInstall: () => void;
   onCancel: () => void;
 }): VNode {
-  // (a reviewed app asks only because any device on the Wi-Fi can reach it)
-  const [title, lead] = isPreview(props.entry)
-    ? ["preview.warnTitle", "preview.warn"]
+  // (a reviewed app asks only because any device on the Wi-Fi can reach it: its first effect says so)
+  const lead = isPreview(props.entry)
+    ? "preview.warn"
     : props.entry.badge === "community"
-      ? ["community.warnTitle", "community.warn"]
-      : ["app.fx.listens", "app.fx.listensDetail"];
+      ? "community.warn"
+      : null;
   return (
     <div>
       <At x={colX(0)} y={TOP} w={spanW(8)} grid>
         <ScrollArea max={COLUMN} bleed={40}>
-          <div class="ax-t">{t(title)}</div>
-          <div class="ax-p">{t(lead)}</div>
+          <div class="ax-t">
+            <bdi>{t("install.ask", { name: props.entry.name })}</bdi>
+          </div>
+          {lead ? <div class="ax-p">{t(lead)}</div> : null}
           <div class="os-acts ax-a">
             <Button
               id="app-confirm-cancel"
