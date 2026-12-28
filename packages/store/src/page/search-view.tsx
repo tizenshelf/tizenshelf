@@ -645,10 +645,10 @@ addCss(
     "@keyframes sr-in1{0%{opacity:0}100%{opacity:1}}",
     ".sr-q .r.w{color:" + ev.text + "}",
     "html.os-hc .sr-q .r{color:#fff}",
-    ".sr-q i{flex:none;width:4px;height:80px;margin:-14px 4px 0 6px;background:" +
+    ".sr-q i{flex:none;width:4px;height:80px;margin:-14px -2px 0 2px;background:" +
       ev.text +
       ";animation:sr-blink 1s steps(1) infinite}",
-    ".sr-q.none i{margin-left:0}.sr-q.l i{height:60px;margin-top:-10px}",
+    ".sr-q.none i{margin-left:0;margin-right:4px}.sr-q.l i{height:60px;margin-top:-10px}",
     "@keyframes sr-blink{50%{opacity:0}}",
     ".sr-words .os-run{margin-top:10px}",
     ".sr-m,.sr-m>span{display:flex;align-items:center}",
