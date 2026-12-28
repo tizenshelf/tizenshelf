@@ -32,7 +32,7 @@
   "app.hostsUnchecked": "Οι ιστότοποι δεν ελέγχθηκαν",
   "app.hostsUncheckedDetail": "Κανείς δεν έχει ελέγξει με ποιους ιστότοπους επικοινωνεί.",
   "app.installedOn": "Εγκαταστάθηκε {date}",
-  "app.keepOn": "Συνέχιση εγκατάστασης",
+  "app.keepOn": "Συνέχιση",
   "app.kind.tizenbrew-mods": "Αλλάζει έναν ιστότοπο",
   "app.languages": "Γλώσσες",
   "app.license": "Άδεια",
