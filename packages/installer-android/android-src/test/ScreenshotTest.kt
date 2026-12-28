@@ -117,6 +117,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "dev-paused" to Shot(state("developer-mode") { atTv().put("paused", true) }),
     "dev-restart" to Shot(state("developer-mode") { atTv().problem("TV_NOT_RESTARTED").put("remote", "sent").put("remoteFor", "type") }),
     "dev-problem" to Shot(state("developer-mode") { atTv().problem("HOST_IP_OTHER") }),
+    "dev-off" to Shot(state("developer-mode") { atTv().problem("DEVELOPER_MODE_OFF") }),
     "ready" to Shot(state("sign-in") { atTv().put("duid", "D") }),
     "ready-keeps" to Shot(state("sign-in") { atTv().put("duid", "D").put("keeps", true).put("forKept", true) }),
     "ready-kept-gone" to Shot(state("sign-in") { atTv().put("duid", "D").put("forKept", true) }),
@@ -183,7 +184,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
 )
 
 /** The steps with the most words: their last line must never sit under the actions. */
-private val LONGEST = listOf("dev", "dev-no-dialog", "dev-problem", "lock", "warning", "repair", "repair-refused", "repair-no-renewal", "compare", "compare-differs", "handoff-other-cert", "other-cert", "other-cert-tried")
+private val LONGEST = listOf("dev", "dev-no-dialog", "dev-problem", "dev-off", "lock", "warning", "repair", "repair-refused", "repair-no-renewal", "compare", "compare-differs", "handoff-other-cert", "other-cert", "other-cert-tried")
 
 /** Robolectric knows only the manifest's activities: the compose rule's empty one joins them. */
 internal object EmptyActivity : TestRule {

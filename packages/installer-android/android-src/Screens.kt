@@ -1742,6 +1742,7 @@ private fun DeveloperPage(state: EngineState, memory: Memory, open: (String) -> 
                                 val tvHas = tvAddress(state)
                                 Body(if (tvHas != null) stringResource(R.string.problem_address_has, tvHas) else stringResource(R.string.problem_address_unknown))
                             }
+                            if (code == "DEVELOPER_MODE_OFF") Note(null, stringResource(R.string.lock_hint_off), Icons.error, LocalExtra.current.bad)
                         }
                         AnimatedVisibility(memory.stillWaiting, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                             Mini(stringResource(R.string.dev_still_waiting), live = true)

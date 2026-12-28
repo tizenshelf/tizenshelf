@@ -304,7 +304,7 @@ test("each failure says what happened, and its button tries again", { skip }, as
   // once done.
   tv.trusts = "192.0.2.77";
   tv.restart();
-  await page.waitForSelector("#app .att");
+  await page.waitForSelector("text=The TV has 192.0.2.77 as Host PC IP");
   tv.trusts = "127.0.0.1";
   tv.restart();
   await heading(page, "TizenShelf is on your TV");

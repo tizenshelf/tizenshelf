@@ -9,6 +9,7 @@
 // every check; the signs of a restart only make it worth opening TizenShelf there.
 
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
+import { fromTheStart } from "./remote";
 import {
   beside,
   open,
@@ -148,6 +149,7 @@ export async function checkLocked(ctx: Context, quiet = false): Promise<void> {
     return;
   }
   show(ctx, tvNow, startedWrong(live, sdb === "in"));
+  ctx.set(fromTheStart(ctx));
 }
 
 /** After a restart the TV has something else than its own address: what it has, and the steps again. */

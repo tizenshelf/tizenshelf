@@ -44,6 +44,15 @@ export function noDialog(ctx: Context): void {
 }
 
 /**
+ * The TV started with something else than the steps ask for: they start again, where the page says
+ * what the TV has. Keys that are on their way go on.
+ */
+export function fromTheStart(ctx: Context): Partial<InstallerState> {
+  if (UNDER_WAY.includes(ctx.state().remote)) return {};
+  return { remote: null, remoteFor: null, remoteStop: null, typed: null };
+}
+
+/**
  * One press at a time: "set-up" opens the Developer Mode dialog, "type" types the address into it.
  * Both may be sent again: the digits open the dialog or do nothing in it, and the typing starts from
  * any focus in the dialog.
@@ -112,5 +121,7 @@ export async function pressOnTv(ctx: Context, what: "set-up" | "type"): Promise<
       return;
     }
   }
+  // The keys changed the dialog: what the TV started with before them is over, the next restart counts.
+  if (ctx.secret.boot) ctx.secret.boot.restarted = false;
   say({ remote: what === "set-up" ? "on" : "sent" });
 }
