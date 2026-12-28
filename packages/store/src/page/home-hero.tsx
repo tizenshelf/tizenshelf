@@ -237,6 +237,8 @@ export function Hero(props: {
   store: StoreView;
   /** The words are out while the focus moves along the shelf. */
   out?: boolean;
+  /** Which showing of Home this is: what changed since the last one is there at once. */
+  visit?: number;
 }): VNode {
   const entry = props.entry;
   const action = actionFor(props.state, entry.id);
@@ -245,7 +247,8 @@ export function Hero(props: {
   // its install or update failed: as on the app page, the button tries again and the status says so
   const failure = props.store.failed?.[entry.id];
   const failed = (action === "install" || action === "update") && notInstalled(failure);
-  const landed = useLanded(entry.id, action === "busy", installedApp(props.state, entry.id));
+  const seen = entry.id + "|" + String(props.visit);
+  const landed = useLanded(seen, action === "busy", installedApp(props.state, entry.id));
   const busy = action === "busy" || landed;
   const control = useJobControl(entry.id, job, api?.cancel);
   const ms = usePace(jobShare(job));
@@ -278,6 +281,7 @@ export function Hero(props: {
           drawn={[String(busy), label, control.stop ? "stop" : "", String(refused), action].join(
             "|"
           )}
+          of={String(props.visit)}
         >
           {busy ? (
             <JobLine key="line" job={job} asks={control.stop !== null} ms={ms} landed={landed} />
@@ -321,7 +325,7 @@ export function Hero(props: {
         </Moves>
       </At>
       <At x={ev.safe.x} y={LINES.status} w={1300}>
-        <Moves class="" drawn={String(fromPhone) + state.text} of={entry.id}>
+        <Moves class="" drawn={String(fromPhone) + state.text} of={seen}>
           <Status
             parts={
               fromPhone

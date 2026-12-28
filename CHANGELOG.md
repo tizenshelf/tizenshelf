@@ -135,6 +135,10 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   address, a page says what to type
 - In a language written from right to left, a long app name under a tile loses its end, not its
   beginning
+- In My apps, an app that starts or ends an update, an install or a removal stays in its list. Before,
+  a copy of its row showed for a moment at the top left of the screen
+- The name of the next step of an install comes when the last one has gone, not over it
+- Home shows an app that you just installed as installed from its first moment
 
 ## [0.10.1] - 2026-12-16
 
