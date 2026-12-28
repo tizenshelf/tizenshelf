@@ -53,7 +53,7 @@ export interface Row {
 function Sub(props: { state: StoreState; entry: CatalogEntry; under?: string }): VNode {
   if (props.under !== undefined) return <Label class="cat" text={props.under} />;
   const action = actionFor(props.state, props.entry.id);
-  if (action === "update") return <Label class="cat warn" text={t("common.updateAvailable")} />;
+  if (action === "update") return <Label class="cat" text={t("common.updateAvailable")} />;
   return (
     <div class="cat">
       {action === "open" ? <Icon name="check" size={24} /> : null}
