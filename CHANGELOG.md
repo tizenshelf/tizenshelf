@@ -151,6 +151,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - The question before an update that removes the app first opens without the tiles of Home behind it
 - The line under a tile that says that there is an update, or that one failed, is no longer cut in
   any language
+- Chinese, Japanese, Thai and Arabic names keep the tops of their letters in every place
 
 ## [0.10.1] - 2026-12-16
 

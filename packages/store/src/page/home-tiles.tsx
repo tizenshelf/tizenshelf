@@ -10,7 +10,7 @@ import { useRef } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { Cover, jobShare, stepLabel, usePace } from "./app-progress";
 import { ArtCanvas } from "./art";
-import { addCss } from "./css";
+import { addCss, tallLine } from "./css";
 import { Focusable } from "./focusable";
 import { addStrings, isRtl, t } from "./i18n";
 import { Icon } from "./icons";
@@ -131,6 +131,8 @@ addCss(
     // under the name, what the app is, or how it stands with it
     ".hm-row .cat{display:flex;align-items:center;margin-top:1px;font-weight:400;color:" +
     ev.muted +
+    "}.hm-row .cat.os-mq{" +
+    tallLine("1px") +
     "}.hm-row .cat svg{flex:none;margin-right:8px}" +
     ".hm-row .cat.now{color:" +
     ev.text +

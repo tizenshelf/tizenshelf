@@ -14,6 +14,22 @@ export function addCss(text: string): void {
   extra.push(text);
 }
 
+/**
+ * For a box that cuts its line: room over the letters for the scripts that are taller than Latin
+ * (Chinese, Thai vowels, Arabic marks), taken from the space over it, so that nothing moves.
+ */
+export const tall = (marginTop = "0px", room = ".4em"): string =>
+  "padding-top:" + room + ";margin-top:calc(" + marginTop + " - " + room + ")";
+
+/**
+ * The same for a box of one line, with room under it too: Arabic letters go lower than Latin ones.
+ * (All of it comes from the margin over the box: two negative margins that meet are one.)
+ */
+export const tallLine = (marginTop = "0px"): string =>
+  "position:relative;top:.2em;padding-top:.4em;padding-bottom:.2em;margin-top:calc(" +
+  marginTop +
+  " - .6em)";
+
 const base = [
   '@font-face{font-family:"Overpass";src:url(overpass.woff2) format("woff2");font-weight:400 900}',
   // Vietnamese letters: without them the TV puts the second accent of "ế" on the next letter (a
@@ -102,12 +118,16 @@ const base = [
   // Overpass's ascender is taller than its descender, so a line centred in a box sits about
   // .1 em high (3 px on a 30 px label). The words of buttons and tabs come down by that much;
   // icons beside them are drawn on the centre already and stay.
-  ".os-btn>.os-mq,.os-tab>span:not(.os-rail-ic),.os-tab>b{position:relative;top:.1em}",
+  ".os-tab>span:not(.os-rail-ic),.os-tab>b{position:relative;top:.1em}",
   // a button no wider than its row: its label then ends in an ellipsis (a marquee when focused)
   // the primary action keeps its whole label; the buttons beside it give way
   ".os-btn.pri{flex-shrink:0}",
   // one-line labels (kit Label): ellipsis at rest, the inner span slides while focused (focusable.tsx)
-  ".os-mq{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}",
+  ".os-mq{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;" +
+    tallLine() +
+    "}",
+  // (the letters of a button, set lower as above)
+  ".os-btn>.os-mq{top:.3em}",
   ".os-mq[dir]{text-align:-webkit-match-parent}",
   ".os-mq.run{text-overflow:clip}",
   ".os-mq.run>span{display:inline-block}",

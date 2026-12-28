@@ -9,7 +9,7 @@ import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { PhoneLink, StoreState } from "./api";
 import { prefetchArt } from "./art";
-import { addCss } from "./css";
+import { addCss, tall } from "./css";
 import { communityNote } from "./community";
 import { communityOf, isPreview, listed, textsOf, unlisted } from "./entry-info";
 import { focus } from "./focus";
@@ -625,8 +625,9 @@ export function SearchView(props: {
 addCss(
   [
     // the words grow upwards from just above the keys
-    ".sr-line{position:relative;margin-top:8px;color:" + ev.text2 + "}",
-    ".sr-line p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition-delay:60ms}",
+    // (its lines have the room over their letters inside: see css.ts, tall)
+    ".sr-line{position:relative;margin-top:calc(8px - .4em);color:" + ev.text2 + "}",
+    ".sr-line p{margin:0;padding-top:.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition-delay:60ms}",
     ".sr-line p+p{position:absolute;left:0;top:0;width:100%}",
     ".sr-line p.go{transition-duration:90ms;transition-delay:0s}",
     "html[dir=rtl] .sr-line p{text-align:right}",
@@ -635,7 +636,7 @@ addCss(
     ".sr-q{display:flex;align-items:center;direction:ltr;font-size:6rem;font-weight:700;letter-spacing:-.035em;line-height:1.1;white-space:nowrap}",
     ".sr-q.l{font-size:4.25rem}",
     "html[dir=rtl] .sr-q{justify-content:flex-end}html[dir=rtl] .sr-q.none{direction:rtl;justify-content:flex-start;letter-spacing:0}",
-    ".sr-q span{min-width:0;overflow:hidden;padding:.12em 0;margin:-.12em 0}",
+    ".sr-q span{min-width:0;overflow:hidden;padding:.4em 0 .12em;margin:-.4em 0 -.12em}",
     // (the rest of the name gives way before what was typed)
     ".sr-q .t{flex:0 1 auto}.sr-q .r{flex:0 1000 auto;will-change:opacity;animation:160ms " +
       ev.fadeEase +
@@ -658,7 +659,9 @@ addCss(
       ev.mutedLit +
       "}",
     // (a long name gives way: what the app is stays whole)
-    ".sr-m>span{flex:none}.sr-m>.sr-op{flex:0 1 auto;min-width:0}.sr-op bdi{overflow:hidden;text-overflow:ellipsis}.sr-op>*{flex:none}.sr-op>bdi{flex:0 1 auto}.sr-m svg{margin-right:10px}",
+    ".sr-m>span{flex:none}.sr-m>.sr-op{flex:0 1 auto;min-width:0}.sr-op bdi{overflow:hidden;text-overflow:ellipsis;" +
+      tall() +
+      "}.sr-op>*{flex:none}.sr-op>bdi{flex:0 1 auto}.sr-m svg{margin-right:10px}",
     // (in the middle under the code; a longer line grows away from the frame's edge)
     ".sr-ph{font-weight:600;line-height:1.2;text-align:center}",
     ".sr-ph>*{display:table;min-width:" + String(ev.tile) + "px;margin-left:auto}",

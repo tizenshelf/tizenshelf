@@ -17,7 +17,7 @@ import {
   useCurrent,
   type Primary
 } from "./board-row";
-import { addCss } from "./css";
+import { addCss, tall } from "./css";
 import { dayText } from "./entry-info";
 import { focus } from "./focus";
 import { Focusable, registerDrawn } from "./focusable";
@@ -463,7 +463,9 @@ addCss(
     "html.os-hc .ma-plate{box-shadow:inset 0 0 0 4px #fff}",
     ".ma-h{margin:0;font-size:" +
       String(typeScale.title) +
-      "px;letter-spacing:-.03em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      "px;letter-spacing:-.03em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" +
+      tall() +
+      "}",
     // the filter: plain words under the title, the chosen one white and underlined; focused, a
     // word takes the button's white plate. The words start on the margin, their plates hang past it
     ".ma-fs{display:flex;margin:6px 0 30px -24px}",

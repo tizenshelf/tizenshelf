@@ -19,7 +19,7 @@ import {
   textsOf,
   type Action
 } from "./entry-info";
-import { addCss } from "./css";
+import { addCss, tall } from "./css";
 import { t } from "./i18n";
 import { Icon, type IconName } from "./icons";
 import { At, Button, Spoken } from "./kit";
@@ -55,12 +55,17 @@ addCss(
     ".hm-tx.out h2,.hm-tx.out p,.hm-st.out{opacity:0;transition-duration:90ms}" +
     // (set tight, and in rem: a name this large does not grow with the text, or it meets the top bar)
     ".hm-tx h2{margin:0;font-size:6rem;letter-spacing:-.035em;line-height:1.04;-webkit-line-clamp:2;word-wrap:break-word;will-change:opacity,transform}" +
+    ".hm-tx h2.os-clamp{" +
+    tall() +
+    "}.hm-tx p.os-clamp{" +
+    tall("12px") +
+    "}" +
     // a long name takes two lines: set smaller, with one line of summary under it, so the words
     // stay under the top bar at the largest text size too
     ".hm-tx h2.l{font-size:4.25rem}" +
     ".hm-tx h2.l~p{-webkit-line-clamp:1}" +
     // two lines at most (the app page has the rest), ending in an ellipsis
-    ".hm-tx p.ln{position:relative;visibility:hidden}.hm-ln,.hm-tx p.bk>bdi{animation:mv-in 220ms ease-out backwards}.hm-ln{visibility:visible;position:absolute;left:0;right:0;top:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+    ".hm-tx p.ln{position:relative;visibility:hidden}.hm-ln,.hm-tx p.bk>bdi{animation:mv-in 220ms ease-out backwards}.hm-ln{visibility:visible;position:absolute;left:0;right:0;top:0;padding-top:.4em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
     ".hm-tx p{margin:12px 0 0;max-width:29em;line-height:1.35;-webkit-line-clamp:2;color:" +
     ev.text2 +
     "}" +
@@ -75,7 +80,9 @@ addCss(
     move("opacity", ev.ms.text, ev.fadeEase) +
     "}" +
     ".hm-st>span{display:flex;align-items:center;flex:none}" +
-    ".hm-st>.x{flex:0 1 auto;min-width:0}.hm-st>.x>bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
+    ".hm-st>.x{flex:0 1 auto;min-width:0}.hm-st>.x>bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;" +
+    tall() +
+    "}" +
     ".hm-st svg{flex:none;margin-right:9px;position:relative;top:-2px}" +
     ".hm-st .w{color:" +
     ev.attention +

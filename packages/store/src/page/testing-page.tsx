@@ -21,7 +21,7 @@ import {
   usePace
 } from "./app-progress";
 import { worksOn } from "./app-parts";
-import { addCss } from "./css";
+import { addCss, tall } from "./css";
 import { dayText, hostGroups, sizeText } from "./entry-info";
 import { Focusable } from "./focusable";
 import { LINES, Status, type StatusPart } from "./home-hero";
@@ -125,7 +125,9 @@ addCss(
       ev.muted +
       "}",
     // the details: a page of words, with nothing to press but Back
-    ".tg-dv h2{margin:0;font-size:68px;font-weight:700;letter-spacing:-.03em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".tg-dv h2{margin:0;" +
+      tall() +
+      ";font-size:68px;font-weight:700;letter-spacing:-.03em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     "@media (prefers-reduced-motion:reduce){.tg-r{animation:" +
       comes("tg-in", 160, 0, ev.fadeEase) +
       "}}"
