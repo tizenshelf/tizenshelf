@@ -2,7 +2,7 @@
 // The installer's step machine: find, developer-mode, sign-in, install, handoff, done.
 
 import { checkDeveloperMode } from "./developer-mode";
-import { sayCompared } from "./exchange";
+import { dropGiven, sayCompared } from "./exchange";
 import { choose, chooseAddress, chooseLinked, followTv, NO_ADDRESS, scan } from "./find";
 import { handoff } from "./handoff";
 import { cancel, install, replace } from "./install";
@@ -279,6 +279,7 @@ export function createEngine(deps: Deps): Engine {
   const clean = (): void => {
     cleanOld(deps.dir, deps.now().getTime());
   };
+  dropGiven(deps);
   clean();
   const cleaner = setInterval(clean, CLEAN_MS);
   letGo(cleaner);
