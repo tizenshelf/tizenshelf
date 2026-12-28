@@ -24,6 +24,7 @@ import { iconSource, iconState, letterHash, setIconSmall } from "./kit";
 import { nextPart } from "./next-part";
 import { pictureUrl, whenDecoded } from "./picture";
 import { artColor } from "./entry-info";
+import { sha256Hex } from "./hmac";
 import { type Field, contrast, fieldOf, hueOf, isEmpty, luminance } from "./field";
 import type { TestEntry } from "./testing-model";
 import { ev, FRAME, move } from "./tokens";
@@ -847,6 +848,18 @@ function keepDrawn(
   } catch {
     // tainted: drawn again at the next start
   }
+}
+
+/**
+ * Has the store keep the letters of an app in Testing that has no icon: they are its icon in the
+ * TV's own list (service/icons.ts letterOf). Its other drawings are not kept (madeName).
+ */
+export function keepLetters(entry: TestEntry): void {
+  const { seed, letters } = entry.tile;
+  const name = sha256Hex(seed + "\n" + letters) + ".tile" + ART + ".png";
+  if (made.includes(name) || cache[name]) return;
+  cache[name] = card({ entry: entry, icon: null, shot: null }, SIZE.tile[0], true).el;
+  keepDrawn(cache[name], "tile", name, name);
 }
 
 /** How each card drew its icon (Fit), for the screen check: a card is never a picture. */

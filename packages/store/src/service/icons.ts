@@ -6,6 +6,7 @@ import * as crypto from "crypto";
 import * as fs from "fs";
 import type { CatalogEntry, ImagePin } from "@tizenshelf/core/dist/catalog";
 import { checkImage, type ImageKind } from "@tizenshelf/core/dist/image";
+import { letters } from "@tizenshelf/core/dist/letter-tile";
 import type { Fetch } from "@tizenshelf/core/dist/tuf-verify";
 import { makeFolders } from "@tizenshelf/runtime/build/service/files";
 import { writeFileAtomic } from "./state";
@@ -21,10 +22,13 @@ const MADE =
   /^([0-9a-f]{64})\.(?:(?:card[0-9]{1,3}-(?:square|rounded|logo)|lit[0-9]{1,3}|tile[0-9]{1,3}|icon[0-9]{1,3}|veil[0-9]{1,3}[lr])\.png|(?:hero[0-9]{1,3}[lr]|soft[0-9]{1,3}|(?:shot|lift)[0-9]{1,3})\.jpg)$/;
 /**
  * An app's letter tile (no icon, or one given up), named as the page names it (kit.tsx
- * letterHash): the hash of its id and first letter, which are all the tile shows.
+ * letterHash): the hash of its id and first letter, which are all the tile shows. That of an app
+ * that is only tried has two letters, on the colours of its own id (art.tsx keepLetters).
  */
-export function letterOf(entry: CatalogEntry): string {
-  const what = entry.id + "\n" + String(entry.name.charAt(0).toUpperCase().charCodeAt(0));
+export function letterOf(entry: CatalogEntry & { trial?: { id: string } }): string {
+  const what = entry.trial
+    ? entry.trial.id + "\n" + letters(entry.name)
+    : entry.id + "\n" + String(entry.name.charAt(0).toUpperCase().charCodeAt(0));
   return crypto.createHash("sha256").update(what).digest("hex");
 }
 /** The largest drawing kept (a card or a veil is tens of KB). */
@@ -51,6 +55,8 @@ export interface IconCache {
   read: (sha256: string) => Buffer | null;
   /** The entry's icon: the kept one, or downloaded and checked now; null when it has none or it fails. */
   iconOf(entry: CatalogEntry): Promise<Buffer | null>;
+  /** The page's drawing of the entry's letter tile, or null until there is one. */
+  tileOf: (entry: CatalogEntry) => Buffer | null;
   /** The page's drawings kept, by name (MADE). */
   made(): string[];
   /** Keeps a drawing of a kept picture; false when the name, the picture or the size is not one. */
@@ -75,7 +81,7 @@ export function createIconCache(deps: {
     };
   const have: Record<string, boolean> = {};
   // the listed apps' letter tiles: their drawings are kept as a picture's are
-  let letters: Record<string, boolean> = {};
+  let tiles: Record<string, boolean> = {};
   // Given up after every try.
   const gone: Record<string, boolean> = {};
   // Waiting for its download, or for its next try, in a sync that still runs.
@@ -107,7 +113,7 @@ export function createIconCache(deps: {
   };
   const madeOf = function (name: string): string | null {
     const m = MADE.exec(name);
-    return m && (have[m[1]] || letters[m[1]]) ? m[1] : null;
+    return m && (have[m[1]] || tiles[m[1]]) ? m[1] : null;
   };
 
   // a picture by its hash, or a drawing by its name (made/...)
@@ -145,10 +151,10 @@ export function createIconCache(deps: {
       };
       // Every shown entry's screenshots are kept, like icons (at most 8 MB an entry). Past a few
       // dozen apps in the catalog, fetch them when an app page opens instead.
-      letters = {};
+      tiles = {};
       entries.forEach(function (entry) {
         if (entry.icon) want(entry.icon);
-        letters[letterOf(entry)] = true;
+        tiles[letterOf(entry)] = true;
       });
       entries.forEach(function (entry) {
         (entry.screenshots ?? []).forEach(function (pin) {
@@ -161,7 +167,7 @@ export function createIconCache(deps: {
       const still: Record<string, number> = {};
       Object.keys(made).forEach(function (name) {
         const m = MADE.exec(name);
-        if (m && (wanted[m[1]] || letters[m[1]])) {
+        if (m && (wanted[m[1]] || tiles[m[1]])) {
           still[name] = made[name];
           return;
         }
@@ -257,6 +263,13 @@ export function createIconCache(deps: {
       }
       made[name] = data.length;
       return true;
+    },
+    tileOf: function (entry) {
+      const start = letterOf(entry) + ".tile";
+      const name = Object.keys(made).find(function (file) {
+        return file.startsWith(start);
+      });
+      return name === undefined ? null : read(name);
     },
     iconOf: function (entry) {
       if (!entry.icon) return Promise.resolve(null);

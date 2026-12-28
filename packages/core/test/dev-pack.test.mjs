@@ -72,12 +72,13 @@ test("a dev app passes its keys to the loader and points its pages at the runtim
   assert.match(index, /data-keys="MediaPlayPause,ColorF0Red"/);
   assert.match(index, /href="tizenshelf\/start\.css"/);
   assert.match(files.get("tizenshelf/start.html").toString("utf8"), /href="start\.css"/);
-  // Without assets in the runtime, only the loader, the mark and app.json sit beside the pages.
+  // Without assets in the runtime, only the loader, the pictures and app.json sit beside the pages.
   assert.deepEqual([...files.keys()].filter((name) => name.startsWith("tizenshelf/")).sort(), [
     "tizenshelf/app.json",
     "tizenshelf/dev-loader.js",
     "tizenshelf/mark.png",
-    "tizenshelf/start.html"
+    "tizenshelf/start.html",
+    "tizenshelf/tile.png"
   ]);
   // No keys: no data-keys attribute at all.
   assert.ok(!devPack.packDevModule(input).get("index.html").toString().includes("data-keys"));

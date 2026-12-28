@@ -82,8 +82,10 @@ export interface InstallerDeps {
   now(): Date;
   /** The rule a new app starts with (default "auto"). */
   defaultPolicy?: () => "auto" | "ask" | "manual";
-  /** The app's own icon for its home-screen tile, checked against the entry's pin; null for the mark. */
+  /** The app's own icon for its home-screen tile, checked against the entry's pin; null for none. */
   icon?: (entry: CatalogEntry) => Promise<Buffer | null>;
+  /** The kept drawing of its letter tile, which that tile shows without an icon; null for none. */
+  tile?: (entry: CatalogEntry) => Buffer | null;
   /** Records an app the TV has and the store does not know. */
   find?: (entry: CatalogEntry) => Promise<void>;
   /** Whether the TV's copy of an app is signed with another key than the store's own. */
@@ -678,7 +680,8 @@ function pack(
       files: files,
       counter: counter,
       runtime: runtime,
-      icon: image ?? undefined
+      icon: image ?? undefined,
+      tile: (!image && d.tile?.(entry)) || undefined
     };
     const packed = entry.kind === "wgt" ? repackWgt(input) : packModule(input);
     return { packed: packed, runtime: runtimeHash(runtime) };

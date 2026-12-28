@@ -371,6 +371,13 @@ test("an app without an icon: its letter tile's drawings are kept by the page's 
   const again = createIconCache({ dir, fetch: async () => null, wait: nowait });
   await again.sync([app]);
   assert.deepEqual(again.made().sort(), [card, name + ".tile1.png"]);
+  assert.ok(again.tileOf(app).equals(pngBytes));
+  assert.equal(again.tileOf({ id: "app-m", name: "M" }), null);
   await again.sync([{ ...app, name: "Summer" }]);
   assert.deepEqual(again.made(), []);
+  // an app that is only tried: two letters, on the colours of its own id (art.tsx keepLetters)
+  const tried = { id: "try_7", name: "TV Arcade", trial: { id: "tv-arcade" } };
+  await again.sync([tried]);
+  assert.equal(again.keepMade(sha256Hex("tv-arcade\nTA") + ".tile1.png", pngBytes), true);
+  assert.ok(again.tileOf(tried).equals(pngBytes));
 });
