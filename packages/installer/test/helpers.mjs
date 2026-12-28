@@ -117,6 +117,18 @@ export function exchangeHost(send) {
   };
 }
 
+/** What a TizenShelf with a certificate answers to the ask for its certificate request. */
+export function authorCsr() {
+  const { authorCsrPem, buildAuthorCsr } = require("@tizenshelf/core/dist/samsung-cert");
+  const key = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  return authorCsrPem(
+    buildAuthorCsr({
+      privateKeyPem: key.privateKey.export({ type: "pkcs8", format: "pem" }),
+      publicKeyDer: key.publicKey.export({ type: "spki", format: "der" })
+    })
+  );
+}
+
 export function fakeDeps(overrides = {}) {
   return {
     dir: tempDir(),

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test, { mock } from "node:test";
-import { fakeDeps, identityFile, TV } from "./helpers.mjs";
+import { authorCsr, fakeDeps, identityFile, LISTED, TV } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { createEngine, POLL_MS } = require("../build/engine/index.js");
@@ -73,7 +73,7 @@ function deps(tv) {
     // TizenShelf on the TV: a connection to a TV that is off waits for its whole time.
     askReady: (_ip, timeoutMs) =>
       tv.silent ? later(timeoutMs, null) : later(ANSWER_MS, tv.ready ?? null),
-    sdbShell: () => later(ANSWER_MS, tv.sdb())
+    sdbShell: (command) => later(ANSWER_MS, tv.sdb(command))
   });
 }
 
@@ -368,4 +368,68 @@ test("nothing seen of the last TV is held against the next one", async () => {
   await engine.act({ type: "check" });
   assert.equal(engine.state().tv.ip, moved.ip);
   engine.stop();
+});
+
+/**
+ * A renewal on a Tizen 9 TV, which trusts this device from the OK on: the background check asks its
+ * TizenShelf, which gives `tv.csr`, for the certificate request. Runs until a page asks the person.
+ */
+async function renew(tv) {
+  mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.parse("2026-12-01T10:00:00Z") });
+  tv.live = { ...TV, developerIp: "127.0.0.1" };
+  tv.sdb = (command) => {
+    if (tv.silent) return refused("SDB_UNREACHABLE");
+    return command === "0 vd_applist" ? LISTED : "TESTDUID123\n";
+  };
+  tv.asked = 0;
+  const d = {
+    ...deps(tv),
+    allowHost: () => true,
+    csrWaitMs: undefined,
+    packageCommand: () => {
+      tv.asked += 1;
+      tv.onAsk?.();
+      return Promise.resolve({ ok: !tv.silent, code: null, line: "" });
+    },
+    serveHandoff: () =>
+      Promise.resolve({ port: 1, csr: tv.csr ?? new Promise(() => {}), close: async () => {} })
+  };
+  save(d.dir, { step: "developer-mode", tv: TV, hostIp: HERE, repair: "renew" });
+  const engine = createEngine(d);
+  try {
+    await runUntil(() => engine.state().step !== "developer-mode", 120_000);
+    return engine.state().step;
+  } finally {
+    engine.stop();
+    mock.timers.reset();
+  }
+}
+
+test("a TV that restarts while its TizenShelf is asked for a renewal is asked again", async () => {
+  // Off as it is asked; off when the wait for the answer ends; and back before that.
+  for (const [offAt, onAt] of [
+    [0, 40_000],
+    [100, 40_000],
+    [100, 10_000]
+  ]) {
+    const tv = {};
+    tv.onAsk = () => {
+      tv.onAsk = null;
+      if (offAt === 0) tv.silent = true;
+      else setTimeout(() => (tv.silent = true), offAt);
+      setTimeout(() => {
+        tv.silent = false;
+        tv.live = { ...TV, developerIp: HERE };
+        tv.csr = Promise.resolve(authorCsr());
+      }, onAt);
+    };
+    assert.equal(await renew(tv), "sign-in", "off from " + offAt + " to " + onAt + " ms");
+    assert.equal(tv.asked, 2);
+  }
+});
+
+test("a TizenShelf that gives no renewal is asked once, also by the background check", async () => {
+  const tv = {};
+  assert.equal(await renew(tv), "warning");
+  assert.equal(tv.asked, 1);
 });
