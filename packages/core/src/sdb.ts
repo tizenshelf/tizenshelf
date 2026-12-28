@@ -342,7 +342,9 @@ const PACKAGE_COMMAND_DONE_LINE = new RegExp(
 // failed[118, -22]" is the answer that also clears it, and the same command works then.
 const NOT_BEGUN =
   /download failed\s*\[\s*18\s*\]|install failed\s*\[\s*(?:0\s*,\s*-12|118\s*,\s*-22)\s*\]/i;
-const TRIES = 4;
+// Then the command is sent again after each of these pauses. A TV that is busy, as after an app was
+// closed, loses most of these steps for about a second: four tries at once were all lost in it.
+const TRY_AGAIN_MS = [0, 250, 500, 1000, 2000, 4000];
 const FAILED_LINE =
   /install failed|uninstall failed|download failed|check certificate error|invalid certificate chain|error/i;
 
@@ -405,9 +407,14 @@ export function isSafeShellToken(value: string): boolean {
  * Runs vd_appinstall, vd_appuninstall or was_execute and reads the result
  * line. A connection failure resolves as `ok: false` with the sdb error code;
  * only an argument that is not a plain token (see `isSafeShellToken`) rejects,
- * with `SDB_BAD_ARGUMENT`, before anything is sent.
+ * with `SDB_BAD_ARGUMENT`, before anything is sent. `tryAgainMs`: the pauses before a command that the
+ * TV did not begin is sent again.
  */
-export function packageCommand(command: string, options?: SdbOptions): Promise<PackageResult> {
+export function packageCommand(
+  command: string,
+  options?: SdbOptions,
+  tryAgainMs = TRY_AGAIN_MS
+): Promise<PackageResult> {
   // The command is sent to a shell: ids and paths from a catalog must not carry
   // quotes, spaces or operators.
   const unsafe = command.split(" ").filter(function (token) {
@@ -425,7 +432,7 @@ export function packageCommand(command: string, options?: SdbOptions): Promise<P
     target[key] = given[key];
   });
   settings.doneMarker = PACKAGE_COMMAND_DONE_LINE;
-  const run = function (tries: number): Promise<PackageResult> {
+  const run = function (tried: number): Promise<PackageResult> {
     return shellSession(command, settings).then(function (result) {
       if (result.error) {
         return {
@@ -438,8 +445,13 @@ export function packageCommand(command: string, options?: SdbOptions): Promise<P
       }
       const parsed = parsePackageOutput(result.output);
       parsed.output = result.output;
-      return !parsed.ok && tries > 1 && NOT_BEGUN.test(parsed.line) ? run(tries - 1) : parsed;
+      if (parsed.ok || tried === tryAgainMs.length || !NOT_BEGUN.test(parsed.line)) return parsed;
+      return new Promise<PackageResult>(function (resolve) {
+        setTimeout(function () {
+          resolve(run(tried + 1));
+        }, tryAgainMs[tried]);
+      });
     });
   };
-  return run(TRIES);
+  return run(0);
 }
