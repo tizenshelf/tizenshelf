@@ -323,5 +323,14 @@
   "repair_keeps": "Sertifikası hâlâ yükleyicide. Ayarları ve uygulamaları kalır.",
   "repair_new": "Samsung'da yeniden oturum açarsınız. Ardından yükleyici, eski kopyayı kaldırmadan önce size sorar.",
   "repair_renew": "Sertifikayı yenile",
-  "repair_renew_hint": "Önce sertifikayı yenileyin: hiçbir şey silinmez. Yalnızca bu işe yaramazsa yeniden yükleyin."
+  "repair_renew_hint": "Önce sertifikayı yenileyin: hiçbir şey silinmez. Yalnızca bu işe yaramazsa yeniden yükleyin.",
+  "compare_title": "İki numarayı karşılaştırın",
+  "compare_body": "TV bir numara gösteriyor. Bununla aynı mı?",
+  "compare_same": "Aynılar",
+  "compare_not_same": "Aynı değiller",
+  "compare_differs_title": "Numaralar aynı değil",
+  "compare_differs_body": "Bu cihaz ile TV arasında başka bir cihaz olabilir. Sertifika gönderilmedi. Ağınızı kontrol edin, sonra yeniden deneyin.",
+  "fail_other_store_title": "Bu TizenShelf'in başka bir sertifikası var",
+  "fail_other_store_body": "Sertifika gönderilmedi. Bu arada TV'yi başka bir cihaz kurmuş olabilir. Onu değiştirmek için yeni bir sertifika oluşturun.",
+  "repair_no_renewal": "TV'deki TizenShelf sertifikasını yenilemedi."
 }

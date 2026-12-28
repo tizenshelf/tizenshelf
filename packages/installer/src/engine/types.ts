@@ -116,6 +116,8 @@ export interface InstallerState {
    * nothing, offered before its removal. False once it gave no request, and on a TV that cannot.
    */
   renews: boolean;
+  /** Six digits while the person compares them with the ones on the TV: the key kept for it goes after that. */
+  compare: string | null;
   /** Things the person should read, in order. */
   notices: Words[];
   /**
@@ -318,6 +320,10 @@ export interface Deps {
 /** The certificate in hand; it never goes into the state the page can read. */
 export interface Secret {
   identity: SigningIdentity | null;
+  /** The certificate whose author key was made in this set-up: it opens no app yet. */
+  madeHere?: SigningIdentity | null;
+  /** The person said whether the number is the same (exchange.ts). */
+  compared?: (same: boolean) => void;
   /** The certificate request of the store on the TV (handoff.ts, askCsr): the next certificate is a renewal. */
   authorCsr?: Buffer | null;
   /** The TizenShelf on this TV gave no certificate request. */
@@ -393,6 +399,7 @@ export function initialState(device: Device = "computer"): InstallerState {
     forKept: false,
     locked: false,
     renews: false,
+    compare: null,
     notices: [],
     paused: false,
     firstCheck: false,

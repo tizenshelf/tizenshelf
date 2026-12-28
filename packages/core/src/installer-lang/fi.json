@@ -323,5 +323,14 @@
   "repair_keeps": "Asennusohjelmalla on yhä sen varmenne. Asetukset ja sovellukset säilyvät.",
   "repair_new": "Kirjaudut Samsungille uudelleen. Sitten asennusohjelma kysyy sinulta, ennen kuin se poistaa vanhan kopion.",
   "repair_renew": "Uusi varmenne",
-  "repair_renew_hint": "Uusi varmenne ensin: mitään ei poisteta. Asenna uudelleen vain, jos se ei auta."
+  "repair_renew_hint": "Uusi varmenne ensin: mitään ei poisteta. Asenna uudelleen vain, jos se ei auta.",
+  "compare_title": "Vertaa kahta numeroa",
+  "compare_body": "Televisiossa näkyy numero. Onko se sama kuin tämä?",
+  "compare_same": "Ne ovat samat",
+  "compare_not_same": "Ne eivät ole samat",
+  "compare_differs_title": "Numerot eivät ole samat",
+  "compare_differs_body": "Tämän laitteen ja television välissä voi olla toinen laite. Varmennetta ei lähetetty. Tarkista verkkosi ja yritä uudelleen.",
+  "fail_other_store_title": "Tällä TizenShelfillä on toinen varmenne",
+  "fail_other_store_body": "Varmennetta ei lähetetty. Toinen laite on ehkä sillä välin ottanut television käyttöön. Tee uusi varmenne sen korvaamiseksi.",
+  "repair_no_renewal": "Television TizenShelf ei uusinut varmennettaan."
 }

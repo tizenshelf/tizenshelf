@@ -323,5 +323,14 @@
   "repair_keeps": "Instalátor má stále jeho certifikát. Nastavení a aplikace zůstanou.",
   "repair_new": "Znovu se přihlásíte k Samsungu. Než instalátor odebere starou kopii, zeptá se vás.",
   "repair_renew": "Obnovit certifikát",
-  "repair_renew_hint": "Nejdřív obnovte certifikát: nic se nesmaže. Znovu instalujte, jen když to nepomůže."
+  "repair_renew_hint": "Nejdřív obnovte certifikát: nic se nesmaže. Znovu instalujte, jen když to nepomůže.",
+  "compare_title": "Porovnejte obě čísla",
+  "compare_body": "Televizor ukazuje číslo. Je stejné jako toto?",
+  "compare_same": "Jsou stejná",
+  "compare_not_same": "Nejsou stejná",
+  "compare_differs_title": "Čísla nejsou stejná",
+  "compare_differs_body": "Mezi tímto zařízením a televizorem může být jiné zařízení. Certifikát nebyl odeslán. Zkontrolujte síť a zkuste to znovu.",
+  "fail_other_store_title": "Tento TizenShelf má jiný certifikát",
+  "fail_other_store_body": "Certifikát nebyl odeslán. Televizor mezitím možná nastavilo jiné zařízení. Vytvořte nový certifikát, kterým ho nahradíte.",
+  "repair_no_renewal": "TizenShelf na televizoru svůj certifikát neobnovil."
 }

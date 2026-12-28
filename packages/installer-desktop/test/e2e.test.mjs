@@ -12,6 +12,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { build } from "esbuild";
+import { exchangeHost } from "../../installer/test/helpers.mjs";
 import { engineOptions } from "../scripts/build.mjs";
 
 const require = createRequire(import.meta.url);
@@ -187,7 +188,8 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
       callbacks.get(handler)?.({ event: "tcp:" + event, id: 0, payload });
     }
   };
-  let served = null;
+  const exchange = exchangeHost(send);
+  let taken = null;
   let hostPcIp = COMPUTER_IP;
   let silent = 0;
   let clockMs = 0;
@@ -199,13 +201,8 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
     if (command === "0 was_execute TizenShelf.App") {
       const pointer = JSON.parse(tv.files.get(POINTER_PATH).toString("utf8"));
       const descriptor = JSON.parse(tv.files.get(SDK_TOOLS + pointer.file).toString("utf8"));
-      assert.equal(descriptor.serveId, served.serveId);
-      assert.equal(descriptor.key, served.key);
-      assert.ok(descriptor.url.startsWith("http://" + COMPUTER_IP + ":41000/"));
-      setTimeout(() => {
-        send("fetched", { id: 1 });
-        send("acked", { id: 1 });
-      }, 10);
+      assert.ok(descriptor.url.startsWith("http://" + COMPUTER_IP + ":"));
+      taken = exchange.take(descriptor);
       return "launch app\n";
     }
     return "";
@@ -260,11 +257,9 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
           }
         : { status: 404, body: "" };
     },
-    tcp_serve_once: (options) => {
-      served = options;
-      return { id: 1, port: 41000 };
-    },
-    tcp_stop_serving: () => undefined,
+    tcp_serve_exchange: exchange.serve,
+    tcp_answer_exchange: exchange.answer,
+    tcp_stop_serving: exchange.stop,
     tcp_listen_sign_in: () => undefined,
     tcp_stop_sign_in: () => undefined,
     open_network_settings: () => undefined,
@@ -395,6 +390,7 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
   assert.equal(installs, 1, "nothing is installed while the person works");
   await act({ type: "install" });
   await until(step("lock"), "the step back to 127.0.0.1");
+  assert.ok((await taken).given.author.key === identity.author.keyPem);
   // The TV takes 127.0.0.1 at once and refuses this computer, while its REST answer still gives
   // the address it started with: the step stays.
   tv.server.close();
@@ -435,7 +431,7 @@ test("the desktop page's engine finds the TV, installs TizenShelf and hands over
   const left = Object.keys(JSON.parse(storage.get("tizenshelf-installer-files")));
   assert.ok(!left.some((name) => name.endsWith("identity.json")));
   // The journey used the host's sockets, its handoff server and its addresses.
-  for (const name of ["tcp_connect", "tcp_write", "tcp_serve_once", "tcp_interfaces"]) {
+  for (const name of ["tcp_connect", "tcp_write", "tcp_serve_exchange", "tcp_interfaces"]) {
     assert.ok(called.has(name), name + " was not called");
   }
   for (const socket of sockets.values()) socket.destroy();

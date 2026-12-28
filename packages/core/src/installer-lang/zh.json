@@ -323,5 +323,14 @@
   "repair_keeps": "安裝程式仍有它的憑證。設定和應用程式會保留。",
   "repair_new": "你要再次登入 Samsung。之後，安裝程式會先問你，再移除舊副本。",
   "repair_renew": "續期憑證",
-  "repair_renew_hint": "請先續期憑證，不會刪除任何東西。只有在這樣沒有用時才重新安裝。"
+  "repair_renew_hint": "請先續期憑證，不會刪除任何東西。只有在這樣沒有用時才重新安裝。",
+  "compare_title": "比對兩組數字",
+  "compare_body": "電視上顯示一組數字。和這組相同嗎？",
+  "compare_same": "相同",
+  "compare_not_same": "不相同",
+  "compare_differs_title": "兩組數字不相同",
+  "compare_differs_body": "此裝置與電視之間可能有其他裝置。憑證沒有送出。請檢查網路，然後再試一次。",
+  "fail_other_store_title": "這個 TizenShelf 有另一個憑證",
+  "fail_other_store_body": "憑證沒有送出。其他裝置可能在這段期間設定了電視。請建立新的憑證來取代它。",
+  "repair_no_renewal": "電視上的 TizenShelf 沒有續期它的憑證。"
 }

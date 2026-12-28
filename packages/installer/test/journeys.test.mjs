@@ -4,6 +4,7 @@
 // Skipped where no Chromium is installed (Node 20 in CI).
 /* global document -- the functions page.waitForFunction runs are run in the page. */
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import { createRequire } from "node:module";
 import { availableParallelism } from "node:os";
 import { after, describe, test as nodeTest } from "node:test";
@@ -102,16 +103,17 @@ function fakeTv(pollMs) {
     },
     requestIdentity: () =>
       tv.samsung === "ok" ? pause(150).then(() => identityFile) : fail("CERT_REFUSED"),
-    serveHandoff: () => {
+    serveExchange: () => {
       const never = new Promise(() => {});
-      const acked = tv.handoff === "ack" ? pause(200) : never;
+      const pub = crypto.createECDH("prime256v1").generateKeys("hex");
       return Promise.resolve({
         port: 1,
-        acked,
+        asked: tv.handoff === "ack" ? pause(200).then(() => ({ pub, has: "" })) : never,
+        answer: () => Promise.resolve(),
+        acked: tv.handoff === "ack" ? pause(200) : never,
         contested: never,
-        notNeeded: never,
-        fetched: () => false,
-        close: () => Promise.resolve()
+        told: never,
+        close: () => Promise.resolve(false)
       });
     },
     allowHost: () => true,
