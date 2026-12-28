@@ -99,20 +99,6 @@ export function createActions(d: ActionsDeps): Actions {
     const record = d.apps.get(entryId);
     if (record && !record.cut) throw codedError("JOB_RUNNING", "That app is already installed");
   };
-  const notRunning = function (record: AppRecord): Promise<void> {
-    // (the store ends a development app itself, installer.ts)
-    if (record.dev === true) return Promise.resolve();
-    return d.tizen.runningApps().then(function (running) {
-      const appId = appIdOf(record);
-      if (
-        running.some(function (id) {
-          return id === appId;
-        })
-      ) {
-        throw codedError("BUSY_APP_RUNNING", "Close the app first");
-      }
-    });
-  };
   const userJob = function (kind: Job["kind"], entryId: string): Job {
     return { kind: kind, entryId: entryId, reason: "user" };
   };
@@ -171,12 +157,10 @@ export function createActions(d: ActionsDeps): Actions {
           known(entryId);
           return installed(entryId);
         },
-        function (record) {
-          // The store's own page is what runs when it updates itself, and the helper exists for that.
+        function () {
+          // (the store itself: its helper updates it)
           if (entryId === STORE_ENTRY_ID) return d.submit(userJob("update", entryId));
-          return notRunning(record).then(function () {
-            return d.submit({ ...userJob("update", entryId), replace: replace });
-          });
+          return d.submit({ ...userJob("update", entryId), replace: replace });
         }
       );
     },
@@ -205,12 +189,8 @@ export function createActions(d: ActionsDeps): Actions {
         function () {
           return installed(entryId);
         },
-        function (record) {
-          // The store runs while it asks: its updater removes it, then itself.
-          const free = entryId === STORE_ENTRY_ID ? Promise.resolve() : notRunning(record);
-          return free.then(function () {
-            return d.submit(userJob("remove", entryId));
-          });
+        function () {
+          return d.submit(userJob("remove", entryId));
         }
       );
     },

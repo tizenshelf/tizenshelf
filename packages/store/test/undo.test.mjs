@@ -35,6 +35,8 @@ async function updatedApp(overrides = {}) {
     installer,
     identity: deps.identity,
     isRunning: deps.isRunning,
+    endApp: deps.endApp,
+    storeInFront: deps.storeInFront,
     now: () => clock
   });
   const job = (kind) => ({ kind, entryId: "demo-app", reason: "user" });
@@ -134,7 +136,14 @@ test("undo is refused when the kept package is gone or the catalog no longer lis
 
 test("an undo without a certificate, or one that fails oddly, is a failed job that changes nothing", async () => {
   const s = await updatedApp();
-  const deps = { apps: s.apps, catalog: s.catalog, installer: s.installer, now: () => NOW };
+  const deps = {
+    apps: s.apps,
+    catalog: s.catalog,
+    installer: s.installer,
+    endApp: s.deps.endApp,
+    storeInFront: s.deps.storeInFront,
+    now: () => NOW
+  };
   const noIdentity = createUndo({ ...deps, identity: () => null, isRunning: async () => false });
   const job = s.job("undo");
   assert.deepEqual(await noIdentity.run(job, () => {}), {

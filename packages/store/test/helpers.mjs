@@ -253,6 +253,9 @@ export function fakeTv() {
         : "0 getduid\nABCDEF123456XYZ\n";
     },
     isRunning: async (appId) => tv.running.has(appId),
+    endApp: async (appId) => tv.running.delete(appId),
+    /** The person looks at the store, not at another app. */
+    storeInFront: false,
     /** What signed an app, when the TV says it: application id to certificate. */
     certs: new Map(),
     authorCert: (appId) => tv.certs.get(appId) ?? null,
@@ -276,6 +279,8 @@ export function installerDeps(overrides = {}) {
       runtime: () => runtime,
       sdb: tv.sdb,
       isRunning: tv.isRunning,
+      endApp: tv.endApp,
+      storeInFront: () => tv.storeInFront,
       appInfo: tv.appInfo,
       stageDir: path.join(dir, "stage"),
       packagesDir: path.join(dir, "packages"),

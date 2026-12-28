@@ -92,6 +92,8 @@ export interface InstallerDeps {
   trialName: Trials["nameFor"];
   /** Ends an app if it runs; `false` when the TV left it running (Tizen 3.0 does). */
   endApp: (appId: string) => Promise<boolean>;
+  /** Whether the person looks at the store. */
+  storeInFront: () => boolean;
   /** The TV's list of installed apps, as sdbd prints it. */
   installedList?: () => Promise<string>;
   /** The TV said that it does not have this app, whose install begins now. */
@@ -125,6 +127,8 @@ export interface SignedInstall {
   dev?: { name: string; trial?: TrialFacts };
   /** The entry of a tried app, for the last check of its name. */
   trial?: TrialEntry;
+  /** Who asked for it (closed). */
+  reason?: Job["reason"];
   /** Throws CANCELLED when the job was stopped: asked last before the TV changes anything. */
   stopped?: () => void;
 }
@@ -472,7 +476,9 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
     })
     .then(function () {
       // The TV closes an app that it installs over, and this one may have been opened meanwhile.
-      return before ? closed(d, before, "Close the app first, then update it") : undefined;
+      return before
+        ? closed(d, appIdOf(before), { reason: input.reason, dev: before.dev })
+        : undefined;
     })
     .then(function () {
       // (without a counter: the TV removed the app for the person's yes)
@@ -721,17 +727,18 @@ function trialOf(entry: CatalogEntry): TrialEntry | undefined {
 }
 
 /**
- * Resolves once the app may be replaced or removed: a development app is ended, any other is the
- * person's to close. One that Tizen 3.0 left running is ended by the TV's own installer.
+ * Resolves once the app may be replaced or removed. An app that the person left in the background
+ * is ended for what they ask of the store in front of them, and so is a development app; any other
+ * is theirs to close. One that Tizen 3.0 left running is ended by the TV's own installer.
  */
-function closed(d: InstallerDeps, record: AppRecord, message: string): Promise<unknown> {
-  const appId = appIdOf(record);
-  return record.dev ? d.endApp(appId) : notRunning(d, appId, message);
-}
-
-function notRunning(d: InstallerDeps, appId: string, message: string): Promise<void> {
-  return d.isRunning(appId).then(function (busy) {
-    if (busy) throw codedError("BUSY_APP_RUNNING", message);
+export function closed(
+  d: Pick<InstallerDeps, "endApp" | "isRunning" | "storeInFront">,
+  appId: string,
+  by: { reason?: Job["reason"]; dev?: boolean }
+): Promise<unknown> {
+  if (by.dev || (by.reason === "user" && d.storeInFront())) return d.endApp(appId);
+  return d.isRunning(appId).then(function (runs) {
+    if (runs) throw codedError("BUSY_APP_RUNNING", "The app is open");
   });
 }
 
@@ -793,7 +800,7 @@ function install(
   return looked.then(function () {
     const before = d.apps.get(entry.id);
     const running = before
-      ? closed(d, before, "Close the app first, then update it")
+      ? closed(d, appIdOf(before), { reason: job.reason, dev: before.dev })
       : Promise.resolve();
     const trial = trialOf(entry);
     const named = running.then(function () {
@@ -828,6 +835,7 @@ function install(
               runtime: built.runtime,
               dev: trial && { name: entry.name, trial: trialFacts(trial) },
               trial: trial,
+              reason: job.reason,
               stopped: cancel && stopper(cancel)
             },
             report
@@ -850,7 +858,7 @@ function uninstall(d: InstallerDeps, packageId: string): Promise<void> {
 function remove(d: InstallerDeps, job: Job): Promise<void> {
   const before = d.apps.get(job.entryId);
   if (!before) return rejected(codedError("NOT_INSTALLED", "That app is not installed"));
-  return closed(d, before, "Close the app first, then remove it")
+  return closed(d, appIdOf(before), { reason: job.reason, dev: before.dev })
     .then(function () {
       return d.appInfo(appIdOf(before));
     })
