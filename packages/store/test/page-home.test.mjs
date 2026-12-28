@@ -235,6 +235,12 @@ test("Home draws nothing before the first state arrives", async () => {
   }
 });
 
+test("an Arabic sentence that begins with a Latin name still runs from the right", async () => {
+  const { directionOf } = await import("../build/page/entry-info.js");
+  assert.equal(directionOf("YouTube على التلفاز"), "rtl");
+  assert.equal(directionOf("YouTube on the TV"), "auto");
+});
+
 test("an app whose install failed: the hero tries again and says so, its card says so", async () => {
   const { Hero } = await import("../build/page/home-hero.js");
   const { AllApps } = await import("../build/page/home-tiles.js");

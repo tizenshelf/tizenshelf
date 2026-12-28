@@ -5,7 +5,7 @@
 import { h, type VNode } from "preact";
 import { addCss } from "../css";
 import { SELF_ID } from "../board-model";
-import { entryById, versionOf, versionWords } from "../entry-info";
+import { directionOf, entryById, versionOf, versionWords } from "../entry-info";
 import { addStrings, t } from "../i18n";
 import { At, Button } from "../kit";
 import { registerScreen, router } from "../router";
@@ -42,7 +42,7 @@ function WhatsNew(): VNode | null {
           <ul id="wn-l" class="wn-l">
             {changeLines(e.changes).map((line, i) => (
               <li key={String(i)}>
-                <bdi>{line}</bdi>
+                <bdi dir={directionOf(line)}>{line}</bdi>
               </li>
             ))}
           </ul>
