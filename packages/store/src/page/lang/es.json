@@ -593,7 +593,7 @@
   "settings.remove.updater": "Su actualizador, que Aplicaciones no muestra",
   "settings.shown": "Visibles",
   "settings.unreviewed": "Apps sin revisar",
-  "settings.unreviewed.risk": "Nadie ha comprobado estas apps. Instala una solo si confías en quien la hizo.",
+  "settings.unreviewed.risk": "Nadie ha revisado estas apps. Instala una solo si confías en quien la hizo.",
   "settings.unreviewed.switch": "Mostrar apps sin revisar",
   "settings.updates": "Actualizaciones y horas de silencio",
   "settings.updates.early": "Recibir versiones nuevas dos días antes",

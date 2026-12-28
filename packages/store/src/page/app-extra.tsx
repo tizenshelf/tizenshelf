@@ -16,7 +16,7 @@ import { FRAME, colX, ev, spanW, type } from "./tokens";
 addStrings({
   "install.ask": "Install {name}?",
   "preview.warn":
-    "This app is not in the catalog. Nobody checked it. Install it only to test it, and remove it when you are done.",
+    "This app is not in the catalog. Nobody has reviewed it. Install it only to test it, and remove it when you are done.",
   "replace.ask": "Remove {name} and install it again?",
   "replace.why":
     "An earlier TizenShelf installed it with another certificate. The TV takes a new copy only once that one is removed.",

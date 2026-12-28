@@ -77,7 +77,7 @@ import { liveRegions } from "./tv-settings";
 addStrings({
   "app.kind.tizenbrew-mods": "Changes a website",
   "app.onTv": "On this TV",
-  "trust.preview": "Not in the catalog: nobody checked this entry.",
+  "trust.preview": "Not in the catalog: nobody has reviewed this entry.",
   "trust.pull": "Not in the catalog: pull request #{n}, not approved yet.",
   "app.madeBy": "Made by {name}",
   "app.listedBy": "Listed by TizenShelf",
