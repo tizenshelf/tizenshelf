@@ -868,6 +868,11 @@
       "focus": "tg-t-try_270"
     },
     {
+      "name": "opened",
+      "keys": ["ArrowDown", "ArrowDown", "Enter"],
+      "focus": "tg-b-1"
+    },
+    {
       "name": "choices",
       "keys": [],
       "focus": "tg-c-new"
