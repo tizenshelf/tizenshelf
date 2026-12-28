@@ -308,6 +308,12 @@ const PACKAGE_COMMAND_DONE_LINE = new RegExp(
   "(?:" + PACKAGE_COMMAND_DONE.source + ")[^\\n]*\\n",
   "i"
 );
+// Before the TV's package manager sees a package, its installer makes a folder and copies the file,
+// each in a child process, and now and then it misses the end of one ("waitpid() failed" in the log
+// of Tizen 5.0 and 5.5: up to 6 of 25 installs). It then answers one of these, the second as if the
+// certificate were wrong. Nothing on the TV has changed, and the same command works.
+const NOT_BEGUN = /download failed\s*\[\s*18\s*\]|install failed\s*\[\s*0\s*,\s*-12\s*\]/i;
+const TRIES = 4;
 const FAILED_LINE =
   /install failed|uninstall failed|download failed|check certificate error|invalid certificate chain|error/i;
 
@@ -361,17 +367,17 @@ export function parsePackageOutput(output: string): PackageResult {
   return { ok: false, code: code, line: failedLine, output: text, accepted: true };
 }
 
+/** Whether a package id, path or command word is made only of `A-Za-z0-9._/-`. */
+export function isSafeShellToken(value: string): boolean {
+  return /^[A-Za-z0-9._/-]+$/.test(value);
+}
+
 /**
  * Runs vd_appinstall, vd_appuninstall or was_execute and reads the result
  * line. A connection failure resolves as `ok: false` with the sdb error code;
  * only an argument that is not a plain token (see `isSafeShellToken`) rejects,
  * with `SDB_BAD_ARGUMENT`, before anything is sent.
  */
-/** Whether a package id, path or command word is made only of `A-Za-z0-9._/-`. */
-export function isSafeShellToken(value: string): boolean {
-  return /^[A-Za-z0-9._/-]+$/.test(value);
-}
-
 export function packageCommand(command: string, options?: SdbOptions): Promise<PackageResult> {
   // The command is sent to a shell: ids and paths from a catalog must not carry
   // quotes, spaces or operators.
@@ -390,18 +396,21 @@ export function packageCommand(command: string, options?: SdbOptions): Promise<P
     target[key] = given[key];
   });
   settings.doneMarker = PACKAGE_COMMAND_DONE_LINE;
-  return shellSession(command, settings).then(function (result) {
-    if (result.error) {
-      return {
-        ok: false,
-        code: result.error.code,
-        line: result.error.message,
-        output: result.output,
-        accepted: result.accepted
-      };
-    }
-    const parsed = parsePackageOutput(result.output);
-    parsed.output = result.output;
-    return parsed;
-  });
+  const run = function (tries: number): Promise<PackageResult> {
+    return shellSession(command, settings).then(function (result) {
+      if (result.error) {
+        return {
+          ok: false,
+          code: result.error.code,
+          line: result.error.message,
+          output: result.output,
+          accepted: result.accepted
+        };
+      }
+      const parsed = parsePackageOutput(result.output);
+      parsed.output = result.output;
+      return !parsed.ok && tries > 1 && NOT_BEGUN.test(parsed.line) ? run(tries - 1) : parsed;
+    });
+  };
+  return run(TRIES);
 }

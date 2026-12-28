@@ -36,12 +36,13 @@ function packet(cmd, arg0, arg1, data = Buffer.alloc(0)) {
 // the client closes the stream.
 function fakeSdbd({
   chunks = [],
+  next = chunks,
   close = true,
   silent = false,
   holdOpen = false,
   resetOnClose = false
 } = {}) {
-  const seen = { opened: "", okays: 0, closes: 0 };
+  const seen = { opened: "", commands: 0, okays: 0, closes: 0 };
   const server = net.createServer({ allowHalfOpen: holdOpen }, (socket) => {
     let pending = Buffer.alloc(0);
     // The client may hang up on a misbehaving server mid-write.
@@ -60,8 +61,11 @@ function fakeSdbd({
           socket.write(packet(CNXN, 0x01000000, 4096, Buffer.from("device::\0")));
         } else if (cmd === OPEN) {
           seen.opened = body.toString("utf8");
+          seen.commands += 1;
           socket.write(packet(OKAY, 77, localId));
-          chunks.forEach((chunk) => socket.write(packet(WRTE, 77, localId, Buffer.from(chunk))));
+          (seen.commands === 1 ? chunks : next).forEach((chunk) =>
+            socket.write(packet(WRTE, 77, localId, Buffer.from(chunk)))
+          );
           if (close) socket.write(packet(CLSE, 77, localId));
         } else if (cmd === OKAY) {
           seen.okays += 1;
@@ -204,6 +208,28 @@ test("a package command waits for the end of a result line split over two packet
   const result = await packageCommand("0 vd_appinstall TsCoreTst1 /tmp/x.wgt", { port: sdbd.port });
   sdbd.server.close();
   assert.equal(result.code, "INSTALL_REFUSED_AUTHOR");
+});
+
+test("an install that the TV did not begin is sent again, four times at most", async () => {
+  const install = async (line, next) => {
+    const chunks = ["app_id[TsCoreTst1] install start\n", `app_id[TsCoreTst1] ${line}\n`];
+    const sdbd = await fakeSdbd({ chunks, next: next ?? chunks });
+    const result = await packageCommand("0 vd_appinstall TsCoreTst1 /tmp/x.wgt", {
+      port: sdbd.port
+    });
+    sdbd.server.close();
+    return [result.code, sdbd.seen.commands];
+  };
+  const copyLost = "install failed[0, -12], reason: Check certificate error : ";
+  for (const line of ["download failed[18]", copyLost])
+    assert.deepEqual(await install(line, ["spend time for wascmd is [900]ms\n"]), [null, 2], line);
+  assert.deepEqual(await install("download failed[18]"), ["INSTALL_FAILED", 4]);
+  assert.deepEqual(await install(copyLost), ["INSTALL_REFUSED_CERT", 4]);
+  // the package manager's own word on a certificate
+  assert.deepEqual(await install("install failed[118, -12], reason: Check certificate error : "), [
+    "INSTALL_REFUSED_CERT",
+    1
+  ]);
 });
 
 test("package command output is read like the installer reads it", () => {
