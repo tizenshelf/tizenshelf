@@ -113,6 +113,102 @@
       }
     },
     {
+      "name": "store",
+      "params": { "id": "tizenshelf" },
+      "entries": [
+        {
+          "id": "tizenshelf",
+          "name": "TizenShelf",
+          "summary": "The store itself",
+          "category": "tools",
+          "kind": "wgt",
+          "source": {
+            "type": "github-release",
+            "repo": "tizenshelf/tizenshelf",
+            "ownerId": 1,
+            "tag": "v0.7.0",
+            "asset": "TizenShelf.wgt"
+          },
+          "artifact": {
+            "url": "https://github.com/tizenshelf/tizenshelf/releases/download/v0.7.0/TizenShelf.wgt",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 2516582
+          },
+          "author": { "name": "tizenshelf", "confirmed": true },
+          "badge": "verified",
+          "privileges": ["http://tizen.org/privilege/internet"],
+          "hosts": ["github.com"],
+          "minTizen": "3.0",
+          "debugStart": false,
+          "rollout": { "approvedBy": "human", "mergedAt": "2026-12-12T09:00:00Z" }
+        }
+      ],
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "tizenshelf",
+            "packageId": "TizenShelf",
+            "version": "0.7.0",
+            "counter": 1,
+            "status": "installed",
+            "policy": "auto",
+            "installedAt": "2026-12-06T12:00:00",
+            "updateVersion": null
+          }
+        ]
+      },
+      "focus": "app-report-btn"
+    },
+    {
+      "name": "store-update",
+      "params": { "id": "tizenshelf" },
+      "entries": [
+        {
+          "id": "tizenshelf",
+          "name": "TizenShelf",
+          "summary": "The store itself",
+          "category": "tools",
+          "kind": "wgt",
+          "source": {
+            "type": "github-release",
+            "repo": "tizenshelf/tizenshelf",
+            "ownerId": 1,
+            "tag": "v0.7.0",
+            "asset": "TizenShelf.wgt"
+          },
+          "artifact": {
+            "url": "https://github.com/tizenshelf/tizenshelf/releases/download/v0.7.0/TizenShelf.wgt",
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "size": 2516582
+          },
+          "author": { "name": "tizenshelf", "confirmed": true },
+          "badge": "verified",
+          "privileges": ["http://tizen.org/privilege/internet"],
+          "hosts": ["github.com"],
+          "minTizen": "3.0",
+          "debugStart": false,
+          "rollout": { "approvedBy": "human", "mergedAt": "2026-12-12T09:00:00Z" }
+        }
+      ],
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "tizenshelf",
+            "packageId": "TizenShelf",
+            "version": "0.6.0",
+            "counter": 1,
+            "status": "installed",
+            "policy": "auto",
+            "installedAt": "2026-12-06T12:00:00",
+            "updateVersion": "0.7.0"
+          }
+        ]
+      },
+      "focus": "app-primary"
+    },
+    {
       "name": "long",
       "params": {
         "id": "long-app"

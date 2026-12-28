@@ -259,6 +259,22 @@ test("kept screenshots make a strip; none leaves it out", async () => {
   assert.equal(html.match(/class="ap-shot[ "]/g).length, 2);
 });
 
+test("the store's own page offers no Open, and Remove last", async () => {
+  await import("../build/page/screens/index.js");
+  const { AppParts } = await import("../build/page/app-view.js");
+  const e = entry("tizenshelf", "verified");
+  const buttons = (updateVersion) => {
+    const app = { entryId: e.id, version: "1.0.0", status: "installed", updateVersion };
+    const s = state([e], { apps: [app] });
+    const html = render(h(AppParts, { entry: e, state: s, store: view(s) }));
+    return html
+      .match(/id="f-app-(primary|open|more|report-btn|remove)"/g)
+      .map((id) => id.slice(10, -1));
+  };
+  assert.deepEqual(buttons(null), ["report-btn", "remove"]);
+  assert.deepEqual(buttons("1.1.0"), ["primary", "report-btn", "remove"]);
+});
+
 test("a kept copy the engine will not decode ahead still shows; one decoded after Back joins nothing", async (t) => {
   const { fakeDocument, until } = await import("./page-fake.mjs");
   const preact = require("preact");
