@@ -125,7 +125,7 @@
     "computer": "Váš televizor důvěřuje tomuto počítači",
     "phone": "Váš televizor důvěřuje tomuto telefonu"
   },
-  "ready_body": "Ovladač můžete odložit.",
+  "ready_body": "Ovladač si nechte po ruce: v posledním kroku ho budete potřebovat.",
   "ready_cert_until": {
     "computer": "Tento počítač už má certifikát pro tento televizor, platný do {1}. TizenShelf se nainstaluje s ním.",
     "phone": "Tento telefon už má certifikát pro tento televizor, platný do {1}. TizenShelf se nainstaluje s ním."
@@ -247,6 +247,7 @@
     "phone": "Adresa tohoto telefonu v síti Wi-Fi televizoru není adresa domácí sítě a z jiné adresy televizor certifikát nepřijme. Připojte tento telefon ke stejnému routeru jako televizor, bez VPN, a zkuste to znovu."
   },
   "lock_title": "Nasměrujte režim Developer mode zpět na televizor",
+  "lock_body": "Po tomto kroku už TizenShelf instaluje aplikace sám.",
   "lock_waiting": "Čeká se, až bude mít televizor 127.0.0.1",
   "lock_hint_off": "Režim Developer mode je vypnutý. Znovu ho zapněte: TizenShelf přes něj instaluje aplikace.",
   "lock_hint_not_set": "Televizor má v Host PC IP adresu {1}. Změňte ji na 127.0.0.1.",

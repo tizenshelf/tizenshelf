@@ -2243,6 +2243,7 @@ private fun LockPage(state: EngineState) {
     ) {
         GuidedWords(state, LOCAL_IP, stringResource(R.string.lock_title)) {
             if (hint != null) Note(null, hint, Icons.error, LocalExtra.current.bad)
+            else Body(stringResource(R.string.lock_body))
         }
     }
 }

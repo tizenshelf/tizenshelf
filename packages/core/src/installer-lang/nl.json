@@ -125,7 +125,7 @@
     "computer": "Je tv vertrouwt deze computer",
     "phone": "Je tv vertrouwt deze telefoon"
   },
-  "ready_body": "Je kunt de afstandsbediening neerleggen.",
+  "ready_body": "Houd de afstandsbediening bij de hand: je hebt hem nodig bij de laatste stap.",
   "ready_cert_until": {
     "computer": "Deze computer heeft al een certificaat voor deze tv, geldig tot {1}. TizenShelf wordt ermee geïnstalleerd.",
     "phone": "Deze telefoon heeft al een certificaat voor deze tv, geldig tot {1}. TizenShelf wordt ermee geïnstalleerd."
@@ -247,6 +247,7 @@
     "phone": "Het adres van deze telefoon op het wifinetwerk van de tv is geen thuisnetwerkadres, en de tv neemt van geen enkel ander adres een certificaat aan. Verbind deze telefoon met dezelfde router als de tv, zonder VPN, en probeer het opnieuw."
   },
   "lock_title": "Richt Developer mode weer op de tv",
+  "lock_body": "Na deze stap installeert TizenShelf zelf apps.",
   "lock_waiting": "Wachten tot de tv 127.0.0.1 heeft",
   "lock_hint_off": "Developer mode staat uit. Zet die weer aan: TizenShelf installeert er apps mee.",
   "lock_hint_not_set": "De tv heeft {1} als Host PC IP. Verander dat in 127.0.0.1.",

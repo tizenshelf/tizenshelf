@@ -829,8 +829,9 @@ function lockAddress(state: InstallerState, foot: string): Page {
   const opening = {
     title: say(state, "lock_title"),
     intro:
-      (has ? startedWith(sayWords(state, state.problem?.words)) : "") +
-      body(sayHtml(state, "guided_apps"))
+      (has
+        ? startedWith(sayWords(state, state.problem?.words))
+        : body(sayHtml(state, "lock_body"))) + body(sayHtml(state, "guided_apps"))
   };
   return {
     ...(state.remote === "sent"

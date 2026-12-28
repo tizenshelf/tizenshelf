@@ -125,7 +125,7 @@
     "computer": "Dit tv stoler på denne computer",
     "phone": "Dit tv stoler på denne telefon"
   },
-  "ready_body": "Du kan lægge fjernbetjeningen fra dig.",
+  "ready_body": "Hav fjernbetjeningen i nærheden: Du skal bruge den i sidste trin.",
   "ready_cert_until": {
     "computer": "Denne computer har allerede et certifikat til dette tv, gyldigt til {1}. TizenShelf bliver installeret med det.",
     "phone": "Denne telefon har allerede et certifikat til dette tv, gyldigt til {1}. TizenShelf bliver installeret med det."
@@ -247,6 +247,7 @@
     "phone": "Adressen på denne telefon på tv'ets Wi-Fi er ikke en hjemmenetværksadresse, og tv'et tager ikke imod et certifikat fra nogen anden adresse. Forbind denne telefon til samme router som tv'et, uden VPN, og prøv igen."
   },
   "lock_title": "Peg Developer mode tilbage mod tv'et",
+  "lock_body": "Efter dette trin installerer TizenShelf selv apps.",
   "lock_waiting": "Venter på, at tv'et får 127.0.0.1",
   "lock_hint_off": "Developer mode er slået fra. Slå den til igen: TizenShelf installerer apps gennem den.",
   "lock_hint_not_set": "Tv'et har {1} som Host PC IP. Ret den til 127.0.0.1.",
