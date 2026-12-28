@@ -125,7 +125,7 @@
     "computer": "Televisiosi luottaa tähän tietokoneeseen",
     "phone": "Televisiosi luottaa tähän puhelimeen"
   },
-  "ready_body": "Voit laskea kaukosäätimen kädestäsi.",
+  "ready_body": "Pidä kaukosäädin lähellä: tarvitset sitä viimeisessä vaiheessa.",
   "ready_cert_until": {
     "computer": "Tällä tietokoneella on jo tämän television varmenne. Sen viimeinen voimassaolopäivä on {1}. TizenShelf asennetaan sillä.",
     "phone": "Tällä puhelimella on jo tämän television varmenne. Sen viimeinen voimassaolopäivä on {1}. TizenShelf asennetaan sillä."
@@ -247,6 +247,7 @@
     "phone": "Tämän puhelimen osoite television Wi-Fi-verkossa ei ole kotiverkon osoite, eikä televisio ota varmennetta vastaan mistään muusta osoitteesta. Yhdistä tämä puhelin samaan reitittimeen kuin televisio ilman VPN:ää ja yritä sitten uudelleen."
   },
   "lock_title": "Palauta Developer mode osoittamaan televisioon",
+  "lock_body": "Tämän vaiheen jälkeen TizenShelf asentaa sovellukset itse.",
   "lock_waiting": "Odotetaan, että televisiossa on 127.0.0.1",
   "lock_hint_off": "Developer mode on pois päältä. Kytke se takaisin päälle: TizenShelf asentaa sovellukset sen kautta.",
   "lock_hint_not_set": "Television Host PC IP on {1}. Vaihda sen tilalle 127.0.0.1.",

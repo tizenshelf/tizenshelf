@@ -125,7 +125,7 @@
     "computer": "你的電視信任這台電腦",
     "phone": "你的電視信任這支手機"
   },
-  "ready_body": "可以放下遙控器了。",
+  "ready_body": "請把遙控器放在手邊：最後一步會用到。",
   "ready_cert_until": {
     "computer": "這台電腦已有這台電視的憑證，有效期限至 {1}。TizenShelf 會用它來安裝。",
     "phone": "這支手機已有這台電視的憑證，有效期限至 {1}。TizenShelf 會用它來安裝。"
@@ -247,6 +247,7 @@
     "phone": "這支手機在電視所在 Wi-Fi 上的位址不是家用網路位址，而電視不會從其他位址接收憑證。請讓這支手機不經 VPN，連上與電視相同的路由器，然後再試一次。"
   },
   "lock_title": "把 Developer mode 指回電視",
+  "lock_body": "完成這一步後，TizenShelf 就能自行安裝應用程式。",
   "lock_waiting": "正在等待電視改用 127.0.0.1",
   "lock_hint_off": "Developer mode 是關閉的。請重新開啟：TizenShelf 要透過它來安裝應用程式。",
   "lock_hint_not_set": "電視的 Host PC IP 是 {1}。請改成 127.0.0.1。",

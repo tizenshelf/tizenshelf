@@ -125,7 +125,7 @@
     "computer": "Votre téléviseur fait confiance à cet ordinateur",
     "phone": "Votre téléviseur fait confiance à ce téléphone"
   },
-  "ready_body": "Vous pouvez poser la télécommande.",
+  "ready_body": "Gardez la télécommande à portée de main : elle servira à la dernière étape.",
   "ready_cert_until": {
     "computer": "Cet ordinateur a déjà un certificat pour ce téléviseur, valable jusqu'au {1}. TizenShelf sera installé avec ce certificat.",
     "phone": "Ce téléphone a déjà un certificat pour ce téléviseur, valable jusqu'au {1}. TizenShelf sera installé avec ce certificat."
@@ -247,6 +247,7 @@
     "phone": "L'adresse de ce téléphone sur le Wi-Fi du téléviseur n'est pas une adresse de réseau domestique, et le téléviseur n'accepte un certificat d'aucune autre adresse. Connectez ce téléphone au même routeur que le téléviseur, sans VPN, puis réessayez."
   },
   "lock_title": "Redirigez Developer mode vers le téléviseur",
+  "lock_body": "Après cette étape, TizenShelf installe les apps lui-même.",
   "lock_waiting": "En attente de 127.0.0.1 sur le téléviseur",
   "lock_hint_off": "Developer mode est désactivé. Réactivez-le : TizenShelf en a besoin pour installer les apps.",
   "lock_hint_not_set": "Le téléviseur a {1} comme Host PC IP. Remplacez-la par 127.0.0.1.",

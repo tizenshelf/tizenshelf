@@ -164,7 +164,7 @@ export const INSTALLER_STRINGS = {
 
   // Ready
   ready_title: "Your TV trusts {here}",
-  ready_body: "You can put the remote down.",
+  ready_body: "You need the remote again at the end.",
   ready_cert_until:
     "{Here} already has a certificate for this TV, valid until {1}. TizenShelf is installed with it.",
   ready_cert: "{Here} already has a certificate for this TV. TizenShelf is installed with it.",
@@ -312,6 +312,7 @@ export const INSTALLER_STRINGS = {
 
   // 5. Developer mode back to the TV
   lock_title: "Point Developer mode back at the TV",
+  lock_body: "Then TizenShelf installs apps by itself.",
   lock_waiting: "Waiting for the TV to have 127.0.0.1",
   lock_hint_off: "Developer mode is off. Turn it back on: TizenShelf installs apps through it.",
   lock_hint_not_set: "The TV has {1} as Host PC IP. Change it to 127.0.0.1.",

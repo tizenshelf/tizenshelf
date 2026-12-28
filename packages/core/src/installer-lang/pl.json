@@ -125,7 +125,7 @@
     "computer": "Telewizor ufa temu komputerowi",
     "phone": "Telewizor ufa temu telefonowi"
   },
-  "ready_body": "Możesz odłożyć pilota.",
+  "ready_body": "Miej pilota pod ręką: przyda się w ostatnim kroku.",
   "ready_cert_until": {
     "computer": "Ten komputer ma już certyfikat dla tego telewizora, ważny do {1}. Zostanie użyty do instalacji TizenShelf.",
     "phone": "Ten telefon ma już certyfikat dla tego telewizora, ważny do {1}. Zostanie użyty do instalacji TizenShelf."
@@ -247,6 +247,7 @@
     "phone": "Adres tego telefonu w sieci Wi-Fi telewizora nie jest adresem sieci domowej, a telewizor nie przyjmuje certyfikatu z żadnego innego adresu. Podłącz ten telefon do tego samego routera co telewizor, bez VPN, i spróbuj ponownie."
   },
   "lock_title": "Skieruj tryb Developer mode z powrotem na telewizor",
+  "lock_body": "Po tym kroku TizenShelf sam instaluje aplikacje.",
   "lock_waiting": "Oczekiwanie, aż telewizor będzie miał 127.0.0.1",
   "lock_hint_off": "Tryb Developer mode jest wyłączony. Włącz go z powrotem: TizenShelf instaluje przez niego aplikacje.",
   "lock_hint_not_set": "Telewizor ma w polu Host PC IP adres {1}. Zmień go na 127.0.0.1.",

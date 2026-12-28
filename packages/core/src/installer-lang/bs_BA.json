@@ -125,7 +125,7 @@
     "computer": "Televizor vjeruje ovom računaru",
     "phone": "Televizor vjeruje ovom telefonu"
   },
-  "ready_body": "Daljinski upravljač možete odložiti.",
+  "ready_body": "Držite daljinski upravljač u blizini: treba vam za posljednji korak.",
   "ready_cert_until": {
     "computer": "Ovaj računar već ima certifikat za ovaj televizor, važi do {1}. TizenShelf se instalira pomoću njega.",
     "phone": "Ovaj telefon već ima certifikat za ovaj televizor, važi do {1}. TizenShelf se instalira pomoću njega."
@@ -247,6 +247,7 @@
     "phone": "Adresa ovog telefona na Wi-Fi mreži televizora nije adresa kućne mreže, a televizor ne prihvata certifikat ni s jedne druge adrese. Spojite ovaj telefon na isti ruter kao televizor, bez VPN-a, pa pokušajte ponovo."
   },
   "lock_title": "Usmjerite Developer mode nazad na televizor",
+  "lock_body": "Nakon ovog koraka TizenShelf sam instalira aplikacije.",
   "lock_waiting": "Čekam da televizor dobije 127.0.0.1",
   "lock_hint_off": "Developer mode je isključen. Ponovo ga uključite: TizenShelf preko njega instalira aplikacije.",
   "lock_hint_not_set": "Televizor ima {1} kao Host PC IP. Promijenite ga u 127.0.0.1.",
