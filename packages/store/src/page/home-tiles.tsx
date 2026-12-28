@@ -15,7 +15,7 @@ import { Focusable } from "./focusable";
 import { addStrings, isRtl, t } from "./i18n";
 import { Icon } from "./icons";
 import { useInSight } from "./in-sight";
-import { failTitle, notInstalled } from "./install-problem";
+import { notInstalled } from "./install-problem";
 import { iconState, Label, Same } from "./kit";
 import { isPreview } from "./entry-info";
 import { router } from "./router";
@@ -25,7 +25,10 @@ import { ev, move, type as typeScale } from "./tokens";
 addStrings({
   "home.mixed": "Reviewed, then the newest",
   "home.preview": "Preview, then reviewed",
-  "home.all": "All apps"
+  "home.all": "All apps",
+  // (a failed job, under a tile: the whole sentence does not fit there)
+  "home.notInstalled": "Not installed",
+  "home.notUpdated": "Not updated"
 });
 
 const CARD = ev.card;
@@ -287,7 +290,9 @@ function Card(props: CardProps): VNode {
 }
 
 const failedLine = (f: Failure | undefined, owned: string | undefined): string | undefined =>
-  notInstalled(f) ? failTitle(f, owned !== undefined) : undefined;
+  notInstalled(f)
+    ? t(owned !== undefined && f?.kind === "update" ? "home.notUpdated" : "home.notInstalled")
+    : undefined;
 
 /** A card that draws again only when what it shows changes: not with the percent of another one. */
 function OneCard(props: CardProps): VNode {

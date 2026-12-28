@@ -124,3 +124,22 @@ test("a focused row's icon ring is measured against the row's plate", { skip }, 
   assert.equal(box.id, "f-row");
   assert.ok(Math.abs(box.room + 0.72) < 0.05, "room " + String(box.room));
 });
+
+/** What the check says about one line of text in a tile's place, by the check's name. */
+async function lineIn(css, text) {
+  await page.setContent(
+    "<!doctype html><style>*{margin:0}body{font:40px/44px sans-serif;color:#fff;background:#000}" +
+      ".os-frame{position:relative;width:1920px;height:1080px}.hm-card{padding:200px}" +
+      ".os-mq{display:block;width:248px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;" +
+      css +
+      '}</style><div class="os-frame"><div class="hm-card"><div class="cat">' +
+      `<span class="os-mq"><span>${text}</span></span></div></div></div>`
+  );
+  return page.evaluate(`(${measure.toString()})(${JSON.stringify({ ...CFG, tile: true })})`);
+}
+
+test("a line under a tile that does not fit is found", { skip }, async () => {
+  const long = await lineIn("", "Aggiornamento disponibile");
+  assert.match(long.tile.join(), /Aggiornamento disponibile" \d+ px in 248/);
+  assert.deepEqual((await lineIn("", "Installata")).tile, []);
+});

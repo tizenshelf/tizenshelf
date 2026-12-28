@@ -227,6 +227,8 @@
   "home.emptyTitle": "尚無可顯示的應用程式",
   "home.mixed": "已審查，然後是最新的",
   "home.noAnswer": "網際網路沒有回應",
+  "home.notInstalled": "未安裝",
+  "home.notUpdated": "未更新",
   "home.preview": "預覽，然後是已審查的",
   "home.refreshing": "正在下載目錄…",
   "install.ask": "要安裝 {name} 嗎？",
