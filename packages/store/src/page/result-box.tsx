@@ -10,7 +10,7 @@
 import { Fragment, h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { AppView, StoreState } from "./api";
-import { addCss } from "./css";
+import { addCss, tall } from "./css";
 import { installedApp, refusedForKey } from "./entry-info";
 import { focus } from "./focus";
 import { failText, refusedBy } from "./install-problem";
@@ -260,11 +260,13 @@ addCss(
     ".rb.two .rb-ic.many>:not(:first-child){display:none}",
     ".rb.bare .rb-ic,.rb.bare .rb-g{display:none}",
     ".rb.bare .rb-t{margin:0}",
-    ".rb-t span{display:block;max-width:700px;margin-top:2px;font-size:" +
+    ".rb-t span{display:block;max-width:700px;font-size:" +
       String(typeScale.secondary) +
       "px;line-height:1.25;color:" +
       ev.muted +
-      ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" +
+      tall("2px") +
+      "}",
     ".rb.warn .rb-t span,.rb.warn .rb-g{color:#ffbd6b}",
     // a failure's box holds a sentence: under the top bar, where it has the room
     ".rb.warn{top:128px}.rb.warn .rb-t span{max-width:960px;white-space:normal}",

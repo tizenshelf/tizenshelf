@@ -138,6 +138,17 @@ async function lineIn(css, text) {
   return page.evaluate(`(${measure.toString()})(${JSON.stringify({ ...CFG, tile: true })})`);
 }
 
+test(
+  "letters cut at the top of their box are found, and those with room are not",
+  { skip },
+  async () => {
+    const cut = await lineIn("line-height:20px", "Ấ");
+    assert.equal(cut.ink.length, 1);
+    assert.match(cut.ink[0], /cut by [\d.]+ px at the top of span\.os-mq/);
+    assert.deepEqual((await lineIn("line-height:20px;padding:20px 0", "Ấ")).ink, []);
+  }
+);
+
 test("a line under a tile that does not fit is found", { skip }, async () => {
   const long = await lineIn("", "Aggiornamento disponibile");
   assert.match(long.tile.join(), /Aggiornamento disponibile" \d+ px in 248/);

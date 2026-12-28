@@ -14,7 +14,7 @@ import { addStrings, t } from "./i18n";
 import { AppIcon, Label } from "./kit";
 import { Mark } from "./mark";
 import { Bar, Cover, jobShare, stepWords, usePace } from "./app-progress";
-import { addCss } from "./css";
+import { addCss, tallLine } from "./css";
 import { Icon } from "./icons";
 import { ev, type as typeScale } from "./tokens";
 
@@ -240,7 +240,7 @@ addCss(
       "px;color:" +
       ev.muted +
       ";white-space:nowrap}",
-    ".ma-l>bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}",
+    ".ma-l>bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;" + tallLine() + "}",
     ".ma-l>span,.ma-l>svg{flex:none}.ma-l>svg{margin-right:10px}",
     ".ma-row.x .ma-l{color:" + ev.mutedLit + "}",
     ".ma-bar{position:absolute;left:156px;top:118px;width:" + String(BAR) + "px}",

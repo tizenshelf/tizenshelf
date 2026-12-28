@@ -34,7 +34,7 @@ import {
   versionOf,
   type Action
 } from "./entry-info";
-import { addCss } from "./css";
+import { addCss, tall } from "./css";
 import { focus } from "./focus";
 import { phoneText } from "./search-qr";
 import { Focusable, focusComing, registerDrawn } from "./focusable";
@@ -110,7 +110,9 @@ addCss(
     // who made it, who listed it and what kind of app: each part whole, a part that does not fit
     // starts a line of its own. The hairline before each part lies outside the box for the first
     // part of a line
-    ".ap-mk{overflow:hidden;margin:12px 0 -3px;line-height:1.35;font-weight:500;color:" +
+    ".ap-mk{overflow:hidden;margin:0 0 -3px;" +
+    tall("12px") +
+    ";line-height:1.35;font-weight:500;color:" +
     ev.muted +
     ";will-change:opacity,transform}" +
     ".ap-mk>div{display:flex;flex-wrap:wrap;margin-left:-48px}" +
@@ -121,7 +123,9 @@ addCss(
     // (under a name of two lines it keeps to one, and the maker's name gives way: the words stay
     // under the top bar at the largest text size)
     ".hm-tx h2.l~.ap-mk>div{flex-wrap:nowrap}.hm-tx h2.l~.ap-mk .it{flex:none}.hm-tx h2.l~.ap-mk .it:first-child{flex:0 1 auto;min-width:0}" +
-    ".ap-mk bdi{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
+    ".ap-mk bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;" +
+    tall() +
+    "}" +
     ".ap-acts{display:flex}" +
     ".ap-wd+.ap-acts{margin-top:" +
     String(LINES.buttons - LINES.words) +

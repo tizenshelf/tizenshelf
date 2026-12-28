@@ -120,6 +120,25 @@ export function measure(cfg) {
     });
     return u;
   }
+  // the drawn letters of a text, from its baseline up and down (px of the frame)
+  var pen = document.createElement("canvas").getContext("2d");
+  function inkOf(node, el) {
+    var range = document.createRange();
+    range.selectNodeContents(node);
+    var rects = range.getClientRects();
+    if (rects.length === 0) return null;
+    var s = getComputedStyle(el);
+    pen.font = [s.fontWeight, s.fontSize, s.fontFamily].join(" ");
+    var m = pen.measureText(node.textContent.trim());
+    var first = box(rects[0]);
+    var last = box(rects[rects.length - 1]);
+    // (a line's box is its first font's, whatever font draws the letters)
+    var scale = (first.b - first.t) / (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent);
+    return {
+      t: first.t + (m.fontBoundingBoxAscent - m.actualBoundingBoxAscent) * scale,
+      b: last.t + (m.fontBoundingBoxAscent + m.actualBoundingBoxDescent) * scale
+    };
+  }
   function clips(el) {
     var s = getComputedStyle(el);
     return s.overflowX !== "visible" || s.overflowY !== "visible";
@@ -204,11 +223,16 @@ export function measure(cfg) {
       for (var c = own ? el : el.parentElement; r && c && c !== frame; c = c.parentElement) {
         if (!clips(c)) continue;
         var cb = box(c.getBoundingClientRect());
+        var cs = getComputedStyle(c);
         r = {
           l: Math.max(r.l, cb.l),
           t: Math.max(r.t, cb.t),
           r: Math.min(r.r, cb.r),
-          b: Math.min(r.b, cb.b)
+          // (the room under a line is not the line)
+          b: Math.min(
+            r.b,
+            cb.b - (cs.textOverflow === "ellipsis" ? parseFloat(cs.paddingBottom) : 0)
+          )
         };
         if (r.r - r.l < 1 || r.b - r.t < 1) r = null;
       }
@@ -231,6 +255,28 @@ export function measure(cfg) {
         if (t.t < at - 1 && t.b > at + 1 && !fades)
           out.text.push(label(el) + " cut at the top of a scrolled area " + where(t));
       }
+      own.forEach(function (node) {
+        var ink = inkOf(node, el);
+        for (var c = el; ink && c && c !== frame; c = c.parentElement) {
+          if (c.hasAttribute("data-scroll")) break;
+          if (getComputedStyle(c).display === "inline" || !clips(c)) continue;
+          var cut = box(c.getBoundingClientRect());
+          // (more than one line: those past the last that shows are left out as a whole)
+          var under = c.scrollHeight > c.clientHeight + 1 ? 0 : ink.b - cut.b;
+          if (cut.t - ink.t > 1 || under > 1) {
+            out.ink.push(
+              label(el) +
+                " cut by " +
+                Math.max(cut.t - ink.t, under).toFixed(1) +
+                " px at the " +
+                (cut.t - ink.t > 1 ? "top" : "bottom") +
+                " of " +
+                label(c)
+            );
+            break;
+          }
+        }
+      });
       var truncated = el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1;
       if (truncated && clips(el) && !truncationOk(el))
         out.text.push(label(el) + " cut off " + where(b));
@@ -531,7 +577,7 @@ export function focusRing() {
   // (a screenshot stays, and a copy over it lifts)
   var r = (el.querySelector(".lf") || el).getBoundingClientRect();
   var f = el.closest(".f");
-  var name = f.querySelector(".lab>:first-child");
+  var name = f.querySelector(".lab .os-mq") || f.querySelector(".lab>:first-child");
   // (a screenshot is large, and its neighbours close: the ring is its focus, it grows little)
   var least = el.className.indexOf("ap-pic") < 0 ? 1.1 : 1.02;
   var frame = document.querySelector(".os-frame").getBoundingClientRect().width / 1920;
@@ -553,7 +599,11 @@ export function focusRing() {
   return {
     grow: lift / frame,
     least: least,
-    gap: name ? (name.getBoundingClientRect().top - (r.bottom + 8 * lift)) / frame : null,
+    // (to its line: the room over tall letters is the name's own)
+    gap: name
+      ? (name.getBoundingClientRect().top - (r.bottom + 8 * lift)) / frame +
+        parseFloat(getComputedStyle(name).paddingTop)
+      : null,
     room: plate ? Math.min.apply(null, room) : null,
     rooms: plate ? room.map(Math.round).join(" ") : "",
     ring: [r.left - 8 * lift, r.top - 8 * lift, r.right + 8 * lift, r.bottom + 8 * lift].map(

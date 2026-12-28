@@ -17,7 +17,7 @@ import {
   versionOf,
   versionWords
 } from "./entry-info";
-import { addCss } from "./css";
+import { addCss, tall } from "./css";
 import { Focusable } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { Icon, type IconName } from "./icons";
@@ -164,11 +164,15 @@ addCss(
     ev.muted +
     "}" +
     ".ap-rib b{display:flex;align-items:center;font-weight:600;white-space:nowrap}" +
-    ".ap-rib b>bdi,.ap-rib b>span{min-width:0;overflow:hidden;text-overflow:ellipsis}" +
+    ".ap-rib b>bdi,.ap-rib b>span{min-width:0;overflow:hidden;text-overflow:ellipsis;" +
+    tall() +
+    "}" +
     ".ap-ribw.small{margin-top:8px}" +
     // the first screen's: plain words with hairlines between them (the one before a line's first
     // fact lies outside the box)
-    ".ap-facts{overflow:hidden;line-height:1.35;font-weight:500;color:" +
+    ".ap-facts{overflow:hidden;" +
+    tall() +
+    ";line-height:1.35;font-weight:500;color:" +
     ev.text2 +
     "}" +
     ".ap-facts>div{display:flex;flex-wrap:wrap;margin-left:-45px}" +

@@ -8,7 +8,7 @@ import { h, type ComponentChildren, type VNode } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Cover, jobShare, stepLabel, usePace } from "./app-progress";
 import { ArtCanvas } from "./art";
-import { addCss } from "./css";
+import { addCss, tall } from "./css";
 import { Focusable } from "./focusable";
 import { GRID } from "./home-tiles";
 import { LINES, type StatusPart } from "./home-hero";
@@ -49,7 +49,9 @@ addCss(
     ".tg.down .tg-top{transform:translateX(-1920px)}",
     // the words grow upwards from their last line; the name goes up to let the maker in
     ".tg-w{position:absolute;left:0;right:0;bottom:0}",
-    ".tg-w h2{margin:0 0 12px;font-size:96px;font-weight:700;letter-spacing:-.035em;line-height:1.04;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;will-change:transform,opacity;transition:" +
+    ".tg-w h2{margin:0 0 12px;" +
+      tall() +
+      ";font-size:96px;font-weight:700;letter-spacing:-.035em;line-height:1.04;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;will-change:transform,opacity;transition:" +
       move("transform", 300) +
       "," +
       move("opacity", ev.ms.text, ev.fadeEase) +
@@ -59,8 +61,8 @@ addCss(
     ".tg-w h2.s{font-size:68px;letter-spacing:-.03em;line-height:1.1}",
     ".tg-w h2.q{font-size:54px;letter-spacing:-.03em;line-height:1.25;white-space:normal;-webkit-line-clamp:2}",
     ".tg-w>div{position:relative;max-width:1010px;line-height:1.35;color:" + ev.text2 + "}",
-    ".tg-w p{margin:0;-webkit-line-clamp:2;" + fades + "}",
-    ".tg-m{position:absolute;left:0;bottom:100%;margin-bottom:9px;max-width:1010px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500;color:" +
+    ".tg-w p{margin:0;" + tall("0px", ".2em") + ";-webkit-line-clamp:2;" + fades + "}",
+    ".tg-m{position:absolute;left:0;bottom:100%;margin-bottom:9px;padding-top:.4em;max-width:1010px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500;color:" +
       ev.muted +
       ";opacity:0;transform:translateY(12px);will-change:transform,opacity;transition:" +
       move("opacity", 90, ev.fadeEase) +
@@ -88,7 +90,9 @@ addCss(
       fades +
       "}",
     ".tg-fl>span{display:flex;align-items:center;flex:none}.tg-fl svg{margin-right:9px}",
-    ".tg-fl>span:last-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}",
+    ".tg-fl>span:last-child{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;" +
+      tall() +
+      "}",
     ".tg-fl .os-sep{margin:0 22px;flex:none}",
     ".tg-fl .w{color:" + ev.attention + "}",
     ".tg .out,.tg-w.out h2,.tg-w.out p,.tg-w.out .tg-m{opacity:0;transition-duration:300ms,90ms}",

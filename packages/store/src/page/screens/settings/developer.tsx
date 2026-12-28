@@ -6,7 +6,7 @@ import { h, type VNode } from "preact";
 import { useState } from "preact/hooks";
 import type { Api, StoreState } from "../../api";
 import { Note, PaneHead, Toggle, useAction } from "../../components/settings-parts";
-import { addCss } from "../../css";
+import { addCss, tallLine } from "../../css";
 import { dayText } from "../../entry-info";
 import { focus } from "../../focus";
 import { addStrings, t } from "../../i18n";
@@ -34,7 +34,9 @@ addCss(
   ".os-hr{display:flex;align-items:center;margin-top:20px;padding-top:20px;border-top:1px solid " +
     ev.sep +
     "}.os-hr>span{flex:1;min-width:0;padding-right:32px;font-weight:600;line-height:1.3}" +
-    ".os-hr small{display:block;overflow:hidden;text-overflow:ellipsis;font-size:" +
+    ".os-hr small{display:block;overflow:hidden;text-overflow:ellipsis;" +
+    tallLine() +
+    ";font-size:" +
     String(typeScale.secondary) +
     "px;font-weight:400;color:" +
     ev.muted +
