@@ -3316,6 +3316,50 @@ test("an update across keys waits for the person's yes", async () => {
   }
 });
 
+test("a copy that another key put over the store's is put back by the person alone", async () => {
+  const s = await running({ checkMs: 20 });
+  let repairs = 0;
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.call("POST", "/install", { entryId: "demo-app" });
+    await s.idle();
+    s.store.queue.onChange((event) => (repairs += event.step === "failed" ? 1 : 0));
+    otherKey(null, null, s.tv);
+    s.tv.installed.set(FOUND + ".App", { version: "0.0.1" });
+    await s.until(() => demoOf(s).otherKey);
+    await s.idle();
+    const looks = () => s.logs.filter(([event]) => event === "tampered").length;
+    const before = looks();
+    await s.until(() => looks() > before + 3);
+    await s.idle();
+    assert.equal(repairs, 1);
+  } finally {
+    s.store.stop();
+  }
+});
+
+test("Open beside a waiting update: the app does not ask about that update again", async () => {
+  const s = await running({
+    prepare: (dataDir, _dir, tv) => {
+      const apps = { "demo-app": installed("demo-app", "0.9.0") };
+      apps["demo-app"].policy = "ask";
+      writeFileSync(path.join(dataDir, "apps.json"), JSON.stringify({ apps }));
+      tv.installed.set(FOUND + ".App", { version: core.widgetVersionFor(1) });
+    }
+  });
+  const notice = () => JSON.parse(readFileSync(s.deps.noticeFile, "utf8")).apps[FOUND];
+  try {
+    await s.call("POST", "/catalog/refresh");
+    await s.until(() => notice());
+    assert.equal(notice().notified, false);
+    assert.equal((await s.call("POST", "/open", { entryId: "demo-app" })).status, 200);
+    assert.deepEqual(notice(), { version: "1.0.0", notified: true });
+    assert.equal(demoOf(s).updateVersion, "1.0.0", "the store still offers it");
+  } finally {
+    s.store.stop();
+  }
+});
+
 test("an install finds the TV's own copy before it downloads", async () => {
   const s = await running();
   try {
