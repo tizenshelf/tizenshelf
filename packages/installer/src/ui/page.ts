@@ -31,6 +31,7 @@ import {
   mini,
   note,
   primary,
+  READ_FIRST,
   say,
   sayHtml,
   sayWords,
@@ -510,14 +511,16 @@ function repair(state: InstallerState): Page {
       (refused
         ? actions(
             secondary(say(state, "install_again"), again),
-            primary(say(state, "there_finish"), { type: "point-back" })
+            primary(say(state, "there_finish"), { type: "point-back" }),
+            READ_FIRST
           )
         : renews
           ? actions(
               secondary(say(state, "install_again"), again),
-              primary(say(state, "repair_renew"), { type: "renew" })
+              primary(say(state, "repair_renew"), { type: "renew" }),
+              READ_FIRST
             )
-          : actions("", primary(say(state, "install_again"), again)))
+          : actions("", primary(say(state, "install_again"), again), READ_FIRST))
   };
 }
 
@@ -544,7 +547,8 @@ function warning(state: InstallerState): Page {
           "data-ack": "",
           "data-act": act({ type: "set-up-again" })
         }),
-        primary(say(state, "nav_back"), { type: "back" })
+        primary(say(state, "nav_back"), { type: "back" }),
+        READ_FIRST
       )
   };
 }
