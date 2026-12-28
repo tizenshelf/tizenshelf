@@ -130,6 +130,8 @@
   "community.scanClean": "Scan: nichts gefunden",
   "community.scanFindings": "Scan-Funde: {n}",
   "community.warn": "Diese App hat niemand geprüft. TizenShelf hat sie nur gescannt: Installiere sie nur, wenn du ihrem Entwickler vertraust.",
+  "compare.body": "Zeigt der Installer dieselbe Zahl? Antworte dort.",
+  "compare.title": "Vergleiche die beiden Zahlen",
   "fail.BUSY_APP_RUNNING": "Die App ist auf dem Fernseher geöffnet. Schließe sie und versuche es erneut.",
   "fail.CATALOG_EXPIRED": "Der Katalog ist veraltet. Verbinde den Fernseher mit dem Internet und versuche es erneut.",
   "fail.CATALOG_LATE": "Die App-Liste ist nicht aktuell. TizenShelf versucht es selbst erneut.",

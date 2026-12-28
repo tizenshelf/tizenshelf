@@ -130,6 +130,8 @@
   "community.scanClean": "Scanning: intet fundet",
   "community.scanFindings": "Scanning: {n} fund",
   "community.warn": "Ingen har gennemgået denne app. TizenShelf har kun scannet den: Installer den kun, hvis du stoler på den, der har lavet den.",
+  "compare.body": "Viser installationsprogrammet det samme tal? Svar der.",
+  "compare.title": "Sammenlign de to tal",
   "fail.BUSY_APP_RUNNING": "Appen er åben på tv'et. Luk den, og prøv igen.",
   "fail.CATALOG_EXPIRED": "Kataloget er forældet. Forbind tv'et til internettet, og prøv igen.",
   "fail.CATALOG_LATE": "Applisten er forældet. TizenShelf prøver igen af sig selv.",

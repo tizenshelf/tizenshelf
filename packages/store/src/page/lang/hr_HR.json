@@ -130,6 +130,8 @@
   "community.scanClean": "Skeniranje: ništa nije pronađeno",
   "community.scanFindings": "Skeniranje: nalaza {n}",
   "community.warn": "Nitko nije pregledao ovu aplikaciju. TizenShelf ju je samo skenirao: instalirajte je samo ako vjerujete onome tko ju je napravio.",
+  "compare.body": "Prikazuje li instalacijski program isti broj? Odgovorite ondje.",
+  "compare.title": "Usporedite dva broja",
   "fail.BUSY_APP_RUNNING": "Aplikacija je otvorena na televizoru. Zatvorite je i pokušajte ponovno.",
   "fail.CATALOG_EXPIRED": "Katalog je zastario. Povežite televizor s internetom i pokušajte ponovno.",
   "fail.CATALOG_LATE": "Popis aplikacija nije ažuran. TizenShelf sam pokušava ponovno.",
