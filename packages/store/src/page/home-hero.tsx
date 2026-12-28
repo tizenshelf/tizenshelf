@@ -53,11 +53,11 @@ addCss(
     move("opacity", ev.ms.text, ev.fadeEase) +
     "}" +
     ".hm-tx.out h2,.hm-tx.out p,.hm-st.out{opacity:0;transition-duration:90ms}" +
-    // (set tight: at the largest text size the name still starts clear under the top bar)
-    ".hm-tx h2{margin:0;font-size:96px;letter-spacing:-.035em;line-height:1.04;-webkit-line-clamp:2;word-wrap:break-word;will-change:opacity,transform}" +
+    // (set tight, and in rem: a name this large does not grow with the text, or it meets the top bar)
+    ".hm-tx h2{margin:0;font-size:6rem;letter-spacing:-.035em;line-height:1.04;-webkit-line-clamp:2;word-wrap:break-word;will-change:opacity,transform}" +
     // a long name takes two lines: set smaller, with one line of summary under it, so the words
     // stay under the top bar at the largest text size too
-    ".hm-tx h2.l{font-size:68px}" +
+    ".hm-tx h2.l{font-size:4.25rem}" +
     ".hm-tx h2.l~p{-webkit-line-clamp:1}" +
     // two lines at most (the app page has the rest), ending in an ellipsis
     ".hm-tx p.ln{position:relative;visibility:hidden}.hm-ln,.hm-tx p.bk>bdi{animation:mv-in 220ms ease-out backwards}.hm-ln{visibility:visible;position:absolute;left:0;right:0;top:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +

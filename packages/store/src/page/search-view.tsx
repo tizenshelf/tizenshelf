@@ -632,8 +632,8 @@ addCss(
     "html[dir=rtl] .sr-line p{text-align:right}",
     ".sr-line.s{font-size:" + String(typeScale.secondary) + "px;color:" + ev.mutedLit + "}",
     // the query is a display, not a stop. It reads left to right in every language: app names do
-    ".sr-q{display:flex;align-items:center;direction:ltr;font-size:96px;font-weight:700;letter-spacing:-.035em;line-height:1.1;white-space:nowrap}",
-    ".sr-q.l{font-size:68px}",
+    ".sr-q{display:flex;align-items:center;direction:ltr;font-size:6rem;font-weight:700;letter-spacing:-.035em;line-height:1.1;white-space:nowrap}",
+    ".sr-q.l{font-size:4.25rem}",
     "html[dir=rtl] .sr-q{justify-content:flex-end}html[dir=rtl] .sr-q.none{direction:rtl;justify-content:flex-start;letter-spacing:0}",
     ".sr-q span{min-width:0;overflow:hidden;padding:.12em 0;margin:-.12em 0}",
     // (the rest of the name gives way before what was typed)
