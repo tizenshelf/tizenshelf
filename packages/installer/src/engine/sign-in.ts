@@ -100,6 +100,7 @@ function toSignIn(
     identity: null,
     keeps: there && !!ctx.secret.keptKey,
     forKept: !!ctx.secret.keptKey,
+    keyWaits: !ctx.secret.keptKey && ctx.state().repair !== "renew" && hasKey(ctx),
     locked: null,
     signInUrl: signInUrl(crypto.randomBytes(16).toString("hex")),
     notices,
@@ -226,8 +227,9 @@ export function certificateFor(ctx: Context, ip: string): SigningIdentity | null
 }
 
 /** The sign-in step with the kept key still locked: its page says why before the device asks. */
-function waitForLock(ctx: Context, locked: "first" | "again"): void {
+export function waitForLock(ctx: Context, locked: "first" | "again"): void {
   ctx.set({
+    keyWaits: false,
     step: "sign-in",
     busy: null,
     identity: null,

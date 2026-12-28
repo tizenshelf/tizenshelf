@@ -148,7 +148,7 @@ test("the page of a repair offers first what deletes nothing, and says what a ne
   const other = { problem: { code: "INSTALL_REFUSED_AUTHOR", words: null } };
   const asks = (patch) => renderView(at("install", { ...other, ...patch }), NO_UPDATE);
   assert.deepEqual(acts(asks({ renews: true })), ["pri renew", "sec replace"]);
-  assert.deepEqual(acts(asks({ renews: false })), ["pri replace"]);
+  assert.deepEqual(acts(asks({ renews: false })), ["pri replace", "sec back"]);
   // An older installer has nothing to try again: another one has to run.
   const said = { key: "fail_newer_body", values: ["0.12.0"] };
   const newer = asks({ problem: { code: "STORE_NEWER", words: said } });

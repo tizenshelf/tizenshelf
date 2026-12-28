@@ -504,6 +504,10 @@ test("no background check opens the lock: the person goes on to it, or takes a n
   assert.equal(engine.state().locked, null);
   assert.equal(engine.state().notices[0]?.key, "sign_in_reinstall");
   assert.equal(keys.asked, 0);
+  // Pressed by mistake: the kept key is offered again.
+  await engine.act({ type: "back" });
+  assert.equal(engine.state().step, "sign-in");
+  assert.equal(engine.state().locked, "first");
   engine.stop();
 });
 
