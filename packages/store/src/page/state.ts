@@ -104,16 +104,27 @@ function pageVersion(): string {
   }
 }
 
-// Tizen 6.0 keeps a web service loaded when its package is updated, and a service before 0.9.0
-// does not end itself then: the new page talks to the old service, which offers the same update
-// again. Only a restart of the TV ends it, and the page says so instead. (Page and service come
-// from one package: any other version is a service the TV kept, no order needed.)
+// Right after an update the old service can still answer, for a moment before it ends. Tizen 6.0
+// keeps it loaded, and one before 0.9.0 does not end itself: it offers the same update again until
+// the TV restarts, and the page says so instead. (Page and service come from one package: any
+// other version is a service the TV kept, no order needed.)
 function oldService(state: StoreState): boolean {
   const own = state.apps.find((app) => app.entryId === SELF);
   const page = pageVersion();
   // `version`, not `widget`: after a downgrade `widget` stays the higher one (own-version.ts)
   const service = (own?.version ?? "").replace(/^v/, "");
   return !!service && !!page && service !== page;
+}
+
+/** The step that ends the refusal, over whatever is open. */
+function toTvStep(): void {
+  if (!["tv", "first-run"].includes(router.current().name)) router.push("tv");
+}
+
+/** What an answer of the service says of itself. */
+function answer(last: StoreState | null, now: StoreState): Pick<StoreView, "away" | "restart"> {
+  // (one answer from the old service can be its last: a restart is needed when the next is old too)
+  return { away: false, restart: last !== null && oldService(last) && oldService(now) };
 }
 
 export interface Store {
@@ -278,7 +289,7 @@ export function createStore(io: Io): Store {
       const apps = patch.state.apps.map((app) =>
         app.entryId === SELF ? { ...app, updateVersion: null, ask: null } : app
       );
-      patch = { ...patch, state: { ...patch.state, apps: apps }, restart: true };
+      patch = { ...patch, state: { ...patch.state, apps: apps } };
     }
     if (patch.away === false && view.status === "silent") patch = { ...patch, status: "ready" };
     if (patch.state) patch = { ...patch, failed: realFailures(patch) };
@@ -337,10 +348,6 @@ export function createStore(io: Io): Store {
       set({ notice: "" });
     }, 6000);
   };
-  /** The step that ends the refusal, over whatever is open. */
-  const toTvStep = (): void => {
-    if (!["tv", "first-run"].includes(router.current().name)) router.push("tv");
-  };
   // jobs that ended since the state was last read
   const ended: Record<string, true> = {};
   let show = "";
@@ -350,6 +357,7 @@ export function createStore(io: Io): Store {
   // opens, once for each version. A fresh install has nothing new: first run marks its version as
   // shown too.
   let started = false;
+  let told = false;
   // (the service may learn it a moment after the page starts, or know an answer that is old by
   // now; nothing opens under the hands of a person who has begun to use the store)
   const openRefused = (state: StoreState): boolean => {
@@ -359,13 +367,16 @@ export function createStore(io: Io): Store {
     return true;
   };
   const firstRun = (api: Api, state: StoreState | null): void => {
-    if (started || !state) return;
+    // (the old service does not know what is new; the new one does once it has read its catalog)
+    if (told || !state || oldService(state)) return;
+    const done = state.settings.firstRunDone;
     started = true;
-    if (router.current().name !== "home") return;
-    if (state.settings.firstRunDone && openRefused(state)) return;
+    told = !done || state.catalog !== null;
+    if (router.current().name !== "home" || (done && !untouched())) return;
+    if ((done && openRefused(state)) || !told) return;
     const fresh = newToShow(state);
     if (fresh) void api.setSettings({ newShown: fresh }).then(undefined, () => undefined);
-    if (!state.settings.firstRunDone) router.go("first-run");
+    if (!done) router.go("first-run");
     else if (fresh) router.go("whats-new");
     else if (invites(state)) router.go("invite");
   };
@@ -386,7 +397,7 @@ export function createStore(io: Io): Store {
             delete jobs[id];
             delete ended[id];
           });
-          set({ state: withAsked(state), away: false, jobs: jobs });
+          set({ state: withAsked(state), jobs: jobs, ...answer(view.state, state) });
           firstRun(api, state);
           openRefused(state);
           // an entry a computer sent is shown at once: the developer looks at the TV
@@ -548,7 +559,7 @@ export function createStore(io: Io): Store {
                       return api.state().then(
                         (state) => {
                           if (!stopped && read === asked)
-                            set({ state: withAsked(state), away: false });
+                            set({ state: withAsked(state), ...answer(view.state, state) });
                           notify(code);
                         },
                         () => {
