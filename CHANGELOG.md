@@ -145,6 +145,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - The dot on My apps also stands for an app that the TV lost while it was installed
 - **Updates** in My apps counts and lists only what still waits, not the apps that are updated
 - The number of a pull request, typed in Search, finds its app while Testing is on
+- An app with a part in the background is said to be able to open by itself, which is what it can
+  do. Before, the page said that it comes back when you close another app
 
 ## [0.10.1] - 2026-12-16
 

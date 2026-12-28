@@ -50,8 +50,8 @@ addStrings({
   "app.fx.home-network": "Connects to devices in your home",
   "app.fx.home-networkDetail":
     "It talks to devices on your network, such as a PC or a media server.",
-  "app.fx.comes-forward": "Comes back by itself",
-  "app.fx.comes-forwardDetail": "When you close another app, it opens again in front.",
+  "app.fx.comes-forward": "Can open by itself",
+  "app.fx.comes-forwardDetail": "A part of it in the background can bring it to the front.",
   "app.fx.service-start": "Starts when the TV turns on",
   "app.fx.service-startDetail": "It runs before you open it.",
   "app.fx.service": "Keeps running after you leave it",
@@ -413,7 +413,7 @@ export function accessRows(e: CatalogEntry): AccessRow[] {
 const FX_ICONS: Record<string, IconName> = {
   listens: "warn",
   "home-network": "home",
-  "comes-forward": "undo",
+  "comes-forward": "play",
   "service-start": "power",
   service: "refresh"
 };
