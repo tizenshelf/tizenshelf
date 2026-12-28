@@ -76,6 +76,7 @@ function fakeKeys() {
  * both screens; `compared` counts how often they were asked.
  */
 async function setUp(keys, tv = {}, overrides = {}) {
+  const before = keys.asked;
   const sdbd = await fakeSdbd((command) => {
     if (command === "0 getduid") return (tv.duid ?? DUID) + "\n";
     if (command === "0 vd_applist") return OTHERS + (tv.has ? LISTED : "");
@@ -155,6 +156,12 @@ async function setUp(keys, tv = {}, overrides = {}) {
   });
   await engine.act({ type: "scan" });
   await engine.act({ type: "choose", ip: TV.ip });
+  const { locked } = engine.state();
+  if (locked) {
+    assert.equal(locked, "first");
+    assert.equal(keys.asked, before, "the page that explains comes before the lock");
+    await engine.act({ type: "check" });
+  }
   const taken = () => Promise.all(taking);
   return { engine, deps, sdbd, signedWith, requests, given, taken, person };
 }
@@ -209,19 +216,19 @@ test("a key that stays locked stops the set-up: nothing goes on without a word",
   keys.unlocks = false;
   const { engine, sdbd, requests } = await setUp(keys, { has: true });
   assert.equal(engine.state().step, "sign-in");
-  assert.equal(engine.state().locked, true);
+  assert.equal(engine.state().locked, "again");
   assert.equal(engine.state().signInUrl, null);
   // An answer of an earlier sign-in would make a new key.
   await engine.act(ANSWER);
   assert.equal(requests.length, 0);
   await engine.act({ type: "check" });
-  assert.equal(engine.state().locked, true);
+  assert.equal(engine.state().locked, "again");
   assert.equal(keys.asked, 2, "asked again");
   keys.unlocks = true;
   await engine.act({ type: "check" });
   sdbd.close();
   assert.equal(engine.state().step, "install");
-  assert.equal(engine.state().locked, false);
+  assert.equal(engine.state().locked, null);
 });
 
 test("a kept key gives way to one of another author only after the loss was said", async () => {
@@ -263,7 +270,7 @@ test("a key that Android ended is dropped, and the loss is said on the way", asy
     sdbd.close();
     assert.equal(keys.kept.size, 0);
     assert.equal(engine.state().step, has ? "repair" : "sign-in");
-    assert.equal(engine.state().locked, false);
+    assert.equal(engine.state().locked, null);
     if (!has) assert.equal(engine.state().notices[0]?.key, "sign_in_reinstall");
   }
 });
@@ -474,31 +481,30 @@ test("a device that cannot keep the key finishes the set-up", async () => {
   assert.equal(engine.state().step, "lock");
 });
 
-test("the person is asked once while the background check goes on", async () => {
+test("no background check opens the lock: the person goes on to it, or takes a new key", async () => {
   const keys = await afterFirst();
-  const texts = keys.kept.get(DUID);
-  let unlock;
-  let asked = 0;
-  keys.load = () => {
-    asked += 1;
-    return new Promise((resolve) => (unlock = () => resolve(texts)));
-  };
-  const { startIdentity } = require("../build/engine/sign-in.js");
-  const { initialState } = require("../build/engine/types.js");
-  let state = { ...initialState("phone"), step: "developer-mode", tv: TV, duid: DUID };
-  const ctx = {
-    deps: fakeDeps({ keys }),
-    secret: { identity: null, duid: DUID },
-    state: () => state,
-    set: (patch) => (state = { ...state, ...patch })
-  };
-  const first = startIdentity(ctx);
-  await startIdentity(ctx);
-  assert.equal(asked, 1);
-  assert.equal(state.step, "developer-mode");
-  unlock();
-  await first;
-  assert.equal(state.step, "install");
+  const deps = fakeDeps({ keys, pollMs: 2, discover: () => Promise.resolve([TV]) });
+  let trusts = false;
+  const refused = Object.assign(new Error("no"), { code: "SDB_CLOSED" });
+  deps.sdbShell = () => (trusts ? Promise.resolve(DUID) : Promise.reject(refused));
+  const engine = createEngine(deps);
+  await engine.act({ type: "scan" });
+  await engine.act({ type: "choose", ip: TV.ip });
+  assert.equal(engine.state().step, "developer-mode");
+  trusts = true;
+  while (!engine.state().locked) await new Promise((done) => setTimeout(done, 2));
+  assert.equal(engine.state().step, "sign-in");
+  assert.equal(keys.asked, 0);
+  await engine.act({ type: "back" });
+  assert.equal(engine.state().step, "developer-mode");
+  await engine.act({ type: "check" });
+  assert.equal(engine.state().locked, "first");
+  await engine.act({ type: "new-certificate" });
+  assert.equal(engine.state().step, "sign-in");
+  assert.equal(engine.state().locked, null);
+  assert.equal(engine.state().notices[0]?.key, "sign_in_reinstall");
+  assert.equal(keys.asked, 0);
+  engine.stop();
 });
 
 /** What the store on the TV gives when it is asked for a certificate request on its own key. */
@@ -567,8 +573,10 @@ test("a store that does not answer to a renewal gets the kept key only after the
   assert.equal(engine.state().problem.code, "RENEWAL_NO_ANSWER");
   assert.equal(engine.state().renews, false);
   assert.equal(engine.state().keeps, true);
-  assert.equal(keys.asked, 0, "the lock was not even asked");
   await engine.act({ type: "set-up-again" });
+  assert.equal(engine.state().locked, "first");
+  assert.equal(keys.asked, 0, "the lock was not even asked");
+  await engine.act({ type: "check" });
   assert.equal(engine.state().step, "install");
   await engine.act({ type: "install" });
   await taken();

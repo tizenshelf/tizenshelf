@@ -75,7 +75,7 @@ async function useIdentity(ctx: Context, identity: SigningIdentity): Promise<voi
   ctx.set({
     identity: { validUntil: until ? until.toISOString() : null, renewal },
     signInUrl: null,
-    locked: false,
+    locked: null,
     problem: null,
     rows,
     step: renewal ? "handoff" : "install"
@@ -99,7 +99,7 @@ function toSignIn(
     identity: null,
     keeps: there && !!ctx.secret.keptKey,
     forKept: !!ctx.secret.keptKey,
-    locked: false,
+    locked: null,
     signInUrl: signInUrl(crypto.randomBytes(16).toString("hex")),
     notices,
     problem
@@ -181,7 +181,7 @@ export function certificateLost(ctx: Context, problem: Problem): void {
       identity: null,
       signInUrl: null,
       notices: [],
-      locked: false,
+      locked: null,
       problem
     });
   } else toSignIn(ctx, [], problem);
@@ -203,22 +203,28 @@ export function certificateFor(ctx: Context, ip: string): SigningIdentity | null
   return until && until.getTime() <= ctx.deps.now().getTime() ? null : saved;
 }
 
+/** The sign-in step with the kept key still locked: its page says why before the device asks. */
+function waitForLock(ctx: Context, locked: "first" | "again"): void {
+  ctx.set({
+    step: "sign-in",
+    busy: null,
+    identity: null,
+    keeps: false,
+    forKept: false,
+    locked,
+    signInUrl: null,
+    notices: [],
+    problem: null
+  });
+}
+
 /**
  * Asks the person to unlock the key kept for this TV, and goes on with it: to the install while its
  * certificate is valid, else to a sign-in for a new one. A key that stays locked stops the set-up
  * there: a new key is only the person's choice. "lost": there was one, and it is of no more use.
  */
 async function useKeptKey(ctx: Context, ip: string): Promise<"used" | "none" | "lost"> {
-  const { step } = ctx.state();
-  let kept: Awaited<ReturnType<typeof keptKey>>;
-  ctx.secret.unlocking = true;
-  try {
-    kept = await keptKey(ctx);
-  } finally {
-    ctx.secret.unlocking = false;
-  }
-  // The person went elsewhere meanwhile.
-  if (ctx.state().step !== step || ctx.state().tv?.ip !== ip) return "used";
+  const kept = await keptKey(ctx);
   if (!kept) return "none";
   if (kept === "gone") {
     forgetKey(ctx);
@@ -227,17 +233,7 @@ async function useKeptKey(ctx: Context, ip: string): Promise<"used" | "none" | "
   // It installs, also where the person asked for a renewal that the store could not give.
   if (ctx.state().repair) ctx.set({ repair: "install" });
   if (kept === "locked") {
-    ctx.set({
-      step: "sign-in",
-      busy: null,
-      identity: null,
-      keeps: false,
-      forKept: false,
-      locked: true,
-      signInUrl: null,
-      notices: [],
-      problem: null
-    });
+    waitForLock(ctx, "again");
     return "used";
   }
   const until = validUntil(kept);
@@ -249,7 +245,10 @@ async function useKeptKey(ctx: Context, ip: string): Promise<"used" | "none" | "
     return "used";
   }
   // A TV that compares the certificate itself takes no new one for the key.
-  if (!comparesKey(ctx)) return "lost";
+  if (!comparesKey(ctx)) {
+    leaveKey(ctx);
+    return "lost";
+  }
   ctx.secret.keptKey = keyPair(kept);
   await askForSignIn(ctx, ip);
   return "used";
@@ -259,20 +258,18 @@ function keyPair(identity: SigningIdentity): KeyPair {
   return { privateKeyPem: identity.author.keyPem, publicKeyDer: authorKey(identity) };
 }
 
-// Read through a call: it changes while a check awaits, which the type checker cannot see.
-function unlocking(ctx: Context): boolean {
-  return ctx.secret.unlocking === true;
-}
-
-/** Called once the TV answers: picks up the certificate for this TV, or asks for Samsung's sign-in. */
-export async function startIdentity(ctx: Context): Promise<void> {
+/**
+ * Called once the TV answers: picks up the certificate for this TV, or asks for Samsung's sign-in.
+ * `unlock`: the person read why and goes on, so the device may ask for its lock now.
+ */
+export async function startIdentity(ctx: Context, unlock = false): Promise<void> {
   const { tv, duid, repair } = ctx.state();
-  if (!tv || !duid || unlocking(ctx) || sayGiven(ctx)) return;
+  if (!tv || !duid || sayGiven(ctx)) return;
   if (repair !== "renew") {
     const { step } = ctx.state();
     const newer = await newerOnTv(ctx, tv.ip);
     // The person went elsewhere meanwhile, or another check got further.
-    if (ctx.state().step !== step || ctx.state().tv?.ip !== tv.ip || unlocking(ctx)) return;
+    if (ctx.state().step !== step || ctx.state().tv?.ip !== tv.ip) return;
     if (newer) {
       ctx.set({ step: "install", busy: null, identity: null, problem: newer });
       return;
@@ -289,7 +286,12 @@ export async function startIdentity(ctx: Context): Promise<void> {
   ctx.secret.keptKey = null;
   ctx.secret.noCsr = false;
   // A renewal is for the key that the store on the TV has.
-  const kept = repair === "renew" ? "none" : await useKeptKey(ctx, tv.ip);
+  const mayKeep = repair !== "renew" && hasKey(ctx);
+  if (mayKeep && !unlock) {
+    waitForLock(ctx, "first");
+    return;
+  }
+  const kept = mayKeep ? await useKeptKey(ctx, tv.ip) : "none";
   if (kept !== "used") await askForSignIn(ctx, tv.ip, kept === "lost");
 }
 
@@ -301,7 +303,7 @@ export async function startIdentity(ctx: Context): Promise<void> {
 export async function newCertificate(ctx: Context): Promise<void> {
   const { step, tv, problem, locked } = ctx.state();
   const { identity, keptKey: renewed } = ctx.secret;
-  const waits = step === "sign-in" && (!!renewed || locked);
+  const waits = step === "sign-in" && (!!renewed || !!locked);
   if ((step !== "install" && step !== "handoff" && !waits) || !tv) return;
   const onKept = onKeptKey(ctx);
   forgetIdentity(ctx.deps.dir, tv.ip);
@@ -322,7 +324,7 @@ export async function newCertificate(ctx: Context): Promise<void> {
       identity: null,
       keeps: false,
       forKept: false,
-      locked: false,
+      locked: null,
       problem: null
     });
     return;

@@ -233,7 +233,7 @@ fun pageFor(state: EngineState, acked: Boolean): Page = when (state.step) {
     "repair" -> Page.REPAIR
     "warning" -> Page.WARNING
     "developer-mode" -> Page.DEVELOPER
-    "sign-in" -> if (acked && !state.locked) Page.SIGN_IN else Page.READY
+    "sign-in" -> if (acked && state.locked == null) Page.SIGN_IN else Page.READY
     "install" -> if (acked || state.busy != null || state.problem != null) Page.INSTALL else Page.READY
     "handoff" -> if (state.compare != null) Page.COMPARE else Page.INSTALL
     "lock" -> Page.LOCK
@@ -1807,9 +1807,15 @@ private fun ReadyPage(state: EngineState, onAck: () -> Unit) {
     val installNext = state.step == "install"
     StepFrame(
         actions = {
-            if (state.locked) Primary(stringResource(R.string.try_again), { Engine.act("check") })
-            else Primary(stringResource(R.string.continue_), onAck)
-            if (installNext || state.forKept || state.locked) Secondary(stringResource(R.string.new_certificate), { Engine.act("new-certificate") })
+            Primary(
+                stringResource(if (state.locked == "again") R.string.try_again else R.string.continue_),
+                {
+                    // Android asks for the phone's lock only now that the person read why.
+                    if (state.locked != null) Engine.act("check")
+                    onAck()
+                },
+            )
+            if (installNext || state.forKept || state.locked != null) Secondary(stringResource(R.string.new_certificate), { Engine.act("new-certificate") })
         },
     ) {
         Headline(stringResource(R.string.ready_title))
@@ -1817,7 +1823,7 @@ private fun ReadyPage(state: EngineState, onAck: () -> Unit) {
         if (installNext) {
             val until = state.identityValidUntil?.take(10)
             Body(if (until != null) stringResource(R.string.ready_cert_until, until) else stringResource(R.string.ready_cert))
-        } else if (state.locked) {
+        } else if (state.locked != null) {
             Body(stringResource(R.string.unlock_reason))
         } else if (state.keeps) {
             // Its certificate ran out: the sign-in makes a new one for the kept key.

@@ -127,8 +127,8 @@ async function checkNow(context: Context): Promise<void> {
   const { step, locked } = context.state();
   if (step === "lock") await lockCheck(context, false);
   // The TV answered already: only the kept key waits.
-  else if ((step === "sign-in" && locked) || (await checkDeveloperMode(context)))
-    await startIdentity(context);
+  else if (step === "sign-in" && locked) await startIdentity(context, true);
+  else if (await checkDeveloperMode(context)) await startIdentity(context);
 }
 
 /** A TV that trusts this device already goes on at once, without the steps of Developer Mode. */
