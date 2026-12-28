@@ -1,5 +1,6 @@
 // The process a widget's service runs in, without a browser.
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -8,10 +9,23 @@ import { join } from "node:path";
 import test from "node:test";
 
 const require = createRequire(import.meta.url);
+const skip = process.platform !== "linux" && "needs Linux";
+
+test("a service that has not begun has used no CPU time", { skip }, async () => {
+  const { serviceCpuMs } = require("../dist/service-process.js");
+  // `unshare` before its fork: a process that has no child yet.
+  const alone = spawn("sleep", ["60"]);
+  await once(alone, "spawn");
+  try {
+    assert.equal(serviceCpuMs(alone), 0);
+  } finally {
+    alone.kill();
+  }
+});
 
 test(
   "a service sees no process but its own, its CPU time counts, and it can stop",
-  { skip: process.platform !== "linux" && "needs Linux" },
+  { skip },
   async () => {
     const {
       serviceCpuMs,
