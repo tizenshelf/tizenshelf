@@ -24,7 +24,7 @@ The tests ran on TizenShelf 0.9.
 | 8             | Works on the emulator. Not tested on a TV | Emulator                                                                                                                       | 2026-12-12 |
 | 7             | Works on the emulator. Not tested on a TV | Emulator                                                                                                                       | 2026-12-12 |
 | 6.5           | Works on the emulator. Not tested on a TV | Emulator                                                                                                                       | 2026-12-12 |
-| 6.0           | Works on the emulator. Not tested on a TV | Emulator. The store updates itself from 0.9.0 on; an update from an older version needs one TV restart                         | 2026-12-13 |
+| 6.0           | Works on the emulator. Not tested on a TV | Emulator. The store updates itself from 0.9.0 on; an update from 0.10.1 or older can need one TV restart                       | 2026-12-13 |
 | 5.5           | Works on the emulator. Not tested on a TV | Emulator                                                                                                                       | 2026-12-13 |
 | 5.0           | Works on the emulator. Not tested on a TV | Emulator                                                                                                                       | 2026-12-12 |
 | 4.0           | Works on the emulator. Not tested on a TV | Emulator                                                                                                                       | 2026-12-13 |

@@ -163,6 +163,13 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - On a TV from 2021 (Tizen 6.0) that starts no more services of apps, TizenShelf still updates itself.
   Before, the update stopped with "The update did not finish" until the TV restarted
 
+### Known problems
+
+- On a TV from 2021 (Tizen 6.0), the update from 0.10.1 or older can stop with "The update did not
+  finish", also after **Try again**. Restart the TV: hold the power button on the remote until the TV
+  turns off and on again, about 5 seconds. A short press only puts the TV to sleep. Then open
+  TizenShelf and choose **Update now**. Your apps and their data stay
+
 ## [0.10.1] - 2026-12-16
 
 ### New
