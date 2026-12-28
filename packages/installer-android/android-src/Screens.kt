@@ -100,7 +100,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.animation.core.snap
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
@@ -116,6 +115,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -167,6 +167,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -680,8 +681,13 @@ private const val UNRELEASED = "0.0.1"
 /** On a wide window the words stand beside the drawing, in the middle of its height. */
 private val LocalWide = staticCompositionLocalOf { false }
 
-/** Set by a page whose words do not fit above its actions, on the pages that are [allRead]: the drawing goes. */
-private val LocalCrowded = compositionLocalOf<MutableState<Boolean>?> { null }
+/** The drawing of a page that is [allRead]: it [goes] when the words do not fit above the actions. */
+private class Drawing {
+    var goes by mutableStateOf(false)
+    var gone by mutableStateOf(false)
+}
+
+private val LocalDrawing = compositionLocalOf<Drawing?> { null }
 
 /** The pages that a person reads to the end: a press costs something, or each act is done by hand on the TV. */
 private fun allRead(page: Page, state: EngineState): Boolean = when (page) {
@@ -725,9 +731,9 @@ private fun Stack(
         // As high as its picture, one height for every step; large text needs the room more than the drawing does.
         val artHeight = minOf((maxWidth - 24.dp) * WINDOW_RATIO, maxHeight * if (LocalDensity.current.fontScale > 1.5f) 0.26f else 0.36f)
         val all = allRead(page, state)
-        val crowded = remember(page, all, LocalConfiguration.current, LocalDensity.current, maxWidth, maxHeight) { mutableStateOf(false) }
+        val drawing = remember(page, all, LocalConfiguration.current, LocalDensity.current, maxWidth, maxHeight) { Drawing() }
         val words = @Composable { shown: Page, own: EngineState ->
-            CompositionLocalProvider(LocalWide provides wide, LocalStill provides still, LocalCrowded provides crowded.takeIf { all && shown == page }) {
+            CompositionLocalProvider(LocalWide provides wide, LocalStill provides still, LocalDrawing provides drawing.takeIf { all && shown == page }) {
                 PageBody(shown, own, memory, open, leave, onAck)
             }
         }
@@ -764,8 +770,8 @@ private fun Stack(
         } else {
             Column(Modifier.fillMaxSize()) {
                 top(Modifier)
-                val drawn by animateFloatAsState(if (crowded.value) 0f else 1f, if (still) snap() else tween(GROW_MS, easing = ExpoOut), label = "drawing")
-                TvWindow(spec.view, spec.description, Modifier.testTag("drawing").givesRoom { drawn }.padding(start = 12.dp, end = 12.dp, top = 14.dp).fillMaxWidth().height(artHeight))
+                val drawn by animateFloatAsState(if (drawing.goes) 0f else 1f, if (still) snap() else tween(GROW_MS, easing = ExpoOut), label = "drawing") { drawing.gone = drawing.goes }
+                TvWindow(spec.view, spec.description, Modifier.givesRoom { drawn }.padding(start = 12.dp, end = 12.dp, top = 14.dp).fillMaxWidth().height(artHeight))
                 Box(Modifier.weight(1f).fillMaxWidth()) { body() }
             }
         }
@@ -912,13 +918,20 @@ private fun StepFrame(
     // The actions stand on the page's ground over the words: the words scroll away beneath them, and
     // end the actions' height (navigation bar included) above it, so the last line clears.
     var bar by remember { mutableIntStateOf(0) }
-    val crowded = LocalCrowded.current
+    val drawing = LocalDrawing.current
+    // Where all is to be read and does not fit without the drawing either, nobody can press before the last word.
+    var actionsLast by remember(drawing) { mutableStateOf(false) }
     // Between the words' end and the first press lie 8 dp and the 28 dp over the actions (both below).
     val gap = with(LocalDensity.current) { 36.dp.roundToPx() }
-    LaunchedEffect(crowded) {
-        if (crowded == null) return@LaunchedEffect
-        snapshotFlow { scroll.maxValue }.first { it in gap + 1 until Int.MAX_VALUE }
-        crowded.value = true
+    LaunchedEffect(drawing) {
+        if (drawing == null) return@LaunchedEffect
+        val hidden = snapshotFlow { scroll.maxValue }.filter { it in gap + 1 until Int.MAX_VALUE }
+        hidden.first()
+        drawing.goes = true
+        snapshotFlow { drawing.gone }.first { it }
+        withFrameNanos {} // the words get its room in the layout of that frame
+        hidden.first()
+        actionsLast = true
     }
     // Whether words run on beneath the presses; read as they are drawn (before the first measure, maxValue is Int.MAX_VALUE).
     val over = remember(scroll) { { scroll.maxValue in 1 until Int.MAX_VALUE } }
@@ -934,12 +947,22 @@ private fun StepFrame(
                     if (gone > 0f) drawRect(Brush.verticalGradient(listOf(ground, ground.copy(alpha = 0f)), endY = edge), size = size.copy(height = edge), alpha = gone)
                 }
                 .verticalScroll(scroll).testTag("words")
-                .padding(start = 24.dp, end = 24.dp, top = 28.dp)
-                .padding(bottom = with(LocalDensity.current) { bar.toDp() } + 8.dp),
+                .padding(top = 28.dp),
         ) {
-            words()
+            Column {
+                Box(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp)) { words() }
+                if (actionsLast) {
+                    ActionRow(
+                        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                            .padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 20.dp).testTag("actions"),
+                        actions,
+                    )
+                } else {
+                    Spacer(Modifier.height(with(LocalDensity.current) { bar.toDp() }))
+                }
+            }
         }
-        CompositionLocalProvider(LocalLifted provides over) {
+        if (!actionsLast) CompositionLocalProvider(LocalLifted provides over) {
             ActionRow(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { bar = it.height }
                     .drawBehind {
