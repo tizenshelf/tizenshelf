@@ -328,37 +328,40 @@ function guided(
   // The check starts with the first typed digit: the address lights part by part as keys go.
   const lighting =
     remote === "sending" && state.remoteFor === "type" && !!state.typed?.parts.some(Boolean);
-  if (remote === "sent" || lighting) {
+  // The dialog did not open: the same steps, with the one that opens it by hand.
+  const manual = remote === "no-dialog";
+  if (remote === "sent" || manual || lighting) {
     return (
       '<div class="content">' +
-      headline(say(state, "guided_check_title")) +
+      headline(say(state, manual ? "guided_open" : "guided_check_title")) +
       addressParts(state, address) +
-      (remote === "sent"
+      (remote === "sent" || manual
         ? '<ol class="steps">' +
+          (manual ? step(keys(say(state, "guided_manual"))) : "") +
           step(sayHtml(state, "auto_check")) +
           step(sayHtml(state, "dev_step_restart"), "", hint) +
           "</ol>"
         : "") +
       "</div>" +
-      (remote === "sent"
-        ? foot + actions(type(say(state, "guided_again"), "sec"), "")
-        : pressStatus(state))
+      (manual
+        ? foot + actions(open("sec"), type(say(state, "remote_type", address), "pri"))
+        : remote === "sent"
+          ? foot + actions(type(say(state, "guided_again"), "sec"), "")
+          : pressStatus(state))
     );
   }
-  if (remote === "on" || remote === "no-dialog" || typing) {
-    const manual = remote === "no-dialog";
+  if (remote === "on" || typing) {
     return (
       '<div class="content">' +
       // The question is answered while the address is typed: the step's own title stands then.
       headline(working ? opening.title : say(state, "guided_ask_title")) +
-      (manual && !working ? body(keys(say(state, "guided_manual"))) : "") +
       "</div>" +
       // While the keys go, the presses give way to the line that says so.
       (working
         ? ""
         : actions(
-            manual ? open("sec") : secondary(say(state, "guided_no"), { type: "tv-no-dialog" }),
-            type(say(state, manual ? "remote_type" : "guided_yes", address), "pri")
+            secondary(say(state, "guided_no"), { type: "tv-no-dialog" }),
+            type(say(state, "guided_yes", address), "pri")
           )) +
       pressStatus(state) +
       after
