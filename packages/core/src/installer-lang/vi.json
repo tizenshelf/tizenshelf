@@ -138,6 +138,7 @@
   "sign_in_title": "Đăng nhập Samsung",
   "sign_in_body": "Samsung cấp chứng chỉ mà TV dùng để kiểm tra ứng dụng. Mật khẩu của bạn chỉ gửi đến Samsung.",
   "sign_in_reinstall": "Chứng chỉ mới nghĩa là các ứng dụng được cài bằng chứng chỉ khác, như Nuvio hay TizenBrew, phải được cài lại.",
+  "sign_in_no_lock": "Điện thoại này không có khóa màn hình nên không thể giữ chứng chỉ. Khi có khóa, ứng dụng của bạn giữ được dữ liệu nếu có lúc phải thiết lập lại TizenShelf.",
   "sign_in_asking": "Đang xin chứng chỉ từ Samsung",
   "sign_in_paste_instead": "Dán thủ công",
   "sign_in_go": "Đăng nhập",

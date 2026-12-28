@@ -185,6 +185,8 @@ export const INSTALLER_STRINGS = {
     "Samsung makes the certificate your TV checks apps against. Your password goes only to Samsung.",
   sign_in_reinstall:
     "A new certificate means that apps installed with another one, such as Nuvio or TizenBrew, must be installed again.",
+  sign_in_no_lock:
+    "This phone has no screen lock, so it cannot keep the certificate. With one, your apps keep their data if TizenShelf is ever set up again.",
   sign_in_asking: "Asking Samsung for the certificate",
   sign_in_paste_instead: "Paste instead",
   sign_in_go: "Sign in",

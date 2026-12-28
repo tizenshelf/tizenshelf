@@ -138,6 +138,7 @@
   "sign_in_title": "登入 Samsung",
   "sign_in_body": "電視會用 Samsung 核發的憑證來檢查應用程式。你的密碼只會傳給 Samsung。",
   "sign_in_reinstall": "換用新憑證後，以其他憑證安裝的應用程式（例如 Nuvio 或 TizenBrew）必須重新安裝。",
+  "sign_in_no_lock": "這支手機沒有螢幕鎖定，因此無法保存憑證。有螢幕鎖定時，若日後重新設定 TizenShelf，你的應用程式會保留資料。",
   "sign_in_asking": "正在向 Samsung 申請憑證",
   "sign_in_paste_instead": "改用貼上",
   "sign_in_go": "登入",

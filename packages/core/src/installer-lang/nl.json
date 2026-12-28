@@ -138,6 +138,7 @@
   "sign_in_title": "Log in bij Samsung",
   "sign_in_body": "Samsung maakt het certificaat waarmee je tv apps controleert. Je wachtwoord gaat alleen naar Samsung.",
   "sign_in_reinstall": "Een nieuw certificaat betekent dat apps die met een ander certificaat zijn geïnstalleerd, zoals Nuvio of TizenBrew, opnieuw moeten worden geïnstalleerd.",
+  "sign_in_no_lock": "Deze telefoon heeft geen schermvergrendeling en kan het certificaat dus niet bewaren. Met een vergrendeling houden je apps hun gegevens als TizenShelf ooit opnieuw wordt ingesteld.",
   "sign_in_asking": "Het certificaat aanvragen bij Samsung",
   "sign_in_paste_instead": "Liever plakken",
   "sign_in_go": "Inloggen",

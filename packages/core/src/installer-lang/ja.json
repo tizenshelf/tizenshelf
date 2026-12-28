@@ -138,6 +138,7 @@
   "sign_in_title": "Samsungにサインイン",
   "sign_in_body": "Samsungは、テレビがアプリを確認するための証明書を発行します。パスワードはSamsungにだけ送られます。",
   "sign_in_reinstall": "新しい証明書を作ると、NuvioやTizenBrewなど、別の証明書でインストールしたアプリはインストールし直す必要があります。",
+  "sign_in_no_lock": "このスマートフォンには画面ロックがないため、証明書を保存できません。画面ロックがあれば、TizenShelfをもう一度セットアップしてもアプリのデータは残ります。",
   "sign_in_asking": "Samsungに証明書を依頼しています",
   "sign_in_paste_instead": "代わりに貼り付ける",
   "sign_in_go": "サインイン",

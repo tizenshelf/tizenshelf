@@ -138,6 +138,7 @@
   "sign_in_title": "Samsung hesabınızda oturum açın",
   "sign_in_body": "TV'nizin uygulamaları denetlerken kullandığı sertifikayı Samsung oluşturur. Parolanız yalnızca Samsung'a gider.",
   "sign_in_reinstall": "Yeni sertifika, Nuvio veya TizenBrew gibi başka bir sertifikayla yüklenmiş uygulamaların yeniden yüklenmesi gerektiği anlamına gelir.",
+  "sign_in_no_lock": "Bu telefonda ekran kilidi yok, bu yüzden sertifikayı saklayamaz. Kilit olursa TizenShelf bir gün yeniden kurulduğunda uygulamalarınız verilerini korur.",
   "sign_in_asking": "Samsung'dan sertifika isteniyor",
   "sign_in_paste_instead": "Bunun yerine yapıştır",
   "sign_in_go": "Oturum aç",

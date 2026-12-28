@@ -4,6 +4,7 @@
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -1838,6 +1839,12 @@ private fun ReadyPage(state: EngineState, onAck: () -> Unit) {
 @Composable
 private fun SignInPage(state: EngineState, memory: Memory, open: (String) -> Unit) {
     val context = LocalContext.current
+    val keyguard = context.getSystemService(KeyguardManager::class.java)
+    var locks by remember { mutableStateOf(keyguard.isDeviceSecure) }
+    LifecycleResumeEffect(Unit) {
+        locks = keyguard.isDeviceSecure
+        onPauseOrDispose {}
+    }
     val asking = state.busy != null
     val code = state.problem?.code
     val noAnswer = memory.noAnswer && !asking && code == null
@@ -1930,6 +1937,8 @@ private fun SignInPage(state: EngineState, memory: Memory, open: (String) -> Uni
             }
         }
         for (notice in state.notices) Mini(say(notice))
+        // Without a screen lock the next set-up needs a new certificate (KeyLockPlugin.kt).
+        if (!locks) Mini(stringResource(R.string.sign_in_no_lock))
     }
 }
 

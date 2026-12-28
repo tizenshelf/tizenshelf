@@ -138,6 +138,7 @@
   "sign_in_title": "Přihlaste se k účtu Samsung",
   "sign_in_body": "Samsung vydává certifikát, podle kterého televizor kontroluje aplikace. Heslo dostane jen Samsung.",
   "sign_in_reinstall": "Nový certifikát znamená, že aplikace nainstalované s jiným certifikátem, například Nuvio nebo TizenBrew, je nutné nainstalovat znovu.",
+  "sign_in_no_lock": "Tento telefon nemá zámek obrazovky, takže nemůže uchovat certifikát. Se zámkem si aplikace nechají data, pokud se TizenShelf někdy bude nastavovat znovu.",
   "sign_in_asking": "Žádá se o certifikát u Samsungu",
   "sign_in_paste_instead": "Vložit ručně",
   "sign_in_go": "Přihlásit se",
