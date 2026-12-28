@@ -216,6 +216,10 @@ test("the sheet calls the service, and Remove asks before it removes", async () 
   const html = render(sheet(false));
   assert.match(html, /Undo update.*Until Dec 8/);
   assert.match(html, />Automatic<.*>Ask me<.*>Manual</s, "the words of Settings");
+  const store = (policy) =>
+    render(h(Sheet, { row: { ...row, self: true, policy }, ask: false, api }));
+  assert.match(store("auto"), /Updates itself.*Only while TizenShelf is open/);
+  assert.doesNotMatch(store("ask"), /Updates itself/);
   await press(sheet(false), [
     "sheet-open",
     "sheet-policy-ask",

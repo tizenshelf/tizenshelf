@@ -8,6 +8,7 @@ import { Note, Segmented, Stepper, Toggle, useAction } from "../../components/se
 import { addCss } from "../../css";
 import { addStrings, t } from "../../i18n";
 import { two } from "../../entry-info";
+import { RestartLimit } from "../../limit";
 import type { Api } from "../../api";
 
 addStrings({
@@ -88,6 +89,9 @@ export function UpdatesPane(props: { state: StoreState; api: Api | null }): VNod
           set({ earlyGroup: !s.earlyGroup });
         }}
       />
+      <div class="set-lim">
+        <RestartLimit />
+      </div>
       <Note text={message} />
     </div>
   );
@@ -95,5 +99,5 @@ export function UpdatesPane(props: { state: StoreState; api: Api | null }): VNod
 
 addCss(
   // the times begin where a page's first line stands
-  ".set-only{margin-top:26px}.set-pol{margin-top:44px}.set-pol .os-label{display:block;margin-bottom:14px;font-weight:400}"
+  ".set-lim{margin-top:44px}.set-only{margin-top:26px}.set-pol{margin-top:44px}.set-pol .os-label{display:block;margin-bottom:14px;font-weight:400}"
 );
