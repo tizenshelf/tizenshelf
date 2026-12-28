@@ -80,14 +80,26 @@ export function bundleOptions(entry, outfile) {
   };
 }
 
+/**
+ * The page holds the author key of a TV: it runs the app's own script only, and speaks to the app's own
+ * files (the widget) and GitHub's API (the update check). What goes to the TV goes through the plugin.
+ */
+const POLICY =
+  "default-src 'none'; script-src 'self'; connect-src 'self' https://api.github.com; " +
+  "form-action 'none'; base-uri 'none'";
+
 /** Writes www/ (an empty page, the engine's script, the widget) for Capacitor to carry into the app. */
 export async function buildWeb(wwwDir, widgetFile) {
   mkdirSync(wwwDir, { recursive: true });
   await build(bundleOptions(path.join(root, "src", "app.ts"), path.join(wwwDir, "app.js")));
-  // Nothing is drawn: the native screens show the engine's state.
+  // Nothing is drawn: the native screens show the engine's state. The policy stands last in the head: on
+  // an old WebView Capacitor writes its bridge there, first, as an inline script.
   writeFileSync(
     path.join(wwwDir, "index.html"),
-    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>TizenShelf</title></head>' +
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>TizenShelf</title>' +
+      '<meta http-equiv="Content-Security-Policy" content="' +
+      POLICY +
+      '"></head>' +
       '<body><script src="app.js"></script></body></html>\n'
   );
   copyFileSync(widgetFile, path.join(wwwDir, "widget.bin"));
