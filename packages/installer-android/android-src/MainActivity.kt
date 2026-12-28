@@ -17,6 +17,8 @@ import android.os.SystemClock
 import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.browser.customtabs.CustomTabColorSchemeParams
@@ -28,6 +30,7 @@ import com.getcapacitor.BridgeActivity
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
+import com.getcapacitor.WebViewListener
 import com.getcapacitor.annotation.CapacitorPlugin
 import kotlinx.coroutines.launch
 
@@ -65,6 +68,7 @@ class MainActivity : BridgeActivity() {
         // Nor anything to draw: the screens cover it, and at alpha 0 the GPU skips it (it still runs).
         webView.alpha = 0f
         Engine.attach(webView) { script -> webView.post { webView.evaluateJavascript(script, null) } }
+        bridge.addWebViewListener(EngineEnd())
         addContentView(
             ComposeView(this).apply {
                 setContent { InstallerApp(open = ::openUrl, leave = ::finish) }
@@ -78,6 +82,19 @@ class MainActivity : BridgeActivity() {
         debugIntent(intent)
         // An activity made again, or opened from the recent apps, has its old link: it was followed.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) follow(intent)
+    }
+
+    /**
+     * Android ends the engine's process when it needs memory or updates WebView, and the whole app with
+     * it unless someone answers for that. The page starts again instead, at the step the engine saved.
+     * One that ended before its first state would only end again.
+     */
+    private inner class EngineEnd : WebViewListener() {
+        override fun onRenderProcessGone(webView: WebView, detail: RenderProcessGoneDetail): Boolean {
+            if (Engine.state.value == null) return false
+            recreate()
+            return true
+        }
     }
 
     /** The code on the TV: a link that names the TV. The engine checks it (lan.ts, linkedTv). */
