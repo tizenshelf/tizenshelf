@@ -31,6 +31,7 @@ export const serveExchange: ServeExchange = function (options) {
   const asked = signal<{ pub: string; has: string }>();
   const acked = signal();
   const contested = signal();
+  const shown = signal();
   const told = signal();
   let answer: ExchangeAnswer | null = null;
   /** The TV's one-time key: a second one means that two sides ask. */
@@ -118,7 +119,13 @@ export const serveExchange: ServeExchange = function (options) {
 
   const server = http.createServer(function (request, response) {
     const route = String(request.method) + " " + String(request.url);
-    if (!["POST " + base, "GET " + base, "POST " + base + "/ack"].includes(route)) {
+    const routes = [
+      "POST " + base,
+      "GET " + base,
+      "POST " + base + "/shown",
+      "POST " + base + "/ack"
+    ];
+    if (!routes.includes(route)) {
       reply(response, 404);
       return;
     }
@@ -138,7 +145,11 @@ export const serveExchange: ServeExchange = function (options) {
     });
     request.on("end", function () {
       if (request.url === base) ask(response, text);
-      else acknowledge(response, text);
+      else if (request.url === base + "/ack") acknowledge(response, text);
+      else {
+        reply(response, 204);
+        shown.send();
+      }
     });
   });
   // A client that opens a connection and says nothing must not hold the server.
@@ -153,6 +164,7 @@ export const serveExchange: ServeExchange = function (options) {
         asked: asked.promise,
         acked: acked.promise,
         contested: contested.promise,
+        shown: shown.promise,
         told: told.promise,
         answer: function (next) {
           answer = next;

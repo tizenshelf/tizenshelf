@@ -92,6 +92,30 @@ test("the number of a handoff shows over everything, also over the start while t
   store.stop();
 });
 
+test("a number to compare is told once it is on the screen, not behind another app", async () => {
+  const { Compare } = await import("../build/page/compare.js");
+  const { document, window } = globalThis;
+  const doc = fakeDocument();
+  Object.assign(globalThis, { document: doc, window: doc.createElement("div") });
+  const listeners = {};
+  doc.addEventListener = (name, listener) => (listeners[name] = listener);
+  doc.removeEventListener = (name) => delete listeners[name];
+  const drawn = [];
+  const root = doc.createElement("div");
+  const show = (number) =>
+    require("preact").render(h(Compare, { number, drawn: (one) => drawn.push(one) }), root);
+  doc.hidden = true;
+  show("048213");
+  await until(() => listeners.visibilitychange, "the number is drawn");
+  assert.deepEqual(drawn, []);
+  doc.hidden = false;
+  listeners.visibilitychange();
+  assert.deepEqual(drawn, ["048213"]);
+  show(null);
+  await until(() => !listeners.visibilitychange, "the number is gone");
+  Object.assign(globalThis, { document, window });
+});
+
 test("a catalog the store could not update for a day says so in the top bar, with its date", async () => {
   const { Shell } = await import("../build/page/shell.js");
   const fake = fakeIo();

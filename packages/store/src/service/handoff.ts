@@ -88,8 +88,8 @@ export interface HandoffDeps {
   request?: (method: "GET" | "POST", url: string, body: string) => Promise<Answer>;
   /** Called as a second exchange starts. */
   agreeing?: () => void;
-  /** The number that the person compares with the installer's, and null once that is over. */
-  compare?: (number: string | null) => void;
+  /** The number that the person compares with the installer's, and null once that is over: true when the page shows it. */
+  compare?: (number: string | null) => boolean;
   sleep?: (ms: number) => Promise<void>;
   /** For the two minutes; Date.now by default. */
   clock?: () => number;
@@ -292,8 +292,8 @@ function takeAgreed(
   const request = deps.request ?? defaultRequest;
   const compare =
     deps.compare ??
-    function (): void {
-      // nobody looks
+    function (): boolean {
+      return false;
     };
   const cancelled = function (): boolean {
     return deps.cancelled?.() === true;
@@ -349,6 +349,7 @@ function takeAgreed(
   ).then(function (answer) {
     const agreed = agree(answer);
     const deadline = tools.clock() + COMPARE_MS;
+    let told = false;
     const next = function (): Promise<HandoffResult> {
       return insist("GET", descriptor.url, "").then(function (reply) {
         switch (reply.status) {
@@ -359,7 +360,11 @@ function takeAgreed(
             if (tools.clock() >= deadline || cancelled()) {
               throw fail("HANDOFF_NOT_COMPARED", "Nobody compared the number");
             }
-            compare(agreed.number);
+            // The installer asks the person only once this page shows it too.
+            if (compare(agreed.number) && !told) {
+              told = true;
+              return insist("POST", descriptor.url + "/shown", "").then(next);
+            }
             return tools.sleep(ASK_MS).then(next);
           case 204:
             if (had) return TAKEN;
@@ -516,17 +521,26 @@ export function takeHandoff(deps: HandoffDeps): Promise<HandoffResult> {
 /** The number that the person compares with the installer's, and an event for the page when it changes. */
 export function createCompared(emit: (event: StoreEvent) => void): {
   number: () => string | null;
-  show: (number: string | null) => void;
+  /** True once the page has drawn this number. */
+  show: (number: string | null) => boolean;
+  drawn: (number: string) => void;
 } {
-  let shown: string | null = null;
+  let wanted: string | null = null;
+  let drawn: string | null = null;
   return {
     number: function () {
-      return shown;
+      return wanted;
     },
     show: function (number) {
-      if (number === shown) return;
-      shown = number;
-      emit({ type: "handoff", data: null });
+      if (number !== wanted) {
+        wanted = number;
+        drawn = null;
+        emit({ type: "handoff", data: null });
+      }
+      return wanted !== null && drawn === wanted;
+    },
+    drawn: function (number) {
+      drawn = number;
     }
   };
 }
@@ -538,8 +552,8 @@ export interface HandoffWatchDeps {
   stopped: () => boolean;
   log: (event: string, detail?: unknown) => void;
   mirror: StatusMirror;
-  /** Shows the number of the second exchange, or takes it away. */
-  compare: (number: string | null) => void;
+  /** Shows the number of the second exchange, or takes it away: true when the page shows it. */
+  compare: (number: string | null) => boolean;
   /** The health rows the service keeps: "handoff" is set here, and cleared by a handoff that worked. */
   notes: Record<string, HealthRow | undefined>;
 }

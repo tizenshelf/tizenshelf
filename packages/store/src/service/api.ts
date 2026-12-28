@@ -44,6 +44,8 @@ export interface StoreActions {
   cancel(entryId: string): Promise<void>;
   /** The person was asked about the app's update. */
   asked(entryId: string): Promise<void>;
+  /** The page has drawn the number that the person compares with the installer's. */
+  numberDrawn(number: string): Promise<void>;
   undo(entryId: string): Promise<void>;
   remove(entryId: string): Promise<void>;
   setPolicy(entryId: string, policy: Policy): Promise<void>;
@@ -255,6 +257,8 @@ function appRoute(actions: StoreActions, route: string, body: Body): Promise<unk
       return actions.cancel(entryIdOf(body));
     case "/asked":
       return actions.asked(entryIdOf(body));
+    case "/number-drawn":
+      return actions.numberDrawn(String(body.number));
     case "/undo":
       return actions.undo(entryIdOf(body));
     case "/remove":

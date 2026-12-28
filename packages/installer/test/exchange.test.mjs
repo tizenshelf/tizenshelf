@@ -78,6 +78,17 @@ test("a kept key goes only after the person compared the number", async () => {
   assert.equal(outcome.given.author.key, identityFile.author.key);
 });
 
+test("the person is asked only once the TV shows the number", async () => {
+  // The store's page takes seconds to open: without a number on the TV there is nothing to compare.
+  const { state, seen, outcome } = await give(storeThatAsks({ shows: false }), {
+    person: true,
+    patch: { handoffWaitMs: 200 }
+  });
+  assert.equal(state.problem.code, "HANDOFF_TIMEOUT");
+  assert.ok(seen.every((one) => one.compare === null));
+  assert.equal(outcome, "gone");
+});
+
 test("numbers that differ: nothing is sent, the TV is told, and the key stays", async () => {
   const { state, outcome, forgotten } = await give(storeThatAsks(), { person: false });
   assert.equal(state.problem.code, "HANDOFF_NOT_SAME");
@@ -90,11 +101,12 @@ test("numbers that differ: nothing is sent, the TV is told, and the key stays", 
 });
 
 test("a stand-in that knows the TV's id gets no kept key while nobody says that the number is the same", async () => {
-  // He asks once and never goes on; the person sees no such number on the TV.
+  // He says that the TV shows the number and never goes on; the person sees no such number there.
   const standIn = async (descriptor) => {
     const own = crypto.createECDH("prime256v1");
     const pub = own.generateKeys("hex");
     await call(descriptor.url, { method: "POST", body: JSON.stringify({ pub, has: "" }) });
+    await call(descriptor.url + "/shown", { method: "POST" });
     return call(descriptor.url, { method: "GET" });
   };
   const { outcome, state, forgotten } = await give(standIn, { person: false });

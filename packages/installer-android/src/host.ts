@@ -69,7 +69,7 @@ const serveExchange: ServeExchange = async ({ pub, ...options }) => {
   let mine = 0;
   const listening: Promise<PluginListenerHandle>[] = [];
   // Nobody knows the address to ask before this device wrote it on the TV: no event comes too early.
-  const heard = (event: "asked" | "acked" | "contested" | "told"): Promise<Payload> =>
+  const heard = (event: "asked" | "shown" | "acked" | "contested" | "told"): Promise<Payload> =>
     new Promise((resolve) => {
       listening.push(
         Tcp.addListener(event, (payload) => {
@@ -78,16 +78,18 @@ const serveExchange: ServeExchange = async ({ pub, ...options }) => {
       );
     });
   const asked = heard("asked").then(({ pub = "", has = "" }) => ({ pub, has }));
-  const signal = async (event: "acked" | "contested" | "told"): Promise<void> => {
+  const signal = async (event: "shown" | "acked" | "contested" | "told"): Promise<void> => {
     await heard(event);
   };
-  const [acked, contested, told] = [signal("acked"), signal("contested"), signal("told")];
+  const [shown, acked] = [signal("shown"), signal("acked")];
+  const [contested, told] = [signal("contested"), signal("told")];
   const handles = await Promise.all(listening);
   const { id, port } = await Tcp.serveExchange({ ...options, public: pub });
   mine = id;
   return {
     port,
     asked,
+    shown,
     acked,
     contested,
     told,

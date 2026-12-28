@@ -32,7 +32,8 @@ for (const { name, steps } of recorded.cases) {
         assert.deepEqual({ type: "asked", ...(await server.asked) }, step.event);
       if (step.answer) await server.answer(step.answer);
       if (answered) assert.deepEqual(await answered, step.response);
-      const heard = { acked: server.acked, contested: server.contested, told: server.told };
+      const { shown, told, acked, contested } = server;
+      const heard = { shown, told, acked, contested };
       if (step.event?.type in heard) await heard[step.event.type];
     }
     const fetched = steps.some((step) => step.event?.type === "fetched");

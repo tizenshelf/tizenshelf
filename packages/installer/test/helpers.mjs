@@ -42,9 +42,10 @@ export function httpCall(url, { method = "GET", body } = {}) {
 /**
  * The store's side of the second exchange (docs/handoff.md), from the descriptor to its acknowledgement.
  * `has`: the certificate that it says it has. `ack`: what it answers instead of the right MAC (null:
- * nothing). `twice`: it reads the certificate again instead. `wire` gets all that crosses the network.
+ * nothing). `twice`: it reads the certificate again instead. `shows`: its page shows the number.
+ * `wire` gets all that crosses the network.
  */
-export function storeThatAsks({ has = "", ack, twice = false, wire = [] } = {}) {
+export function storeThatAsks({ has = "", ack, twice = false, wire = [], shows = true } = {}) {
   return async (descriptor) => {
     const own = crypto.createECDH("prime256v1");
     const pub = own.generateKeys();
@@ -64,7 +65,12 @@ export function storeThatAsks({ has = "", ack, twice = false, wire = [] } = {}) 
       pub
     );
     let answer = await send(descriptor.url, "GET");
-    while (answer.status === 202) answer = await send(descriptor.url, "GET");
+    if (answer.status === 202 && shows) await send(descriptor.url + "/shown", "POST");
+    try {
+      while (answer.status === 202) answer = await send(descriptor.url, "GET");
+    } catch {
+      return "gone";
+    }
     if (answer.status !== 200) return { status: answer.status, given: null, number, seal };
     const box = JSON.parse(answer.body);
     const open = crypto.createDecipheriv("aes-256-gcm", seal, Buffer.from(box.iv, "base64"));
@@ -98,7 +104,7 @@ export function exchangeHost(send) {
         pub: options.public
       });
       void server.asked.then((question) => send("asked", { id: 1, ...question }));
-      for (const event of ["acked", "contested", "told"])
+      for (const event of ["shown", "acked", "contested", "told"])
         void server[event].then(() => send(event, { id: 1 }));
       return { id: 1, port: server.port };
     },
