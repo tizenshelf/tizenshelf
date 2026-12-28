@@ -319,6 +319,11 @@ export async function keptKey(ctx: Context): Promise<SigningIdentity | "locked" 
   }
 }
 
+/** Whether this device keeps a key for this TV. */
+export function hasKey(ctx: Context): boolean {
+  return !!ctx.secret.duid && ctx.deps.keys?.has(ctx.secret.duid) === true;
+}
+
 /** Whether the certificate in hand is on the key kept for this TV: what the TV says of it is about that key. */
 export function onKeptKey(ctx: Context): boolean {
   return !!ctx.secret.identity && ctx.secret.identity === ctx.secret.onKept;

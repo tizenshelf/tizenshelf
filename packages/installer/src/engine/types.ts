@@ -224,6 +224,8 @@ export type ServeExchange = (options: {
  * certificate with its author key, or one that renews it. Only a device that can lock them has this.
  */
 export interface Keys {
+  /** Whether a key is kept for the TV. Asks the person nothing. */
+  has(duid: string): boolean;
   /** Keeps `text` in the place of all that was kept for the TV. Asks the person nothing. */
   save(duid: string, text: string): Promise<void>;
   /** Keeps `text` beside the key that is there, in the place of an earlier renewal; without a key it does nothing. */

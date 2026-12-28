@@ -42,6 +42,7 @@ function inFront(): Promise<void> {
 }
 
 export const keptKeys: Keys = {
+  has: (duid) => read(duid).length > 0,
   save: (duid, text) => seal(duid, [], text),
   renew: async (duid, text) => {
     const [key] = read(duid);

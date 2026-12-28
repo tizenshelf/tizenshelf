@@ -1604,6 +1604,8 @@ private fun RepairPage(state: EngineState) {
     ) {
         Headline(stringResource(R.string.repair_title))
         if (state.refused) Note(null, stringResource(R.string.there_refused), Icons.error, LocalExtra.current.bad)
+        // Chosen just before: the renewal that did not come.
+        if (state.problem?.code == "RENEWAL_NO_ANSWER") Note(null, say(state.problem.words), Icons.error, LocalExtra.current.bad)
         if (state.renews && !state.refused) Body(stringResource(R.string.repair_renew_hint))
         Body(stringResource(if (state.keeps) R.string.repair_keeps else R.string.repair_new))
         if (!state.keeps) LostByRemoving()
