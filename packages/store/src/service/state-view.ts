@@ -110,21 +110,27 @@ export function createStateView(d: StateDeps): () => StoreState {
     };
   };
 
+  // (one that a cut install took is not on the TV, until its next install runs)
+  const isLost = function (record: AppRecord): boolean {
+    return record.cut !== undefined && !d.queue.active(record.entryId);
+  };
+
   return function (): StoreState {
     const view = d.catalog.current();
+    const viewOf = function (record: AppRecord): AppView {
+      return appView(record, view);
+    };
+    const records = d.apps.list();
     return {
       // The page keeps its start instead of showing "no apps" before the first catalog arrives.
       catalogLoading: !view && d.loading(),
       phone: phoneView(d.phone()),
-      // (one that a cut install took is not on the TV, until its next install runs)
-      apps: d.apps
-        .list()
+      apps: records
         .filter(function (record) {
-          return !record.cut || d.queue.active(record.entryId);
+          return !isLost(record);
         })
-        .map(function (record) {
-          return appView(record, view);
-        }),
+        .map(viewOf),
+      lost: records.filter(isLost).map(viewOf),
       // a repack is the store's own upkeep: the page never shows it
       queue: d.queue.list().filter(function (job) {
         return job.reason !== "repack";

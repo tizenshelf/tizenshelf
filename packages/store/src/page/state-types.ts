@@ -228,6 +228,8 @@ export interface StoreState {
   /** The phone page's address and pairing code; null while it is off. */
   phone?: PhoneLink | null;
   apps: AppView[];
+  /** Apps that a cut install took from the TV and that nobody has installed or removed since. */
+  lost?: AppView[];
   queue: JobView[];
   /** True while the service downloads its first catalog (none is saved yet). */
   catalogLoading?: boolean;

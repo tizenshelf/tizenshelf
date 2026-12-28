@@ -59,7 +59,7 @@ const FILTER_LABEL: Record<Filter, string> = {
 /** The group a row sits in: on its way, waiting for a person, or simply installed. */
 function groupOf(r: BoardRow): "progress" | "waiting" | "installed" {
   if (inProgress(r)) return "progress";
-  if (r.withdrawn !== null) return "waiting";
+  if (r.withdrawn !== null || r.status === "lost") return "waiting";
   return r.status === "available" && (r.policy !== "auto" || r.replace) ? "waiting" : "installed";
 }
 
@@ -133,6 +133,7 @@ export function Board(props: {
   const primary = (r: BoardRow, what: Primary): void => {
     if (what === "remove") setSheet({ id: r.id, ask: true });
     else if (what === "update" && r.replace) router.push("app", { id: r.id, ask: "1" });
+    else if (api && what === "install") void api.install(r.id);
     else if (api && what === "update") void api.update(r.id);
     else if (api && what === "open") void api.open(r.id);
   };
@@ -310,6 +311,8 @@ export function Sheet(props: {
   const r = props.row;
   const api = props.api;
   const close = props.onClose;
+  // it is not on the TV: there is nothing to set or to undo, and no data that Remove deletes
+  const lost = r.status === "lost";
   useLayoutEffect(() => router.pushBack(() => (close(), true)), [close]);
   // the sheet takes the focus, also from the screen's first row (an `initial` item keeps it from
   // another one): it would stay behind the sheet
@@ -378,9 +381,9 @@ export function Sheet(props: {
               <SheetRow
                 id="open"
                 initial
-                label={t("common.open")}
+                label={t(lost ? "common.install" : "common.open")}
                 onSelect={() => {
-                  if (api) void api.open(r.id);
+                  if (api) void (lost ? api.install(r.id) : api.open(r.id));
                   close();
                 }}
               />
@@ -393,8 +396,8 @@ export function Sheet(props: {
                 props.onLeave("app", { id: r.id });
               }}
             />
-            <h3 class="ma-sl">{t("myApps.setting")}</h3>
-            {POLICIES.map((p) => (
+            {lost ? null : <h3 class="ma-sl">{t("myApps.setting")}</h3>}
+            {(lost ? [] : POLICIES).map((p) => (
               <SheetRow
                 key={p}
                 id={"policy-" + p}
@@ -406,7 +409,7 @@ export function Sheet(props: {
                 }}
               />
             ))}
-            {r.undoUntil !== null ? (
+            {r.undoUntil !== null && !lost ? (
               <SheetRow
                 id="undo"
                 label={t("myApps.undo")}
@@ -423,7 +426,10 @@ export function Sheet(props: {
               onSelect={() => {
                 // the store's own removal has its own question, in Settings
                 if (r.self) props.onLeave("settings", { pane: "remove", ask: "1" });
-                else props.onAsk(true);
+                else if (lost) {
+                  if (api) void api.remove(r.id);
+                  close();
+                } else props.onAsk(true);
               }}
             />
           </div>

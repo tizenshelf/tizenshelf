@@ -487,6 +487,79 @@
           }
         ]
       }
+    },
+    {
+      "name": "lost",
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "nuvio",
+            "packageId": "TsNUVIOAAA",
+            "version": "1.2.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": null
+          }
+        ],
+        "lost": [
+          {
+            "entryId": "jellyfin",
+            "packageId": "TsJELLYFIN",
+            "version": "1.2.0",
+            "counter": 0,
+            "status": "installing",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": null
+          }
+        ],
+        "failures": {
+          "jellyfin": {
+            "kind": "install",
+            "code": "CUT_OFF"
+          }
+        }
+      }
+    },
+    {
+      "name": "lost-sheet",
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "nuvio",
+            "packageId": "TsNUVIOAAA",
+            "version": "1.2.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": null
+          }
+        ],
+        "lost": [
+          {
+            "entryId": "jellyfin",
+            "packageId": "TsJELLYFIN",
+            "version": "1.2.0",
+            "counter": 0,
+            "status": "installing",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": null
+          }
+        ],
+        "failures": {
+          "jellyfin": {
+            "kind": "install",
+            "code": "CUT_OFF"
+          }
+        }
+      },
+      "keys": ["ArrowEnd", "Enter"]
     }
   ]
 }

@@ -78,9 +78,10 @@ export function RowIcon(props: { row: BoardRow; size: number }): VNode {
 }
 
 /** What OK on the row does: its white button. In progress, there is none (OK opens More). */
-export type Primary = "update" | "open" | "remove" | null;
+export type Primary = "install" | "update" | "open" | "remove" | null;
 export function primaryOf(r: BoardRow): Primary {
   if (inProgress(r)) return null;
+  if (r.status === "lost") return "install";
   if (pulled(r)) return r.canUpdate ? "update" : "remove";
   return r.canUpdate ? "update" : r.self ? null : "open";
 }
@@ -116,6 +117,8 @@ export function rowLine(r: BoardRow, now = false): string {
         (until ? " " + t("myApps.line.undo", { date: until }) : "")
       );
     }
+    case "lost":
+      return t("fail.title");
     case "unlisted":
       return t("myApps.line.unlisted");
     default:
@@ -129,6 +132,7 @@ export function rowLine(r: BoardRow, now = false): string {
 }
 
 const PRIMARY_LABEL: Record<string, string> = {
+  install: "common.install",
   update: "common.update",
   open: "common.open",
   remove: "common.remove"
@@ -173,7 +177,10 @@ export function BoardRowView(props: {
       </div>
       <div class="ma-t">
         <Label text={r.name} isolate />
-        <div class={"ma-l" + (pulled(r) ? " warn" : running ? " run" : "")} data-trunc="1">
+        <div
+          class={"ma-l" + (pulled(r) || r.status === "lost" ? " warn" : running ? " run" : "")}
+          data-trunc="1"
+        >
           {props.now ? <Icon name="check" size={24} /> : null}
           <bdi>{rowLine(r, props.now)}</bdi>
           {running && r.to && r.removing !== true ? (
