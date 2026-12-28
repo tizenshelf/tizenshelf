@@ -23,6 +23,23 @@
     },
     {
       "name": "cert",
+      "tizen": "9.0",
+      "params": {
+        "pane": "cert"
+      },
+      "state": {
+        "certificate": {
+          "validUntil": "2027-06-01T00:00:00Z",
+          "deviceIds": ["ABCDEF0123456789"],
+          "signsApps": true,
+          "sharedCopyPresent": true,
+          "present": true
+        }
+      }
+    },
+    {
+      "name": "cert-tizen-3",
+      "tizen": "3.0",
       "params": {
         "pane": "cert"
       },
