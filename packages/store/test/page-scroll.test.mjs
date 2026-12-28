@@ -25,7 +25,7 @@ function area(page = false) {
       attrs[name] = value;
     },
     getBoundingClientRect: () => ({ top: 100, height: 400 }),
-    closest: () => v,
+    closest: (selector) => (selector === '[data-held="1"]' && !attrs["data-held"] ? null : v),
     querySelector: () => null,
     contains: (el) => el.inside === true
   };
@@ -149,6 +149,10 @@ test("a whole-page area takes the top bar with it, and an item in its first scre
     a.items["f-a"].getBoundingClientRect = () => ({ top: 100 + 290 - Number(a.attrs["data-off"]) });
     f.set("a");
     assert.equal(a.attrs["data-off"], "0");
+    assert.equal(bar.className, "os-bar");
+    // it fades out under the next screen: the bar is that screen's
+    a.attrs["data-held"] = "1";
+    f.set("b");
     assert.equal(bar.className, "os-bar");
     stop();
   } finally {

@@ -444,6 +444,15 @@
       "lands": true
     },
     {
+      "name": "scrolled-back",
+      "langs": ["en"],
+      "state": { "queue": [] },
+      "keys": ["ArrowEnd", "Enter", "ArrowDown", "ArrowDown", "ArrowDown", "Escape"],
+      "focus": "home-details",
+      "still": true,
+      "lands": true
+    },
+    {
       "name": "preview",
       "state": {
         "previews": [
