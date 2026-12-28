@@ -35,7 +35,7 @@ const ownWords = {
   }
 };
 
-/** Writes index.html, phone.js, phone.css and overpass.woff2 into `outDir`; returns the file names. */
+/** Writes index.html, phone.js, phone.css and the fonts into `outDir`; returns the file names. */
 export async function buildPhone(outDir) {
   mkdirSync(outDir, { recursive: true });
   await build({
@@ -56,10 +56,11 @@ export async function buildPhone(outDir) {
   parse(readFileSync(path.join(outDir, "phone.js"), "utf8"), { ecmaVersion: 2017 });
   const { phoneCss } = require(path.join(root, "build", "phone", "css.js"));
   writeFileSync(path.join(outDir, "phone.css"), phoneCss());
-  copyFileSync(
-    path.join(root, "..", "runtime", "fonts", "Overpass-latin.woff2"),
-    path.join(outDir, "overpass.woff2")
-  );
+  for (const [from, to] of [
+    ["Overpass-latin.woff2", "overpass.woff2"],
+    ["Overpass-vietnamese.woff2", "overpass-vi.woff2"]
+  ])
+    copyFileSync(path.join(root, "..", "runtime", "fonts", from), path.join(outDir, to));
   writeFileSync(
     path.join(outDir, "index.html"),
     '<!doctype html>\n<html lang="en">\n  <head>\n    <meta charset="utf-8" />\n' +
@@ -69,5 +70,5 @@ export async function buildPhone(outDir) {
       '    <link rel="stylesheet" href="phone.css" />\n  </head>\n  <body>\n' +
       '    <div id="root"></div>\n    <script src="phone.js"></script>\n  </body>\n</html>\n'
   );
-  return ["index.html", "phone.js", "phone.css", "overpass.woff2"];
+  return ["index.html", "phone.js", "phone.css", "overpass.woff2", "overpass-vi.woff2"];
 }

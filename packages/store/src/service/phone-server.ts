@@ -48,7 +48,8 @@ const FILES: Record<string, string> = {
   "index.html": "text/html; charset=utf-8",
   "phone.js": "application/javascript; charset=utf-8",
   "phone.css": "text/css; charset=utf-8",
-  "overpass.woff2": "font/woff2"
+  "overpass.woff2": "font/woff2",
+  "overpass-vi.woff2": "font/woff2"
 };
 /** The page for an address typed wrong; the TV's own address always has six digits. */
 const WRONG_ADDRESS = "/0/";
