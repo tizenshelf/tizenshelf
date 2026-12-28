@@ -194,7 +194,7 @@ test("a long list of languages is one line with Read more, which shows them all"
       ""
     );
   const cut = about(codes, false);
-  assert.match(cut, /English, Afrikaans, .*\w…<.*Read more/);
+  assert.match(cut, /English, Afrikaans, .*Čeština…<.*Read more/, "whole names");
   assert.doesNotMatch(cut, /Magyar/);
   const all = about(codes, true);
   assert.match(all, /English, Afrikaans, .*Esperanto, .*Schwiizerdütsch, .*Magyar</);
@@ -219,7 +219,7 @@ test("the app page shows the app's description, facts and phone links in its lan
   assert.match(html, /Line one\.\n\nLine two\./);
   assert.match(html, /GPL-3\.0-only/);
   assert.match(
-    html,
+    html.replace(/<\/?bdi>/g, ""),
     /English, Italiano, Български, বাংলা, Español \(Latinoamérica\), Português, 中文（简体）</
   );
   assert.match(html, /Listed since.*Oct 2/);

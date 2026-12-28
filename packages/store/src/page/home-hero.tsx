@@ -16,6 +16,7 @@ import {
   isPreview,
   listed,
   refusedText,
+  directionOf,
   textsOf,
   type Action
 } from "./entry-info";
@@ -147,7 +148,7 @@ export function Words(props: {
       </h2>
       {props.children}
       <p class={"os-clamp" + (props.line ? " ln" : had.current ? " bk" : "")} data-trunc="1">
-        <bdi>{textsOf(e).summary}</bdi>
+        <bdi dir={directionOf(textsOf(e).summary)}>{textsOf(e).summary}</bdi>
         {props.line ? <span class="hm-ln">{props.line}</span> : null}
       </p>
     </div>

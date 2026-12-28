@@ -13,6 +13,7 @@ import {
   isPreview,
   sizeText,
   sourceOf,
+  directionOf,
   textsOf,
   versionOf,
   versionWords
@@ -296,7 +297,7 @@ export function NewIn(props: {
   return (
     <Section id="app-new" title={t("app.newIn", { v: versionWords(versionOf(e)) })}>
       <p class="ap-new os-clamp">
-        <bdi>{e.changes}</bdi>
+        <bdi dir={directionOf(e.changes)}>{e.changes}</bdi>
       </p>
     </Section>
   );
@@ -329,15 +330,19 @@ export function cutText(text: string): string | null {
 
 /** About as many characters of names fill the rest of a line, beside the licence and the date. */
 const NAMES = 80;
-/** The first names of a list longer than that, up to a whole name; null when it fits. */
-function cutLanguages(names: string): string | null {
-  if (names.length <= NAMES) return null;
-  return names.slice(0, names.lastIndexOf(", ", NAMES)) + "\u2026";
+/** The first names of a list longer than that; null when it fits. */
+function cutLanguages(names: string[]): string[] | null {
+  if (names.join(", ").length <= NAMES) return null;
+  let length = 0;
+  return names.filter((name) => (length += name.length + 2) <= NAMES + 2);
 }
 
 /** Each name whole on its line, and in its own direction. */
-const wholeNames = (names: (string | null)[]): VNode => (
-  <span>{names.map((name, i) => [i > 0 ? ", " : "", <bdi key={name}>{name}</bdi>])}</span>
+const wholeNames = (names: string[], end = ""): VNode => (
+  <span>
+    {names.map((name, i) => [i > 0 ? ", " : "", <bdi key={name}>{name}</bdi>])}
+    {end}
+  </span>
 );
 
 /** The app's own words, then its licence, its languages and when it was listed. */
@@ -350,13 +355,14 @@ export function About(props: {
   const description = textsOf(e).description;
   const facts: Fact[] = [];
   if (e.license) facts.push([t("app.license"), <bdi key="l">{e.license}</bdi>]);
-  const languages = (e.languages ?? []).map(languageName).filter(Boolean);
-  const names = languages.join(", ");
-  const some = props.open ? null : cutLanguages(names);
-  if (names)
+  const languages = (e.languages ?? [])
+    .map(languageName)
+    .filter((name): name is string => name !== null);
+  const some = props.open ? null : cutLanguages(languages);
+  if (languages.length)
     facts.push([
       t("app.languages"),
-      props.open ? wholeNames(languages) : (some ?? names),
+      some ? wholeNames(some, "\u2026") : wholeNames(languages),
       props.open ? "all" : "fill"
     ]);
   if (e.listed) facts.push([t("app.listedSince"), dayText(e.listed + "T12:00:00")]);
@@ -372,7 +378,7 @@ export function About(props: {
       {/* catalog text is often English inside a right-to-left page: isolated, it keeps its order */}
       {description ? (
         <p class="ap-desc">
-          <bdi>{cut ?? description}</bdi>
+          <bdi dir={directionOf(description)}>{cut ?? description}</bdi>
         </p>
       ) : null}
       {cut !== null ? more : null}

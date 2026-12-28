@@ -132,6 +132,13 @@ export function textsOf(entry: CatalogEntry): { summary: string; description: st
   };
 }
 
+/**
+ * The direction of a text from the catalog. "auto" goes by its first letter, and an Arabic sentence
+ * may begin with a Latin name.
+ */
+export const directionOf = (text: string): "rtl" | "auto" =>
+  /[\u0590-\u08ff]/.test(text) ? "rtl" : "auto";
+
 /** "r,g,b" of the entry's category line, the ambient field's colour until the catalog carries art colours. */
 export function artColor(entry: CatalogEntry): string {
   const line = lines[entry.category] as { color: string } | undefined;

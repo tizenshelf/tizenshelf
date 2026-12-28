@@ -7,7 +7,14 @@ import { Fragment, h, type ComponentChildren, type RefObject, type VNode } from 
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { tvYear } from "@tizenshelf/core/dist/labels";
-import { refusedText, sizeText, textsOf, versionOf, versionText } from "../page/entry-info";
+import {
+  directionOf,
+  refusedText,
+  sizeText,
+  textsOf,
+  versionOf,
+  versionText
+} from "../page/entry-info";
 import { addStrings, language, t } from "../page/i18n";
 import { Icon, type IconName } from "../page/icons";
 import { failText, refusedBy } from "../page/install-problem";
@@ -502,7 +509,7 @@ export function Browse(props: {
         })}
         {/* the only match says what it is, beside its tile or under it */}
         {shown.query && shown.entries.length === 1 && !shown.none ? (
-          <p class="nf" dir="auto">
+          <p class="nf" dir={directionOf(textsOf(shown.entries[0]).summary)}>
             {textsOf(shown.entries[0]).summary}
           </p>
         ) : null}
@@ -627,7 +634,7 @@ export function AppPage(props: {
         <p class="by" dir="auto">
           {entry.author.name}
         </p>
-        <p class="su" dir="auto">
+        <p class="su" dir={directionOf(textsOf(entry).summary)}>
           {textsOf(entry).summary}
         </p>
         <div>
