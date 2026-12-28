@@ -242,19 +242,35 @@ function focusedEl(engine: Focus): HTMLElement | null {
   return id === null ? null : document.getElementById("f-" + id);
 }
 
+/** An item's top and bottom in the content of its area `v`. */
+function spanOf(el: HTMLElement, v: HTMLElement): { top: number; bottom: number } {
+  const content = v.firstElementChild as HTMLElement;
+  const k = v.getBoundingClientRect().height / (v.offsetHeight || 1);
+  const top = (el.getBoundingClientRect().top - content.getBoundingClientRect().top) / k;
+  // (the content starts under the viewport's own padding, its bleed)
+  return { top: top, bottom: top + el.offsetHeight + Number(v.getAttribute("data-bleed")) };
+}
+
+/** The item is taller than its area, and part of it is still hidden that way. */
+function goesOn(el: HTMLElement, v: HTMLElement, dir: Dir): boolean {
+  if (el.offsetHeight <= v.clientHeight) return false;
+  const { top, bottom } = spanOf(el, v);
+  return dir === "down" ? bottom > offsetOf(v) + v.clientHeight : top < offsetOf(v);
+}
+
 /**
- * Up/Down inside an area: scrolls it instead of moving focus when the next item that way is not in
- * the area and content lies that way. Returns true when it scrolled (the key is used up).
+ * Up/Down inside an area: scrolls it instead of moving focus when the focused item goes on that
+ * way (a long text), or when the next item that way is not in the area and content lies that way. Returns true when it scrolled (the key is used up).
  */
 export function scrollFirst(engine: Focus, dir: Dir): boolean {
   if (dir !== "up" && dir !== "down") return false;
   const el = focusedEl(engine);
   const v = el ? viewportOf(el) : null;
   if (!v) return false;
+  const off = offsetOf(v);
   const next = engine.peek(dir);
   const nextEl = next === null ? null : document.getElementById("f-" + next);
-  if (nextEl && v.contains(nextEl)) return false;
-  const off = offsetOf(v);
+  if (nextEl && v.contains(nextEl) && !(el && goesOn(el, v, dir))) return false;
   const to = off + (dir === "down" ? 1 : -1) * Math.round(v.clientHeight * STEP);
   place(v, to);
   return offsetOf(v) !== off;
@@ -263,12 +279,8 @@ export function scrollFirst(engine: Focus, dir: Dir): boolean {
 /** Scrolls the area holding `el` so `el` is in view. */
 function reveal(el: HTMLElement): void {
   const v = el.closest<HTMLElement>(AREA);
-  const content = v?.firstElementChild as HTMLElement | null | undefined;
-  if (!v || !content) return;
-  const k = v.getBoundingClientRect().height / (v.offsetHeight || 1);
-  const top = (el.getBoundingClientRect().top - content.getBoundingClientRect().top) / k;
-  // (the content starts under the viewport's own padding, its bleed)
-  const bottom = top + el.offsetHeight + Number(v.getAttribute("data-bleed"));
+  if (!v?.firstElementChild) return;
+  const { top, bottom } = spanOf(el, v);
   const off = offsetOf(v);
   // (a page that fades at the fold: clear of it, or the fade takes the ring's lower edge)
   const room = v.matches(PAGE) ? PAGE_FOLD + 4 : MARGIN;
@@ -286,10 +298,15 @@ function reveal(el: HTMLElement): void {
   }
 }
 
+/** Scrolls the focused item into view: it came, or it grew. */
+export function showFocused(engine: Focus): void {
+  const el = focusedEl(engine);
+  if (el) reveal(el);
+}
+
 /** Keeps the focused item in view; returns the remover. */
 export function followFocus(engine: Focus): () => void {
   return engine.onChange(() => {
-    const el = focusedEl(engine);
-    if (el) reveal(el);
+    showFocused(engine);
   });
 }

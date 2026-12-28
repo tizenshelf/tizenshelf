@@ -45,7 +45,7 @@ import { setBarHidden } from "./rail";
 import { setRoom, type RoomState } from "./room";
 import { router } from "./router";
 import { SELF_ID } from "./board-model";
-import { ScrollArea, scrolled } from "./scroll";
+import { ScrollArea, scrolled, showFocused } from "./scroll";
 import type { Failure, LiveJob, StoreView } from "./state";
 import {
   JobLine,
@@ -913,6 +913,9 @@ export function AppParts(props: {
   const views = useViews(props.ask ? questionFor(props.state, e) : "main");
   const [shot, setShot] = useState(0);
   const [aboutOpen, setAboutOpen] = useState(false);
+  useEffect(() => {
+    if (aboutOpen) showFocused(focus);
+  }, [aboutOpen]);
   const shots = props.state.screenshots?.[e.id] ?? [];
   // (a screenshot that will not load: the page draws again without it)
   useFailedPictures();

@@ -105,6 +105,26 @@ test("Up and Down scroll an area before focus leaves it, and focus brings an ite
   }
 });
 
+test("an item taller than its area is read to its end before the focus goes on", () => {
+  const a = area();
+  a.items["f-a"].offsetHeight = 700;
+  globalThis.document = { getElementById: (id) => a.items[id] ?? null };
+  globalThis.getComputedStyle = () => ({ paddingTop: "0", paddingBottom: "0" });
+  try {
+    const f = createFocus();
+    f.register("a", { x: 0, y: 20, w: 100, h: 700 }, { initial: true });
+    f.register("b", { x: 0, y: 900, w: 100, h: 60 });
+    assert.equal(scrollFirst(f, "down"), true);
+    assert.equal(scrollFirst(f, "down"), true);
+    assert.equal(a.attrs["data-off"], "560");
+    assert.equal(scrollFirst(f, "down"), false, "its end was seen: on to the next");
+    assert.equal(scrollFirst(f, "up"), true);
+  } finally {
+    delete globalThis.document;
+    delete globalThis.getComputedStyle;
+  }
+});
+
 test("the last item of an area with room around its content ends it: no hint, no fade over it", () => {
   const a = area();
   const PAD = 40;
