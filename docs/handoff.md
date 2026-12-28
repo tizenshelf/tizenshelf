@@ -4,6 +4,15 @@ Used each time the installer gives a certificate to the store: at the first
 setup, and when a certificate is renewed. Both sides must match this text
 exactly.
 
+There are two exchanges. An author key, which signs every app on the TV,
+travels only in the second one.
+
+|                       | [The first](#the-first-exchange)                | [The second](#the-second-exchange)                         |
+| --------------------- | ----------------------------------------------- | ---------------------------------------------------------- |
+| Used for              | A certificate request, a renewal made from it   | Every certificate that the installer has the author key of |
+| The key that seals    | Is in the descriptor, so a listener can have it | Both sides work it out, and it never travels               |
+| `v` in the descriptor | 1                                               | 2                                                          |
+
 Order on the installer's side:
 
 1. install the store;
@@ -32,17 +41,8 @@ Pointer, fixed name `/home/owner/share/tmp/sdk_tools/tizenshelf-handoff.json`:
 { "v": 1, "file": "<32 hex>.json" }
 ```
 
-Descriptor, `/home/owner/share/tmp/sdk_tools/<32 hex>.json`:
-
-```json
-{
-  "v": 1,
-  "serveId": "<32 hex>",
-  "url": "http://<pc-ip>:<port>/handoff/<serveId>",
-  "ack": "http://<pc-ip>:<port>/handoff/<serveId>/ack",
-  "key": "<64 hex>"
-}
-```
+The descriptor is `/home/owner/share/tmp/sdk_tools/<32 hex>.json`. Its content
+is another one for each exchange, see below.
 
 The store polls for the pointer every 200 ms for 2 minutes. It starts when its
 service starts, and again each time its page starts the service. So a reopen
@@ -50,8 +50,9 @@ of the store renews the window. A store that has a certificate looks one time
 and does not poll. A store that runs also looks 1 second after the pointer is
 written (it watches the folder), because nothing starts its service again.
 When it finds the pointer, it reads the
-descriptor and deletes both files at once. Same-uid apps on the TV can still read the files in that window (see
-SECURITY.md).
+descriptor and deletes both files at once. Same-uid apps on the TV can still
+read the files in that window. The descriptor of the second exchange has no
+secret in it.
 
 ## What the store keeps
 
@@ -63,7 +64,112 @@ refused (`IDENTITY_NOT_OURS`) and shown as a health row. The store never takes
 the certificate TizenBrew Installer leaves in the shared folder; it only warns
 that the copy is there and offers to delete it.
 
-## Fetch
+## The second exchange
+
+The descriptor holds no secret:
+
+```json
+{
+  "v": 2,
+  "serveId": "<32 hex>",
+  "url": "http://<pc-ip>:<port>/handoff/<serveId>",
+  "commit": "<hex SHA-256 of P>"
+}
+```
+
+`P` is the installer's public key and `S` the store's. Each is made for this
+one exchange, on the curve P-256, and is 65 bytes long (uncompressed).
+
+1. The store sends `POST <url>` with `{ "pub": "<S, hex>", "has": "<b64>" }`.
+   `has` is the author certificate that the store has, in DER, or empty. The
+   installer answers `200` with `{ "pub": "<P, hex>" }`. The store stops when the
+   SHA-256 of `P` is not `commit` (`HANDOFF_OTHER_KEY`).
+2. Both sides compute, with `x` the shared secret of ECDH (32 bytes) and the 16
+   bytes of `serveId`:
+
+   ```
+   prk    = HMAC-SHA256(serveId, x)
+   seal   = HMAC-SHA256(prk, "seal" + P + S)
+   number = the first 4 bytes of HMAC-SHA256(prk, "number" + P + S),
+            as an unsigned big-endian number, modulo 1,000,000, with six digits
+   ```
+
+3. The store sends `GET <url>` each second until the answer is not `202`:
+
+   | Answer | Means                                                                    |
+   | ------ | ------------------------------------------------------------------------ |
+   | `202`  | The person has to compare the number. The store shows it.                |
+   | `200`  | The certificate, sealed as in the first exchange, with `seal` as key     |
+   | `204`  | The store has this certificate already                                   |
+   | `410`  | The person said that the numbers differ, or the store has another author |
+
+4. The store keeps the certificate and sends `POST <url>/ack` with
+   `{ "mac": "<hex HMAC-SHA256(seal, 'ack' + serveId)>" }`. The installer
+   answers `204`.
+
+The installer sends only what the store needs:
+
+| `has`                                                  | The installer sends                                        |
+| ------------------------------------------------------ | ---------------------------------------------------------- |
+| The same certificate                                   | Nothing (`204`)                                            |
+| Another certificate on the same author key, Tizen 4.0+ | The [renewal](#renewal), without the author key, no number |
+| Empty, and the author key was made in this setup       | The certificate with its author key, no number             |
+| Empty, and the author key is from an earlier setup     | The number first. Then the certificate with its author key |
+| Anything else                                          | Nothing (`410`): the TizenShelf there has another author   |
+
+### Why a number
+
+The TV cannot prove that it is the TV: every device on the network can say its
+name and its ID. The installer announces the hash of its key before it sees the
+store's key. So a device between the two cannot look for keys that give the same
+number on both sides: each exchange with the TV is one guess in a million. After
+an exchange that failed the store waits 2 seconds before it starts another, then 4,
+and so on up to 60. So there are at most 14 guesses in the 10 minutes in which the
+person can answer. A key from an earlier setup
+opens the apps that are on the TV, so the person looks at both screens before it
+goes. A key that was made a moment ago opens nothing yet.
+
+The person has 10 minutes. The TV shows the number over every screen, and the
+answer is given on the installer. "They are not the same" sends nothing, and the
+installer keeps the key. A store or an installer that hears nothing from the
+other for 30 seconds stops.
+
+### Success and failure
+
+Only a valid acknowledgement is a success. What happens to the certificate
+after any other end depends on what was sent:
+
+- Before the certificate was given to a request, nothing is lost. The installer
+  keeps it and offers to try again. A request from an address other than the
+  TV's, or a second public key, ends the exchange this way.
+- After that, others may have the certificate: no acknowledgement within 30
+  seconds, one with a wrong MAC, a second fetch, a connection that breaks. The
+  installer deletes the certificate and its key, and says so.
+
+The installer writes down that it gives the certificate before it does. When the
+app is ended meanwhile, its next start deletes the key, and it tells the person
+at the next setup of that TV.
+
+`packages/core/test/fixtures/handoff-exchange.json` has recorded exchanges. The
+tests of the store, of the installer, of the Android app and of the desktop app
+all read them.
+
+## The first exchange
+
+```json
+{
+  "v": 1,
+  "serveId": "<32 hex>",
+  "url": "http://<pc-ip>:<port>/handoff/<serveId>",
+  "ack": "http://<pc-ip>:<port>/handoff/<serveId>/ack",
+  "key": "<64 hex>"
+}
+```
+
+The descriptor goes over the network in clear, with its key. Who listens can open
+what is sealed with it. So this exchange never carries an author key.
+
+### Fetch
 
 `GET <url>` from the TV's address returns the sealed certificate:
 
@@ -75,7 +181,7 @@ AES-256-GCM(key, identity JSON as the store's identity store expects it, no
 AAD); `key` is the 32 bytes of the descriptor's hex. The store opens it with
 `importFromHandoff(body, key)`.
 
-## Acknowledgement
+### Acknowledgement
 
 After the certificate is stored, the store sends
 
@@ -89,7 +195,7 @@ the same with `'notneeded' + serveId` instead of `'ack' + serveId`. The
 installer then ends the install without a warning. `'ack' + serveId` is the three ASCII letters
 followed by the 32 hex characters of `serveId`; `key` is the raw 32 bytes.
 
-## What the installer counts as success and as failure
+### What the installer counts as success and as failure
 
 Success: a valid acknowledgement after a finished fetch. Anything else is
 reported as "Someone else may have taken the certificate. Create a new one.":
@@ -100,7 +206,8 @@ reported as "Someone else may have taken the certificate. Create a new one.":
 - an acknowledgement with a wrong MAC, or before any fetch;
 - no valid acknowledgement within 30 s of a finished fetch.
 
-The certificate is then dropped and the person starts over with a new one. If
+The certificate is then dropped and the person starts over with a new one. The
+author key that the installer kept for the TV was not in it and stays. If
 the TV never fetches, the installer says the TV never connected and
 overwrites both files with `{}`.
 
@@ -145,12 +252,14 @@ from `tizen.systeminfo.getCapability("http://tizen.org/feature/platform.version"
 The installer uses the answer only when it is a request with that subject and
 nothing else, signed by its own key. It sends the request to Samsung instead
 of one for a new key. If there is no usable answer (a store older than 0.9, or
-an empty body), the installer uses the key that this phone kept for the TV. If
-there is none, it says what a new key deletes on the TV. Only when
+an empty body) and the phone has a key for the TV, the installer says that the
+certificate was not renewed and stops there: silence is no reason to send that key.
+Only when the person then chooses **Install again** it uses the key, and the key
+goes to the TV in the second exchange. If there is no kept key, it says what a new key deletes on the TV. Only when
 the person agrees does it make a new key and continue as at a first setup.
 
 After Samsung's answer, the installer gives the certificate to the store with
-the usual exchange (files, fetch, acknowledgement). The sealed JSON has
+the first exchange (files, fetch, acknowledgement). The sealed JSON has
 `"renewal": true` and no author key:
 
 ```json
@@ -191,23 +300,29 @@ that lost TizenShelf gets it back with the same author
 3. While the certificate is valid, the installer signs the store with it. Samsung
    is not asked.
 4. When it has run out, the installer makes a certificate request on the kept key
-   and the person signs in once. A store that was on the TV all along has the old
-   certificate and answers `notneeded`. The installer then does the exchange
-   again as a renewal, which the store takes.
+   and the person signs in once.
+5. The store gets the certificate in the second exchange. A store that was on the TV
+   all along has the key: it gets a renewal at most. A store that has nothing gets the
+   key after the person compared the number.
 
 Tizen 3.0 compares the certificate itself. There a certificate that has run out
 cannot be replaced without removing the store: the installer says what is lost
 and makes a new key.
 
-The kept certificate is forgotten when the TV says that its store has another
-author than the kept key, when the handoff ends with "Someone else may have taken
-the certificate", and when the person chooses a new one. The installer first says
-what a new one costs. With TizenShelf on the TV, the kept one goes with the yes on
-that page. Without it, the kept one goes when the TV has installed the store with
-the new one. When the TV refuses a
-certificate that is not on the kept key, the kept one stays. When the TV refuses
-the kept certificate for another reason, the installer first makes a new one on
-the same key. Only when the TV refuses that too, it offers a new key. The installer on a computer keeps none.
+The installer deletes the kept certificate:
+
+- when others may have read it ([Success and failure](#success-and-failure));
+- when the TV has installed the store with another author key. The installer first
+  says what that costs.
+
+One answer of the TV does not delete it. When the TV says that its store has
+another author, this setup goes on without the kept key, and the key stays until
+the TV took a new one. When the TV refuses the kept certificate for another
+reason, the installer first makes a new one on the same key. Only when the TV
+refuses that too, it offers a new key. The installer on a computer keeps none.
+
+A renewal is kept only when it is for the kept key: a device in the TV's place can
+send a request for a key of its own.
 
 ## A newer store
 

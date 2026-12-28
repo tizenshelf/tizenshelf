@@ -49,7 +49,7 @@ The installer on a computer and the Android installer contact:
 | ------------------------------ | -------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `account.samsung.com`          | When you sign in to Samsung, in your browser | Your Samsung sign-in. Your password goes only to Samsung.                                                |
 | `svdca.samsungqbe.com`         | After the sign-in                            | The TV's device ID, the email of your Samsung account and Samsung's sign-in token, to make a certificate |
-| Your TV, on your home network  | During the setup                             | Whether it has TizenShelf, and the store, signed with the new certificate                                |
+| Your TV, on your home network  | During the setup                             | Whether it has TizenShelf, and the store, signed with the certificate, and the certificate with its key  |
 | `api.github.com`, `github.com` | At most once a day                           | A request for the latest release, without a sign-in                                                      |
 
 The store is inside the installer. The installer does not download it.
@@ -57,7 +57,9 @@ The store is inside the installer. The installer does not download it.
 ### What the installers keep
 
 Both installers keep the progress of the setup and the new certificate, and
-delete them 6 hours after the last step. On a computer they are in the
+delete them 6 hours after the last step, or at the next start when the installer
+does not run then. On Android the copy that needs no unlock goes earlier: as soon as
+the certificate is encrypted (see below). On a computer they are in the
 system's temporary folder. On Android they are in the app's own data, which
 Android does not back up. Both also keep the answer of their last update
 check, to ask at most once a day.
@@ -66,7 +68,8 @@ The Android installer also keeps the certificate of each TV that it set up,
 with its key, for the next setup of the same TV. It is encrypted with a key
 that Android does not let out of the phone, and it opens only after you unlock
 the phone's screen lock. A phone without a screen lock keeps nothing. To delete
-it, delete the app, or choose **New certificate** in the next setup.
+it, delete the app, or set up the TV with a new certificate. The app deletes it by
+itself when another device may have read it on the way to the TV.
 The installer on a computer keeps no certificate after the setup.
 
 ## The `tizenshelf` command

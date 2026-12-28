@@ -48,8 +48,10 @@ data that we can lose.
    certificate.
 4. **TV to your network.** The store's API listens on the loopback only.
    The phone page listens on the network only while the store is open.
-5. **Installer to TV.** The installer runs once, on a computer or phone on
-   the same network. It gives the certificate to the store.
+5. **Installer to TV.** The installer runs on a computer or phone on the same
+   network, at the first setup and again when TizenShelf or its certificate has
+   to be repaired. It gives the certificate to the store. The TV cannot prove
+   that it is the TV.
 
 ## Entry points
 
@@ -204,12 +206,34 @@ data that we can lose.
   that app from getting Samsung's answer. It shows a note and keeps the
   sign-in, so that the person can paste the answer.
 
-- **Certificate handoff.** The installer serves the certificate once, to the
-  TV's address only, encrypted with a one-time key. The handoff is done only
-  when the store answers with an HMAC under that key.
-  [Certificate handoff](../handoff.md) has the details. For a renewal the
-  store sends only a certificate request, which holds no secret. In a
-  renewal, the author key does not leave the TV.
+- **Certificate handoff.** [Certificate handoff](../handoff.md) has the
+  details. The installer serves the certificate to the TV's address only.
+  - An author key is sealed with a key that both sides work out (ECDH). That
+    key never crosses the network, so a listener gets nothing.
+  - A store that has its author key never gets it again.
+  - A device that takes the TV's place can still ask. For a key from an earlier
+    setup the person first compares six digits on the TV with those on the phone.
+    A device between the two has at most 14 guesses in these 10 minutes, each one
+    in a million: the store waits longer after each exchange that failed.
+  - The number does not protect from a device that can put an app on the TV. One that
+    takes the phone's address during the setup, while Developer Mode names the phone,
+    can install an app of its own, with a Samsung certificate for this TV. That app can
+    show any number.
+  - At a first setup there is no number: the new key opens nothing yet. A device
+    that takes the TV's place in that moment can get it, and could sign updates of
+    the apps that this TV installs later. The store on the TV then has no
+    certificate and cannot install apps, while the installer says that all went well.
+  - The handoff is done only when the store proves that it has the certificate.
+    After every other end, once the certificate was sent, the installer deletes
+    the key. It writes this down first, so an app that was ended does the same at
+    its next start.
+  - A renewal has no author key: the store sends a certificate request, which
+    holds no secret. The new certificate is sealed with a key that crosses the same
+    network in clear. A listener can get the TV's distributor key this way.
+    It does not sign as the author, so it cannot update an app of the TV.
+  - A device in the TV's place can send a request for a key of its own and gets a
+    certificate for it, for the TV's ID. It gets no key of the TV, and the phone does
+    not keep that certificate.
 
 - **The kept certificate (Android).** The app keeps the certificate of each TV,
   with its author key, for the next setup of that TV. So the key is in two
@@ -221,16 +245,22 @@ data that we can lose.
   - Without a screen lock the app keeps nothing. If the screen lock is taken
     away, Android ends the key. A computer keeps nothing, because every program
     of the same user could read it.
-  - It is kept and found by the TV's duid, never by its address. A device that
-    copies the address, the name and the duid of the TV during a setup gets the
-    kept key once the person unlocks it. A device that can do this can also
-    read a first setup (see "Your network" below).
-  - The app forgets it when the TV's store has another author, when the handoff
-    may have been read by others, and when the person chooses **New
-    certificate** and accepts what that costs. After any other refusal it stays.
-    A cancelled lock never leads to a new key by itself.
-  - It is in no log, no error and no state of the screens. The working files
-    of a setup never hold a key that was unlocked.
+  - Each TV has its own Keystore key. It is deleted with the certificate.
+  - It is kept and found by the TV's duid, never by its address. The duid is
+    enough to be taken for the TV, and every device on the network can ask the TV
+    for it. So the unlocked key signs the store, and leaves the phone only as
+    "Certificate handoff" says.
+  - It is used only after the person chose to install. **Renew the certificate**
+    never turns into that by itself.
+  - The app deletes it when others may have read it, and when the TV installed the
+    store with another key, after the person accepted what that costs. One answer of
+    the TV does not delete it: a device in its place could give that answer. A
+    cancelled lock never leads to a new key by itself.
+  - It is in no log, no error and no state of the screens. The working files of a
+    setup hold the certificate without a lock only until it is sealed. From then on
+    the app has it in memory, until the setup ends or another TV is chosen.
+  - The app's page runs only its own script. It can speak to its own files and to
+    GitHub's API, nothing else.
 
 - **A TV that moves to a new address.** The installer follows a TV to a new
   address only when it gives the same id and Wi-Fi address. A device on the
@@ -317,11 +347,14 @@ after it checks the signature.
   a frame, or an app with "DevTools per app", runs with its debugger open. Anyone on your network can then act
   as that app. Use these only on networks that you trust.
 - **Malware already on the TV** can read the files of the certificate
-  handoff before the store deletes them. See [Certificate handoff](../handoff.md).
+  handoff before the store deletes them, and can answer in the store's place.
+  See [Certificate handoff](../handoff.md).
 - **Your network.** Pairing codes, the certificate handoff and the phone page
   cross your home network without TLS. Someone who records that traffic at
   the right moment can see what a paired phone sees, and can act as that
-  phone until it is forgotten.
+  phone until it is forgotten. He does not get the key that signs your apps. He
+  can get the distributor key of a renewal. A device that takes the TV's place can
+  do more (see "Certificate handoff" above).
 - **A device on your network can keep pairing locked** by sending wrong
   codes. That costs you the phone page for a while, not your TV.
 - **The emulator run can be fooled.** An app can see that it is not on a
