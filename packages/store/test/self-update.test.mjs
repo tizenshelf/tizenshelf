@@ -11,6 +11,7 @@ import {
   writeFileSync
 } from "node:fs";
 import { createRequire } from "node:module";
+import net from "node:net";
 import path from "node:path";
 import test from "node:test";
 import { buildWidget } from "../scripts/build-widget.mjs";
@@ -77,6 +78,7 @@ function setup({
   release = storeRelease("1.2.3"),
   results = {},
   ownVersion = "1.2.2",
+  updaterPort = 1,
   inFront = () => false
 } = {}) {
   const dir = tempDir("os-self-");
@@ -121,6 +123,7 @@ function setup({
     resultFile,
     pendingFile,
     helperFile,
+    updaterPort,
     installed: async (appId) => installed.has(appId),
     storeInFront: () => inFront(),
     log: (event, detail) => logs.push([event, detail])
@@ -367,6 +370,22 @@ test("the helper installed after a start and the one an update needs are one ins
   const none = setup({ identity: null });
   await none.selfUpdate.prepare();
   assert.deepEqual(none.commands, []);
+});
+
+test("a plan waits for the older updater that the TV kept loaded, and an updater without one does not", async () => {
+  const older = net.createServer();
+  await new Promise((resolve) => older.listen(0, "127.0.0.1", resolve));
+  const s = setup({ updaterPort: older.address().port });
+  const asked = new Promise((resolve) => older.once("connection", resolve));
+  const removal = s.run("remove");
+  await asked;
+  assert.equal(s.installed.has("TizenShlfU.App"), true);
+  assert.equal(existsSync(s.planFile), false);
+  // The store ends now: its next start does not take this updater for ready.
+  assert.equal(JSON.parse(readFileSync(s.helperFile, "utf8")).key, undefined);
+  older.close();
+  assert.equal((await removal).ok, true);
+  assert.equal(planOf(s).kind, "remove");
 });
 
 test("nothing is staged or started when the update cannot be trusted", async () => {
