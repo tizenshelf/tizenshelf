@@ -12,7 +12,7 @@ import { noDialog, pressOnTv, resumeOnTv } from "./remote";
 import { mayRepair, showRepair, startRepair } from "./repair";
 import { newCertificate, signInAnew, signInBlocked, startIdentity, submitAnswer } from "./sign-in";
 import { cleanOld, forgetIdentity, resume, save } from "./store";
-import { checkUpdated, openOnTv, showStore, within } from "./there";
+import { checkUpdated, openOnTv, showStore } from "./there";
 import {
   initialState,
   previousStep,
@@ -20,7 +20,8 @@ import {
   type Context,
   type Deps,
   type InstallerState,
-  type Secret
+  type Secret,
+  type StepId
 } from "./types";
 
 /**
@@ -30,6 +31,8 @@ import {
 export const POLL_MS = 1500;
 /** The longest a background check may take, a search for a lost TV included: the next one starts then. */
 const CHECK_LIMIT_MS = 30_000;
+/** Where a check of the TV runs: a person who presses something there does not wait for its answer. */
+const CHECKED: StepId[] = ["developer-mode", "there", "repair", "warning", "lock"];
 /** How often an installer that stays open deletes what is too old (store.ts, cleanOld). */
 const CLEAN_MS = 10 * 60 * 1000;
 
@@ -65,9 +68,10 @@ export interface Engine {
   /** Tells when the state changed; returns the way to stop listening. */
   subscribe(listener: (state: InstallerState) => void): () => void;
   /**
-   * Runs an action and resolves when its work is over. Never rejects. An action that arrives while
-   * other work runs is held and runs after it, if the step is still the one it was sent for; the
-   * same action as the one running is a second click and does nothing.
+   * Runs an action and resolves when its work is over. Never rejects. A check of the TV gives way at
+   * once: the one in the background to every action, one that the person asked for to "back". An action
+   * that arrives while other work runs is held and runs after it, if the step is still the one it was
+   * sent for; the same action as the one running is a second click and does nothing.
    */
   act(action: Action): Promise<void>;
   stop(): void;
@@ -274,7 +278,18 @@ function letGo(timer: ReturnType<typeof setTimeout>): void {
   if (typeof timer === "object" && "unref" in timer) timer.unref();
 }
 
-export function createEngine(deps: Deps): Engine {
+/** sdbd serves one session at a time: a check that was given up ends its own before the next one asks. */
+function oneAtATime(deps: Deps): Deps["sdbShell"] {
+  let last: Promise<unknown> = Promise.resolve();
+  return function (command, options) {
+    const answer = last.then(() => deps.sdbShell(command, options));
+    last = answer.catch(() => undefined);
+    return answer;
+  };
+}
+
+export function createEngine(given: Deps): Engine {
+  const deps: Deps = { ...given, sdbShell: oneAtATime(given) };
   const listeners = new Set<(state: InstallerState) => void>();
   const clean = (): void => {
     cleanOld(deps.dir, deps.now().getTime());
@@ -287,35 +302,85 @@ export function createEngine(deps: Deps): Engine {
   // Only a change of step, TV or address is written; progress ticks are not.
   let written = "";
 
+  /** One piece of work at a time: an action, or (`type` null) the check that repeats in the background. */
+  interface Work {
+    type: Action["type"] | null;
+    givenUp: boolean;
+    done: Promise<void>;
+  }
+  let current: Work | null = null;
+  let held: { action: Queued; step: StepId } | null = null;
+  let poller: ReturnType<typeof setTimeout> | null = null;
+  let stopped = false;
+
+  /**
+   * Runs `perform` as the current work. Once it was given up, the first thing that it does with the
+   * state throws, so a late answer of the TV changes nothing.
+   */
+  function start(type: Work["type"], perform: (context: Context) => Promise<void>): Work {
+    const work: Work = { type, givenUp: false, done: Promise.resolve() };
+    const still = (): Context => {
+      if (work.givenUp) throw new Error("given up");
+      return context;
+    };
+    current = work;
+    if (poller) clearTimeout(poller);
+    poller = null;
+    work.done = perform({
+      deps: context.deps,
+      get secret() {
+        return still().secret;
+      },
+      state: () => still().state(),
+      set: (patch) => {
+        still().set(patch);
+      }
+    })
+      .catch((error: unknown) => {
+        if (!work.givenUp && type) showFailure(context, error);
+      })
+      .finally(() => {
+        if (!work.givenUp) end();
+      });
+    return work;
+  }
+
+  /** The work is over: the next check waits its time, and the action that was held runs. */
+  function end(): void {
+    current = null;
+    keepPolling();
+    const next = held;
+    held = null;
+    if (next?.step === state.step && !stopped) void engine.act(next.action);
+  }
+
+  function giveUp(work: Work): void {
+    work.givenUp = true;
+    current = null;
+    context.set({ busy: null, firstCheck: false });
+  }
+
   // While the Developer Mode step is open the check repeats by itself, in the background: one try,
   // no busy line, never while an action runs.
-  let poller: ReturnType<typeof setTimeout> | null = null;
-  let polling: Promise<void> | null = null;
-  let acting = 0;
-  let running: Action["type"] | null = null;
-  let held: { action: Queued; step: InstallerState["step"] } | null = null;
-  let stopped = false;
-  async function quietCheck(): Promise<void> {
+  async function quietCheck(context: Context): Promise<void> {
     if (state.step === "lock") await lockCheck(context, true);
     else if (state.step === "there") await checkUpdated(context);
     else if (await checkDeveloperMode(context, true)) await startIdentity(context);
   }
   function runPoll(): void {
-    if (acting) {
-      poller = null;
+    const work = start(null, quietCheck);
+    const limit = setTimeout(() => {
+      if (current !== work || !CHECKED.includes(state.step)) return;
+      giveUp(work);
       keepPolling();
-      return;
-    }
-    polling = within(
-      CHECK_LIMIT_MS,
-      quietCheck().then(() => null)
-    ).then(function () {
-      polling = null;
-      poller = null;
-      keepPolling();
+    }, CHECK_LIMIT_MS);
+    letGo(limit);
+    void work.done.then(() => {
+      clearTimeout(limit);
     });
   }
   function keepPolling(): void {
+    if (current) return;
     const wanted =
       !stopped &&
       (state.step === "lock" ||
@@ -358,20 +423,6 @@ export function createEngine(deps: Deps): Engine {
     }
   };
 
-  /** The work of an action, once a background check has ended; none when its step has gone. */
-  async function runNow(action: Queued, step: InstallerState["step"]): Promise<void> {
-    if (polling) await polling;
-    if (state.step !== step) return;
-    // Anything the person does after a back is them going on: the background check may resume.
-    if (state.paused && action.type !== "back") context.set({ paused: false });
-    if (action.type === "check" && poller) {
-      // Checked by hand: the next repeat comes a whole wait after it.
-      clearTimeout(poller);
-      poller = null;
-    }
-    await perform(context, action);
-  }
-
   const engine: Engine = {
     state: () => state,
     subscribe: function (listener) {
@@ -390,10 +441,7 @@ export function createEngine(deps: Deps): Engine {
       // The page is in front again after a time away, where its timers were slowed or stopped: the
       // check that is waiting for its turn runs now, and a set-up cut meanwhile starts again.
       if (action.type === "wake") {
-        if (poller && !polling && !acting) {
-          clearTimeout(poller);
-          runPoll();
-        }
+        if (poller) runPoll();
         await resumeOnTv(context);
         return;
       }
@@ -413,31 +461,21 @@ export function createEngine(deps: Deps): Engine {
       // A link comes from outside: a bad one does nothing, nor does a good one on a step of an install
       // or while work runs. On the search it waits for its turn like the choice of a TV.
       if (action.type === "link") {
-        const idle = state.busy === null && acting === 0;
-        const free = state.step === "find" || (idle && ["there", "done"].includes(state.step));
+        const free =
+          state.step === "find" || (!current?.type && ["there", "done"].includes(state.step));
         if (!linkedTv(action.link) || !free) return;
       }
-      // One piece of work at a time. What the screen asks for meanwhile is not lost: a screen that
-      // starts the install by itself as the step opens may ask while the check before it ends.
-      if (state.busy || acting) {
-        if (action.type !== running) held = { action, step: state.step };
+      if (current && CHECKED.includes(state.step) && (!current.type || action.type === "back"))
+        giveUp(current);
+      // What the screen asks for while other work runs is not lost: a screen that starts the install by
+      // itself as the step opens may ask while the check before it ends.
+      if (current) {
+        if (action.type !== current.type) held = { action, step: state.step };
         return;
       }
-      const step = state.step;
-      acting += 1;
-      running = action.type;
-      try {
-        await runNow(action, step);
-      } catch (error) {
-        showFailure(context, error);
-      } finally {
-        acting -= 1;
-        running = null;
-        keepPolling();
-        const next = held;
-        held = null;
-        if (next?.step === state.step && !stopped) void engine.act(next.action);
-      }
+      // Anything the person does after a back is them going on: the background check may resume.
+      if (state.paused && action.type !== "back") context.set({ paused: false });
+      await start(action.type, (own) => perform(own, action)).done;
     },
     stop: function () {
       stopped = true;
