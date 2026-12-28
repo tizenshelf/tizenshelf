@@ -23,7 +23,7 @@ export interface Screen {
   name: string;
   /** Where Back goes when the history is empty. Omit on Home. */
   parent?: string;
-  /** Which top bar tab shows as selected. */
+  /** Its top bar tab. A screen without one shows the tab it was opened from (Router.tab). */
   rail?: RailItem;
   /** It has the large picture (room.tsx: it calls setRoom); any other screen has the plain ground. */
   room?: boolean;
@@ -52,6 +52,8 @@ export interface Router {
   push(name: string, params?: Params): void;
   /** Handles the Back key: returns false when there is nowhere up (exit the app). */
   back(): boolean;
+  /** The top bar tab that is lit: the open screen's own, else that of the nearest screen under it. */
+  tab(): RailItem | undefined;
   /** How many routes deep the history is (1 on a screen opened from the top bar). */
   depth(): number;
   /** Overlays: the handler returns true when it used the Back key. Returns the remover. */
@@ -95,6 +97,13 @@ export function createRouter(home: string): Router {
       changed();
       return true;
     },
+    tab: function () {
+      for (let i = stack.length - 1; i >= 0; i -= 1) {
+        const rail = screenFor(stack[i].name)?.rail;
+        if (rail) return rail;
+      }
+      return screenFor(screenFor(stack[0].name)?.parent ?? "")?.rail;
+    },
     depth: function () {
       return stack.length;
     },
@@ -129,7 +138,7 @@ export function backToBar(
   return r.pushBack(function () {
     const here = engine.current();
     if (here === null || here.startsWith("rail-") || r.depth() > 1) return false;
-    const tab = screenFor(r.current().name)?.rail;
+    const tab = r.tab();
     return tab !== undefined && engine.set("rail-" + tab);
   });
 }
