@@ -152,6 +152,7 @@ export function prepareSite(site: SiteMod): Promise<PreparedSite | null> {
       script: script,
       atDocumentStart: site.atDocumentStart,
       service: site.service,
+      relauncher: site.relauncher,
       name: site.name,
       words: site.words
     };

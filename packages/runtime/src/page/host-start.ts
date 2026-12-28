@@ -21,6 +21,8 @@ export interface HostStart {
   atDocumentStart: boolean;
   /** The app's own service. */
   service: string;
+  /** Which id of that service starts the app again with DevTools (chooseService in shim.ts). */
+  relauncher: string;
   name: string;
   words: Words;
 }
