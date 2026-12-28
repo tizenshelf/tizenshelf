@@ -7,7 +7,7 @@ import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { parseAccessInfo, readAuthorCsr, type KeyPair } from "@tizenshelf/core/dist/samsung-cert";
 import { sayGiven } from "./exchange";
 import { askCsr, handoff } from "./handoff";
-import { listed, newerOnTv } from "./install";
+import { listed, newerOnTv, onTv } from "./install";
 import { comparesKey, showNoRenewal, showRepair } from "./repair";
 import {
   authorKey,
@@ -121,7 +121,8 @@ async function askForSignIn(ctx: Context, host: string, lost = false): Promise<v
     return;
   }
   ctx.set({ busy: words("install_looking") });
-  const there = await listed(ctx, host);
+  const tv = await onTv(ctx, host);
+  const there = tv?.store ?? null;
   // With the kept key, TizenShelf installs over the one on the TV: there is nothing to choose.
   if (ctx.secret.keptKey) {
     toSignIn(ctx, [], null, there === true);
@@ -152,7 +153,8 @@ async function askForSignIn(ctx: Context, host: string, lost = false): Promise<v
       return;
     }
   }
-  toSignIn(ctx, there === false && !lost ? [] : [REINSTALL_NOTICE]);
+  // Apps stay on the TV when TizenShelf is deleted there: a new key cannot update them.
+  toSignIn(ctx, tv && !tv.apps && !lost ? [] : [REINSTALL_NOTICE]);
 }
 
 /** The person read the warning and wants a new certificate. */

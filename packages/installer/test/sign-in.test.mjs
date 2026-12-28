@@ -129,6 +129,27 @@ test("a new certificate can be asked for instead of the saved one", async () => 
   assert.equal(engine.state().identity, null);
 });
 
+test("apps of a TizenShelf that was deleted: what a new certificate costs is said", async () => {
+  const withApp = (id) =>
+    atSignIn({
+      sdbShell: (command) =>
+        Promise.resolve(
+          command === "0 vd_applist"
+            ? "--------------app_tizen_id =" + id + "-------------\n"
+            : "TESTDUID123\n"
+        )
+    });
+  for (const [id, notices] of [
+    ["TsWOTRNFUP.Camp", [{ key: "sign_in_reinstall", values: [] }]],
+    ["TsTryWOTRN.App", [{ key: "sign_in_reinstall", values: [] }]],
+    ["TstreamAPPS.App", []]
+  ]) {
+    const { engine } = await withApp(id);
+    assert.equal(engine.state().step, "sign-in");
+    assert.deepEqual(engine.state().notices, notices, id);
+  }
+});
+
 test("a TV that does not say what it has signs in, with what a new certificate costs", async () => {
   const { engine } = await atSignIn({
     sdbShell: (command) =>
