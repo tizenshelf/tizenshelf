@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { fakeClock } from "./helpers.mjs";
-import { until } from "./page-fake.mjs";
+import { settle, until } from "./page-fake.mjs";
 
 const require = createRequire(import.meta.url);
 const { render } = require("preact-render-to-string");
@@ -17,7 +17,6 @@ test("first run asks when apps may update, tells the service, then opens Home", 
   const { router } = require("../build/page/router.js");
   const { FirstRun } = require("../build/page/screens/first-run.js");
   const preact = require("preact");
-  const settle = () => new Promise((r) => setTimeout(r, 60));
   // Items register with the focus engine once drawn (an effect, a frame later).
   const press = async (id) => {
     await until(() => focus.set(id), id + " is on screen");
@@ -77,7 +76,6 @@ test("first run asks about Developer mode next while the TV refuses the store", 
   const { t } = require("../build/page/i18n.js");
   const { FirstRun } = require("../build/page/screens/first-run.js");
   const preact = require("preact");
-  const settle = () => new Promise((r) => setTimeout(r, 60));
   const press = async (id) => {
     await until(() => focus.set(id), id + " is on screen");
     focus.select();

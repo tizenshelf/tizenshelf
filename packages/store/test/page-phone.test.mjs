@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { fakeContext, fakeDocument, fakeIo, until } from "./page-fake.mjs";
+import { fakeContext, fakeDocument, fakeIo, settle, until } from "./page-fake.mjs";
 
 const require = createRequire(import.meta.url);
 const preact = require("preact");
@@ -89,7 +89,6 @@ fake.io.request = async (method, path, token, body) => {
 };
 const sent = (path) => log.requests.filter((r) => r[1] === path).map((r) => r[3]);
 const last = (path) => sent(path).at(-1);
-const settle = (ms = 60) => new Promise((done) => setTimeout(done, ms));
 const event = (data) => fake.events().handler({ type: "phone", data });
 const root = doc.body.appendChild(doc.createElement("div"));
 const store = sharedStore(fake.io);
@@ -126,7 +125,7 @@ test("the page tells what it shows; app and letters only while a phone is there"
   assert.equal(last("/showing").page, "home");
   const told = sent("/showing").length;
   focus.set("home-card-nuvio");
-  await settle(600);
+  await new Promise((done) => setTimeout(done, 600)); // longer than a focus must rest to be told
   assert.equal(sent("/showing").length, told, "no phone: the walk along the row is not told");
   await now({ phone: { ...LINK, here: ["android"], known: ["android"] } });
   await until(() => last("/showing").app === "nuvio", "the phone's page gets the app");
@@ -138,7 +137,6 @@ test("the page tells what it shows; app and letters only while a phone is there"
   await key(39);
   doc.hidden = true;
   doc.dispatch("visibilitychange");
-  await settle(20);
   assert.equal(last("/showing").page, "other");
   doc.hidden = false;
   doc.dispatch("visibilitychange");

@@ -262,6 +262,28 @@ export function fakeDocument(onElement = () => {}) {
 
 // Taken before any test swaps the global for its own clock.
 const realSetTimeout = setTimeout;
+const realClearTimeout = clearTimeout;
+// The timers that a draw waits for: Preact's own, and the short ones of the page.
+const soon = new Set();
+globalThis.setTimeout = function (run, ms = 0, ...args) {
+  const timer = realSetTimeout(() => {
+    soon.delete(timer);
+    run(...args);
+  }, ms);
+  if (ms <= 60) soon.add(timer);
+  return timer;
+};
+globalThis.clearTimeout = function (timer) {
+  soon.delete(timer);
+  realClearTimeout(timer);
+};
+
+/** Waits until the page has nothing left to draw: a slow machine only makes the wait longer. */
+export async function settle() {
+  do await new Promise((resolve) => realSetTimeout(resolve, 0));
+  while (soon.size);
+}
+
 /**
  * Waits until `check()` is true, looking again each time the page's renders, effects and timers have
  * had a turn: a slow machine only makes the wait longer. Fails, naming `what`, after ten seconds.

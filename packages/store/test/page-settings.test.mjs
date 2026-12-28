@@ -176,7 +176,7 @@ test("panes on screen: a health check with no service, actions and their failure
   const { createRequire } = await import("node:module");
   const require = createRequire(import.meta.url);
   const preact = require("preact");
-  const { fakeDocument, until } = await import("./page-fake.mjs");
+  const { fakeDocument, settle, until } = await import("./page-fake.mjs");
   const { focus } = require("../build/page/focus.js");
   const { extras } = require("../build/page/components/settings-extras.js");
   const { t } = require("../build/page/i18n.js");
@@ -184,7 +184,6 @@ test("panes on screen: a health check with no service, actions and their failure
   const { LanguagePane, languageName } = require("../build/page/screens/settings/language.js");
   const { UpdatesPane } = require("../build/page/screens/settings/updates.js");
   const { CertificatePane } = require("../build/page/screens/settings/certificate.js");
-  const settle = () => new Promise((r) => setTimeout(r, 60));
   globalThis.document = fakeDocument();
   globalThis.getComputedStyle = () => ({ paddingTop: "0", paddingBottom: "0" });
   const saved = { ...extras };

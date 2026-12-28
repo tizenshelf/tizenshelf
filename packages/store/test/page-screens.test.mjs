@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
 import { isDeepStrictEqual } from "node:util";
-import { fakeDocument, fakeIo, until } from "./page-fake.mjs";
+import { fakeDocument, fakeIo, settle, until } from "./page-fake.mjs";
 
 const require = createRequire(import.meta.url);
 const preact = require("preact");
@@ -169,7 +169,6 @@ installKeys({ focus, router, scroll: (dir) => scrollFirst(focus, dir) });
 followFocus(focus);
 const root = doc.body.appendChild(doc.createElement("div"));
 
-const settle = () => new Promise((r) => setTimeout(r, 60));
 // what the page asked the service to do (not the drawings it gives the store to keep)
 const posts = () =>
   fake.log.requests
@@ -262,7 +261,11 @@ const on = (name, params) =>
       (!params || isDeepStrictEqual(router.current().params, params)),
     "the router is on " + name
   );
-const focused = (id) => until(() => focus.current() === id, id + " has focus");
+const focused = async (id) => {
+  await until(() => focus.current() === id, id + " has focus").catch((error) => {
+    throw new Error(error.message + ": " + focus.current() + " has it", { cause: error });
+  });
+};
 /**
  * Waits until `item`, which focusing `from` draws, has registered (an effect, after a paint), then
  * puts focus back on `from`: the key pressed next meets a page at rest. A late refresh may draw the
