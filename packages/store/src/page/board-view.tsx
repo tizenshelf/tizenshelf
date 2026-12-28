@@ -360,19 +360,19 @@ export function Sheet(props: {
             <p>{t("myApps.removeAsk", { name: r.name })}</p>
             <p class="ma-lost">{t("replace.lost")}</p>
             <SheetRow
-              id="remove"
-              label={t("common.remove")}
-              onSelect={() => {
-                if (api) void api.remove(r.id);
-                close();
-              }}
-            />
-            <SheetRow
               id="keep"
               initial
               label={t("myApps.keep")}
               onSelect={() => {
                 props.onAsk(false);
+              }}
+            />
+            <SheetRow
+              id="remove"
+              label={t("common.remove")}
+              onSelect={() => {
+                if (api) void api.remove(r.id);
+                close();
               }}
             />
           </div>
