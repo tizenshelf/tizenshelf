@@ -61,11 +61,17 @@ export function At(props: AtProps): VNode {
 }
 
 /** One line of text: an ellipsis when it does not fit, scrolled in full while focused (focusable.tsx). */
-/** `isolate`: text from the catalog, which may run left to right inside a right-to-left page. */
+/**
+ * `isolate`: a name from the catalog. It runs its own way, so one that does not fit loses its end,
+ * also a Latin one in a right-to-left page; it stays at the page's edge (css.ts).
+ */
 export function Label(props: { text: string; class?: string; isolate?: boolean }): VNode {
   return (
-    <span class={"os-mq" + (props.class ? " " + props.class : "")}>
-      <span>{props.isolate ? <bdi>{props.text}</bdi> : props.text}</span>
+    <span
+      class={"os-mq" + (props.class ? " " + props.class : "")}
+      dir={props.isolate ? "auto" : undefined}
+    >
+      <span>{props.text}</span>
     </span>
   );
 }

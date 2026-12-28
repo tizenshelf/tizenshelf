@@ -118,6 +118,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - When **Remove and install** was cut off, the app stays in My apps, with **Install**
 - The address for your phone also opens when you type it with the gap that the TV shows. For a wrong
   address, a page says what to type
+- In a language written from right to left, a long app name under a tile loses its end, not its
+  beginning
 
 ## [0.10.1] - 2026-12-16
 
