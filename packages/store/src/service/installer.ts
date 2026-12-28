@@ -25,7 +25,15 @@ import { appIdOf, type AppRecord, type AppsStore, type PreviousVersion } from ".
 import { readConfigXml, type ReadConfig } from "@tizenshelf/core/dist/config-xml";
 import { entryVersion, outOfDate, sameVersion, type CatalogSync } from "./catalog-sync";
 import { withPackageKind } from "./community";
-import { saysAbsent, trialFacts, type TrialEntry, type TrialFacts, type Trials } from "./trials";
+import {
+  saysAbsent,
+  trialFacts,
+  trialMark,
+  trialOf,
+  type TrialEntry,
+  type TrialFacts,
+  type Trials
+} from "./trials";
 import {
   currentFile,
   cutRecord,
@@ -87,7 +95,7 @@ export interface InstallerDeps {
   /** The kept drawing of its letter tile, which that tile shows without an icon; null for none. */
   tile?: (entry: CatalogEntry) => Buffer | null;
   /** Records an app the TV has and the store does not know. */
-  find?: (entry: CatalogEntry) => Promise<void>;
+  find?: (entry: CatalogEntry) => Promise<unknown>;
   /** Whether the TV's copy of an app is signed with another key than the store's own. */
   otherKey?: (appId: string) => boolean;
   /** Decides the package id of a tried app (trials.ts). */
@@ -676,7 +684,7 @@ function pack(
     const input = {
       entry: trial ? { ...kind, id: trial.trial.id } : kind,
       packageId: packageId,
-      trial: trial !== undefined,
+      trial: trial && trialMark(trial),
       files: files,
       counter: counter,
       runtime: runtime,
@@ -722,11 +730,6 @@ function build(
         });
       });
     });
-}
-
-/** The entry as a tried app's; undefined for one of the catalog. */
-function trialOf(entry: CatalogEntry): TrialEntry | undefined {
-  return "trial" in entry ? (entry as TrialEntry) : undefined;
 }
 
 /**

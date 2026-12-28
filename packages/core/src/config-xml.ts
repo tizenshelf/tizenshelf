@@ -14,8 +14,17 @@ import { attributeOf, parseXml } from "./xml";
  */
 export const VERSION_KEY = "tizenshelf.version";
 
-export function versionMetadata(version: string): string {
-  return '  <tizen:metadata key="' + VERSION_KEY + '" value="' + escapeXml(version) + '"/>';
+/** The metadata that names where a tried app is from, so that a store without its record knows it. */
+export const TRIAL_KEY = "tizenshelf.trial";
+
+function metadata(key: string, value: string): string {
+  return '  <tizen:metadata key="' + key + '" value="' + escapeXml(value) + '"/>';
+}
+
+/** The lines of the store's own metadata; `trial` only for a tried app. */
+export function storeMetadata(version: string, trial?: string): string[] {
+  const lines = [metadata(VERSION_KEY, version)];
+  return trial === undefined ? lines : lines.concat(metadata(TRIAL_KEY, trial));
 }
 
 export interface WidgetConfig {
@@ -27,6 +36,8 @@ export interface WidgetConfig {
   version: string;
   /** The app's version in the catalog. */
   catalogVersion?: string;
+  /** Where a tried app is from (TRIAL_KEY). */
+  trial?: string;
   /** An https URL. */
   widgetId: string;
   /** The start page inside the widget. */
@@ -140,7 +151,9 @@ export function buildConfigXml(config: WidgetConfig): string {
   config.privileges.forEach(function (privilege) {
     lines.push('  <tizen:privilege name="' + escapeXml(privilege) + '"/>');
   });
-  if (config.catalogVersion !== undefined) lines.push(versionMetadata(config.catalogVersion));
+  if (config.catalogVersion !== undefined) {
+    lines.push(...storeMetadata(config.catalogVersion, config.trial));
+  }
   const service = config.service;
   if (service) {
     [service.id || pkg + ".Svc"].concat(service.more || []).forEach(function (id) {

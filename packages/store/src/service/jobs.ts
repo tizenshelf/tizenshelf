@@ -67,7 +67,7 @@ export interface JobsDeps {
   /** The store's clock. */
   now: () => Date;
   /** Records an app the TV has and the store does not know, before it is installed. */
-  find: (entry: CatalogEntry) => Promise<void>;
+  find: (entry: CatalogEntry) => Promise<unknown>;
   /** Whether the TV's copy of an app is signed with another key than the store's own. */
   otherKey: (appId: string) => boolean;
   /** Whether the store's own page is on the screen. */

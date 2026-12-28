@@ -64,7 +64,8 @@ test("the tizen facade lists running apps, finds an installed one and reads free
       },
       getAppMetaData: () => [
         { key: "other", value: "9" },
-        { key: "tizenshelf.version", value: "v1.8.2" }
+        { key: "tizenshelf.version", value: "v1.8.2" },
+        { key: "tizenshelf.trial", value: "ab12" }
       ],
       getAppCerts: (id) => {
         if (id !== "Os.App") throw Object.assign(new Error("no"), { name: "SecurityError" });
@@ -87,7 +88,11 @@ test("the tizen facade lists running apps, finds an installed one and reads free
   };
   const facade = createTizenFacade(api);
   assert.deepEqual(await facade.runningApps(), ["A.App", "B.App"]);
-  assert.deepEqual(await facade.appInfo("Os.App"), { version: "1.0.3", packed: "v1.8.2" });
+  assert.deepEqual(await facade.appInfo("Os.App"), {
+    version: "1.0.3",
+    packed: "v1.8.2",
+    trial: "ab12"
+  });
   // (without its privilege the question has no answer on Tizen 6.0)
   api.application.getAppMetaData = () => undefined;
   assert.deepEqual(await facade.appInfo("Os.App"), { version: "1.0.3" });
