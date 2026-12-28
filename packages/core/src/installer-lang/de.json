@@ -277,6 +277,7 @@
   "remote_sending": "Die Tasten werden am Fernseher gedrückt",
   "remote_denied": "Der Fernseher hat es nicht zugelassen. Drücke noch einmal und wähle dann <b>Zulassen</b>.",
   "remote_failed": "Der Fernseher antwortet nicht. Ist er an? Drücke noch einmal.",
+  "remote_elsewhere": "Am Fernseher ist eine andere App offen. Öffne dort <b>Apps</b> und drücke noch einmal.",
   "auto_check": "Prüfe, dass der Fernseher diese Adresse zeigt, und wähle dann <b>OK</b>.",
   "guided_apps": "Öffne am Fernseher <b>Apps</b>. Auf neueren Fernsehern öffne darin <b>App-Einstellungen</b>.",
   "guided_open": "Developer mode öffnen",

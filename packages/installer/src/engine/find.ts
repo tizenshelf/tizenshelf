@@ -48,7 +48,7 @@ export async function choose(ctx: Context, ip: string, linked = false): Promise<
     return;
   }
   // What was seen of another TV says nothing about this one.
-  ctx.secret.duid = ctx.secret.lost = ctx.secret.boot = undefined;
+  ctx.secret.duid = ctx.secret.lost = ctx.secret.boot = ctx.secret.namesFront = undefined;
   clearSecrets(ctx);
   ctx.set({
     tv,

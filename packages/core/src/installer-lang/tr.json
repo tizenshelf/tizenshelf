@@ -277,6 +277,7 @@
   "remote_sending": "Tuşlar TV'de basılıyor",
   "remote_denied": "TV izin vermedi. Yeniden basın, sonra <b>İzin ver</b>'i seçin.",
   "remote_failed": "TV yanıt vermiyor. Açık mı? Yeniden basın.",
+  "remote_elsewhere": "TV'de başka bir uygulama açık. Orada <b>Apps</b> ekranını açın, sonra yeniden basın.",
   "auto_check": "TV'nin bu adresi gösterdiğini kontrol edin, sonra <b>OK</b>'u seçin.",
   "guided_apps": "TV'de <b>Apps</b> ekranını açın. Yeni TV'lerde orada <b>App settings</b> bölümünü açın.",
   "guided_open": "Developer mode'u aç",

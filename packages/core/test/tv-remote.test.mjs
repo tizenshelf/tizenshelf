@@ -7,7 +7,7 @@ import test from "node:test";
 import { startServer } from "./ws-server.mjs";
 
 const require = createRequire(import.meta.url);
-const { addressKeys, sendKeys, developerModeKeys } = require("../dist/tv-remote.js");
+const { addressKeys, sendKeys, developerModeKeys, saysInFront } = require("../dist/tv-remote.js");
 
 /** A TV that answers the connection with `first` and keeps the keys it gets. */
 async function fakeTv(first) {
@@ -118,6 +118,33 @@ test("a TV that refuses the TLS port is tried on the plain one, without a token"
   assert.equal(tv.requests[0].searchParams.has("token"), false);
   assert.deepEqual(tv.keys, ["KEY_1"]);
   await tv.server.close();
+});
+
+test("what is asked before the keys gets the token, and stops them all by rejecting", async () => {
+  const tv = await fakeTv({ event: "ms.channel.connect", data: { token: "55667788" } });
+  const given = [];
+  const elsewhere = Object.assign(new Error("another app"), { code: "ELSEWHERE" });
+  await assert.rejects(
+    sendKeys(to(tv.server.port), "127.0.0.1", "11223344", ["KEY_1"], {
+      gapMs: 0,
+      before: (token) => (given.push(token), Promise.reject(elsewhere))
+    }),
+    { code: "ELSEWHERE" }
+  );
+  assert.deepEqual(given, ["55667788"]);
+  await tv.closed;
+  assert.deepEqual(tv.keys, []);
+  await tv.server.close();
+});
+
+test("only an answer about the app itself says whether it is in front", () => {
+  const says = (value) => saysInFront(JSON.stringify(value), "org.volt.apps");
+  assert.equal(says({ id: "org.volt.apps", visible: true }), true);
+  assert.equal(says({ id: "org.volt.apps", visible: false }), false);
+  assert.equal(says({ id: "org.volt.apps" }), null);
+  assert.equal(says({ id: "TizenShelf.App", visible: true }), null);
+  assert.equal(says(null), null);
+  assert.equal(saysInFront("Not Found", "org.volt.apps"), null);
 });
 
 test("a connection cut before the last key is REMOTE_CLOSED, not keys sent", async () => {

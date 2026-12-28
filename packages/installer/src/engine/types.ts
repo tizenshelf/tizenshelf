@@ -147,10 +147,19 @@ export interface InstallerState {
    * dialog's keys went: the person says whether it opened), "no-dialog" (it did not: the page shows
    * how to open it with the remote) or "sent" (the address is typed: the person checks it, chooses
    * OK and restarts the TV); "denied" when the person did not allow it, "failed" when the TV did not
-   * answer.
+   * answer, "elsewhere" when the TV says that another app than Apps is open: no key went.
    */
   remote:
-    "connecting" | "allow" | "on" | "no-dialog" | "sending" | "sent" | "denied" | "failed" | null;
+    | "connecting"
+    | "allow"
+    | "on"
+    | "no-dialog"
+    | "sending"
+    | "sent"
+    | "denied"
+    | "failed"
+    | "elsewhere"
+    | null;
   /** The press `remote` answers: "set-up" opens the Developer Mode dialog; "type" types the address. */
   remoteFor: "set-up" | "type" | null;
   /**
@@ -261,6 +270,11 @@ export interface Deps {
    * with `open` the TV is asked to open it. Needs no Developer Mode.
    */
   askForStore(ip: string, open: boolean, timeoutMs: number): Promise<string | null>;
+  /**
+   * The TV's own REST answer about the app `id`, TizenShelf or one of APPS_IDS (the core's saysInFront
+   * reads it), or null.
+   */
+  askForApp(ip: string, id: string, timeoutMs: number): Promise<string | null>;
   /** What TizenShelf on the TV answers at READY_PORT, READY_PATH (the core's parseReady reads it), or null. */
   askReady(ip: string, timeoutMs: number): Promise<string | null>;
   /** The version of the TizenShelf this installer carries. */
@@ -316,14 +330,15 @@ export interface Deps {
   /**
    * Presses `keys` on the TV's remote control (the core's tv-remote sendKeys); resolves with the
    * token to use next time. `onStep`: the TV asks the person, or the keys go; `onKey`: the index of
-   * each key once it went.
+   * each key once it went; `before`: gets the token just before the first key, and stops it by rejecting.
    */
   sendKeys(
     tvIp: string,
     token: string | null,
     keys: string[],
     onStep: (step: "allow" | "sending") => void,
-    onKey?: (index: number) => void
+    onKey?: (index: number) => void,
+    before?: (token: string | null) => Promise<void>
   ): Promise<string | null>;
 }
 
@@ -360,6 +375,8 @@ export interface Secret {
   };
   /** When this device last sent keys to the TV (remote.ts): its REST goes silent for a while after. */
   keysAt?: number;
+  /** This TV has named an app as the one in front: on others that answer says nothing (remote.ts). */
+  namesFront?: boolean;
   /** The TV's duid, once seen: a check that fails clears the state's copy, this stays (find.ts, followTv). */
   duid?: string;
   /** The TV does not answer: since when, and when a search for it at another address last ran (find.ts, followTv). */

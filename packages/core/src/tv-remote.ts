@@ -48,6 +48,19 @@ export const SMART_VIEW_ROOT =
  */
 export type OpenRemoteSocket = (host: string, port: number) => net.Socket;
 
+/** The TV's own app Apps: its id up to Tizen 3.0, and from 4.0 on. */
+export const APPS_IDS = ["org.volt.apps", "com.samsung.tv.store"];
+
+/** Whether the TV's REST answer about the app `id` says that it is in front; null when it does not say. */
+export function saysInFront(text: string, id: string): boolean | null {
+  try {
+    const app = JSON.parse(text) as { id?: unknown; visible?: unknown } | null;
+    return app?.id === id && typeof app.visible === "boolean" ? app.visible : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface RemoteOptions {
   /** The wait between two keys; the TV drops keys that come closer. 350 ms by default. */
   gapMs?: number;
@@ -55,6 +68,11 @@ export interface RemoteOptions {
   allowMs?: number;
   /** Told what happens once the TV answers: "allow" while it asks the person, then "sending". */
   onStep?: (step: "allow" | "sending") => void;
+  /**
+   * Called with the token once the TV lets this device in, just before the first key. When it rejects,
+   * no key goes, and so does sendKeys.
+   */
+  before?: (token: string | null) => Promise<void>;
   /** Told the index in `keys` of each key once it is written to the TV. */
   onKey?: (index: number) => void;
 }
@@ -216,8 +234,8 @@ function press(client: WebSocketClient, key: string): void {
  * Connects to the TV at `host`, waits until it lets this device in, presses `keys` one after the
  * other and closes. Resolves with the token to use next time: the one the TV gave, else `token`.
  * Rejects with WS_CONNECT or WS_TIMEOUT when the TV does not answer, REMOTE_DENIED (see admitted),
- * or REMOTE_CLOSED when the connection closed before the last key (a phone app in the background
- * has its connections cut by Android).
+ * REMOTE_CLOSED when the connection closed before the last key (a phone app in the background
+ * has its connections cut by Android), or with what `before` rejects with.
  */
 export function sendKeys(
   socket: OpenRemoteSocket,
@@ -242,6 +260,9 @@ export function sendKeys(
         options?.onStep?.("sending");
         next = given || token;
         return next === token ? undefined : wait(AFTER_ALLOW_MS);
+      })
+      .then(function () {
+        return options?.before?.(next);
       })
       .then(function () {
         return keys.reduce(function (sent: Promise<void>, key, index) {

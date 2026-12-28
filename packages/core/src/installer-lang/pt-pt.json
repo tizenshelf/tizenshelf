@@ -277,6 +277,7 @@
   "remote_sending": "A premir as teclas na TV",
   "remote_denied": "A TV não permitiu. Prima novamente e depois escolha <b>Permitir</b>.",
   "remote_failed": "A TV não responde. Está ligada? Prima novamente.",
+  "remote_elsewhere": "Outra app está aberta na TV. Abra <b>Apps</b> na TV e prima novamente.",
   "auto_check": "Confirme que a TV mostra este endereço e escolha <b>OK</b>.",
   "guided_apps": "Na TV, abra <b>Apps</b>. Nas TV mais recentes, abra aí <b>App settings</b>.",
   "guided_open": "Abrir o Developer mode",

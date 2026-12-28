@@ -277,6 +277,7 @@
   "remote_sending": "Trykker på tasterne på tv'et",
   "remote_denied": "Tv'et tillod det ikke. Tryk igen, og vælg derefter <b>Tillad</b>.",
   "remote_failed": "Tv'et svarer ikke. Er det tændt? Tryk igen.",
+  "remote_elsewhere": "En anden app er åben på tv'et. Åbn <b>Apps</b> der, og tryk igen.",
   "auto_check": "Tjek, at tv'et viser denne adresse, og vælg så <b>OK</b>.",
   "guided_apps": "Åbn <b>Apps</b> på tv'et. På nyere tv: åbn <b>App settings</b> i den.",
   "guided_open": "Åbn Developer mode",

@@ -337,6 +337,7 @@ export const INSTALLER_STRINGS = {
   remote_sending: "Pressing the keys on the TV",
   remote_denied: "The TV did not allow it. Press again, then choose <b>Allow</b>.",
   remote_failed: "The TV did not answer. Is it on? Press again.",
+  remote_elsewhere: "Another app is open on the TV. Open <b>Apps</b> there, then press again.",
   auto_check: "Check that the TV shows this address, then choose <b>OK</b>.",
   guided_apps: "On the TV, open <b>Apps</b>. On newer TVs, open <b>App settings</b> in it.",
   guided_open: "Open Developer mode",
