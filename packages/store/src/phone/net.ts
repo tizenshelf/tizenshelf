@@ -41,8 +41,23 @@ export type Refusal =
 const LOST: Refusal = { is: "lost" };
 /** The TV is asked again after this long without an answer. */
 const PATIENCE_MS = 2500;
+/**
+ * The TV's service unpacks and signs an app in one go, without a word meanwhile: about 50 ms for
+ * each MB of the package on a computer (Node 4.4.3), up to 22 times as long on a TV.
+ */
+const SILENT_MS_PER_MB = 2000;
+const SILENT = ["verify", "pack", "sign", "install"];
 
-async function call(route: string, body?: object, patience = PATIENCE_MS): Promise<Response> {
+/** The size of each app's package, in MB. */
+let sizes: Record<string, number> = {};
+/** How long the TV may be silent now. */
+let silent = PATIENCE_MS;
+function follow(job: PhoneJob | undefined): void {
+  const works = job !== undefined && SILENT.includes(job.step ?? "");
+  silent = PATIENCE_MS + (works ? (sizes[job.entryId] ?? 0) * SILENT_MS_PER_MB : 0);
+}
+
+async function call(route: string, body?: object, patience = silent): Promise<Response> {
   const stop = new AbortController();
   const timer = setTimeout(() => {
     stop.abort();
@@ -83,7 +98,15 @@ export async function pair(code: string): Promise<"ok" | "bad" | Refusal> {
 export async function loadState(patience?: number): Promise<PhoneState | Refusal> {
   try {
     const reply = await call("state", undefined, patience);
-    if (reply.ok) return (await reply.json()) as PhoneState;
+    if (reply.ok) {
+      const state = (await reply.json()) as PhoneState;
+      sizes = {};
+      state.catalog?.entries.forEach((entry) => {
+        sizes[entry.id] = entry.artifact.size / 1e6;
+      });
+      follow(state.queue.find((job) => job.state === "running"));
+      return state;
+    }
     if (reply.status === 429) return await locked(reply);
     return reply.status === 401 ? { is: "code" } : reply.status === 404 ? { is: "ended" } : LOST;
   } catch {
@@ -144,7 +167,7 @@ export function listen(on: {
     if (!document.hidden)
       silence = window.setTimeout(() => {
         end("silent");
-      }, PATIENCE_MS);
+      }, silent);
   }
   const hear = (name: string, then: (data: string) => void): void => {
     stream.addEventListener(name, (event) => {
@@ -160,7 +183,10 @@ export function listen(on: {
   });
   hear("state", on.state);
   hear("queue", (data) => {
-    on.job(JSON.parse(data) as PhoneJob);
+    const job = JSON.parse(data) as PhoneJob;
+    follow(job);
+    heard();
+    on.job(job);
   });
   hear("tv", (data) => {
     on.tv(JSON.parse(data) as PhoneTv);
