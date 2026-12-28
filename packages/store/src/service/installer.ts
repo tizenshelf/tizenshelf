@@ -759,8 +759,10 @@ function checkInstall(
     throw codedError("NEEDS_TIZEN", "The app needs a TV with Tizen " + needs.tizen + " or newer");
   }
   if (!trialOf(entry)) checkHolder(d, entry.id, packageIdFor(entry.id));
-  // A repack packs the version installed: the author's newer one waits for the person's rule.
-  if (job.reason === "repack" && !sameVersion(entryVersion(entry), before?.version ?? "")) {
+  // A repack packs the version installed: the author's newer one waits for the person's rule. (Of an
+  // app found on the TV nobody knows the version: repackDue asked for its rule.)
+  const packed = before?.version ?? "";
+  if (job.reason === "repack" && packed !== "" && !sameVersion(entryVersion(entry), packed)) {
     throw codedError("REPACK_STALE", "The catalog offers another version now");
   }
   return { entry: entry, before: before };

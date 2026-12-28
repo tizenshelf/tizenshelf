@@ -3104,10 +3104,10 @@ test("an app the store installed before it was reinstalled is in My apps again, 
       ["tizenshelf", "demo-app"]
     );
     const found = demoOf(s);
-    // No version is claimed, so the listed one is an update; the counter is the TV's.
+    // Nobody knows the version, so no update is claimed; the counter is the TV's.
     assert.deepEqual(
       [found.version, found.counter, found.status, found.updateVersion, found.policy],
-      ["", 7, "installed", "1.0.0", "ask"]
+      ["", 7, "installed", null, "ask"]
     );
     assert.equal((await s.call("POST", "/open", { entryId: "demo-app" })).status, 200);
     assert.deepEqual(s.launched, [FOUND + ".App"]);
@@ -3131,8 +3131,8 @@ test("a found app has the version that was packed into it, when that is a versio
     ["1.0.0", "1.0.0", null],
     ["v1.0.0", "v1.0.0", null],
     ["0.9.0", "0.9.0", "1.0.0"],
-    ["9".repeat(65), "", "1.0.0"],
-    ["1.0.0 <b>", "", "1.0.0"]
+    ["9".repeat(65), "", null],
+    ["1.0.0 <b>", "", null]
   ];
   for (const [packed, version, update] of cases) {
     const s = await running({

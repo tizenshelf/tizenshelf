@@ -18,7 +18,7 @@ addStrings({
   "preview.warn": "Nobody checked it. Install it only to test it, and remove it when you are done.",
   "replace.ask": "Remove {name} and install it again?",
   "replace.why":
-    "An earlier TizenShelf installed it with another certificate. The TV takes the new version only once that copy is removed.",
+    "An earlier TizenShelf installed it with another certificate. The TV takes a new copy only once that one is removed.",
   "replace.lost": "This deletes the app's data on the TV, such as its sign-ins.",
   "replace.yes": "Remove and install",
   "replace.no": "Not now",

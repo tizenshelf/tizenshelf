@@ -126,20 +126,28 @@ test("an app with an update waiting opens from its page, also after the update f
     const store = { status: "ready", state, jobs: {}, failed, api: a, dismiss: () => undefined };
     return h(AppParts, { entry: entry("listed", "reviewed"), state, store });
   };
-  const seen = await press(page({}), ["app-open", "app-primary"]);
+  const buttons = () =>
+    render(page({})).match(/(?<=id="f-)app-(primary|open|again|report-btn|remove)(?=")/g);
+  await press(page({}), ["app-open", "app-primary"]);
   assert.deepEqual(a.calls.splice(0), [
     ["open", "listed"],
     ["update", "listed"]
   ]);
-  assert.deepEqual(seen.slice(0, 3), ["app-primary", "app-open", "app-remove"]);
-  assert.ok(!seen.includes("app-report-btn"), "three buttons fit beside the picture");
+  // three buttons fit beside the picture
+  assert.deepEqual(buttons(), ["app-primary", "app-open", "app-remove"]);
   const failed = page({ listed: { kind: "update", code: "HASH_MISMATCH" } });
   assert.match(render(failed), /f-app-report-end.*Report this failure/s);
   await press(failed, ["app-open"]);
   assert.deepEqual(a.calls.splice(0), [["open", "listed"]]);
   // without an update the main button opens it, and there is one
   app.updateVersion = null;
-  assert.doesNotMatch(render(page({})), /f-app-open/);
+  assert.doesNotMatch(render(page({})), /f-app-(open|again)/);
+  // signed with another key, it can be installed again, and says why
+  app.otherKey = true;
+  assert.deepEqual(buttons(), ["app-primary", "app-again", "app-remove"]);
+  assert.match(render(page({})), /Its updates need a new install/);
+  app.withdrawn = "It sent data home";
+  assert.doesNotMatch(render(page({})), /f-app-again/, "not the version that was withdrawn");
 });
 
 test("home's community tile opens search", async () => {

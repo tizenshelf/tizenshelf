@@ -74,10 +74,17 @@ A new app starts with the setting that you chose for new apps. The default is
 To update an app now, choose **Update** on its row in **My apps**. The app
 must be closed.
 
-An app that an earlier TizenShelf installed shows **Update ready. It needs
-your OK.** The TV takes its update only if the store removes the app first,
+When TizenShelf was removed and set up again with another certificate, the TV
+takes updates of the apps from before only if the store removes the app first,
 with its data. The store asks before it does this, and never does it in the
-quiet hours or with **Update all**.
+quiet hours or with **Update all**. An app that has an update shows **Update
+ready. It needs your OK.** Without one, **Install again** on the page of the
+app does the same.
+
+If TizenShelf cannot know the version of an app from before, the app shows
+**Installed** and no update. **Install again** installs the version of the
+catalog over it. With **Automatic**, the store does that by itself in the
+quiet hours, one app at a time, but never for an app that would lose its data.
 
 The store never updates development apps (see
 [For developers](developers.md#tizenshelf-dev)).

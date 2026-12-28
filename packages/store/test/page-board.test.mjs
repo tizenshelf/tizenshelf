@@ -269,7 +269,7 @@ test("a row's sentence: a running job's step, an app the catalog dropped", () =>
 
 test("an update that removes the app first waits for the person", async () => {
   const { Board } = await import("../build/page/board-view.js");
-  const found = { ...state.apps[4], version: "", updateVersion: "2.0", otherKey: true };
+  const found = { ...state.apps[4], version: "1.0", updateVersion: "2.0", otherKey: true };
 
   const s = { ...state, apps: [found], queue: [] };
   assert.equal(rowLine(boardRows(s, {})[0]), "Update ready. It needs your OK.");

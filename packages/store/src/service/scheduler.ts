@@ -85,10 +85,11 @@ export function inQuietHours(now: Date, start: string, end: string): boolean {
 /**
  * The entry's newer version, when the app is installed and the catalog offers this TV a later one
  * that it can run.
- * Never a lower one: going back is the person's own undo.
+ * Never a lower one: going back is the person's own undo. Nor any for an app of which nobody knows
+ * the version, unless it was only tried: the approved version is always newer than that.
  */
 export function offeredUpdate(record: AppRecord, catalog: CatalogSync): CatalogEntry | null {
-  if (record.status !== "installed") return null;
+  if (record.status !== "installed" || (record.version === "" && !record.low)) return null;
   const entry = catalog.entry(record.entryId);
   if (!entry || !laterVersion(entryVersion(entry), record.version)) return null;
   if (catalog.refuses(entry)) return null;
@@ -99,7 +100,8 @@ export function offeredUpdate(record: AppRecord, catalog: CatalogSync): CatalogE
  * The installed version's entry, when the app was packed with another runtime than the store's
  * (runtimeHash). Packing it again is the store's own upkeep: never shown, for every policy, never
  * a development app or the store, never one signed with another key (the TV refuses it, or the app's
- * data would go), and never once the catalog offers another version.
+ * data would go), and never once the catalog offers another version. An app found on the TV, of
+ * which nobody knows the version, gets the catalog's this way: only when its updates are automatic.
  */
 export function repackDue(
   record: AppRecord,
@@ -112,6 +114,10 @@ export function repackDue(
   if (record.otherKey) return null;
   const entry = catalog.entry(record.entryId);
   if (!entry || record.runtime === runtime) return null;
+  if (record.version === "") {
+    const wanted = record.policy === "auto" && !record.low && !catalog.refuses(entry);
+    return wanted ? entry : null;
+  }
   return sameVersion(entryVersion(entry), record.version) ? entry : null;
 }
 
@@ -241,7 +247,7 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
         return before(record, first) ? record : first;
       });
     const entry = deps.catalog.entry(next.entryId);
-    if (!entry || !retryDue(next.entryId, next.version, now)) return [];
+    if (!entry || !retryDue(next.entryId, entryVersion(entry), now)) return [];
     return [{ entry: entry, kind: "update", reason: "repack", upkeep: true }];
   };
   const noteRepack = function (entryId: string, ok: boolean, now: Date): void {
@@ -269,8 +275,8 @@ export function createScheduler(deps: SchedulerDeps): Scheduler {
     const updates = waitingNow()
       .filter(function (item) {
         const retry = retryDue(item.record.entryId, entryVersion(item.entry), now);
-        // An app found on the TV (no known version) waits for the person's first update, and one
-        // signed with another key for a person's yes: its update removes its data.
+        // A tried app (no known version) waits for the person's first update, and one signed with
+        // another key for a person's yes: its update removes its data.
         const rolledBack = item.record.rolledBack;
         const failedToStart =
           rolledBack !== undefined && sameVersion(rolledBack, entryVersion(item.entry));

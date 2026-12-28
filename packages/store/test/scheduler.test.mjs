@@ -170,6 +170,27 @@ test("the night never touches an app signed with another key, whatever its versi
   assert.deepEqual(await s.night(3), []);
 });
 
+test("an automatic app of unknown version gets the catalog's in the night, one app at a time", async () => {
+  const s = repacks();
+  s.apps.put({ ...record("ask-app", "ask", ""), runtime: undefined });
+  s.apps.put({ ...record("manual-app", "manual", ""), runtime: undefined });
+  s.apps.put({ ...record("auto-app", "auto", ""), low: true });
+  assert.deepEqual(await s.night(3), [], "nothing by itself for these");
+  s.apps.put({ ...record("auto-app", "auto", ""), otherKey: true });
+  assert.deepEqual(await s.night(4), [], "its data would go");
+  s.apps.put(record("auto-app", "auto", ""));
+  s.apps.put(record("ask-app", "auto", ""));
+  assert.equal(offeredUpdate(s.apps.get("auto-app"), s.catalog), null, "never shown");
+  s.results["auto-app"] = s.results["ask-app"] = "INSTALL_FAILED";
+  assert.equal((await s.night(5)).length, 1);
+  assert.deepEqual(await s.night(5, 5), [], "not again in the night in which it failed");
+  delete s.results["auto-app"];
+  delete s.results["ask-app"];
+  const [first] = await s.night(7);
+  assert.ok(first);
+  assert.deepEqual(await s.night(7, 5), [], "the other one waits until the first was opened");
+});
+
 test("one app is packed again, the one opened last; the next one only once that one was opened", async () => {
   const s = repacks();
   s.open("auto-app", 1);

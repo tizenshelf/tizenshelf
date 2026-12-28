@@ -127,6 +127,14 @@ test("a repack packs the installed version again with the store's new runtime", 
   // also when the catalog says now that the app needs a newer TV: it is on this one
   s.catalog.refuses = () => ({ tizen: "9.0" });
   assert.equal((await s.queue.enqueue(job("update", "repack"))).ok, true);
+  // an app found on the TV: its version is known from then on
+  s.catalog.refuses = () => null;
+  s.apps.put({ ...s.apps.get("demo-app"), version: "" });
+  assert.equal((await s.queue.enqueue(job("update", "repack"))).ok, true);
+  assert.equal(s.apps.get("demo-app").version, "1.0.0");
+  // the catalog's version is another one by now
+  s.apps.put({ ...s.apps.get("demo-app"), version: "0.9.0" });
+  assert.equal((await s.queue.enqueue(job("update", "repack"))).code, "REPACK_STALE");
 });
 
 test("an install runs download, verify, pack, sign and install in order, with the TV's percent", async () => {

@@ -361,7 +361,7 @@ test("Home asks before an app any device can reach, as its page does", async () 
 });
 
 test("an update that removes the app asks first, wherever it starts", async () => {
-  const old = app("old", { version: "", updateVersion: "2.0.0", otherKey: true });
+  const old = app("old", { version: "1.0.0", updateVersion: "2.0.0", otherKey: true });
   const catalog = { entries: [entry("old", "reviewed")], fetchedAt: "", expires: "", stale: false };
   await refresh({ apps: [old], catalog });
   const before = posts().length;
@@ -389,10 +389,42 @@ test("an update that removes the app asks first, wherever it starts", async () =
   assert.equal(updates().length, 1);
 });
 
+test("an app of an unknown version is told as installed, and its page can install it again", async () => {
+  const old = app("old", { version: "", updateVersion: null, otherKey: true });
+  const catalog = { entries: [entry("old", "reviewed")], fetchedAt: "", expires: "", stale: false };
+  await refresh({ apps: [old], catalog });
+  for (const screen of ["home", "my-apps"]) {
+    await go(screen);
+    await has("Installed");
+    await has("Open");
+    assert.ok(!/Update/.test(text().replace("Updates", "")), text());
+  }
+  await go("app", { id: "old" });
+  await has("An earlier TizenShelf installed it. Its updates need a new install.");
+  await focused("app-primary");
+  const before = posts().length;
+  await press("app-again");
+  await has("The TV takes a new copy only once that one is removed.");
+  await press("app-replace-yes");
+  await posted(["/update", { entryId: "old", replace: true }]);
+  // signed with the store's own key: nothing to ask
+  await refresh({ apps: [{ ...old, otherKey: undefined }], catalog });
+  await go("app", { id: "old" });
+  await has("On this TV");
+  await press("app-again");
+  await posted(["/update", { entryId: "old" }]);
+  assert.equal(
+    posts()
+      .slice(before)
+      .filter((c) => c[0] === "/update").length,
+    2
+  );
+});
+
 test("an update refused for its key opens the question, no failure", async () => {
   const catalog = { entries: [entry("old", "reviewed")], fetchedAt: "", expires: "", stale: false };
   const refusal = { old: { kind: "install", code: "INSTALL_REFUSED_AUTHOR" } };
-  const found = app("old", { version: "", updateVersion: "2.0.0", otherKey: true });
+  const found = app("old", { version: "", updateVersion: null, otherKey: true });
   for (const [screen, button] of [
     ["home", "home-primary"],
     ["app", "app-primary"]

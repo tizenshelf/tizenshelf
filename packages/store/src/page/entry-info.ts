@@ -170,6 +170,17 @@ export function actionFor(state: StoreState | null, id: string): Action {
   return app.updateVersion !== null ? "update" : "open";
 }
 
+/**
+ * The catalog's version can be installed over the app, though no update is offered: nobody knows the
+ * app's version, or the TV takes its updates only as a new install (another key).
+ */
+export function canInstallAgain(state: StoreState | null, id: string): boolean {
+  const app = installedApp(state, id);
+  const entry = entries(state).find((e) => e.id === id);
+  if (!app || !entry || app.withdrawn || refusedText(entry) !== null) return false;
+  return actionFor(state, id) === "open" && (app.version === "" || app.otherKey === true);
+}
+
 export function sizeText(bytes: number): string {
   return bytes >= 1048576
     ? (bytes / 1048576).toFixed(1) + " MB"
