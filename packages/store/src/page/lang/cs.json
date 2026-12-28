@@ -581,7 +581,7 @@
   "settings.phones.ask": "Zapomenout všechny telefony?",
   "settings.phones.askLead": "Aby se telefon vrátil, musí naskenovat nový kód.",
   "settings.phones.forget": "Zapomenout telefony",
-  "settings.phones.lead": "Telefon zůstane připojený 30 dní od posledního použití.",
+  "settings.phones.lead": "Hledejte a instalujte aplikace z telefonu. Telefon zůstane připojený 30 dní od posledního použití.",
   "settings.phones.none": "Žádný",
   "settings.phones.yes": "Zapomenout",
   "settings.remove": "Odebrat TizenShelf",

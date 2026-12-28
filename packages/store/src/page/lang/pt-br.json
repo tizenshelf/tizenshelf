@@ -581,7 +581,7 @@
   "settings.phones.ask": "Esquecer todos os celulares?",
   "settings.phones.askLead": "Para voltar, o celular deve escanear o novo código.",
   "settings.phones.forget": "Esquecer celulares",
-  "settings.phones.lead": "Um celular fica conectado por 30 dias após o último uso.",
+  "settings.phones.lead": "Busque e instale apps pelo celular. Um celular fica conectado por 30 dias após o último uso.",
   "settings.phones.none": "Nenhum",
   "settings.phones.yes": "Esquecer",
   "settings.remove": "Remover o TizenShelf",

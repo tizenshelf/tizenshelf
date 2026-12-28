@@ -581,7 +581,7 @@
   "settings.phones.ask": "¿Olvidar todos los móviles?",
   "settings.phones.askLead": "Para volver, el móvil debe escanear el código nuevo.",
   "settings.phones.forget": "Olvidar móviles",
-  "settings.phones.lead": "Un móvil sigue conectado 30 días después del último uso.",
+  "settings.phones.lead": "Busca e instala apps desde el móvil. Un móvil sigue conectado 30 días después del último uso.",
   "settings.phones.none": "Ninguno",
   "settings.phones.yes": "Olvidar",
   "settings.remove": "Quitar TizenShelf",

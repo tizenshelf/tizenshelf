@@ -581,7 +581,7 @@
   "settings.phones.ask": "هل تريد نسيان كل الهواتف؟",
   "settings.phones.askLead": "للعودة، يجب أن يمسح الهاتف الرمز الجديد.",
   "settings.phones.forget": "نسيان الهواتف",
-  "settings.phones.lead": "يبقى الهاتف متصلاً 30 يوماً بعد آخر استخدام له.",
+  "settings.phones.lead": "ابحث عن التطبيقات وثبّتها من هاتفك. يبقى الهاتف متصلاً 30 يوماً بعد آخر استخدام له.",
   "settings.phones.none": "لا يوجد",
   "settings.phones.yes": "نسيان",
   "settings.remove": "إزالة TizenShelf",

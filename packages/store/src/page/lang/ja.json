@@ -581,7 +581,7 @@
   "settings.phones.ask": "すべてのスマートフォンを削除しますか？",
   "settings.phones.askLead": "もう一度使うには、新しいコードをスキャンします。",
   "settings.phones.forget": "スマートフォンを削除",
-  "settings.phones.lead": "最後に使ってから 30 日間は接続されたままです。",
+  "settings.phones.lead": "スマートフォンからアプリを探してインストールできます。最後に使ってから 30 日間は接続されたままです。",
   "settings.phones.none": "なし",
   "settings.phones.yes": "削除",
   "settings.remove": "TizenShelfを削除",
