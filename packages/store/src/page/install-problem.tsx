@@ -19,6 +19,8 @@ addStrings({
   "tv.step2":
     "On the remote, press 1 2 3 4 5. In App settings, press 123, type 1 2 3 4 5, then choose Done.",
   "tv.step3": "Leave Developer mode on and enter 127.0.0.1 as the Host PC IP.",
+  // (while it is off)
+  "tv.step3.off": "Turn Developer mode on and enter 127.0.0.1 as the Host PC IP.",
   "tv.step4":
     "Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
   "tv.again": "Still here after the restart? Set the address again, then restart:",
@@ -154,23 +156,25 @@ function withAddress(text: string): ComponentChildren {
   return [text.slice(0, at), <b key="ip">{ADDRESS}</b>, text.slice(at + ADDRESS.length)];
 }
 
-/** The first `count` of the acts that point Developer Mode back at the TV, numbered. */
-export function StepList(props: { count: 3 | 4 }): VNode {
+/** The first `count` of the acts that point Developer mode back at the TV, numbered. */
+export function StepList(props: { count: 3 | 4; tv?: TvRefusal | null }): VNode {
+  // (nothing listens on the TV: Developer mode is off)
+  const third = props.tv?.code === "SDB_UNREACHABLE" ? "3.off" : "3";
   return (
     <ol>
-      {[1, 2, 3, 4].slice(0, props.count).map((n) => (
-        <li key={n}>{withAddress(t("tv.step" + String(n)))}</li>
+      {["1", "2", third, "4"].slice(0, props.count).map((n) => (
+        <li key={n}>{withAddress(t("tv.step" + n))}</li>
       ))}
     </ol>
   );
 }
 
 /**
- * The four acts that point Developer Mode back at the TV. With `restart` its address is right, so the
+ * The four acts that point Developer mode back at the TV. With `tv.restart` its address is right, so the
  * restart comes first; the others follow for a TV whose dialog was changed after it started.
  */
-export function TvSteps(props: { restart?: boolean }): VNode {
-  if (!props.restart) return <StepList count={4} />;
+export function TvSteps(props: { tv: TvRefusal | null }): VNode {
+  if (!props.tv?.restart) return <StepList count={4} tv={props.tv} />;
   return (
     <div>
       <p class="first">{t("tv.step4")}</p>

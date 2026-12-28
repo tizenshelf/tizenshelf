@@ -690,6 +690,7 @@
   "tv.step1": "A tévén nyisd meg az Apps menüt. Újabb tévéken azon belül nyisd meg az App settings részt.",
   "tv.step2": "A távirányítón nyomd meg: 1 2 3 4 5. Az App settings részben nyomd meg a 123 gombot, írd be: 1 2 3 4 5, majd válaszd a Done lehetőséget.",
   "tv.step3": "Hagyd bekapcsolva a fejlesztői módot, és add meg a 127.0.0.1 címet Host PC IP-ként.",
+  "tv.step3.off": "Kapcsold be a fejlesztői módot, és add meg a 127.0.0.1 címet Host PC IP-ként.",
   "tv.step4": "Indítsd újra a tévét: tartsd lenyomva a távirányító bekapcsológombját, amíg a tévé ki nem kapcsol és újra be, kb. 5 másodpercig.",
   "tv.title": "Irányítsd vissza a fejlesztői módot a tévére",
   "updater.dark": "A képernyő egy pillanatra elsötétül, amíg a tévé átvált.",

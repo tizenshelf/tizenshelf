@@ -690,6 +690,7 @@
   "tv.step1": "Na TV, abra Apps. Nas TV mais recentes, abra aí App settings.",
   "tv.step2": "No comando, prima 1 2 3 4 5. Em App settings, prima 123, escreva 1 2 3 4 5 e escolha Done.",
   "tv.step3": "Deixe o modo de programador ativado e introduza 127.0.0.1 como Host PC IP.",
+  "tv.step3.off": "Ative o modo de programador e introduza 127.0.0.1 como Host PC IP.",
   "tv.step4": "Reinicie a TV: mantenha premido o botão de ligar do comando até a TV se desligar e voltar a ligar, cerca de 5 segundos.",
   "tv.title": "Volte a apontar o modo de programador para a TV",
   "updater.dark": "O ecrã escurece por um momento enquanto a TV faz a troca.",

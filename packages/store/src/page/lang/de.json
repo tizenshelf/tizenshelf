@@ -690,6 +690,7 @@
   "tv.step1": "Öffne am Fernseher Apps. Auf neueren Fernsehern öffne darin App-Einstellungen.",
   "tv.step2": "Drücke auf der Fernbedienung 1 2 3 4 5. Drücke in App-Einstellungen 123, tippe 1 2 3 4 5 ein und wähle Done.",
   "tv.step3": "Lass den Entwicklermodus an und gib 127.0.0.1 als Host PC IP ein.",
+  "tv.step3.off": "Schalte den Entwicklermodus ein und gib 127.0.0.1 als Host PC IP ein.",
   "tv.step4": "Starte den Fernseher neu: Halte die Ein-/Aus-Taste der Fernbedienung gedrückt, bis er sich aus- und wieder einschaltet, etwa 5 Sekunden.",
   "tv.title": "Richte den Entwicklermodus wieder auf den Fernseher",
   "updater.dark": "Der Bildschirm wird beim Wechsel kurz dunkel.",

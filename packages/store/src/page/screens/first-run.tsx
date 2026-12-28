@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // First run: one question with three answers, and OK on one answers it and goes on. The TV's
-// Developer Mode follows only while the TV refuses the store's own connection: that step ends by
+// Developer mode follows only while the TV refuses the store's own connection: that step ends by
 // itself, once the TV takes it (state.ts asks). The store opens on that step at any later start with
 // such a TV, and it is a screen of its own ("tv") for the ways that lead to it. A scene of its own,
 // with the store's mark large where Home has its first app's picture (start-frame.tsx keeps it
@@ -120,7 +120,7 @@ function TvStep(props: { onEnd: () => void }): VNode {
       <Words key="tv" y={196}>
         <PaneHead title={t("tv.title")} lead={restart ? t("health.needs-restart") : undefined} />
         <div class="fr-steps">
-          <TvSteps restart={restart} />
+          <TvSteps tv={last.current} />
         </div>
         <RunLine width={440} />
         <p class="fr-s">{t("firstrun.waits")}</p>

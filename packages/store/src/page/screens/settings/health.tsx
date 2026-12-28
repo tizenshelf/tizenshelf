@@ -36,7 +36,7 @@ addStrings({
   "settings.health.failedLead":
     "The TizenShelf service did not answer. Wait a moment, then check again.",
   "settings.health.stale": "The check did not finish. These results are from {time}.",
-  "settings.health.developer-mode": "Developer Mode",
+  "settings.health.developer-mode": "Developer mode",
   "settings.health.install-service": "Install service",
   "settings.health.free-space": "Free space",
   "settings.health.certificate": "Certificate",

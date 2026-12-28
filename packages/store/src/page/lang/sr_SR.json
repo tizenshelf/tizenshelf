@@ -690,6 +690,7 @@
   "tv.step1": "Na televizoru otvorite Apps. Na novijim televizorima u njima otvorite App settings.",
   "tv.step2": "Na daljinskom upravljaču pritisnite 1 2 3 4 5. U App settings pritisnite 123, upišite 1 2 3 4 5, pa izaberite Done.",
   "tv.step3": "Ostavite režim programera uključen i unesite 127.0.0.1 kao Host PC IP.",
+  "tv.step3.off": "Uključite režim programera i unesite 127.0.0.1 kao Host PC IP.",
   "tv.step4": "Ponovo pokrenite televizor: držite dugme za napajanje na daljinskom upravljaču dok se televizor ne isključi i ponovo uključi, oko 5 sekundi.",
   "tv.title": "Vratite režim programera na televizor",
   "updater.dark": "Ekran će nakratko potamneti dok se TV prebacuje.",

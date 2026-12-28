@@ -690,6 +690,7 @@
   "tv.step1": "Al televisor, obre Apps. Als televisors més nous, obre-hi App settings.",
   "tv.step2": "Al comandament, prem 1 2 3 4 5. A App settings, prem 123, escriu 1 2 3 4 5 i tria Done.",
   "tv.step3": "Deixa activat el mode de desenvolupador i escriu 127.0.0.1 com a Host PC IP.",
+  "tv.step3.off": "Activa el mode de desenvolupador i escriu 127.0.0.1 com a Host PC IP.",
   "tv.step4": "Reinicia el televisor: mantén premut el botó d'engegada del comandament fins que s'apagui i es torni a encendre, uns 5 segons.",
   "tv.title": "Torna a apuntar el mode de desenvolupador al televisor",
   "updater.dark": "La pantalla s'enfosqueix un moment mentre el televisor fa el canvi.",

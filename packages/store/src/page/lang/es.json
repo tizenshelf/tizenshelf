@@ -690,6 +690,7 @@
   "tv.step1": "En la TV, abre Apps. En TV más nuevas, abre ahí App settings.",
   "tv.step2": "En el mando, pulsa 1 2 3 4 5. En App settings, pulsa 123, escribe 1 2 3 4 5 y elige Done.",
   "tv.step3": "Deja activado el modo desarrollador e introduce 127.0.0.1 como Host PC IP.",
+  "tv.step3.off": "Activa el modo desarrollador e introduce 127.0.0.1 como Host PC IP.",
   "tv.step4": "Reinicia la tele: mantén pulsado el botón de encendido del mando hasta que se apague y se vuelva a encender, unos 5 segundos.",
   "tv.title": "Vuelve a apuntar el modo desarrollador a la tele",
   "updater.dark": "La pantalla se oscurece un momento mientras el televisor hace el cambio.",

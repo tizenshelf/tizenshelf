@@ -690,6 +690,7 @@
   "tv.step1": "Open op de tv Apps. Open daarin op nieuwere tv's App-instellingen.",
   "tv.step2": "Druk op de afstandsbediening op 1 2 3 4 5. Druk in App-instellingen op 123, typ 1 2 3 4 5 en kies Done.",
   "tv.step3": "Laat de ontwikkelaarsmodus aan en vul 127.0.0.1 in als Host PC IP.",
+  "tv.step3.off": "Zet de ontwikkelaarsmodus aan en vul 127.0.0.1 in als Host PC IP.",
   "tv.step4": "Start de tv opnieuw: houd de aan/uit-knop op de afstandsbediening ingedrukt tot de tv uit- en weer aangaat, ongeveer 5 seconden.",
   "tv.title": "Richt de ontwikkelaarsmodus weer op de tv",
   "updater.dark": "Het scherm wordt even donker terwijl de tv wisselt.",

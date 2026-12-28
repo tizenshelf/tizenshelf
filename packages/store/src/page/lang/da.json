@@ -690,6 +690,7 @@
   "tv.step1": "Åbn Apps på tv'et. På nyere tv: åbn App settings i den.",
   "tv.step2": "Tryk 1 2 3 4 5 på fjernbetjeningen. I App settings: tryk 123, skriv 1 2 3 4 5, og vælg Done.",
   "tv.step3": "Lad udviklertilstand være slået til, og indtast 127.0.0.1 som Host PC IP.",
+  "tv.step3.off": "Slå udviklertilstand til, og indtast 127.0.0.1 som Host PC IP.",
   "tv.step4": "Genstart tv'et: hold tænd/sluk-knappen på fjernbetjeningen inde, til tv'et slukker og tænder igen, cirka 5 sekunder.",
   "tv.title": "Peg udviklertilstand tilbage på tv'et",
   "updater.dark": "Skærmen bliver mørk et øjeblik, mens tv'et skifter.",
