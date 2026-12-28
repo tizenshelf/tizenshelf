@@ -43,6 +43,46 @@
       }
     },
     {
+      "name": "update",
+      "only": ["nuvio", "sample-game"],
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "nuvio",
+            "packageId": "sample.nuvio",
+            "version": "1.1.0",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": "1.2.0"
+          }
+        ]
+      },
+      "keys": ["ArrowEnd"],
+      "focus": "home-open"
+    },
+    {
+      "name": "long-update",
+      "only": ["long-app"],
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "long-app",
+            "packageId": "sample.long-app",
+            "version": "12.34.566-beta.11",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": "12.34.567-beta.12"
+          }
+        ]
+      }
+    },
+    {
       "name": "starting",
       "service": "starting"
     },

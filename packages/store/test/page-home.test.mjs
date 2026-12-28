@@ -269,6 +269,25 @@ test("an app whose install failed: the hero tries again and says so, its card sa
   }
 });
 
+test("an update waits: Home's large app has Update, Open and Details, as its own page", async () => {
+  const { Hero } = await import("../build/page/home-hero.js");
+  const buttons = (id, app) => {
+    const e = entry(id, "verified");
+    const s = { ...state([e]), apps: [{ entryId: id, status: "installed", version: "1", ...app }] };
+    return render(h(Hero, { entry: e, state: s, store: view(s) })).match(
+      /(?<=id="f-)home-(primary|open|details)(?=")/g
+    );
+  };
+  assert.deepEqual(buttons("a", { updateVersion: "2" }), [
+    "home-primary",
+    "home-open",
+    "home-details"
+  ]);
+  assert.deepEqual(buttons("a", { updateVersion: null }), ["home-primary", "home-details"]);
+  // the store itself is open already
+  assert.deepEqual(buttons("tizenshelf", { updateVersion: "2" }), ["home-primary", "home-details"]);
+});
+
 test("a failed update of an app that is on the TV: no place says that it did not install", async () => {
   const { Hero } = await import("../build/page/home-hero.js");
   const { AllApps } = await import("../build/page/home-tiles.js");
