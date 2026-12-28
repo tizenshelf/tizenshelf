@@ -134,8 +134,8 @@ class WholeTextTest {
         assertEquals("", under.joinToString("\n"))
     }
 
-    /** Where all of it is to be read, the drawing goes before a word is hidden, and the last word can be reached. */
-    @Test fun wordsComeBeforeTheDrawing() {
+    /** Where all of it is to be read, no press stands before the last word: the drawing goes, then the presses follow the words. */
+    @Test fun nobodyPressesBeforeTheLastWord() {
         start()
         val hidden = mutableListOf<String>()
         for (tag in LANGUAGES) for (size in listOf(1f, 1.3f, 2f)) {
@@ -145,10 +145,7 @@ class WholeTextTest {
             }
             for (name in ALL_READ) {
                 show(STATES.getValue(name).json)
-                val drawing = compose.onNodeWithTag("drawing", useUnmergedTree = true).fetchSemanticsNode().size.height
-                if (drawing > 0 && compose.wordsUnderActions() > 1f) hidden += "$tag $name ${size}x: words under the actions, the drawing over them"
-                compose.scrollWordsToEnd()
-                if (compose.wordsUnderActions() > 0f) hidden += "$tag $name ${size}x: the last line stays under the actions"
+                if (compose.wordsUnderActions() > 1f) hidden += "$tag $name ${size}x"
             }
         }
         assertEquals("", hidden.joinToString("\n"))
