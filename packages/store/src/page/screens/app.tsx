@@ -61,7 +61,6 @@ function AppPage(props: { params: Params }): VNode | null {
 registerScreen({
   name: "app",
   parent: "home",
-  rail: "home",
   room: true,
   still: true,
   render: function (params) {

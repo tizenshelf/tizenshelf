@@ -111,11 +111,29 @@ test("keys: arrows move, Enter selects, Back goes up and exits on Home", () => {
   assert.deepEqual(asked, ["right"]);
 });
 
+test("an app's page lights the tab it was opened from", () => {
+  for (const name of ["home", "my-apps", "search"])
+    registerScreen({ name, parent: "home", rail: name, render: () => h("div") });
+  registerScreen({ name: "app", parent: "home", render: () => h("div") });
+  const router = createRouter("home");
+  const lit = (...names) => {
+    router.go(names[0]);
+    names.slice(1).forEach((name) => router.push(name));
+    return router.tab();
+  };
+  assert.equal(lit("home", "app"), "home");
+  assert.equal(lit("my-apps", "app"), "my-apps");
+  assert.equal(lit("search", "app"), "search");
+  // Home's button to My apps keeps Home under it
+  assert.equal(lit("home", "my-apps", "app"), "my-apps");
+  assert.equal(lit("app"), "home", "opened by itself");
+});
+
 test("Back from a screen's content goes up to its tab in the bar, then on as before", () => {
   registerScreen({ name: "home", rail: "home", render: () => h("div") });
   registerScreen({ name: "my-apps", parent: "home", rail: "my-apps", render: () => h("div") });
   registerScreen({ name: "search", parent: "home", rail: "search", render: () => h("div") });
-  registerScreen({ name: "app", parent: "home", rail: "home", render: () => h("div") });
+  registerScreen({ name: "app", parent: "home", render: () => h("div") });
   const f = createFocus();
   for (const tab of ["home", "my-apps", "search"]) f.register("rail-" + tab, rect(0, 0));
   f.register("home-all-a", rect(0, 600));

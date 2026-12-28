@@ -296,10 +296,10 @@ export function takeBarKeep(): string | null {
 export function landing(saved: string | undefined, screen: string): string | undefined {
   if (!saved || !isBar(saved)) return saved;
   const tab = screenFor(screen)?.rail;
-  // (an app's page was left from the Home tab: it starts on its own first item)
+  // (an app's page has no tab of its own: it starts on its own first item)
   return tab === screen ? "rail-" + tab : undefined;
 }
-/** The tab's own screen is open (not an app's page, which only marks the Home tab). */
+/** The tab's own screen is open (not an app's page, which only marks the tab it was opened from). */
 const isOpen = (tab: string): boolean => tab === router.current().name;
 /**
  * Selection follows focus in the bar: a tab that keeps the focus BAR_REST_MS opens its screen,

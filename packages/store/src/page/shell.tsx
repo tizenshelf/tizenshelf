@@ -144,7 +144,7 @@ function Screens({ home, route, opened, gone }: Drawn): VNode {
 const topBar = (screen: Screen | null, state: StoreState): VNode | null =>
   screen?.bare ? null : (
     <TopBar
-      selected={screen?.rail}
+      selected={router.tab()}
       updates={state.apps.some((app) => app.updateVersion !== null)}
       testing={state.settings.testing ? (newWaits(state) ? "new" : "on") : undefined}
       brandOnly={screen?.scene}
