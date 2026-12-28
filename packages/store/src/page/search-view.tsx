@@ -183,8 +183,9 @@ function lineOf(where: Where, query: string): string {
   return hidden > 0 ? t("search.hidden", { n: hidden }) : t("search.none");
 }
 
-const emptyPicture = ({ state, only }: Where, query: string): Picture =>
-  query.trim() !== "" || (!only && state.catalog === null) ? "none" : "store";
+/** With no app to show: the store's mark while nothing is typed, else nothing. */
+const emptyPicture = ({ state, only }: Where, query: string): Picture | null =>
+  query.trim() !== "" || (!only && state.catalog === null) ? null : "store";
 
 /**
  * Two places for one thing that changes, both drawn for good: a new one goes into the place not
@@ -309,14 +310,18 @@ function ScanWords(props: { phone: PhoneLink; on: boolean }): VNode {
 }
 
 /** What stands in the large picture's place: the app, or the code for a phone while nothing is typed. */
-function usePicture(state: StoreState, picture: Picture): { on: boolean; joined: Joined } {
+function usePicture(state: StoreState, picture: Picture | null): { on: boolean; joined: Joined } {
   const link = phoneOf(state);
   const on = picture === "store" && link !== null;
   const joined = useJoined(link);
   const code = on ? phoneText(link) : undefined;
   useLayoutEffect(() => {
     setRoom({ picture: picture, code: code, out: on && joined !== "" });
-  }, [typeof picture === "string" ? picture : picture.id + iconState(picture.id), code, joined]);
+  }, [
+    picture && typeof picture !== "string" ? picture.id + iconState(picture.id) : picture,
+    code,
+    joined
+  ]);
   return { on: on, joined: joined };
 }
 

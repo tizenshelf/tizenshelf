@@ -192,6 +192,7 @@ test("Search has the code while nothing is typed; the phone that scans it takes 
   await settle();
   await key(48);
   assert.equal(classOf("sr-ph").className, "sr-ph sr-fd go", "a letter: the app has the place");
+  await until(() => place() === undefined, "no app is found: no empty frame stands there");
   focus.set("kb-clear");
   await key(13);
   await until(() => place() === "room-s code", "nothing typed again");
