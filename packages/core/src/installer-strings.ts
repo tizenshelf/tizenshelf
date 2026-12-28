@@ -166,8 +166,8 @@ export const INSTALLER_STRINGS = {
   ready_title: "Your TV trusts {here}",
   ready_body: "You need the remote again at the end.",
   ready_cert_until:
-    "{Here} already has a certificate for this TV, valid until {1}. TizenShelf is installed with it.",
-  ready_cert: "{Here} already has a certificate for this TV. TizenShelf is installed with it.",
+    "{Here} already has a certificate for this TV, valid until {1}. TizenShelf will be installed with it.",
+  ready_cert: "{Here} already has a certificate for this TV. TizenShelf will be installed with it.",
   // In Android's own prompt for the screen lock
   unlock_reason: "Unlock to use the certificate of this TV",
 
