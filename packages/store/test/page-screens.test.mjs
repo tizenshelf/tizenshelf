@@ -941,6 +941,27 @@ test("Home comes back from another tab as it was, with the state of now", async 
   await refresh(before);
 });
 
+test("Home shows an app that was installed meanwhile in its first frame", async () => {
+  const before = { ...fake.state };
+  await refresh({
+    apps: [],
+    catalog: { entries: [entry("pics", "verified")], fetchedAt: "", expires: "", stale: false }
+  });
+  await go("home");
+  const button = () => wordsOf(doc.getElementById("f-home-primary"));
+  await until(() => button() === t("common.install"), "Home drew");
+  await press("home-details");
+  await on("app");
+  await refresh({ ...fake.state, apps: [app("pics")] });
+  hit(27);
+  // (promises alone: the page as it is before its first frame)
+  for (let i = 0; i < 50; i += 1) await Promise.resolve();
+  assert.equal(router.current().name, "home");
+  assert.equal(button(), t("common.open"));
+  await settle();
+  await refresh(before);
+});
+
 test("a screen left before it drew does not take the focus on a later screen", async () => {
   await go("home");
   await until(() => focus.current()?.startsWith("home-"), "Home drew");

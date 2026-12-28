@@ -13,7 +13,7 @@
 // progress bars move without a refetch; `api` runs
 // actions (install, update, undo...), each followed by a refresh.
 
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { wireExtras } from "./components/settings-extras";
 import {
   BASE,
@@ -660,5 +660,9 @@ export function useStore(store: Store = sharedStore(), hidden = false): StoreVie
       page.removeEventListener?.("uncovered", show);
     };
   }, [store, hidden]);
-  return view;
+  // (what changed while it was hidden is in its first frame, not in the one after)
+  const was = useRef(hidden);
+  const shows = was.current && !hidden;
+  was.current = hidden;
+  return shows ? store.view() : view;
 }

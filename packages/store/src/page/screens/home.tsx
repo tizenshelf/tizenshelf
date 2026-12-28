@@ -224,6 +224,14 @@ function useWarmth(whole: boolean): void {
   }, [whole]);
 }
 
+/** Counts Home's showings: what changed while it was away is there at once as it comes back. */
+function useVisit(onTop: boolean): number {
+  const visit = useRef({ onTop: onTop, n: 0 }).current;
+  if (onTop && !visit.onTop) visit.n += 1;
+  visit.onTop = onTop;
+  return visit.n;
+}
+
 function Home(): VNode | null {
   // a new store (the screen checker's next render; never on the TV) starts Home afresh
   if (memo.of !== sharedStore()) {
@@ -236,6 +244,7 @@ function Home(): VNode | null {
   // and the focus belong to that screen until Home shows again, and so does the page's time
   const onTop = router.current().name === "home";
   const store = useStore(sharedStore(), !onTop);
+  const visit = useVisit(onTop);
   // Check again downloads the catalog: the line says so until it answers (a failure is the notice)
   const [refreshing, setRefreshing] = useState(false);
   const shown = useShown(refreshing);
@@ -406,7 +415,7 @@ function Home(): VNode | null {
           : undefined
       }
     >
-      <Hero entry={hero} state={state} store={store} out={out} />
+      <Hero entry={hero} state={state} store={store} out={out} visit={visit} />
       {/* the rows draw again only when what they show changes, not when the hero does. (All apps
           first: the strips over its names never cover the shelf's) */}
       <div class="hm-low">
