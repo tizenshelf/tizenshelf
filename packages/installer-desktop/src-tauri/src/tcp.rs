@@ -803,8 +803,8 @@ impl Tcp {
     }
 
     /// Serves the second exchange at /handoff/<serveId> to the TV only: gives it `public`, reports
-    /// "asked" with what it sent, and gives it the answer of `answer_exchange`; reports "told" when it
-    /// got a refusal, "acked" and "contested".
+    /// "asked" with what it sent, and gives it the answer of `answer_exchange`; reports "shown" when it
+    /// shows the number, "told" when it got a refusal, "acked" and "contested".
     pub fn serve_exchange(
         self: &Arc<Self>,
         host: &str,
@@ -836,7 +836,7 @@ impl Tcp {
         let exchange = Arc::new(Exchange::default());
         self.exchanges.lock().unwrap().insert(id, exchange.clone());
         let base = format!("/handoff/{serve_id}");
-        let ack_path = format!("{base}/ack");
+        let (shown_path, ack_path) = (format!("{base}/shown"), format!("{base}/ack"));
         let own_key = format!("{{\"pub\":\"{public}\"}}");
         let tcp = self.clone();
         let listener = Listener::start(socket, move |mut client| {
@@ -845,7 +845,9 @@ impl Tcp {
             };
             let target = request.target.as_str();
             let (get, post) = (request.method == "GET", request.method == "POST");
-            if !(target == base && (get || post) || target == ack_path && post) {
+            let known = target == base && (get || post)
+                || [&shown_path, &ack_path].contains(&&request.target) && post;
+            if !known {
                 respond(&mut client, 404, "application/json", &[]);
                 return;
             }
@@ -871,6 +873,9 @@ impl Tcp {
                     &[]
                 };
                 respond(&mut client, status, "application/json", body);
+            } else if target == shown_path {
+                respond(&mut client, 204, "application/json", &[]);
+                tcp.tell("shown", id);
             } else {
                 tcp.acknowledge(id, &exchange, &mut client, &text);
             }

@@ -116,6 +116,8 @@ export interface Api {
   cancel(entryId: string): Promise<void>;
   /** Tells the service that the person was asked about the app's update. */
   asked(entryId: string): Promise<void>;
+  /** The number to compare with the installer's is on the screen. */
+  numberDrawn(number: string): Promise<void>;
   undo(entryId: string): Promise<void>;
   remove(entryId: string): Promise<void>;
   setPolicy(entryId: string, policy: Policy): Promise<void>;
@@ -208,6 +210,7 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
       post("/update", replace ? { entryId: entryId, replace: true } : { entryId: entryId }),
     cancel: (entryId) => post("/cancel", { entryId: entryId }),
     asked: (entryId) => post("/asked", { entryId: entryId }),
+    numberDrawn: (number) => post("/number-drawn", { number: number }),
     undo: (entryId) => post("/undo", { entryId: entryId }),
     remove: (entryId) => post("/remove", { entryId: entryId }),
     setPolicy: (entryId, policy) => post("/policy", { entryId: entryId, policy: policy }),

@@ -23,11 +23,22 @@ function hold(event: KeyboardEvent): void {
   event.preventDefault();
 }
 
-export function Compare({ number }: { number?: string | null }): VNode | null {
+/** `drawn` hears of a number that is on the screen: the installer asks the person only then. */
+export function Compare(props: {
+  number?: string | null;
+  drawn: (number: string) => void;
+}): VNode | null {
+  const { number } = props;
   useEffect(() => {
     if (!number) return;
+    const tell = (): void => {
+      if (!document.hidden) props.drawn(number);
+    };
+    tell();
+    document.addEventListener("visibilitychange", tell);
     window.addEventListener("keydown", hold, true);
     return () => {
+      document.removeEventListener("visibilitychange", tell);
       window.removeEventListener("keydown", hold, true);
     };
   }, [number]);

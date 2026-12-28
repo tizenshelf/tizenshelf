@@ -204,6 +204,8 @@ export interface ExchangeServer {
   acked: Promise<void>;
   /** Resolves when another device or a second key asks, on a second fetch, and on a wrong or a missing acknowledgement. */
   contested: Promise<void>;
+  /** Resolves when the store says that its page shows the number to compare. */
+  shown: Promise<void>;
   /** Resolves when the TV got a 204 or a 410. */
   told: Promise<void>;
   /** True when the TV read the certificate, or a part of it. */

@@ -69,6 +69,20 @@
           }
         },
         {
+          "request": {
+            "method": "POST",
+            "path": "/handoff/0123456789abcdef0123456789abcdef/shown",
+            "body": ""
+          },
+          "event": {
+            "type": "shown"
+          },
+          "response": {
+            "status": 204,
+            "body": ""
+          }
+        },
+        {
           "answer": {
             "status": 200,
             "body": "sealed for the store",
