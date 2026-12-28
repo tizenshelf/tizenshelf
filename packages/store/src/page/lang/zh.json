@@ -130,6 +130,8 @@
   "community.scanClean": "掃描：未發現問題",
   "community.scanFindings": "掃描發現：{n} 項",
   "community.warn": "沒有人審查過這個應用程式。TizenShelf 只掃描過它：只有在信任作者時才安裝。",
+  "compare.body": "安裝程式顯示相同的數字嗎？請在那裡回答。",
+  "compare.title": "比對兩組數字",
   "fail.BUSY_APP_RUNNING": "這個 App 正在電視上開著。請關閉後再試一次。",
   "fail.CATALOG_EXPIRED": "目錄已過期。請將電視連上網際網路後再試一次。",
   "fail.CATALOG_LATE": "應用程式清單不是最新的。TizenShelf 會自動重試。",

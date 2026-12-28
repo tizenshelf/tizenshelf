@@ -130,6 +130,8 @@
   "community.scanClean": "Vizsgálat: nincs találat",
   "community.scanFindings": "Vizsgálat: {n} találat",
   "community.warn": "Ezt az alkalmazást senki sem vizsgálta felül. A TizenShelf csak átvizsgálta: csak akkor telepítsd, ha megbízol a készítőjében.",
+  "compare.body": "Ugyanezt a számot mutatja a telepítő? Ott válaszolj.",
+  "compare.title": "Hasonlítsd össze a két számot",
   "fail.BUSY_APP_RUNNING": "Az alkalmazás meg van nyitva a tévén. Zárd be, majd próbáld újra.",
   "fail.CATALOG_EXPIRED": "A katalógus elavult. Csatlakoztasd a tévét az internethez, majd próbáld újra.",
   "fail.CATALOG_LATE": "Az alkalmazáslista elavult. A TizenShelf magától újrapróbálja.",

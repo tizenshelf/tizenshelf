@@ -130,6 +130,8 @@
   "community.scanClean": "Quét: không phát hiện gì",
   "community.scanFindings": "Phát hiện khi quét: {n}",
   "community.warn": "Chưa ai duyệt ứng dụng này. TizenShelf chỉ quét nó: chỉ cài nếu bạn tin người tạo ra nó.",
+  "compare.body": "Trình cài đặt có hiện cùng số này không? Hãy trả lời ở đó.",
+  "compare.title": "So sánh hai số",
   "fail.BUSY_APP_RUNNING": "Ứng dụng đang mở trên TV. Hãy đóng nó rồi thử lại.",
   "fail.CATALOG_EXPIRED": "Danh mục đã cũ. Hãy kết nối TV với internet rồi thử lại.",
   "fail.CATALOG_LATE": "Danh sách ứng dụng chưa được cập nhật. TizenShelf sẽ tự thử lại.",

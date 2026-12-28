@@ -130,6 +130,8 @@
   "community.scanClean": "Sken: nic nenalezeno",
   "community.scanFindings": "Sken: nálezů {n}",
   "community.warn": "Tuto aplikaci nikdo nezkontroloval. TizenShelf ji pouze naskenoval: nainstalujte ji, jen pokud důvěřujete tomu, kdo ji vytvořil.",
+  "compare.body": "Ukazuje instalátor stejné číslo? Odpovězte tam.",
+  "compare.title": "Porovnejte obě čísla",
   "fail.BUSY_APP_RUNNING": "Aplikace je na televizoru otevřená. Zavřete ji a zkuste to znovu.",
   "fail.CATALOG_EXPIRED": "Katalog je zastaralý. Připojte televizor k internetu a zkuste to znovu.",
   "fail.CATALOG_LATE": "Seznam aplikací není aktuální. TizenShelf to sám zkusí znovu.",

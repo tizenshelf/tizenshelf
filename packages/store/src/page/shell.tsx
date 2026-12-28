@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { flipArrive, flipLeave } from "./flip";
 import { focus } from "./focus";
 import { focusComing, registerDrawn, registerShown } from "./focusable";
+import { Compare } from "./compare";
 import { addCss } from "./css";
 import { applyLanguage, stringsPending, t } from "./i18n";
 import { Icon } from "./icons";
@@ -309,6 +310,7 @@ export function Shell(props: { store?: Store }): VNode {
           <ResultBox store={source} />
         </div>
       )}
+      <Compare number={store.state?.compare} />
     </div>
   );
 }

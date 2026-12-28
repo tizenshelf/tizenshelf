@@ -130,6 +130,8 @@
   "community.scanClean": "Skannaus: ei löytöjä",
   "community.scanFindings": "Skannauslöydökset: {n}",
   "community.warn": "Kukaan ei ole tarkastanut tätä sovellusta. TizenShelf on vain skannannut sen: asenna se vain, jos luotat sen tekijään.",
+  "compare.body": "Näyttääkö asennusohjelma saman numeron? Vastaa siellä.",
+  "compare.title": "Vertaa kahta numeroa",
   "fail.BUSY_APP_RUNNING": "Sovellus on auki televisiossa. Sulje se ja yritä uudelleen.",
   "fail.CATALOG_EXPIRED": "Luettelo on vanhentunut. Yhdistä televisio internetiin ja yritä uudelleen.",
   "fail.CATALOG_LATE": "Sovellusluettelo ei ole ajan tasalla. TizenShelf yrittää itse uudelleen.",
