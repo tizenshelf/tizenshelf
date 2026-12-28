@@ -554,6 +554,9 @@ test("one page per act on the TV; what a press does is a line of its own, never 
     "Open Developer mode"
   );
   assert.equal(button(renderView(at("lock"), NO_UPDATE), "tv-set-up"), "Open Developer mode");
+  // The way to another TV, for a set-up that was begun for the wrong one.
+  assert.equal(button(renderView(at("developer-mode"), NO_UPDATE), "back"), "Back");
+  assert.doesNotMatch(renderView(at("lock"), NO_UPDATE), /"type":"back"|&quot;back&quot;/);
   const elsewhere = pressed("elsewhere");
   assert.match(elsewhere, /class="said bad"[^]*Another app is open on the TV/);
   assert.equal(button(elsewhere, "tv-set-up"), "Open Developer mode");
