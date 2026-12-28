@@ -33,8 +33,8 @@ import { whenDecoded } from "./picture";
 import { keepQr, Qr } from "./search-qr";
 import { ev, TOP } from "./tokens";
 
-/** An app's tile, the store's mark filling it ("mark") or small on it ("store"), or a dark place. */
-export type Picture = CatalogEntry | "mark" | "store" | "none";
+/** An app's tile, the store's mark filling it ("mark") or small on it ("store"). */
+export type Picture = CatalogEntry | "mark" | "store";
 
 export interface RoomState {
   /** Null: the screen has no picture (a list, a scene of its own). */
@@ -90,11 +90,6 @@ addCss(
     ".room-s{left:0;top:0;width:400px;height:400px;overflow:hidden;border-radius:35px;background:#1c1b1a;box-shadow:0 30px 50px rgba(0,0,0,.5)}" +
     ".room-s img,.room-s canvas{display:block;width:400px;height:400px}" +
     ".room-late{animation:os-ld-in 200ms ease-out both}" +
-    ".room-s.none{background:" +
-    ev.ground +
-    ";box-shadow:inset 0 0 0 2px " +
-    ev.hair +
-    "}" +
     // nothing typed in Search: the mark small, so the row's pictures stay the colour of the screen
     ".room-s.store{display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 2px " +
     ev.hair +
