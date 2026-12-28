@@ -36,6 +36,8 @@ export interface BoardRow {
   undoUntil: string | null;
   /** A later version is there, which needs a newer TV. */
   needsNewerTv?: boolean;
+  /** The version of the update that the person undid: More has it. */
+  undone?: string;
   canUpdate: boolean;
   /** Its update removes the app first: the app's page asks. */
   replace?: boolean;
@@ -152,6 +154,7 @@ function boardRow(facts: BoardFacts, app: AppView): BoardRow {
       : undefined,
     undoUntil: app.previous ? app.previous.expires : null,
     needsNewerTv: app.needsNewerTv === true,
+    undone: status === "current" ? app.undone : undefined,
     canUpdate: app.updateVersion !== null && !isRunning && !isQueued && !lost,
     replace: app.otherKey,
     withdrawn: lost ? null : (app.withdrawn ?? null),

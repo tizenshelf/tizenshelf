@@ -18,7 +18,7 @@ import {
   type Primary
 } from "./board-row";
 import { addCss, tall } from "./css";
-import { dayText } from "./entry-info";
+import { dayText, versionWords } from "./entry-info";
 import { focus } from "./focus";
 import { Focusable, registerDrawn } from "./focusable";
 import { addStrings, t } from "./i18n";
@@ -40,7 +40,7 @@ addStrings({
   "myApps.updated": "Updated",
   "myApps.empty": "Apps you install from TizenShelf appear here.",
   "myApps.browse": "Browse apps",
-  "myApps.empty.updates": "No updates. An updated app shows here while its update can be undone.",
+  "myApps.empty.updates": "No updates.",
   "myApps.empty.installing": "Nothing is installing.",
   "myApps.appPage": "App page",
   "myApps.setting": "Update setting",
@@ -415,6 +415,17 @@ export function Sheet(props: {
               <SheetRow
                 id="undo"
                 label={t("myApps.undo")}
+            {r.undone ? (
+              <SheetRow
+                id="update"
+                label={t("common.update")}
+                end={versionWords(r.undone)}
+                onSelect={() => {
+                  if (api) void api.update(r.id);
+                  close();
+                }}
+              />
+            ) : null}
                 end={undo ?? undefined}
                 onSelect={() => {
                   if (api) void api.undo(r.id);

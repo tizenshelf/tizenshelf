@@ -33,6 +33,7 @@ addStrings({
   "myApps.line.updatedNow": "Updated now.",
   "myApps.line.undo": "Undo until {date}.",
   "myApps.line.current": "Version {v}. Up to date.",
+  "myApps.line.undone": "Version {v}. Update undone.",
   "myApps.line.currentBuild": "{v}. Up to date.",
   "myApps.line.unlisted": "No longer in the catalog. It keeps working but gets no updates.",
   "myApps.line.pulled": "Withdrawn from the catalog. {reason}",
@@ -123,6 +124,7 @@ export function rowLine(r: BoardRow, now = false): string {
       return t("myApps.line.unlisted");
     default:
       if (r.needsNewerTv) return t("refuse.newest");
+      if (r.undone) return t("myApps.line.undone", { v: versionWords(r.from) });
       return t(
         versionParts(r.from).kind === "build" ? "myApps.line.currentBuild" : "myApps.line.current",
         {

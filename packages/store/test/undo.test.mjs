@@ -4,7 +4,7 @@ import http from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
-import { offeredUpdate } from "../build/service/scheduler.js";
+import { offeredUpdate, undoneUpdate } from "../build/service/scheduler.js";
 import { fakeCatalog, installerDeps, moduleArtifact, NOW } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
@@ -285,6 +285,8 @@ test("an undone version is not offered again, until the catalog offers another",
   const record = s.apps.get("demo-app");
   assert.equal(record.skip, "1.1.0");
   assert.equal(offeredUpdate(record, s.catalog), null, "quiet hours do not put it back");
+  assert.equal(undoneUpdate(record, s.catalog), "1.1.0", "the person can");
   s.catalog.publish(moduleArtifact("demo-app", "1.2.0"));
   assert.equal(offeredUpdate(record, s.catalog)?.id, "demo-app");
+  assert.equal(undoneUpdate(record, s.catalog), undefined);
 });

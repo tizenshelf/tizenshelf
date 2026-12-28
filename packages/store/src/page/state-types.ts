@@ -21,6 +21,8 @@ export interface AppView {
   previous?: { version: string; counter: number; sha256: string; expires: string };
   /** The version the catalog offers as an update, or null. */
   updateVersion: string | null;
+  /** The version whose update the person undid, while the catalog has no later one. */
+  undone?: string;
   /** The catalog has a later version, which needs a newer TV than this one. */
   needsNewerTv?: boolean;
   /** Set when the person is to be asked about it; `why` when it is urgent. */

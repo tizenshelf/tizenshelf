@@ -101,6 +101,13 @@ export function offeredUpdate(record: AppRecord, catalog: CatalogSync): CatalogE
   return record.skip !== undefined && sameVersion(entryVersion(entry), record.skip) ? null : entry;
 }
 
+/** The version that the person undid, while it is still the catalog's: offered no more, but theirs to take. */
+export function undoneUpdate(record: AppRecord, catalog: CatalogSync): string | undefined {
+  const entry = laterEntry(record, catalog);
+  if (!entry || catalog.refuses(entry) || offeredUpdate(record, catalog)) return undefined;
+  return record.skip;
+}
+
 /** Whether the catalog has a later version of the app that needs a newer TV than this one. */
 export function needsNewerTv(record: AppRecord, catalog: CatalogSync): boolean {
   const entry = laterEntry(record, catalog);
