@@ -1444,17 +1444,22 @@ test("the app page: a queued app shows its step and stages, an update updates, a
 });
 
 test("My apps: an update that ends while the person looks keeps its place until they leave", async () => {
-  const catalog = { entries: [entry("u", "verified")], fetchedAt: "", expires: "", stale: false };
+  const entries = [entry("u", "verified"), entry("w", "verified")];
+  const catalog = { entries, fetchedAt: "", expires: "", stale: false };
   const job = { entryId: "u", kind: "update", state: "running", step: "install" };
-  await refresh({ apps: [app("u", { updateVersion: "2.0.0" })], queue: [job], catalog });
+  const waits = app("w", { updateVersion: "2.0.0" });
+  await refresh({ apps: [app("u", { updateVersion: "2.0.0" }), waits], queue: [job], catalog });
   await go("my-apps");
   await has(t("myApps.progress"));
   const row = doc.getElementById("f-row-u");
   const previous = { version: "1.0.0", counter: 1, sha256: "x", expires: "2026-12-08T00:00:00Z" };
   const updated = app("u", { version: "2.0.0", previous, installedAt: "2026-12-01T20:58:00Z" });
-  await refresh({ apps: [updated], queue: [], catalog });
+  await refresh({ apps: [updated, waits], queue: [], catalog });
   await has(t("myApps.line.updatedNow"));
   assert.equal(doc.getElementById("f-row-u"), row, "the same row");
+  await press("tab-updates");
+  await until(() => !doc.getElementById("f-row-u"), "Updates lists what waits");
+  assert.ok(doc.getElementById("f-row-w"));
   await go("home");
   await go("my-apps");
   await has("Updated at");

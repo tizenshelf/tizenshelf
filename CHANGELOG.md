@@ -156,6 +156,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - An app that a power cut took while it was removed installs at the first press
 - The Traditional Chinese store has no Simplified Chinese texts any more
 - After "Undo update", My apps says so, and More has the update when you want it back
+- The tab "Updates" no longer keeps the apps that were updated before you chose it
 
 ## [0.10.1] - 2026-12-16
 
