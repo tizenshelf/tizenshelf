@@ -111,7 +111,7 @@ function installFailure(state: InstallerState, code: string): string {
     "</div>" +
     (code === "INSTALL_REFUSED_AUTHOR"
       ? actions(
-          (state.renews ? "" : secondary(say(state, "nav_back"), { type: "back" })) + help(state),
+          secondary(say(state, "nav_back"), { type: "back" }) + help(state),
           failureAction(state, code),
           READ_FIRST
         )
