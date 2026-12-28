@@ -463,6 +463,7 @@
   "refuse.githubText": "Inténtalo de nuevo en unos minutos.",
   "refuse.gone": "Ya no está en espera",
   "refuse.goneText": "Su pull request se cerró o se aprobó.",
+  "refuse.newest": "La versión más nueva necesita una tele más nueva.",
   "refuse.scan": "Su control no ha terminado",
   "refuse.scanText": "Podrás probarla cuando el control haya leído la última compilación.",
   "refuse.tizen": "Necesita una tele más nueva",

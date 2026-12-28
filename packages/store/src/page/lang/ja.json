@@ -463,6 +463,7 @@
   "refuse.githubText": "数分後にもう一度お試しください。",
   "refuse.gone": "もう待機していません",
   "refuse.goneText": "プルリクエストは終了または承認されました。",
+  "refuse.newest": "最新バージョンにはもっと新しいテレビが必要です。",
   "refuse.scan": "検査が終わっていません",
   "refuse.scanText": "検査が最新のビルドを読むと試せます。",
   "refuse.tizen": "もっと新しいテレビが必要です",

@@ -288,6 +288,10 @@ test("a row's sentence: a running job's step, an app the catalog dropped", () =>
   assert.equal(line({ status: "updated", time: "", undoUntil: null }), "Updated.");
   assert.match(line({ status: "unlisted" }), /No longer in the catalog/);
   assert.equal(line({ status: "current", from: "v2.0" }), "Version 2.0. Up to date.");
+  assert.equal(
+    line({ status: "current", from: "v2.0", needsNewerTv: true }),
+    "The newest version needs a newer TV."
+  );
   // found on the TV, at a version nobody knows
   assert.equal(line({ status: "current", from: "" }), "Installed");
   assert.equal(line({ status: "available", from: "", to: "2.0" }), "Installed");

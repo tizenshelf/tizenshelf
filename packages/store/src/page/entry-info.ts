@@ -26,7 +26,8 @@ addStrings({
   "app.hostsUncheckedDetail": "Nobody has reviewed which sites it talks to.",
   "myApps.build": "Build of {date}",
   "refuse.tizen": "It needs a newer TV",
-  "refuse.tizenYear": "It needs a {year} TV"
+  "refuse.tizenYear": "It needs a {year} TV",
+  "refuse.newest": "The newest version needs a newer TV."
 });
 
 export interface HostGroup {

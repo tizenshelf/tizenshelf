@@ -463,6 +463,7 @@
   "refuse.githubText": "Birkaç dakika sonra yeniden deneyin.",
   "refuse.gone": "Artık beklemiyor",
   "refuse.goneText": "Pull request'i kapatıldı veya onaylandı.",
+  "refuse.newest": "En yeni sürüm daha yeni bir TV gerektiriyor.",
   "refuse.scan": "Denetimi bitmedi",
   "refuse.scanText": "Denetim en yeni derlemeyi okuyunca deneyebilirsiniz.",
   "refuse.tizen": "Daha yeni bir TV gerekiyor",

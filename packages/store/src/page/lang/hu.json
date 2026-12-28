@@ -463,6 +463,7 @@
   "refuse.githubText": "Próbáld újra néhány perc múlva.",
   "refuse.gone": "Már nem vár",
   "refuse.goneText": "A pull requestjét lezárták vagy jóváhagyták.",
+  "refuse.newest": "A legújabb verzióhoz újabb tévé kell.",
   "refuse.scan": "Az ellenőrzése még nem kész",
   "refuse.scanText": "Akkor próbálhatod ki, ha az ellenőrzés elolvasta a legújabb buildet.",
   "refuse.tizen": "Újabb tévé kell hozzá",

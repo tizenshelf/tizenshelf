@@ -34,6 +34,8 @@ export interface BoardRow {
   removing?: boolean;
   /** The date the kept older package is deleted, while Undo update is possible. */
   undoUntil: string | null;
+  /** A later version is there, which needs a newer TV. */
+  needsNewerTv?: boolean;
   canUpdate: boolean;
   /** Its update removes the app first: the app's page asks. */
   replace?: boolean;
@@ -149,6 +151,7 @@ function boardRow(facts: BoardFacts, app: AppView): BoardRow {
           : { kind: app.version ? "update" : "install", step: "install" }))
       : undefined,
     undoUntil: app.previous ? app.previous.expires : null,
+    needsNewerTv: app.needsNewerTv === true,
     canUpdate: app.updateVersion !== null && !isRunning && !isQueued && !lost,
     replace: app.otherKey,
     withdrawn: lost ? null : (app.withdrawn ?? null),
