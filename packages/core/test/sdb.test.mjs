@@ -233,13 +233,12 @@ test("a package command waits for the end of a result line split over two packet
   assert.equal(result.code, "INSTALL_REFUSED_AUTHOR");
 });
 
-test("an install that the TV did not begin is sent again, four times at most", async () => {
-  const install = async (line, next) => {
+test("an install that the TV did not begin is sent again after growing pauses", async () => {
+  const install = async (line, next, pauses = [0, 30, 60]) => {
     const chunks = ["app_id[TsCoreTst1] install start\n", `app_id[TsCoreTst1] ${line}\n`];
     const sdbd = await fakeSdbd({ chunks, next: next ?? chunks });
-    const result = await packageCommand("0 vd_appinstall TsCoreTst1 /tmp/x.wgt", {
-      port: sdbd.port
-    });
+    const command = "0 vd_appinstall TsCoreTst1 /tmp/x.wgt";
+    const result = await packageCommand(command, { port: sdbd.port }, pauses);
     sdbd.server.close();
     return [result.code, sdbd.seen.commands];
   };
@@ -248,7 +247,9 @@ test("an install that the TV did not begin is sent again, four times at most", a
   const leftOver = "install failed[118, -22], reason: Security error: Invalid function parameter";
   for (const line of ["download failed[18]", copyLost, leftOver])
     assert.deepEqual(await install(line, ["spend time for wascmd is [900]ms\n"]), [null, 2], line);
+  const start = Date.now();
   assert.deepEqual(await install("download failed[18]"), ["INSTALL_FAILED", 4]);
+  assert.ok(Date.now() - start >= 85, "it waits between the tries");
   assert.deepEqual(await install(copyLost), ["INSTALL_REFUSED_CERT", 4]);
   // the package manager's own word on a certificate
   assert.deepEqual(await install("install failed[118, -12], reason: Check certificate error : "), [
