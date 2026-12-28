@@ -114,8 +114,9 @@ function place(v: HTMLElement, off: number): void {
   const hint = v.nextSibling as HTMLElement | null;
   if (hint) hint.style.visibility = at < room ? "visible" : "hidden";
   v.setAttribute("data-end", at < room ? "0" : "1");
-  // a whole page scrolls its top bar and its large picture away with it
-  if (v.matches(PAGE)) {
+  // a whole page scrolls its top bar and its large picture away with it (not one that fades out as
+  // the next screen comes: they are that screen's)
+  if (v.matches(PAGE) && !v.closest('[data-held="1"]')) {
     setBarHidden(at > 0);
     scrollRoom(at > 0);
   }
