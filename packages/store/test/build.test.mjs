@@ -69,6 +69,40 @@ test("the service bundle parses as ES5 and exports what Tizen calls", async () =
   }
 });
 
+// A TV keeps the catalog it has only while the store's trusted root has the same hash, and the hash
+// is of the root as the bundler wrote it. With another value here each TV forgets its catalog and
+// the newest version it has seen: right for a new Sigstore root, a fault after a new bundler.
+test("the bundled store still trusts the catalog that a TV has", async () => {
+  const { file } = await buildWidget({ outDir: tempDir("os-store-build-"), env: {} });
+  const code = entryText(readFileSync(file), "service/service.js");
+  const module = { exports: {} };
+  new Function(
+    "module",
+    "exports",
+    "require",
+    "__dirname",
+    code + ";module.exports.sync=createCatalogSync"
+  )(module, module.exports, require, "/widget/service");
+  const stateDir = tempDir("os-store-trust-");
+  const view = {
+    entries: [],
+    revocations: { revoked: [] },
+    fetchedAt: "2026-12-01T00:00:00.000Z",
+    expires: "2026-12-02T00:00:00.000Z",
+    // what every store since v0.9.0 wrote
+    rootDigest: "f562cf695727e9b7aa911d94794d34f9269f220498e5d290ca43e80d5498b7bf"
+  };
+  writeFileSync(path.join(stateDir, "view.json"), JSON.stringify(view));
+  const catalog = module.exports.sync({
+    mirrors: [],
+    fetch: () => Promise.reject(new Error("offline")),
+    stateDir,
+    now: () => new Date(view.fetchedAt),
+    earlyGroup: () => false
+  });
+  assert.equal(catalog.current()?.fetchedAt, view.fetchedAt);
+});
+
 test("a release build refuses the test-build flag", async () => {
   const outDir = tempDir("os-store-build-");
   await assert.rejects(
