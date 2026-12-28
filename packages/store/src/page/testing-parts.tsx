@@ -66,8 +66,8 @@ addCss(
       "," +
       move("transform", 260) +
       "}",
-    ".tg-w.up h2{transform:translateY(-52px)}",
-    ".tg-w.up .tg-m{opacity:1;transform:none;transition:" +
+    ".tg-w.head h2{transform:translateY(-52px)}",
+    ".tg-w.head .tg-m{opacity:1;transform:none;transition:" +
       move("opacity", ev.ms.text, ev.fadeEase) +
       " 80ms," +
       move("transform", 260) +
@@ -80,7 +80,7 @@ addCss(
       "}",
     ".tg-ck svg{flex:none;margin-right:10px}",
     ".tg-ck.w{color:" + ev.attention + "}",
-    ".tg-ck.up{transform:translateY(" + px(AT.page) + ")}",
+    ".tg-ck.head{transform:translateY(" + px(AT.page) + ")}",
     ".tg-fl{display:flex;align-items:center;font-size:24px;line-height:1.35;white-space:nowrap;color:" +
       ev.muted +
       ";" +
@@ -187,7 +187,7 @@ export function TestWords(props: {
   const { up, out } = props;
   return (
     <At x={ev.safe.x} y={0} w={1290} h={LINES.words}>
-      <div class={"tg-w" + (up ? " up" : "") + (out ? " out" : "")}>
+      <div class={"tg-w" + (up ? " head" : "") + (out ? " out" : "")}>
         <h2 class={props.small ? "s" : undefined} data-trunc="1" dir="auto">
           {props.name}
         </h2>
@@ -221,7 +221,7 @@ export function TestCheck(props: {
           class={
             "tg-ck" +
             (head?.tone === "w" ? " w" : "") +
-            (page === "up" ? " up" : "") +
+            (page === "up" ? " head" : "") +
             (gone ? " out" : "")
           }
         >
