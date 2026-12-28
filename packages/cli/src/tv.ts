@@ -8,7 +8,7 @@ import { request as httpRequest } from "node:http";
 import { homedir, hostname, networkInterfaces } from "node:os";
 import { dirname, join } from "node:path";
 import { READY_PORT } from "@tizenshelf/core/dist/store-ready.js";
-import { lanPrefixes } from "@tizenshelf/core/dist/tv-discovery.js";
+import { lanPrefixes, parseTv } from "@tizenshelf/core/dist/tv-discovery.js";
 import { CliError } from "./flags.js";
 
 const FIND_MS = 1500;
@@ -161,9 +161,9 @@ async function openStores(send: Send, addresses: string[]): Promise<string[]> {
   return found;
 }
 
-function readSecrets(file: string): Record<string, string> {
+function readSecrets(file: string): Record<string, string | undefined> {
   try {
-    return JSON.parse(readFileSync(file, "utf8")) as Record<string, string>;
+    return JSON.parse(readFileSync(file, "utf8")) as Record<string, string | undefined>;
   } catch {
     return {};
   }
@@ -198,6 +198,16 @@ async function poll<T>(
     } else if (++lost > LOST_ANSWERS) throw failed;
     await sleep(ms);
   }
+}
+
+/**
+ * What the TV at `ip` calls itself. The router can give its address to another device, which must
+ * not get the secret of this one.
+ */
+async function identityOf(send: Send, ip: string): Promise<string | undefined> {
+  const reply = await send("GET", `http://${ip}:8001/api/v2/`).catch(() => null);
+  const tv = reply && parseTv(ip, JSON.stringify(reply.body));
+  return tv?.id ?? tv?.wifiMac;
 }
 
 /** Finds the TV, or takes `tv`, and gets its yes when it does not know this computer yet. */
@@ -260,7 +270,8 @@ export async function connectTv(
     );
   };
   const secrets = readSecrets(file);
-  let secret = secrets[address] as string | undefined;
+  const identity = await identityOf(send, address.split(":")[0]);
+  let secret = identity === undefined ? undefined : secrets[identity];
   // (an app of no name: it only says whether the TV still knows this computer)
   const known =
     secret !== undefined &&
@@ -268,8 +279,10 @@ export async function connectTv(
       200;
   if (!known) {
     secret = await pair();
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify({ ...secrets, [address]: secret }), { mode: 0o600 });
+    if (identity !== undefined) {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, JSON.stringify({ ...secrets, [identity]: secret }), { mode: 0o600 });
+    }
   }
   const request = (method: "GET" | "POST", path: string, body?: object | Buffer): Promise<Reply> =>
     send(method, base + path, {
