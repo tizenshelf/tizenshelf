@@ -5,7 +5,7 @@
 
 import { certificateFor } from "./sign-in";
 import { installedHere, isRenewal } from "./store";
-import type { Context, InstallerState } from "./types";
+import { words, type Context, type InstallerState } from "./types";
 
 /** The model year of the first TVs with Tizen 4.0: an older one compares the certificate, not its key. */
 const RENEWS_FROM = 2018;
@@ -38,6 +38,21 @@ export function showRepair(ctx: Context): void {
     repair: null,
     keeps,
     renews: !keeps && mayRenew(ctx)
+  });
+}
+
+/**
+ * The store on the TV gave no request for its certificate, and this device has a key for the TV. Whoever
+ * keeps the store silent must not get that key for it: it is used only when the person now chooses to
+ * install again.
+ */
+export function showNoRenewal(ctx: Context): void {
+  showRepair(ctx);
+  ctx.secret.noCsr = true;
+  ctx.set({
+    keeps: true,
+    renews: false,
+    problem: { code: "RENEWAL_NO_ANSWER", words: words("repair_no_renewal") }
   });
 }
 
