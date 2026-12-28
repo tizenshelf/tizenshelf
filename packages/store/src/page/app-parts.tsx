@@ -21,7 +21,7 @@ import { addCss } from "./css";
 import { Focusable } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { Icon, type IconName } from "./icons";
-import { LANGUAGES } from "./lang";
+import { languageName } from "./language-names";
 import { accessFor, type Access } from "./privileges";
 import { ev, type as typeScale } from "./tokens";
 
@@ -178,17 +178,19 @@ addCss(
     "}" +
     // the app's own facts: each as wide as its words, the language list shortened when needed
     ".ap-rib.small>div{flex:none;max-width:100%}" +
-    ".ap-rib.small>div.fill{flex:0 1 auto;min-width:0}"
+    ".ap-rib.small>div.fill{flex:0 1 auto;min-width:0}" +
+    ".ap-rib.small>div.all b{white-space:normal;max-width:1100px;line-height:1.45}" +
+    ".ap-rib .all span>bdi{white-space:nowrap}"
 );
 
-/** Label, value, and whether the value is the one to shorten when the facts do not fit. */
-type Fact = [string, VNode | VNode[] | string, boolean?];
+/** Label, value, and its class: "fill" is shortened when the facts do not fit, "all" takes lines. */
+type Fact = [string, VNode | VNode[] | string, ("fill" | "all")?];
 function Facts(props: { facts: Fact[]; small?: boolean }): VNode {
   return (
     <div class={"ap-ribw" + (props.small ? " small" : "")}>
       <div class={"ap-rib" + (props.small ? " small" : "")}>
-        {props.facts.map(([label, value, shrink]) => (
-          <div key={label} class={shrink ? "fill" : undefined}>
+        {props.facts.map(([label, value, how]) => (
+          <div key={label} class={how}>
             <span>{label}</span>
             {/* bare text in the flex value cannot shrink to its ellipsis: a span can */}
             <b data-trunc="1">{typeof value === "string" ? <span>{value}</span> : value}</b>
@@ -321,14 +323,18 @@ export function cutText(text: string): string | null {
   return null;
 }
 
-/** A language tag as its own name, when the store has the language; else the tag. */
-function languageName(tag: string): string {
-  const base = tag.toLowerCase().split("-")[0];
-  const known =
-    LANGUAGES.find((l) => l.code.toLowerCase() === tag.toLowerCase()) ??
-    LANGUAGES.find((l) => l.code === base);
-  return known ? known.name : tag;
+/** About as many characters of names fill the rest of a line, beside the licence and the date. */
+const NAMES = 80;
+/** The first names of a list longer than that, up to a whole name; null when it fits. */
+function cutLanguages(names: string): string | null {
+  if (names.length <= NAMES) return null;
+  return names.slice(0, names.lastIndexOf(", ", NAMES)) + "\u2026";
 }
+
+/** Each name whole on its line, and in its own direction. */
+const wholeNames = (names: (string | null)[]): VNode => (
+  <span>{names.map((name, i) => [i > 0 ? ", " : "", <bdi key={name}>{name}</bdi>])}</span>
+);
 
 /** The app's own words, then its licence, its languages and when it was listed. */
 export function About(props: {
@@ -340,16 +346,24 @@ export function About(props: {
   const description = textsOf(e).description;
   const facts: Fact[] = [];
   if (e.license) facts.push([t("app.license"), <bdi key="l">{e.license}</bdi>]);
-  if (e.languages?.length)
-    facts.push([t("app.languages"), e.languages.map(languageName).join(", "), true]);
+  const languages = (e.languages ?? []).map(languageName).filter(Boolean);
+  const names = languages.join(", ");
+  const some = props.open ? null : cutLanguages(names);
+  if (names)
+    facts.push([
+      t("app.languages"),
+      props.open ? wholeNames(languages) : (some ?? names),
+      props.open ? "all" : "fill"
+    ]);
   if (e.listed) facts.push([t("app.listedSince"), dayText(e.listed + "T12:00:00")]);
   if (!description && facts.length === 0) return null;
   const cut = props.open ? null : cutText(description);
+  const more = <span class="ap-more-w">{t("app.readMore")}</span>;
   return (
     <Section
       id="app-about"
       title={t("app.about")}
-      onSelect={cut === null ? undefined : props.onOpen}
+      onSelect={cut === null && some === null ? undefined : props.onOpen}
     >
       {/* catalog text is often English inside a right-to-left page: isolated, it keeps its order */}
       {description ? (
@@ -357,8 +371,9 @@ export function About(props: {
           <bdi>{cut ?? description}</bdi>
         </p>
       ) : null}
-      {cut !== null ? <span class="ap-more-w">{t("app.readMore")}</span> : null}
+      {cut !== null ? more : null}
       {facts.length ? <Facts facts={facts} small /> : null}
+      {cut === null && some !== null ? more : null}
     </Section>
   );
 }
