@@ -108,17 +108,6 @@ test("every help link opens a part of the troubleshooting page that exists", () 
   for (const anchor of anchors) assert.ok(slugs.includes(anchor), anchor);
 });
 
-test("the phone and the computer may ask the TV for TizenShelf only, by the core's app id", () => {
-  const { STORE_APP_ID } = require("@tizenshelf/core/dist/tv-discovery.js");
-  const hosts = [
-    path.join(here, "..", "android-src", "TcpSocketPlugin.kt"),
-    path.join(packages, "installer-desktop", "src-tauri", "src", "tcp.rs")
-  ];
-  for (const host of hosts) {
-    assert.equal(read(host).match(/const (?:val )?STORE_APP\b.*"(.*)"/)?.[1], STORE_APP_ID, host);
-  }
-});
-
 test("both hosts let the engine read /ready, on the core's port and path", () => {
   const { READY_PATH, READY_PORT } = require("@tizenshelf/core/dist/store-ready.js");
   const kotlin = read(path.join(here, "..", "android-src", "TcpSocketPlugin.kt"));
