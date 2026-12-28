@@ -276,4 +276,27 @@ test("what is new opens once per version, only with its changes", async () => {
     assert.deepEqual(again.saved, opens === "first-run" ? [{ newShown: "0.11.0" }] : []);
     again.store.stop();
   }
+  // right after an update the old service answers first, then the new one, which has not read its
+  // catalog yet: the answer that has it opens what is new
+  globalThis.window = { tizen: { application: { getAppInfo: () => ({ version: "0.11.0" }) } } };
+  router.go("home");
+  const fake = fakeIo();
+  fake.state.apps = [{ entryId: "tizenshelf", version: "0.10.1" }];
+  fake.state.catalog = { entries: [self(lines)] };
+  fake.state.settings = { firstRunDone: false, newShown: "" };
+  const store = createStore(fake.io);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is connected");
+  assert.equal(router.current().name, "home");
+  fake.state.apps = [{ entryId: "tizenshelf", version: "0.11.0" }];
+  fake.state.settings = { firstRunDone: true, newShown: "" };
+  fake.state.catalog = null;
+  fake.events().onError();
+  await until(() => store.view().state.settings.firstRunDone, "the new service answers");
+  assert.equal(router.current().name, "home");
+  fake.state.catalog = { entries: [self(lines)] };
+  fake.events().handler({ type: "catalog", data: {} });
+  await until(() => router.current().name === "whats-new", "what is new opens");
+  store.stop();
+  delete globalThis.window;
 });

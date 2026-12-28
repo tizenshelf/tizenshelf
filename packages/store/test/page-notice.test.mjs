@@ -84,7 +84,7 @@ test("a version that is a build date reads as the date, in the page's language",
   i18n.setLanguage("en");
 });
 
-test("a service older than the page says to restart the TV and offers no update of the store", async () => {
+test("a service older than the page that stays says to restart the TV and offers no update of the store", async () => {
   const { Shell } = await import("../build/page/shell.js");
   const tizen = { application: { getAppInfo: () => ({ version: "0.9.1" }) } };
   globalThis.window = { tizen };
@@ -96,7 +96,17 @@ test("a service older than the page says to restart the TV and offers no update 
   store.start();
   await until(() => store.view().status === "ready", "the store is ready");
   assert.equal(store.view().state.apps[0].updateVersion, null);
+  // one answer can be its last, also when the TV's own answer is put in it
+  fake.events().handler({ type: "tv", data: { takes: true } });
+  assert.doesNotMatch(render(h(Shell, { store })), /Restart the TV/);
+  fake.events().handler({ type: "catalog", data: {} });
+  await until(() => store.view().restart, "it answers again");
   assert.match(render(h(Shell, { store })), /Restart the TV to finish the update/);
+  // the new service took over after all
+  fake.state.apps = [{ ...own, version: "v0.9.1", updateVersion: null }];
+  fake.events().handler({ type: "catalog", data: {} });
+  await until(() => !store.view().restart, "the new service answers");
+  assert.doesNotMatch(render(h(Shell, { store })), /Restart the TV/);
   store.stop();
   // the page and the service of one version: nothing to say, whatever the widget mark
   tizen.application.getAppInfo = () => ({ version: "0.9.0" });
