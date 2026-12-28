@@ -99,6 +99,9 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   in standby counted as restarted, and a TV that did restart was sometimes not seen
 - The store goes on by itself when the TV has restarted, and says when only the restart is missing
 - Long status lines in the installer show whole, in every language
+- The installer on a computer follows the text size of your system
+- `tizenshelf` keeps the secret of your TV under the TV's own id. Before, another device that got the
+  TV's address could receive it
 - When the TV loses power in the middle of an update and the app is gone after it, the store says so
   and **Install** brings the app back. Before, the app left My apps without a word
 - **Remove and install** first tries to install over the app, which keeps its data. The app goes only
