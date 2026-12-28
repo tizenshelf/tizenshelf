@@ -273,14 +273,59 @@
     },
     {
       "name": "sheet",
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "jellyfin",
+            "packageId": "sample.jellyfin",
+            "version": "10.9.6",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": null
+          }
+        ]
+      },
       "keys": ["ArrowEnd", "Enter"]
     },
     {
       "name": "sheet-setting",
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "jellyfin",
+            "packageId": "sample.jellyfin",
+            "version": "10.9.6",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": null
+          }
+        ]
+      },
       "keys": ["ArrowEnd", "Enter", "ArrowDown", "ArrowDown", "ArrowDown"]
     },
     {
       "name": "sheet-remove",
+      "state": {
+        "queue": [],
+        "apps": [
+          {
+            "entryId": "jellyfin",
+            "packageId": "sample.jellyfin",
+            "version": "10.9.6",
+            "counter": 3,
+            "status": "installed",
+            "policy": "ask",
+            "installedAt": "2026-11-30T20:58:00",
+            "updateVersion": null
+          }
+        ]
+      },
       "keys": [
         "ArrowEnd",
         "Enter",
