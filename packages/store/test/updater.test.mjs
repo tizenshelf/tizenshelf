@@ -61,7 +61,7 @@ const world = ({ version = "1.0.0", caller, update, lang = "en" }) =>
           appInfo: { version: ${JSON.stringify(version)} },
           exit: function () { window.launched.push("exit"); },
           getRequestedAppControl: function () {
-            return {
+            return window.request || {
               callerAppId: ${JSON.stringify(caller ?? "")},
               appControl: { data: ${JSON.stringify(update ? [{ key: "update", value: [update] }] : [])} }
             };
@@ -437,6 +437,34 @@ test(
     await line(page, "Opening Nuvio");
     await landed(page, 6);
     assert.deepEqual(posts, ["update nuvio", "update nuvio", "open nuvio"]);
+    await page.waitForSelector(".up", { state: "detached" });
+
+    // The store runs behind the app, which asks again: on Tizen 10 the store is told nothing, it
+    // only comes into view.
+    const comesIntoView = (id) =>
+      page.evaluate((id) => {
+        window.request = {
+          callerAppId: "TsNuvio123.NuvioTV",
+          appControl: {
+            data: [
+              { key: "update", value: ["TsNuvio123"] },
+              { key: "id", value: [id] }
+            ]
+          }
+        };
+        document.dispatchEvent(new Event("visibilitychange"));
+        return !!document.querySelector(".up");
+      }, id);
+    assert.equal(await comesIntoView("second"), true);
+    await asked(4);
+    await job(page, ["download", "install"], "nuvio");
+    await line(page, "Installing");
+    await play(page, "nuvio", "done");
+    await asked(5);
+    await page.waitForSelector(".up", { state: "detached" });
+    // back to the store later: the request is still that one
+    assert.equal(await comesIntoView("second"), false);
+    assert.deepEqual(posts.slice(3), ["update nuvio", "open nuvio"]);
     await context.close();
 
     const forged = await open({ caller: "Elsewhere1.App", update: "TsNuvio123", clock: true });

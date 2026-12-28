@@ -53,7 +53,10 @@ globalThis.document = {
   fonts: { add: (face) => fonts.push(face) },
   documentElement: html,
   createElement: (tagName) => new FakeElement(tagName),
-  addEventListener: (name, fn) => (listeners[name] = fn)
+  addEventListener: (name, fn) => {
+    const earlier = listeners[name];
+    listeners[name] = earlier ? () => [earlier(), fn()] : fn;
+  }
 };
 globalThis.window = {
   addEventListener: (name, fn) => (listeners["window:" + name] = fn),

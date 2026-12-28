@@ -13,7 +13,7 @@
 // updated itself, when an app's offer opened it, when its own update begins, or when there is an
 // update to ask about.
 
-import { asked, hostWindow, SELF, UPDATING } from "./updater-host";
+import { asked, hostWindow, onOpened, SELF, UPDATING } from "./updater-host";
 import { BASE, freshNonce, serviceId } from "./address";
 import { afterStart, takeOverStart } from "./app-start";
 
@@ -76,7 +76,7 @@ const host: NonNullable<ReturnType<typeof hostWindow>["__osHost"]> = {
   }
 };
 hostWindow().__osHost = host;
-window.addEventListener("appcontrol", loadIfAsked);
+onOpened(loadIfAsked);
 window.addEventListener("appcontrol", function () {
   takeOverStart();
 });
