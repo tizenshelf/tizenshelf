@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Seals the key of a TV for its next set-up (src/kept-keys.ts). A random AES key seals the text, and an
-// RSA key of the Android Keystore wraps that AES key. The RSA key cannot leave the phone, and Android
-// lets it unwrap only for 30 seconds after the person passed the phone's screen lock. To seal needs the
-// public key only, so a set-up asks nothing. No error here says what the text was.
+// RSA key of the Android Keystore, one for each TV, wraps that AES key. The RSA key cannot leave the
+// phone, and Android lets it unwrap only for 30 seconds after the person passed the phone's screen lock.
+// To seal needs the public key only, so a set-up asks nothing. No error here says what the text was.
 package io.github.tizenshelf.tizenshelf.installer
 
 import android.app.Activity
@@ -23,6 +23,7 @@ import com.getcapacitor.annotation.CapacitorPlugin
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.UnrecoverableKeyException
@@ -36,11 +37,14 @@ import javax.crypto.spec.PSource
 import javax.crypto.spec.SecretKeySpec
 
 private const val KEYSTORE = "AndroidKeyStore"
-private const val ALIAS = "tizenshelf-kept-keys"
 private const val UNLOCKED_SECONDS = 30
 private const val TAG_BITS = 128
 /** The key is gone for good (src/kept-keys.ts). */
 private const val ENDED = "ended"
+
+/** The name of a TV's own lock. The Keystore shows its names to no other app; the TV's id is in it as a hash still. */
+internal fun aliasFor(duid: String): String =
+    "tizenshelf-kept-key-" + MessageDigest.getInstance("SHA-256").digest(duid.toByteArray()).joinToString("") { "%02x".format(it) }
 
 // The Keystore's OAEP hashes its mask with SHA-1, whatever the digest is.
 private val OAEP = OAEPParameterSpec("SHA-256", "MGF1", MGF1ParameterSpec.SHA1, PSource.PSpecified.DEFAULT)
@@ -73,8 +77,8 @@ class KeyLockPlugin : Plugin() {
     private val store get() = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
     /** False when there is no key, or when Android ended it because the screen lock was taken away. */
-    private fun usable(): Boolean = try {
-        store.getKey(ALIAS, null)?.let { rsa(Cipher.DECRYPT_MODE, it) } != null
+    private fun usable(alias: String): Boolean = try {
+        store.getKey(alias, null)?.let { rsa(Cipher.DECRYPT_MODE, it) } != null
     } catch (locked: UserNotAuthenticatedException) {
         true
     } catch (ended: KeyPermanentlyInvalidatedException) {
@@ -85,8 +89,8 @@ class KeyLockPlugin : Plugin() {
 
     // From Android 11 this takes the screen lock or a strong fingerprint or face, as the prompt does.
     @Suppress("DEPRECATION")
-    private fun generate() {
-        val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_DECRYPT)
+    private fun generate(alias: String) {
+        val spec = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_DECRYPT)
             .setKeySize(2048)
             .setDigests(KeyProperties.DIGEST_SHA256)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_RSA_OAEP)
@@ -100,9 +104,10 @@ class KeyLockPlugin : Plugin() {
     fun seal(call: PluginCall) {
         try {
             check(keyguard.isDeviceSecure)
-            if (!usable()) generate()
+            val alias = aliasFor(call.getString("duid")!!)
+            if (!usable(alias)) generate(alias)
             // Read out of the Keystore: a public key that stays in it asks for the screen lock on some phones.
-            val encoded = store.getCertificate(ALIAS).publicKey.encoded
+            val encoded = store.getCertificate(alias).publicKey.encoded
             val lock = KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(encoded))
             call.resolve(JSObject().put("sealed", seal(call.getString("text")!!, lock)))
         } catch (error: Exception) {
@@ -110,12 +115,19 @@ class KeyLockPlugin : Plugin() {
         }
     }
 
+    /** The key of this TV is not to be used again: what may be left of its text opens no more. */
+    @PluginMethod
+    fun forget(call: PluginCall) {
+        runCatching { store.deleteEntry(aliasFor(call.getString("duid")!!)) }
+        call.resolve()
+    }
+
     @Suppress("DEPRECATION")
     @PluginMethod
     fun open(call: PluginCall) {
         // Android ends the key when the screen lock is taken away; a new lock does not bring it back.
         // What the Keystore cannot say now is no end: the text stays.
-        if (runCatching { !usable() }.getOrDefault(false)) {
+        if (runCatching { !usable(aliasFor(call.getString("duid")!!)) }.getOrDefault(false)) {
             call.reject("The key has ended", ENDED)
             return
         }
@@ -131,7 +143,7 @@ class KeyLockPlugin : Plugin() {
             return
         }
         try {
-            val lock = store.getKey(ALIAS, null) as PrivateKey
+            val lock = store.getKey(aliasFor(call.getString("duid")!!), null) as PrivateKey
             val texts = call.getArray("sealed").toList<String>().map { unseal(it, lock) }
             call.resolve(JSObject().put("texts", JSArray(texts)))
         } catch (error: Exception) {
