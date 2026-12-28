@@ -393,8 +393,18 @@ function drawApp(u: Shown, store: Store, app: AppUpdate): void {
 
 /** The app's page asks before an update that removes the app first. */
 function askOnPage(u: Shown, app: AppUpdate, id: string): void {
-  close(u);
+  stopFollowing(u);
   app.host.router?.push("app", { id: id, ask: "1" });
+  // Home fades as the page opens over it, and is moved off the frame at the end: until then the
+  // screen stays, however long this TV takes to draw the page.
+  const look = (): void => {
+    const drawn = document.querySelector("#root [id^=f-app-]");
+    const home = document.querySelector("#root .under .hm-low");
+    const left = app.host.router?.current().name !== "app";
+    if (left || (drawn && (!home || home.getBoundingClientRect().right <= 0))) close(u);
+    else requestAnimationFrame(look);
+  };
+  look();
 }
 
 function appProblem(u: Shown, store: Store, app: AppUpdate, code: string): void {

@@ -1005,6 +1005,17 @@ test("Back returns to the item that had focus, and on Home it leaves the app", a
   await on("home");
   await focused("home-details");
   assert.equal(doc.getElementById("f-home-details"), drawn);
+  // it fades under a page opened over it, and shows in no frame of one opened from elsewhere
+  const under = () => drawn.closest(".os-scr").matches(".under");
+  await press("home-details");
+  await on("app");
+  assert.ok(under());
+  await go("my-apps");
+  router.push("app", { id: "plain" });
+  await on("app");
+  assert.ok(!under());
+  await go("home");
+  await focused("home-details");
   const exitsBefore = exits;
   await key(10009);
   assert.equal(exits, exitsBefore + 1);

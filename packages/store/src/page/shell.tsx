@@ -105,7 +105,8 @@ class Kept extends Component<{ hidden: boolean; children: ComponentChildren }> {
 }
 
 interface Drawn {
-  home: { key: number; kept: boolean };
+  /** `under`: an app's page opened over it, so it fades there. */
+  home: { key: number; kept: boolean; under: boolean };
   route: { name: string; params: Params };
   opened: number;
   gone: { key: number; params: Params } | null;
@@ -113,7 +114,7 @@ interface Drawn {
 /** Home, kept under the others, and the screen that is open; or the app's page Home comes back from. */
 function Screens({ home, route, opened, gone }: Drawn): VNode {
   const onHome = route.name === "home";
-  const kept = onHome ? (gone ? " back" : "") : route.name === "app" ? " under" : "";
+  const kept = onHome ? (gone ? " back" : "") : home.under ? " under" : "";
   const over = onHome && home.kept ? gone : { key: opened, params: route.params };
   const screen = screenFor(over === gone ? "app" : route.name);
   return (
@@ -173,7 +174,7 @@ export function Shell(props: { store?: Store }): VNode {
   // when Back or its tab comes to it (building it again took a TV's Back key 160 ms, and its
   // garbage as long again)
   const [opened, setOpened] = useState(0);
-  const [home, setHome] = useState({ key: 0, kept: route.name === "home" });
+  const [home, setHome] = useState({ key: 0, kept: route.name === "home", under: false });
   // an app's page closed over Home goes the way it came: it stays drawn for as long as it fades
   const [gone, setGone] = useState<{ key: number; params: Params } | null>(null);
   const land = useRef<(() => void) | null>(null);
@@ -186,6 +187,7 @@ export function Shell(props: { store?: Store }): VNode {
     let depth = router.depth();
     let kept = last.name === "home";
     let homeKey = 0;
+    let under = false;
     let drawn = 0;
     let fading: ReturnType<typeof setTimeout> | undefined;
     // (a key pressed on the new screen ends its return to an item: the person has moved on)
@@ -205,7 +207,8 @@ export function Shell(props: { store?: Store }): VNode {
       // (Home's tab on Home: a new Home)
       if (last.name === "home" && left.name === "home") homeKey += 1;
       kept = kept || last.name === "home";
-      setHome({ key: homeKey, kept: kept });
+      under = last.name === "app" && (left.name === "home" || under);
+      setHome({ key: homeKey, kept: kept, under: under });
       setRoute(last);
       if (fading !== undefined) clearTimeout(fading);
       const closes = left.name === "app" && last.name === "home" && kept;
