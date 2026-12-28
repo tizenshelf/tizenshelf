@@ -160,6 +160,8 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 - Arabic texts that begin with a Latin name run from the right, and the list of languages is cut
   after a whole name
 - An app that you open beside its waiting update does not ask about that update again
+- On a TV from 2021 (Tizen 6.0) that starts no more services of apps, TizenShelf still updates itself.
+  Before, the update stopped with "The update did not finish" until the TV restarted
 
 ## [0.10.1] - 2026-12-16
 

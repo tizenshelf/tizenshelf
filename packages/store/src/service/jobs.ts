@@ -234,6 +234,10 @@ export function createJobs(d: JobsDeps): Jobs {
     handedOver: function () {
       handedOver = true;
     },
+    platformVersion: d.tizen.platformVersion,
+    endHost: function () {
+      process.kill(process.pid, "SIGKILL");
+    },
     log: d.log
   });
   // The helper replaces the store's package: a job that starts meanwhile would be cut off.

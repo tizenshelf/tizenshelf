@@ -72,6 +72,13 @@ repacked widget (on 6.0). From Tizen 7 on, an app that looks for its update
 starts the store by `.Svc`; older TVs refuse that. When the store runs already,
 that instance finds the port taken and passes the look on.
 
+On 6.0 that process ends itself after 31 seconds without a service. A service
+that is started in the last half second of that still gets it, and then the TV
+starts no other one until it restarts. So the store ends the process when the
+helper's service does not come, and the next service gets a new one
+(`endStuckHost` in
+[self-update.ts](../packages/store/src/service/self-update.ts)).
+
 That version only counts the installs. The packer writes the catalog's version
 into the app's `config.xml`, as the metadata `tizenshelf.version`: a store that
 was removed and set up again reads it there. A tried app also has
