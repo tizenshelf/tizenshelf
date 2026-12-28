@@ -255,8 +255,13 @@ async fn update_download(app: tauri::AppHandle, tag: String, sha256: String) -> 
 async fn update_install(app: tauri::AppHandle) -> Result<(), String> {
     let package = app.state::<Package>().lock().unwrap().take();
     let file = package.ok_or("No package was downloaded")?;
-    if off_window(move || update::install(&file)).await? {
-        app.exit(0);
+    match off_window(move || update::install(&file)).await {
+        Ok(true) => app.exit(0),
+        Ok(false) => {}
+        Err(error) => {
+            update::clean(&std::env::temp_dir(), "");
+            return Err(error);
+        }
     }
     Ok(())
 }
@@ -335,6 +340,9 @@ fn main() {
                     std::process::exit(1);
                 });
             }
+            // The package that installed this version.
+            let tag = format!("v{}", app.package_info().version);
+            update::clean(&std::env::temp_dir(), &tag);
             app.manage(Arc::new(Tcp::new(emit)));
             app.manage(Package::default());
             WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
