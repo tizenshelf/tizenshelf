@@ -5,6 +5,7 @@ import * as crypto from "node:crypto";
 import { certificateDeviceIds, certificateNotAfter } from "@tizenshelf/core/dist/device";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { parseAccessInfo, readAuthorCsr, type KeyPair } from "@tizenshelf/core/dist/samsung-cert";
+import { sayGiven } from "./exchange";
 import { askCsr, handoff } from "./handoff";
 import { listed, newerOnTv } from "./install";
 import { comparesKey, showNoRenewal, showRepair } from "./repair";
@@ -263,7 +264,7 @@ function unlocking(ctx: Context): boolean {
 /** Called once the TV answers: picks up the certificate for this TV, or asks for Samsung's sign-in. */
 export async function startIdentity(ctx: Context): Promise<void> {
   const { tv, duid, repair } = ctx.state();
-  if (!tv || !duid || unlocking(ctx)) return;
+  if (!tv || !duid || unlocking(ctx) || sayGiven(ctx)) return;
   if (repair !== "renew") {
     const { step } = ctx.state();
     const newer = await newerOnTv(ctx, tv.ip);

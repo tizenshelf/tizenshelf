@@ -1,9 +1,10 @@
 // The second handoff exchange (docs/handoff.md): what the installer gives to a store, to somebody who only listens, and to somebody who only says that he is the TV.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import fs from "node:fs";
 import { createRequire } from "node:module";
 import test from "node:test";
-import { fakeDeps, identityFile, httpCall as call, storeThatAsks } from "./helpers.mjs";
+import { fakeDeps, identityFile, httpCall as call, storeThatAsks, tempDir } from "./helpers.mjs";
 
 const require = createRequire(import.meta.url);
 const { giveCertificate, sayCompared } = require("../build/engine/exchange.js");
@@ -188,5 +189,62 @@ test("a store that never asks, and a push that breaks, leave the key", async () 
   for (const { forgotten, ctx } of [never, broken]) {
     assert.deepEqual(forgotten, []);
     assert.equal(ctx.secret.identity, identity);
+  }
+});
+
+test("an installer that is ended while the TV can read the certificate drops the key at its next start", async () => {
+  const { createEngine } = require("../build/engine/index.js");
+  const { saveIdentity } = require("../build/engine/store.js");
+  const { startIdentity } = require("../build/engine/sign-in.js");
+  const dir = tempDir();
+  saveIdentity(dir, "127.0.0.1", identity);
+  let read;
+  const reading = new Promise((resolve) => (read = resolve));
+  // What the disk has at the moment the store read it is what the next start finds.
+  const left = tempDir();
+  const giving = give(
+    async (descriptor) => {
+      const answer = await storeThatAsks({ ack: null })(descriptor);
+      fs.cpSync(dir, left, { recursive: true });
+      read(answer);
+    },
+    { person: true, patch: { dir } }
+  );
+  assert.equal((await reading).status, 200);
+  await giving;
+
+  const forgotten = [];
+  const keys = { forget: (duid) => forgotten.push(duid), has: () => false, load: async () => [] };
+  const deps = fakeDeps({ dir: left, keys });
+  createEngine(deps).stop();
+  assert.deepEqual(forgotten, ["TESTDUID123"]);
+  // The person is told at that TV, also after another start, and once.
+  createEngine(deps).stop();
+  let state = {
+    ...initialState("phone"),
+    step: "developer-mode",
+    tv: { ip: "192.0.2.7", name: "TV" },
+    duid: "TESTDUID123"
+  };
+  const ctx = {
+    deps,
+    secret: { identity: null, duid: "TESTDUID123" },
+    state: () => state,
+    set: (change) => (state = { ...state, ...change })
+  };
+  await startIdentity(ctx);
+  assert.equal(state.step, "sign-in");
+  assert.equal(state.problem.code, "HANDOFF_CONTESTED");
+  state = { ...state, step: "developer-mode", problem: null };
+  await startIdentity(ctx);
+  assert.equal(state.problem, null);
+});
+
+test("a hand-over that ended leaves no note of itself", async () => {
+  const { leftGiven } = require("../build/engine/store.js");
+  const plays = [storeThatAsks(), storeThatAsks({ ack: null })];
+  for (const tv of plays) {
+    const { ctx } = await give(tv, { person: true });
+    assert.deepEqual(leftGiven(ctx.deps.dir), []);
   }
 });
