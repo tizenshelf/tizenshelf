@@ -49,7 +49,7 @@ export interface ReportFacts {
 
 /**
  * The form's field ids, in order, with the longest value each may carry (the TV's software keeps
- * its end, which names the firmware). With every field at its longest the address is 242
+ * its end, which names the firmware, from a whole word on). With every field at its longest the address is 242
  * characters: a QR code of version 11 at most, which a phone reads from across the room on the
  * 560 px plate.
  */
@@ -70,7 +70,10 @@ const FIELDS: [keyof ReportFacts, string, number][] = [
  */
 function bounded(value: string | undefined, most: number): string {
   const plain = (value ?? "").replace(/[^A-Za-z0-9._-]/g, "");
-  return most < 0 ? plain.slice(most) : plain.slice(0, most);
+  if (most > 0 || plain.length <= -most) return plain.slice(0, Math.abs(most));
+  const end = plain.slice(most);
+  const inWord = /[A-Za-z0-9]/.test(plain.charAt(plain.length + most - 1));
+  return (inWord && /[._-](.+)/.exec(end)?.[1]) || end;
 }
 
 /** The address of the prefilled form; a fact that is missing or empty is left for the form to ask. */
