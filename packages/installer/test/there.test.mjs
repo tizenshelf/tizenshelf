@@ -238,6 +238,11 @@ test("install again installs, though TizenShelf on the TV would take a renewed c
   assert.deepEqual(tv.installs, [], "nothing is removed before the person agreed");
   await engine.act({ type: "back" });
   assert.equal(engine.state().step, "there", "a no leads to what the TV has");
+  assert.equal(
+    engine.state().refused,
+    true,
+    "which cannot install while the TV trusts this device"
+  );
   await engine.act({ type: "set-up-again" });
   await engine.act({ type: "set-up-again" });
   await engine.act({ type: "install" });
