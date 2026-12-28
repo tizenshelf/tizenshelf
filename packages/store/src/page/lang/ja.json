@@ -330,6 +330,7 @@
   "phone.disconnect": "このスマートフォンの接続を解除",
   "phone.down": "ダウンロード中",
   "phone.downPct": "ダウンロード中 {n} %",
+  "phone.elsewhere": "テレビは別の画面を表示しています",
   "phone.ended": "コードをもう一度スキャン",
   "phone.endedBody": "このスマートフォンはテレビで接続解除されました。",
   "phone.failed": "インストールされませんでした",

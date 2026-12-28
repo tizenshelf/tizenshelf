@@ -330,6 +330,7 @@
   "phone.disconnect": "Afbryd denne telefon",
   "phone.down": "Downloader",
   "phone.downPct": "Henter {n} %",
+  "phone.elsewhere": "Tv'et viser noget andet",
   "phone.ended": "Scan koden igen",
   "phone.endedBody": "Denne telefon blev afbrudt på tv'et.",
   "phone.failed": "Ikke installeret",

@@ -330,6 +330,7 @@
   "phone.disconnect": "Deze telefoon loskoppelen",
   "phone.down": "Downloaden",
   "phone.downPct": "Downloaden {n} %",
+  "phone.elsewhere": "De tv toont iets anders",
   "phone.ended": "Scan de code opnieuw",
   "phone.endedBody": "Deze telefoon is op de tv losgekoppeld.",
   "phone.failed": "Niet geïnstalleerd",

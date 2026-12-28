@@ -330,6 +330,7 @@
   "phone.disconnect": "Katkaise tämän puhelimen yhteys",
   "phone.down": "Ladataan",
   "phone.downPct": "Ladataan {n} %",
+  "phone.elsewhere": "Televisiossa on jotain muuta",
   "phone.ended": "Skannaa koodi uudelleen",
   "phone.endedBody": "Tämän puhelimen yhteys katkaistiin televisiossa.",
   "phone.failed": "Ei asennettu",
