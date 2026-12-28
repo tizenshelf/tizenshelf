@@ -287,7 +287,7 @@
   "guided_yes": "Evet, {1} yaz",
   "guided_again": "Tekrar yaz",
   "guided_no": "Hayır",
-  "guided_manual": "App settings bölümünde [123] tuşuna basın, [1][2][3][4][5] yazın ve Done seçin.",
+  "guided_manual": "[123] tuşuna basın, [1][2][3][4][5] yazın ve Done seçin.",
   "guided_check_title": "Adresi kontrol edin, sonra yeniden başlatın",
   "there_body": "Sürüm {1}. TV'de kendini günceller; ayarlarını ve uygulamalarını korur.",
   "there_current": "Sürüm {1}. Yüklenecek bir şey yok.",

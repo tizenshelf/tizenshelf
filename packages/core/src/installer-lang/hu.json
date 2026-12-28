@@ -287,7 +287,7 @@
   "guided_yes": "Igen, {1} beírása",
   "guided_again": "Beírás újra",
   "guided_no": "Nem",
-  "guided_manual": "Az App settings részben nyomd meg a [123] gombot, írd be: [1][2][3][4][5], majd válaszd a Done lehetőséget.",
+  "guided_manual": "Nyomd meg a [123] gombot, írd be: [1][2][3][4][5], majd válaszd a Done lehetőséget.",
   "guided_check_title": "Ellenőrizd a címet, majd indítsd újra",
   "there_body": "{1} verzió. A tévén magától frissül, és megtartja a beállításait és az alkalmazásait.",
   "there_current": "{1} verzió. Nem kell semmit telepíteni.",

@@ -287,7 +287,7 @@
   "guided_yes": "Ja, skriv {1}",
   "guided_again": "Skriv igen",
   "guided_no": "Nej",
-  "guided_manual": "I App settings: tryk [123], skriv [1][2][3][4][5], og vælg Done.",
+  "guided_manual": "Tryk [123], skriv [1][2][3][4][5], og vælg Done.",
   "guided_check_title": "Tjek adressen, og genstart",
   "there_body": "Version {1}. Det opdaterer sig selv på tv'et og beholder sine indstillinger og apps.",
   "there_current": "Version {1}. Der skal ikke installeres noget.",

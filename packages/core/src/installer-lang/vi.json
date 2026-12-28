@@ -287,7 +287,7 @@
   "guided_yes": "Có, nhập {1}",
   "guided_again": "Nhập lại",
   "guided_no": "Chưa",
-  "guided_manual": "Trong App settings, nhấn [123], nhập [1][2][3][4][5], rồi chọn Done.",
+  "guided_manual": "Nhấn [123], nhập [1][2][3][4][5], rồi chọn Done.",
   "guided_check_title": "Kiểm tra địa chỉ, rồi khởi động lại",
   "there_body": "Phiên bản {1}. Ứng dụng tự cập nhật trên TV, giữ nguyên cài đặt và các ứng dụng.",
   "there_current": "Phiên bản {1}. Không cần cài đặt gì.",
