@@ -129,6 +129,7 @@ const READS: (keyof Api)[] = [
   "state",
   "events",
   "health",
+  "retryCatalog",
   "tv",
   "keepArt",
   "look",

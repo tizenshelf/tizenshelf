@@ -120,6 +120,8 @@ export interface Api {
   setPolicy(entryId: string, policy: Policy): Promise<void>;
   setSettings(patch: Partial<SettingsView>): Promise<void>;
   refreshCatalog(): Promise<void>;
+  /** The same, asked by the page itself: a failure is no message. */
+  retryCatalog(): Promise<void>;
   /** The store is on the screen again: the service compares its apps with the TV's. */
   look(): Promise<void>;
   health(): Promise<HealthRow[]>;
@@ -206,6 +208,7 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     setPolicy: (entryId, policy) => post("/policy", { entryId: entryId, policy: policy }),
     setSettings: (patch) => post("/settings", patch),
     refreshCatalog: () => post("/catalog/refresh"),
+    retryCatalog: () => post("/catalog/refresh"),
     look: () => post("/look"),
     health: () => call("GET", "/health") as Promise<HealthRow[]>,
     tv: () => call("GET", "/tv") as Promise<TvAnswer | null>,

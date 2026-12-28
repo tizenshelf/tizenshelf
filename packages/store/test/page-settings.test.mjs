@@ -294,6 +294,45 @@ test("panes on screen: a health check with no service, actions and their failure
     assert.equal(focus.current(), "set-fix-catalog", "the focus stayed on the button");
     preact.render(null, box);
 
+    // the network and the space come back by themselves: the page asks on, without a press
+    const timer = globalThis.setInterval;
+    let tick;
+    globalThis.setInterval = (run) => ((tick = run), 0);
+    const low = { id: "free-space", ok: false, code: "space-low", args: { mb: "12" } };
+    const ends = { id: "certificate", ok: false, code: "cert-ends", args: { date: "2026-12-31" } };
+    let rows = [low, staleRow, ends];
+    let downloads = 0;
+    const healing = {
+      health: async () => rows,
+      retryCatalog: async () => {
+        downloads += 1;
+        if (downloads === 2) rows = [{ id: "free-space", ok: true, code: "space-ok" }, ends];
+      }
+    };
+    focus.register("set-li-health", { x: 0, y: 0, w: 1, h: 1 });
+    box = await show(preact.h(HealthPane, { api: healing }));
+    await sees(/3 things to fix/);
+    await until(() => focus.set("set-fix-catalog"), "Refresh is on screen");
+    tick();
+    await settle();
+    assert.ok(seen(/3 things to fix/), "nothing says that it asks");
+    assert.ok(!seen(t("settings.health.checking")));
+    tick();
+    await settle();
+    tick();
+    await sees(/1 thing to fix/);
+    assert.equal(downloads, 2);
+    assert.equal(focus.current(), "set-health-again", "the button under the focus went");
+    // (only the certificate is left, which the installer renews)
+    tick = undefined;
+    preact.render(null, box);
+    box = await show(preact.h(HealthPane, { api: healing }));
+    await sees(/1 thing to fix/);
+    assert.equal(tick, undefined, "nothing to wait for");
+    preact.render(null, box);
+    focus.unregister("set-li-health");
+    globalThis.setInterval = timer;
+
     // removing the shared copy says what it stops, and needs a second press
     let removed = 0;
     extras.removeSharedCopy = async () => {

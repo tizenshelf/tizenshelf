@@ -104,10 +104,6 @@ export function failTitle(f: Failure | undefined, there: boolean): string {
   return t(there && f?.kind === "update" ? "updater.failed" : "fail.title");
 }
 
-/** Whether the health rows say the TV takes the store's own connection. */
-export const tvFromRows = (rows: HealthRow[]): boolean =>
-  !rows.some((r) => (r.id === "developer-mode" || r.id === "install-service") && !r.ok);
-
 /** The sentence for a failed job's code; the generic one only for a cause the service cannot name. */
 export function failText(code: string): string {
   const key = "fail." + (SAME[code] ?? code);
