@@ -86,9 +86,7 @@ addCss(
     "@media (prefers-reduced-motion:reduce){.os-tab i{animation:none}}" +
     ".os-tab.f i{background:" +
     ev.ink +
-    "}" +
-    // (Testing's dot has a place of its own beside the word, there or not)
-    ".os-tab.dt{padding-right:46px}.os-tab.dt i{right:20px}.os-tab.dt:before{left:0;right:16px}"
+    "}"
 );
 
 const TABS: { id: RailItem; key: string; icon?: IconName }[] = [
