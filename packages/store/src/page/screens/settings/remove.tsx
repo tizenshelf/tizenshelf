@@ -3,7 +3,7 @@
 // and Keep, where the focus lands. The updater removes the store, then itself.
 
 import { h, type VNode } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { Api, StoreState } from "../../api";
 import { Note, PaneHead, Toggle } from "../../components/settings-parts";
 import { addCss } from "../../css";
@@ -12,7 +12,7 @@ import { addStrings, t } from "../../i18n";
 import { Button } from "../../kit";
 import { failText } from "../../install-problem";
 import { router } from "../../router";
-import { sharedStore, type Failure } from "../../state";
+import { sharedStore, type Failure, type LiveJob } from "../../state";
 import { SELF } from "../../updater-host";
 
 addStrings({
@@ -52,9 +52,14 @@ function removeWithApps(api: Api, state: StoreState): void {
   });
 }
 
+/** The store's own removal began: its job ends a moment before the removal screen covers this one. */
+let leaving = false;
+
 export function RemovePane(props: {
   state: StoreState;
   api: Api | null;
+  /** The store's own job, as it runs. */
+  job?: LiveJob;
   failed?: Failure;
   /** Asked for on another page: the focus starts on Keep, which goes back there. */
   ask?: boolean;
@@ -62,7 +67,22 @@ export function RemovePane(props: {
   const [all, setAll] = useState(false);
   const { api, state } = props;
   const apps = appsOf(state);
-  const removing = withApps || busy(state, SELF);
+  if (props.job?.kind === "remove") leaving = true;
+  if (props.failed) leaving = false;
+  const [, again] = useState(0);
+  // (this page in sight again: the removal screen went without removing the store)
+  useEffect(() => {
+    const seen = (): void => {
+      if (document.hidden) return;
+      leaving = false;
+      again((n) => n + 1);
+    };
+    document.addEventListener("visibilitychange", seen);
+    return () => {
+      document.removeEventListener("visibilitychange", seen);
+    };
+  }, []);
+  const removing = withApps || leaving || busy(state, SELF);
   const message = removing
     ? t("app.step.remove")
     : props.failed?.kind === "remove"
