@@ -47,7 +47,7 @@ export interface TcpPlugin {
   /**
    * Serves the second exchange of docs/handoff.md at /handoff/<serveId> to `tvIp` only: gives it `public`
    * (hex), and what `answerExchange` set at each question after it. Reports "asked" with the TV's
-   * `pub` and `has`, "told" when it got a 204 or a 410, "acked" and "contested".
+   * `pub` and `has`, "shown", "told" when it got a 204 or a 410, "acked" and "contested".
    */
   serveExchange(options: {
     host: string;
@@ -94,6 +94,7 @@ export interface TcpPlugin {
       | "notneeded"
       | "csr"
       | "asked"
+      | "shown"
       | "told"
       | "signin"
       | "network",

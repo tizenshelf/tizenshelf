@@ -41,6 +41,7 @@ export interface ActionsDeps {
   tellApps: () => void;
   /** An app was opened. */
   opened: (packageId: string) => void;
+  numberDrawn: (number: string) => void;
   refreshCatalog: () => Promise<void>;
   /** Refreshes a catalog that is not fresh any more. */
   refreshOld: () => void;
@@ -175,6 +176,10 @@ export function createActions(d: ActionsDeps): Actions {
     asked: function (entryId) {
       d.asks.asked(entryId);
       d.tellApps();
+      return Promise.resolve();
+    },
+    numberDrawn: function (number) {
+      d.numberDrawn(number);
       return Promise.resolve();
     },
     undo: function (entryId) {

@@ -310,7 +310,13 @@ export function Shell(props: { store?: Store }): VNode {
           <ResultBox store={source} />
         </div>
       )}
-      <Compare number={store.state?.compare} />
+      <Compare
+        number={store.state?.compare}
+        drawn={(number) => {
+          // (a service that is gone shows another number when it is back)
+          store.api?.numberDrawn(number).catch(() => undefined);
+        }}
+      />
     </div>
   );
 }

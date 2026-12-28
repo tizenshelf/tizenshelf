@@ -454,6 +454,7 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   const opened = function (packageId: string): void {
     noteOpened(apps, packageId, deps.tizen.localNow().getTime());
   };
+  const compared = createCompared(emit);
   const actions = createActions({
     catalog: catalog,
     apps: apps,
@@ -471,14 +472,12 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
       tellApps();
     },
     opened: opened,
-    refreshCatalog: function () {
-      return catalog.refresh().then(refresher.tell);
-    },
+    numberDrawn: compared.drawn,
+    refreshCatalog: () => catalog.refresh().then(refresher.tell),
     refreshOld: refresher.refreshOld,
     health: health,
     ready: ready
   });
-  const compared = createCompared(emit);
   const state = createStateView({
     compare: compared.number,
     catalog: catalog,

@@ -406,7 +406,7 @@ internal class HandoffExchange(
         val head = readHead(input)
         val json = "application/json"
         val route = "${head.method} ${head.path}"
-        if (route !in listOf("POST $base", "GET $base", "POST $base/ack")) {
+        if (route !in listOf("POST $base", "GET $base", "POST $base/shown", "POST $base/ack")) {
             respond(client, 404, json, ByteArray(0))
             return false
         }
@@ -419,6 +419,9 @@ internal class HandoffExchange(
         } else if (head.path == base) {
             val status = ask(text)
             respond(client, status, json, if (status == 200) "{\"pub\":\"$pub\"}".toByteArray() else ByteArray(0))
+        } else if (head.path == "$base/shown") {
+            respond(client, 204, json, ByteArray(0))
+            emit("shown", emptyMap())
         } else if (acknowledged(text)) {
             respond(client, 204, json, ByteArray(0))
             emit("acked", emptyMap())

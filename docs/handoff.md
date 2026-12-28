@@ -103,6 +103,9 @@ one exchange, on the curve P-256, and is 65 bytes long (uncompressed).
    | `204`  | The store has this certificate already                                   |
    | `410`  | The person said that the numbers differ, or the store has another author |
 
+   After a `202` the store sends one `POST <url>/shown`, with no body, when the number
+   is on the TV's screen. The installer asks the person only then, and answers `204`.
+
 4. The store keeps the certificate and sends `POST <url>/ack` with
    `{ "mac": "<hex HMAC-SHA256(seal, 'ack' + serveId)>" }`. The installer
    answers `204`.

@@ -43,9 +43,9 @@ function sealed(plain, key) {
 
 /**
  * A store with the descriptor of an installer that answers each GET with the next of `replies`: a
- * status, or what is sealed for the store.
+ * status, or what is sealed for the store. `draws`: how often the page is asked before it shows the number.
  */
-function setup({ replies = [], pub, has = false, change = (d) => d } = {}) {
+function setup({ replies = [], pub, has = false, change = (d) => d, draws = 0 } = {}) {
   const dir = tempDir("os-exchange-");
   const own = tempDir("os-exchange-own-");
   const ecdh = keyPair();
@@ -74,7 +74,7 @@ function setup({ replies = [], pub, has = false, change = (d) => d } = {}) {
       s.slept += 1;
       s.now += ms;
     },
-    compare: (number) => s.shown.push(number),
+    compare: (number) => s.shown.push(number) > draws,
     request: async (method, url, body) => {
       s.sent.push([method, url, body]);
       if (method === "POST" && url === URL_) {
@@ -114,9 +114,12 @@ test("the store works out the recorded key and number", () => {
 });
 
 test("the number shows while the person compares, then the certificate comes under the agreed key", async () => {
-  const s = setup({ replies: [202, 202, full()] });
+  const s = setup({ replies: [202, 202, 202, 202, full()], draws: 2 });
   assert.deepEqual(await takeHandoff(s.deps), { state: "ok" });
   assert.deepEqual(s.shown.slice(0, 2), [s.secrets.number, s.secrets.number]);
+  // The installer hears once that the page shows it, and not before.
+  const asked = s.sent.map(([method, url]) => method + url.slice(URL_.length));
+  assert.deepEqual(asked, ["POST", "GET", "GET", "GET", "POST/shown", "GET", "GET", "POST/ack"]);
   assert.match(s.shown[0], /^\d{6}$/);
   assert.equal(s.shown.at(-1), null);
   assert.equal(s.identity.loadIdentity().author.keyPem, testIdentity().author.keyPem);

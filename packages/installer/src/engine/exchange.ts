@@ -68,19 +68,25 @@ function missing(ctx: Context, identity: SigningIdentity, has: string): string {
   }
 }
 
-/** Shows the number and waits for the person: true when they said that both are the same. */
+/**
+ * Shows the number once the TV shows it, and waits for the person: true when they said that both are the
+ * same. A TV that opens the store for the first time takes seconds to show anything.
+ */
 async function compared(
   ctx: Context,
   server: ExchangeServer,
   number: string
 ): Promise<boolean | Problem> {
   const said = new Promise<boolean>((resolve) => (ctx.secret.compared = resolve));
+  const contested = server.contested.then(() => FAILED);
   await server.answer({ status: 202 });
-  ctx.set({ busy: words("handoff_waiting"), compare: number });
-  const end = await first<boolean | Problem>(COMPARE_MS, [
-    said,
-    server.contested.then(() => FAILED)
+  const onTv = await first<Problem | null>(ctx.deps.handoffWaitMs, [
+    server.shown.then(() => null),
+    contested
   ]);
+  if (onTv !== null) return onTv === "late" ? NEVER : onTv;
+  ctx.set({ busy: words("handoff_waiting"), compare: number });
+  const end = await first<boolean | Problem>(COMPARE_MS, [said, contested]);
   ctx.secret.compared = undefined;
   ctx.set({ compare: null, busy: words("handoff_sending") });
   return end === "late" ? NEVER : end;
