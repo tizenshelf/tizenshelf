@@ -25,7 +25,16 @@ import { nextPart } from "./next-part";
 import { pictureUrl, whenDecoded } from "./picture";
 import { artColor } from "./entry-info";
 import { sha256Hex } from "./hmac";
-import { type Field, contrast, fieldOf, hueOf, isEmpty, luminance } from "./field";
+import {
+  blackCorners,
+  contrast,
+  fieldOf,
+  hueOf,
+  isBlack,
+  isEmpty,
+  luminance,
+  type Field
+} from "./field";
 import type { TestEntry } from "./testing-model";
 import { ev, FRAME, move } from "./tokens";
 
@@ -480,6 +489,8 @@ interface Fit {
   kind: "square" | "rounded" | "logo";
   /** The icon's rim colour near each corner: top left, top right, bottom left, bottom right (none for a logo). */
   corners: number[][];
+  /** Its own corners are painted black, not left see-through. */
+  black?: boolean;
 }
 const fits: Record<string, Fit> = {};
 function fitFor(src: Source): Fit {
@@ -504,14 +515,17 @@ function fitFor(src: Source): Fit {
       p = null;
     }
   if (!p) return (fits[key] = { kind: "rounded", corners: flat() });
-  const px = p;
   const n = SAMPLE;
+  const px = p;
+  const black = blackCorners(px, n);
   // a corner of its own reaches at most this far along each edge
   const q = Math.round(n * 0.3);
-  const alpha = (x: number, y: number): number =>
-    x < 0 || y < 0 || x >= n || y >= n ? 0 : px[(y * n + x) * 4 + 3];
   const inCorner = (x: number, y: number): boolean =>
     (x < q || x >= n - q) && (y < q || y >= n - q);
+  const alpha = (x: number, y: number): number =>
+    x < 0 || y < 0 || x >= n || y >= n || (black && inCorner(x, y) && isBlack(px, y * n + x))
+      ? 0
+      : px[(y * n + x) * 4 + 3];
   for (let y = 0; y < n; y += 1)
     for (let x = 0; x < n; x += 1)
       if (!inCorner(x, y) && alpha(x, y) < 250) return (fits[key] = { kind: "logo", corners: [] });
@@ -540,7 +554,7 @@ function fitFor(src: Source): Fit {
   const square = [alpha(0, 0), alpha(n - 1, 0), alpha(0, n - 1), alpha(n - 1, n - 1)].every(
     (v) => v >= 250
   );
-  return (fits[key] = { kind: square ? "square" : "rounded", corners: corners });
+  return (fits[key] = { kind: square ? "square" : "rounded", corners: corners, black: black });
 }
 
 /**
@@ -657,6 +671,22 @@ function onPlate(c: CanvasRenderingContext2D, img: Pic, s: number, src: Source):
   return true;
 }
 
+/** The colours of `four` over what is darker than they are, in the card's corners alone. */
+function overBlack(c: CanvasRenderingContext2D, four: HTMLCanvasElement, s: number): void {
+  const q = s * 0.15;
+  c.save();
+  c.beginPath();
+  [0, s - q].forEach((x) => {
+    [0, s - q].forEach((y) => {
+      c.rect(x, y, q, q);
+    });
+  });
+  c.clip();
+  c.globalCompositeOperation = "lighten";
+  c.drawImage(four, 0, 0, s, s);
+  c.restore();
+}
+
 /** A card, `s` pixels square: the icon as the card (see Fit), with its rim. */
 function card(src: Source, s: number, faint = false): { el: HTMLCanvasElement; fit: Fit["kind"] } {
   const out = canvas(s, s);
@@ -684,6 +714,7 @@ function card(src: Source, s: number, faint = false): { el: HTMLCanvasElement; f
     c.drawImage(four, 0, 0, s, s);
     if (img) c.drawImage(fitted(img, s, s), 0, 0, s, s);
     else icon(c, null, src.entry, 0, 0, s, 0);
+    if (fit.black) overBlack(c, four, s);
   }
   rim(c, s, faint);
   return { el: out, fit: fit.kind };
@@ -755,8 +786,8 @@ const shotKey = (kind: ArtKind, shot?: string): string | undefined =>
  * fills it (Fit). The store lists the ones it keeps in its state (setMade).
  */
 const ART = "1";
-/** (a card's own: what it shows changed once, and the rest is not drawn again for it) */
-const versionOf = (kind: ArtKind): string => (kind === "card" ? "2" : ART);
+/** (a card's own: what it shows changed, and the rest is not drawn again for it) */
+const versionOf = (kind: ArtKind): string => (kind === "card" ? "3" : ART);
 let made: string[] = [];
 let keeper: ((name: string, data: Blob) => void) | null = null;
 /** The drawings the store keeps (its state's `made`). */
