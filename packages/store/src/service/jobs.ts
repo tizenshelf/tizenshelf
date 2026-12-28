@@ -70,8 +70,6 @@ export interface JobsDeps {
   find: (entry: CatalogEntry) => Promise<void>;
   /** Whether the TV's copy of an app is signed with another key than the store's own. */
   otherKey: (appId: string) => boolean;
-  /** The helper has the store's update: the package this service runs from is about to change. */
-  handedOver?: () => void;
   /** Whether the store's own page is on the screen. */
   storeInFront: () => boolean;
   /** Downloads the catalog again; it never rejects. */
@@ -233,7 +231,6 @@ export function createJobs(d: JobsDeps): Jobs {
     storeInFront: d.storeInFront,
     handedOver: function () {
       handedOver = true;
-      if (d.handedOver) d.handedOver();
     },
     log: d.log
   });

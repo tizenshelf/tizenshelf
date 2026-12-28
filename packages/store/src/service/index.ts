@@ -13,7 +13,6 @@ import { readWidgetVersion } from "./jobs";
 import { startStore, type RunningStore } from "./controller";
 import { NOTICE_FILE } from "./notice-file";
 import { findDataDir } from "./private-data";
-import { endWhenReplaced } from "./replaced";
 import { createTizenFacade, locateDataDir } from "./tizen-facade";
 import { hasOwnAddress, tvName } from "./tv-rest";
 import { testConfig } from "./test-config";
@@ -33,7 +32,7 @@ let startOnRequest = false;
 const WIDGET_DIR = path.join(__dirname, "..");
 // Read as this code loads: code that outlives its package's update still knows it is the old one.
 const LOADED_VERSION = readWidgetVersion(WIDGET_DIR);
-let watchingVersion = false;
+const CONFIG = path.join(WIDGET_DIR, "config.xml");
 
 // A TV never gets new root certificates: the store brings them (ca/README.md). The list of Node 4
 // is from 2016, so there they serve from the start.
@@ -81,6 +80,7 @@ function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): v
   const widgetDir = WIDGET_DIR;
   lastStart += 1;
   const thisStart = lastStart;
+  endWithPackage();
   const test = testConfig();
   let started: ReturnType<typeof startStore>;
   try {
@@ -105,7 +105,6 @@ function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): v
       tvName: function () {
         return tvName();
       },
-      handedOver: watchVersion,
       ...(test ? { mirrors: test.mirrors, root: test.root } : {}),
       wanted: function () {
         if (stopped || thisStart !== lastStart) return false;
@@ -144,26 +143,16 @@ function begin(dataDir: string, facade: ReturnType<typeof createTizenFacade>): v
   );
 }
 
-// Only once the helper has the store's update: the package is about to change under this code.
-function watchVersion(): void {
-  if (watchingVersion) return;
-  watchingVersion = true;
-  endWhenReplaced({
-    own: LOADED_VERSION,
-    installed: function () {
-      return readWidgetVersion(WIDGET_DIR);
-    },
-    end: function (version) {
-      watchingVersion = false;
-      sink.log("service-replaced", version);
-      end();
-    },
-    gaveUp: function () {
-      watchingVersion = false;
-    },
-    later: function (fn, ms) {
-      setTimeout(fn, ms);
-    }
+// Tizen 6.0 runs a web service inside the TV's shared web service process, and keeps it loaded when
+// its package is updated or removed: the old code keeps the port and the person's key in memory, and
+// the page of the store that is installed next talks to it.
+function endWithPackage(): void {
+  fs.unwatchFile(CONFIG);
+  fs.watchFile(CONFIG, { persistent: false, interval: 2000 }, function (now, before) {
+    const installed = readWidgetVersion(WIDGET_DIR);
+    if (now.ino === before.ino && installed === LOADED_VERSION) return;
+    sink.log("service-replaced", installed);
+    end();
   });
 }
 
@@ -224,6 +213,7 @@ export function onRequest(): void {
 
 export function onStop(): void {
   stopped = true;
+  fs.unwatchFile(CONFIG);
   if (store) store.stop();
   store = null;
 }

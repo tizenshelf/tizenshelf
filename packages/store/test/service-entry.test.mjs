@@ -2,7 +2,7 @@
 // and the fetch maker are replaced by recorders (their own tests cover them); these tests pin
 // how the entry point starts the store once, stops it at any moment and passes it its world.
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import fs, { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tempDir } from "../../core/test/temp-dir.mjs";
 import path from "node:path";
@@ -390,4 +390,38 @@ test("a service an app's check started ends itself; a request that still comes s
   service.onRequest();
   wait();
   assert.equal(page.stops, 0, "one the store's page started stays");
+});
+
+test("the service ends when the TV removes its package, or puts it there again", async (t) => {
+  const config = path.join(widgetDir, "config.xml");
+  const write = () => writeFileSync(config, '<widget version="0.9.0"/>');
+  // (the watch alone does not keep a program running)
+  const awake = setInterval(() => {}, 1000);
+  t.after(() => {
+    clearInterval(awake);
+    rmSync(config, { force: true });
+  });
+  const look = fs.watchFile;
+  t.mock.method(fs, "watchFile", (file, options, changed) =>
+    look(file, { ...options, interval: 10 }, changed)
+  );
+  const ended = async (change) => {
+    write();
+    found = dataDir;
+    const service = load();
+    const store = fakeStore();
+    const gone = new Promise((resolve) => (store.stop = resolve));
+    service.onStart();
+    await turn();
+    starts.at(-1).resolve(store);
+    // (the first look, which the next ones are compared with)
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    change();
+    await gone;
+  };
+  await ended(() => rmSync(config));
+  await ended(() => {
+    writeFileSync(config + ".new", readFileSync(config));
+    renameSync(config + ".new", config);
+  });
 });
