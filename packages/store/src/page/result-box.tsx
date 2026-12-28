@@ -62,9 +62,10 @@ export interface Ended {
   failed?: string;
 }
 
-/** An app the store found on the TV (it has no version), unless its install runs now. */
+/** An app the store found on the TV (found-apps.ts), unless its install runs now. */
 function onlyFound(state: StoreState, app: AppView): boolean {
-  return app.version === "" && !state.queue.some((job) => job.entryId === app.entryId);
+  const found = app.version === "" || app.installedAt === "";
+  return found && !state.queue.some((job) => job.entryId === app.entryId);
 }
 
 /**
@@ -101,7 +102,7 @@ export function whatEnded(
   const ended: Ended[] = [];
   apps.forEach((id) => {
     const app = installedApp(state, id);
-    if (!told.apps.includes(id) && id !== here && app?.version !== "")
+    if (!told.apps.includes(id) && id !== here && !(app && onlyFound(state, app)))
       ended.push({ id: id, from: source(id) });
   });
   Object.keys(failures).forEach((id) => {

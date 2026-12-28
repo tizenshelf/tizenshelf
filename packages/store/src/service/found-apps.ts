@@ -89,7 +89,8 @@ function recordIfFound(
       counter: counter,
       status: "installed",
       policy: low !== null || entry.badge === "community" ? "ask" : d.settings.get().defaultPolicy,
-      installedAt: d.now().toISOString()
+      // (not now, and nobody knows when)
+      installedAt: ""
     };
     if (low !== null) record.low = true;
     if (held) d.apps.remove(held.entryId);

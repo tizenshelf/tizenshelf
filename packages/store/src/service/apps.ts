@@ -39,6 +39,7 @@ export interface AppRecord {
   counter: number;
   status: "installed" | "installing";
   policy: Policy;
+  /** When the store installed it; "" for an app of the catalog that was found on the TV. */
   installedAt: string;
   /** The widget version the store last saw in its own config.xml (the store's own record only). */
   widget?: string;
