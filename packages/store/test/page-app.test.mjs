@@ -184,13 +184,31 @@ test("what it can reach: the debugger warning first, any site with no list", asy
   assert.match(panel, /class="g w"[\s\S]*Any site<small>/);
 });
 
+test("a long list of languages is one line with Read more, which shows them all", async () => {
+  const { About } = await import("../build/page/app-parts.js");
+  const codes =
+    "en af ar be bg bn ca cs cy da de el eo es et eu fa fi fil fr gl gsw he hi hr hu".split(" ");
+  const about = (languages, open) =>
+    render(h(About, { entry: entry("a", "reviewed", { languages }), open, onOpen() {} })).replace(
+      /<\/?bdi>/g,
+      ""
+    );
+  const cut = about(codes, false);
+  assert.match(cut, /English, Afrikaans, .*\w…<.*Read more/);
+  assert.doesNotMatch(cut, /Magyar/);
+  const all = about(codes, true);
+  assert.match(all, /English, Afrikaans, .*Esperanto, .*Schwiizerdütsch, .*Magyar</);
+  assert.doesNotMatch(all, /Read more|…/);
+  assert.doesNotMatch(about(["en", "it"], false), /Read more/);
+});
+
 test("the app page shows the app's description, facts and phone links in its language", async () => {
   const { AppParts } = await import("../build/page/app-view.js");
   const { setLanguage } = await import("../build/page/i18n.js");
   const described = entry("doc", "reviewed", {
     description: "Line one.\n\nLine two.",
     license: "GPL-3.0-only",
-    languages: ["en", "it", "xx"],
+    languages: ["en", "it", "bg", "bn", "es-419", "pt", "zh-CN", "xx"],
     listed: "2026-10-02",
     links: { homepage: "https://doc.example/", source: "https://github.com/a/doc" },
     localized: { it: { summary: "Riassunto", description: "Descrizione." } }
@@ -200,7 +218,10 @@ test("the app page shows the app's description, facts and phone links in its lan
   assert.match(html, />About</);
   assert.match(html, /Line one\.\n\nLine two\./);
   assert.match(html, /GPL-3\.0-only/);
-  assert.match(html, /English, Italiano, xx/);
+  assert.match(
+    html,
+    /English, Italiano, Български, বাংলা, Español \(Latinoamérica\), Português, 中文（简体）</
+  );
   assert.match(html, /Listed since.*Oct 2/);
   assert.match(html, /<span>Links<\/span>/);
   const { linksOf } = await import("../build/page/app-extra.js");
