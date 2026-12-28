@@ -366,6 +366,8 @@
   "phone.version": "Version",
   "phone.wifiBody": "Mens den kører, kan enhver telefon eller computer på dit Wi-Fi forbinde til den.",
   "phone.wifiTitle": "{name} er åben for dit hjemmenetværk",
+  "phone.wrongAddress": "Det er ikke adressen på dit tv",
+  "phone.wrongAddressBody": "Skriv hele adressen, også de seks cifre til sidst.",
   "phone.yourTv": "Dit tv",
   "preview.detail": "Ingen har godkendt den endnu. Den forsvinder, når tv'et genstarter.",
   "preview.not": "Ikke i kataloget",

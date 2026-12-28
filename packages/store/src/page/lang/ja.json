@@ -366,6 +366,8 @@
   "phone.version": "バージョン",
   "phone.wifiBody": "動作中は、Wi-Fi 上のどのスマートフォンやパソコンからも接続できます。",
   "phone.wifiTitle": "{name} はホームネットワークに公開されます",
+  "phone.wrongAddress": "テレビに表示されているアドレスと違います",
+  "phone.wrongAddressBody": "最後の6桁の数字まで、すべて入力してください。",
   "phone.yourTv": "お使いのテレビ",
   "preview.detail": "まだ誰も承認していません。テレビを再起動すると消えます。",
   "preview.not": "カタログにありません",

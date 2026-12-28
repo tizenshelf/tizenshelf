@@ -366,6 +366,8 @@
   "phone.version": "Versio",
   "phone.wifiBody": "Kun se on käynnissä, mikä tahansa Wi-Fi-verkkosi puhelin tai tietokone voi yhdistää siihen.",
   "phone.wifiTitle": "{name} on avoin kotiverkollesi",
+  "phone.wrongAddress": "Tämä ei ole televisiossa näkyvä osoite",
+  "phone.wrongAddressBody": "Kirjoita se kokonaan, myös lopun kuusi numeroa.",
   "phone.yourTv": "Televisiosi",
   "preview.detail": "Kukaan ei ole vielä hyväksynyt sitä. Se poistuu, kun televisio käynnistyy uudelleen.",
   "preview.not": "Ei luettelossa",

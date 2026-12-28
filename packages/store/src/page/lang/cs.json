@@ -366,6 +366,8 @@
   "phone.version": "Verze",
   "phone.wifiBody": "Dokud běží, může se k ní připojit každý telefon nebo počítač ve vaší Wi-Fi.",
   "phone.wifiTitle": "{name}: otevřená vaší domácí síti",
+  "phone.wrongAddress": "Tohle není adresa z televize",
+  "phone.wrongAddressBody": "Zadejte ji celou, i se šesti číslicemi na konci.",
   "phone.yourTv": "Vaše televize",
   "preview.detail": "Zatím ji nikdo neschválil. Zmizí po restartu televizoru.",
   "preview.not": "Není v katalogu",

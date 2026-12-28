@@ -366,6 +366,8 @@
   "phone.version": "Versió",
   "phone.wifiBody": "Mentre funciona, qualsevol telèfon o ordinador de la teva Wi-Fi s'hi pot connectar.",
   "phone.wifiTitle": "{name} és oberta a la teva xarxa domèstica",
+  "phone.wrongAddress": "Aquesta no és l'adreça que mostra el televisor",
+  "phone.wrongAddressBody": "Escriu-la sencera, amb els sis dígits del final.",
   "phone.yourTv": "El teu televisor",
   "preview.detail": "Ningú no l'ha aprovat encara. Desapareix quan el televisor es reinicia.",
   "preview.not": "No és al catàleg",

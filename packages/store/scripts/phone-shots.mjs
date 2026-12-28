@@ -5,7 +5,7 @@
 // squeezed under four letters by one, every control at least 44 px high. Each state answers GET
 // state with its status (401: not paired, 404: disconnected, 429: too many codes, 500: the TV does
 // not answer) or with the catalog and its apps, queue, failures and TV; "pair" is the answer to POST
-// pair, "hash" a code the QR carried, "type" words typed into the search, "click" the selectors
+// pair, "path" an address other than the state's own, "hash" a code the QR carried, "type" words typed into the search, "click" the selectors
 // pressed one after the other once the page shows.
 // verify-screens.mjs runs it after the TV screens.
 //
@@ -76,9 +76,9 @@ await buildPhone(dist);
 mkdirSync(outDir, { recursive: true });
 const server = createServer((req, res) => {
   // each state has an address of its own, so that several languages are drawn side by side
-  const [, , at, file] = req.url.split(/[?#]/)[0].split("/");
+  const [, first, at, file] = req.url.split(/[?#]/)[0].split("/");
   const current = fixture.states[at] ?? {};
-  const name = file || "index.html";
+  const name = (first === "p" ? file : at) || "index.html";
   const reply = (status, body, type = "application/json") => {
     res.writeHead(status, { "Content-Type": type });
     res.end(body);
@@ -118,7 +118,7 @@ const server = createServer((req, res) => {
   }
 });
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-const base = "http://127.0.0.1:" + server.address().port + "/p/";
+const origin = "http://127.0.0.1:" + server.address().port;
 
 // What a render must not show; each failure names the element by its tag, class and first words.
 const CHECKS = `(() => {
@@ -168,7 +168,9 @@ async function draw(size, locale) {
   );
   for (const [at, state] of fixture.states.entries()) {
     const page = await context.newPage();
-    await page.goto(base + at + "/" + (state.hash ? "#" + state.hash : ""));
+    await page.goto(
+      origin + (state.path ?? "/p/" + at + "/") + (state.hash ? "#" + state.hash : "")
+    );
     await page.evaluate(`document.documentElement.style.fontSize = "${16 * size.text}px"`);
     await page.waitForFunction(STILL);
     if (state.type) await page.fill("input", state.type);

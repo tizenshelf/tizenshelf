@@ -366,6 +366,8 @@
   "phone.version": "Version",
   "phone.wifiBody": "Solange sie läuft, kann sich jedes Handy und jeder Computer in deinem WLAN mit ihr verbinden.",
   "phone.wifiTitle": "{name} ist offen für dein Heimnetz",
+  "phone.wrongAddress": "Das ist nicht die Adresse auf dem Fernseher",
+  "phone.wrongAddressBody": "Gib sie ganz ein, mit den sechs Ziffern am Ende.",
   "phone.yourTv": "Dein Fernseher",
   "preview.detail": "Noch niemand hat sie freigegeben. Sie verschwindet, wenn der Fernseher neu startet.",
   "preview.not": "Nicht im Katalog",

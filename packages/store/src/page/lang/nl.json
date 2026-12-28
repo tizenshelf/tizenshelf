@@ -366,6 +366,8 @@
   "phone.version": "Versie",
   "phone.wifiBody": "Zolang hij draait, kan elke telefoon of computer op je wifi ermee verbinden.",
   "phone.wifiTitle": "{name} is open voor je thuisnetwerk",
+  "phone.wrongAddress": "Dit is niet het adres op je tv",
+  "phone.wrongAddressBody": "Typ het helemaal, met de zes cijfers aan het eind.",
   "phone.yourTv": "Je tv",
   "preview.detail": "Nog niemand heeft hem goedgekeurd. Hij verdwijnt als de tv opnieuw start.",
   "preview.not": "Niet in de catalogus",

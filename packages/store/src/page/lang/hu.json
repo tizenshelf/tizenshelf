@@ -366,6 +366,8 @@
   "phone.version": "Verzió",
   "phone.wifiBody": "Amíg fut, a Wi-Fi-hálózatod bármelyik telefonja vagy számítógépe csatlakozhat hozzá.",
   "phone.wifiTitle": "{name}: nyitott az otthoni hálózatod felé",
+  "phone.wrongAddress": "Nem ez a cím látható a tévén",
+  "phone.wrongAddressBody": "Írd be az egészet, a végén a hat számjeggyel.",
   "phone.yourTv": "A tévéd",
   "preview.detail": "Még senki sem hagyta jóvá. A tévé újraindításakor eltűnik.",
   "preview.not": "Nincs a katalógusban",

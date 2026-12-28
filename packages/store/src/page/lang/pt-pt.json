@@ -366,6 +366,8 @@
   "phone.version": "Versão",
   "phone.wifiBody": "Enquanto está a correr, qualquer telemóvel ou computador na sua Wi-Fi pode ligar-se a ela.",
   "phone.wifiTitle": "{name} está aberta à sua rede doméstica",
+  "phone.wrongAddress": "Este não é o endereço que aparece na TV",
+  "phone.wrongAddressBody": "Escreva-o todo, com os seis dígitos no fim.",
   "phone.yourTv": "A sua TV",
   "preview.detail": "Ninguém a aprovou ainda. Desaparece quando a TV reinicia.",
   "preview.not": "Fora do catálogo",

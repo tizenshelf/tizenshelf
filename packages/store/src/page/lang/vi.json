@@ -366,6 +366,8 @@
   "phone.version": "Phiên bản",
   "phone.wifiBody": "Khi đang chạy, mọi điện thoại hay máy tính trong Wi-Fi của bạn đều có thể kết nối với nó.",
   "phone.wifiTitle": "{name} mở cho mạng gia đình của bạn",
+  "phone.wrongAddress": "Đây không phải địa chỉ hiển thị trên TV",
+  "phone.wrongAddressBody": "Hãy nhập đầy đủ, cả sáu chữ số ở cuối.",
   "phone.yourTv": "TV của bạn",
   "preview.detail": "Chưa ai phê duyệt. Nó biến mất khi TV khởi động lại.",
   "preview.not": "Không có trong danh mục",
