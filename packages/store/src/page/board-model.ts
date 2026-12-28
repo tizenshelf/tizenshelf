@@ -180,8 +180,7 @@ function comingApps(state: StoreState): AppView[] {
 export function inFilter(filter: Filter, r: BoardRow): boolean {
   const coming = r.status === "running" || r.status === "waiting";
   // (an update on its way is one still: its row and the count stay as it starts)
-  if (filter === "updates")
-    return r.status === "available" || r.status === "updated" || (coming && r.to !== "");
+  if (filter === "updates") return r.status === "available" || (coming && r.to !== "");
   if (filter === "installing") return coming;
   return true;
 }

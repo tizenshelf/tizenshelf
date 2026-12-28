@@ -73,7 +73,7 @@ test("the board orders now, next, undoable, available, current", () => {
 });
 
 test("filters and counts", () => {
-  assert.deepEqual(boardCounts(state, {}), { all: 5, updates: 4, installing: 2 });
+  assert.deepEqual(boardCounts(state, {}), { all: 5, updates: 3, installing: 2 });
   assert.deepEqual(
     boardRows(state, {}, "installing").map((r) => r.id),
     ["a", "b"]
@@ -281,6 +281,7 @@ test("a board opened on a filter shows only its rows", async () => {
   const { Board } = await import("../build/page/board-view.js");
   const html = render(h(Board, { state, jobs: {}, api: null, filter: "updates" }));
   assert.match(html, /Delta/);
+  assert.doesNotMatch(html, /Gamma/, "it is updated");
   assert.doesNotMatch(html, /Epsilon/);
 });
 

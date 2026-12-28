@@ -143,6 +143,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   fix until you pressed **Check again**
 - With Developer mode off, the steps say to turn it on. Before, they said to leave it on
 - The dot on My apps also stands for an app that the TV lost while it was installed
+- **Updates** in My apps counts and lists only what still waits, not the apps that are updated
 
 ## [0.10.1] - 2026-12-16
 
