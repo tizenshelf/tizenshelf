@@ -28,9 +28,7 @@ import { refusal, TvSteps } from "../install-problem";
 addStrings({
   "firstrun.updatesTitle": "When may apps update?",
   "firstrun.askLead": "An update waits in My apps until you say yes.",
-  "firstrun.auto": "At night",
   "firstrun.autoLead": "By themselves, between {from} and {until}.",
-  "firstrun.manual": "Never by themselves",
   "firstrun.manualLead": "You update each app on its page.",
   "firstrun.later": "You can change this in Settings.",
   "firstrun.phone": "These steps on your phone",
@@ -173,8 +171,12 @@ export function FirstRun(props: { tv?: boolean }): VNode | null {
   const s = state.settings;
   const answers: [Policy, string, string][] = [
     ["ask", t("myApps.policy.ask"), t("firstrun.askLead")],
-    ["auto", t("firstrun.auto"), t("firstrun.autoLead", { from: s.quietStart, until: s.quietEnd })],
-    ["manual", t("firstrun.manual"), t("firstrun.manualLead")]
+    [
+      "auto",
+      t("myApps.policy.auto"),
+      t("firstrun.autoLead", { from: s.quietStart, until: s.quietEnd })
+    ],
+    ["manual", t("myApps.policy.manual"), t("firstrun.manualLead")]
   ];
   return (
     <div>
