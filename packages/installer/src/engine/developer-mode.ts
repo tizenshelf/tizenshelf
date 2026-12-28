@@ -99,11 +99,13 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
   }
   // After a restart during the step, what the TV says is what it started with after the person's
   // change. Before that the steps are shown, and only a network that fails is said.
-  const problem = restarted
+  const said = restarted
     ? explain(live, hostIp, failure)
     : failure === "SDB_TIMEOUT"
       ? NO_ANSWER
       : null;
+  // Off, and nobody turned it on yet: that is what the step begins with, and its title says it.
+  const problem = said?.code === "DEVELOPER_MODE_OFF" && !ctx.secret.boot?.asked ? null : said;
   const wrong = problem !== null && STARTED_WRONG.includes(problem.code);
   ctx.set({
     busy: null,
