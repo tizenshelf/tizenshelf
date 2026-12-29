@@ -2,13 +2,50 @@
 # What a run of ci.yml (and codeql.yml) needs, from the changed files. Writes to $GITHUB_OUTPUT:
 # code, installer, android, desktop, mac, pictures, site, signing (true or nothing), and the screen sweep:
 # args and shards, or skip. A pull request is read as its merge commit against its base, so check
-# out with fetch-depth 2. Every other event needs everything, except live signing on a push.
+# out with fetch-depth 2. Every other event needs everything, except live signing on a push, and
+# except a push whose files a pull request's run has tested: then it writes passed (that run) alone.
 # Environment: EVENT (github.event_name), RELEASE (true for the full sweep on a pull request, its
-# label `release`), BEFORE (the commit before a push), GITHUB_HEAD_REF (a pull request's branch).
+# label `release`), BEFORE (the commit before a push), GITHUB_HEAD_REF (a pull request's branch); to
+# look for a run that passed, GH_TOKEN (actions: read) and GITHUB_REPOSITORY.
 # To see what it decides for a commit: EVENT=pull_request RELEASE=false GITHUB_OUTPUT=/dev/stdout
 # bash scripts/changes.sh
 set -euo pipefail
 : "${EVENT:?}" "${GITHUB_OUTPUT:?}"
+
+release=""
+if [ "$EVENT" = push ]; then release=$(bash "$(dirname "$0")/release.sh" version HEAD); fi
+# The two commits to compare. None: a release commit, or a push whose commit before is not there.
+case "$EVENT" in
+  pull_request) range=(HEAD^1 HEAD) ;;
+  push) if [[ "${BEFORE:-0}" =~ ^0+$ ]] || [ -n "$release" ] ||
+    ! git fetch -q --depth=1 origin "$BEFORE"; then range=(); else range=("$BEFORE" HEAD); fi ;;
+  *) range=() ;;
+esac
+
+# A pull request's run that passed leaves an artifact named after the tree that it checked out (its
+# merge commit's; ci.yml, required). A push of exactly that tree is not tested again. Everything runs
+# for a release commit, for a push that changes the workflows or what names a cache (only main fills
+# those for every branch), and when any answer is missing or in doubt.
+caches='(^|/)(package-lock\.json|Cargo\.(toml|lock)|[^/]*\.gradle|verification-metadata\.xml)$|^docs/screens/showcase\.json$|^scripts/tag-build\.mjs$|^packages/installer-android/scripts/android\.mjs$|^packages/installer-desktop/scripts/mac-tools\.sh$|^\.github/'
+passed_run() {
+  local id name
+  name=passed-$(git rev-parse 'HEAD^{tree}')
+  gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100&name=$name" |
+    jq --arg name "$name" '.artifacts[] | select(.name == $name) | .workflow_run.id' |
+    while read -r id; do
+      gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" | jq --arg repo "$GITHUB_REPOSITORY" 'select(
+        .path == ".github/workflows/ci.yml" and .event == "pull_request" and .status == "completed" and
+        .conclusion == "success" and .head_repository.full_name == $repo) | .id'
+    done | sed -n 1p
+}
+if [ "$EVENT" = push ] && [ -n "${GH_TOKEN:-}" ] && [ ${#range[@]} != 0 ] &&
+  pushed=$(git diff --name-only "${range[@]}") && ! grep -Eq "$caches" <<< "$pushed"; then
+  passed=$(passed_run) || passed=""
+  if [ -n "$passed" ]; then
+    echo "passed=$passed" >> "$GITHUB_OUTPUT"
+    exit 0
+  fi
+fi
 
 # (read once, not piped into grep -q: grep ends at its first match, a long list then fails git with
 # SIGPIPE, and pipefail turned "changed" into "not changed")
@@ -49,15 +86,7 @@ if [ "${code:-}" != true ] || changed "$site"; then echo "site=true" >> "$GITHUB
 # Live signing with Sigstore's public services (floors): only when the signing code, the TV's
 # verifier, the trusted root or the cosign pin changed, for a release commit, and on a schedule or
 # by hand. Every other run has the tests on recorded bundles. A push is read against BEFORE.
-release=""
-if [ "$EVENT" = push ]; then release=$(bash "$(dirname "$0")/release.sh" version HEAD); fi
 signing='^(packages/catalog-tools/src/(signer|metadata)\.ts|packages/core/src/(sigstore|tuf-verify|x509|der|canonical-json)\.ts|packages/store/src/service/trusted-root\.json|scripts/sigstore-e2e(-verify)?\.(mjs|cjs))$'
-case "$EVENT" in
-  pull_request) range=(HEAD^1 HEAD) ;;
-  push) if [[ "${BEFORE:-0}" =~ ^0+$ ]] || [ -n "$release" ] ||
-    ! git fetch -q --depth=1 origin "$BEFORE"; then range=(); else range=("$BEFORE" HEAD); fi ;;
-  *) range=() ;;
-esac
 if [ ${#range[@]} = 0 ] || grep -Eq "$signing" <<< "$(git diff --name-only "${range[@]}")" ||
   grep -Eq '^[-+].*cosign' <<< "$(git diff "${range[@]}" -- .github/workflows)"; then
   echo "signing=true" >> "$GITHUB_OUTPUT"

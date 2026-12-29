@@ -30,6 +30,9 @@ jobs:
     name: changes
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read # a push: the pull request's run that tested the same files
     outputs:
       code: ${{ steps.changes.outputs.code }}
       installer: ${{ steps.changes.outputs.installer }}
@@ -40,6 +43,8 @@ jobs:
       sweep: ${{ steps.changes.outputs.args }}
       shards: ${{ steps.changes.outputs.shards }}
       signing: ${{ steps.changes.outputs.signing }}
+      passed: ${{ steps.changes.outputs.passed }}
+      tree: ${{ steps.tree.outputs.tree }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,9 +56,12 @@ jobs:
           RELEASE: ${{ contains(github.event.pull_request.labels.*.name, 'release') }}
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           bash scripts/changes.sh
           cat "$GITHUB_OUTPUT"
+      - id: tree
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
       - if: steps.changes.outputs.site == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -174,7 +182,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=bench&per_page=100" --jq '[.artifacts[] | select(.workflow_run.head_branch == "main" and (.expired | not))][0].workflow_run.id')
           gh run download "$id" --repo "$GITHUB_REPOSITORY" --name bench --dir main-bench
       - name: bench
         run: npm run bench -- --json bench.json --against main-bench/bench.json
@@ -476,6 +484,8 @@ jobs:
   # of the change. On main it does: a release is tagged on that run.
   # It also keeps the screens' verdicts for the next run, and holds the smooth parts to the
   # smooth.* budgets. When it is red, its summary names the failed job.
+  # A pull request that passed leaves the name of its tree. A push to main of the same tree skips the
+  # jobs that need `code` (changes.sh): the summary then names the run that it relies on.
   required:
     name: required
     needs: [changes, check, bench, static, floors, installers, screens, smooth-part]
@@ -488,8 +498,9 @@ jobs:
       checks: read # a cancelled job's annotations: did it get no runner
     env:
       VERDICTS: ${{ needs.screens.result != 'skipped' && needs.screens.result != 'cancelled' && needs.screens.outputs.passed != 'true' }}
+      PASSED: ${{ needs.changes.outputs.passed }}
     steps:
-      - if: env.VERDICTS == 'true' || needs.smooth-part.result == 'success'
+      - if: env.VERDICTS == 'true' || env.PASSED != '' || needs.smooth-part.result == 'success'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -518,7 +529,45 @@ jobs:
         with:
           path: screens-passed
           key: ${{ needs.screens.outputs.key }}
+      # The run that main relies on kept its verdicts in its branch's cache: main gets them too.
+      # (they are gone after a day, or were never made: the next sweep then draws more)
+      - if: env.PASSED != ''
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: verdicts-*
+          path: in
+          merge-multiple: true
+          run-id: ${{ env.PASSED }}
+          github-token: ${{ github.token }}
+      # (and the sizes that the next pull request is compared with)
+      - if: env.PASSED != ''
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bench
+          path: main-bench
+          run-id: ${{ env.PASSED }}
+          github-token: ${{ github.token }}
+      - if: env.PASSED != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench
+          path: main-bench/bench.json
+          if-no-files-found: ignore
+      - if: env.PASSED != '' && hashFiles('in/*.json') != ''
+        run: node packages/store/scripts/screen-keys.mjs merge verdicts/screens.json in/*.json
+      - if: env.PASSED != '' && hashFiles('in/*.json') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: verdicts
+          key: screens-verdicts-${{ github.run_id }}-${{ github.run_attempt }}
+      - if: env.PASSED != ''
+        run: |
+          { echo "### Tested before"; echo; echo "This commit has exactly the files that [run $PASSED]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$PASSED) of its pull request tested. They are not tested again."; } >> "$GITHUB_STEP_SUMMARY"
       - if: always()
+        id: required
         name: required
         env:
           NEEDS: ${{ toJSON(needs) }}
@@ -549,6 +598,7 @@ jobs:
           if [ -n "$notrun" ]; then
             { echo "### Not run"; echo; echo "$notrun"; echo "GitHub had no runner for these. Main and the release build them again."; } >> "$GITHUB_STEP_SUMMARY"
             echo "::warning title=not run::$(tr '\n' ' ' <<< "$notrun")"
+            echo "notrun=true" >> "$GITHUB_OUTPUT"
           fi
           bad=$(printf '%s\n%s' "$bad" "$inner" | sed '/^$/d')
           [ -z "$bad" ] && exit 0
@@ -582,3 +632,16 @@ jobs:
           name: smooth
           path: ${{ runner.temp }}/smooth/smooth.json
           if-no-files-found: ignore
+      - if: github.event_name == 'pull_request' && steps.required.outputs.notrun != 'true'
+        env:
+          TREE: ${{ needs.changes.outputs.tree }}
+        run: echo "$TREE" > "$RUNNER_TEMP/tree"
+      # (without it, main tests the same files again)
+      - if: github.event_name == 'pull_request' && steps.required.outputs.notrun != 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: passed-${{ needs.changes.outputs.tree }}
+          path: ${{ runner.temp }}/tree
+          retention-days: 7
+          overwrite: true
