@@ -5,7 +5,7 @@ import { checkDeveloperMode } from "./developer-mode";
 import { dropGiven, sayCompared } from "./exchange";
 import { choose, chooseAddress, chooseLinked, followTv, NO_ADDRESS, scan } from "./find";
 import { handoff } from "./handoff";
-import { cancel, install, replace } from "./install";
+import { cancel, install, listed, replace } from "./install";
 import { linkedTv } from "./lan";
 import { backToRestart, checkLocked, lockedByHand, pointBack, stillAsks } from "./lock";
 import { noDialog, pressOnTv, resumeOnTv } from "./remote";
@@ -18,7 +18,7 @@ import {
   submitAnswer,
   waitForLock
 } from "./sign-in";
-import { cleanOld, forgetIdentity, resume, save } from "./store";
+import { cleanOld, forgetIdentity, isRenewal, resume, save } from "./store";
 import { checkUpdated, openOnTv, showStore } from "./there";
 import {
   initialState,
@@ -160,6 +160,21 @@ async function thenHandoff(context: Context, installed: Promise<boolean>): Promi
   if ((await installed) && context.state().step === "handoff") await handoff(context);
 }
 
+/** Gives the certificate again. A TizenShelf that the TV does not have any more is installed again first. */
+async function handoffAgain(context: Context): Promise<void> {
+  const { tv, step } = context.state();
+  const { identity } = context.secret;
+  if (step === "handoff" && tv && identity && !isRenewal(identity)) {
+    context.set({ busy: words("handoff_sending"), problem: null });
+    if ((await listed(context, tv.ip)) === false) {
+      context.set({ step: "install" });
+      await thenHandoff(context, install(context));
+      return;
+    }
+  }
+  await handoff(context);
+}
+
 /**
  * Back on the page of the TizenShelf that is there. A TV that let this device in (its duid is known)
  * takes installs from it, and so none from TizenShelf until the set-up is finished.
@@ -270,7 +285,7 @@ async function perform(context: Context, action: Queued): Promise<void> {
       await thenHandoff(context, replace(context));
       return;
     case "handoff":
-      await handoff(context);
+      await handoffAgain(context);
       return;
     case "set-up-again":
       await setUpAgain(context);

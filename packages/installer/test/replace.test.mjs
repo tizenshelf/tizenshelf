@@ -211,3 +211,18 @@ test("removal is never run without the question first", async () => {
   assert.ok(!sdbd.seen.some((command) => command.includes("vd_appuninstall")));
   assert.equal(engine.state().step, "install");
 });
+
+test("trying the last step again installs a store that the TV lost, and only then", async () => {
+  const tv = {};
+  const { engine, sdbd } = await atInstall(tv);
+  const installs = () => sdbd.seen.filter((one) => one.startsWith("0 vd_appinstall")).length;
+  await engine.act({ type: "install" });
+  assert.deepEqual([engine.state().step, installs()], ["handoff", 1]);
+  tv.has = true;
+  await engine.act({ type: "handoff" });
+  assert.deepEqual([engine.state().step, installs()], ["handoff", 1]);
+  tv.has = false;
+  await engine.act({ type: "handoff" });
+  assert.deepEqual([engine.state().step, installs()], ["handoff", 2]);
+  sdbd.close();
+});
