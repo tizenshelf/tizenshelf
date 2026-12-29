@@ -119,31 +119,6 @@ function installFailure(state: InstallerState, code: string): string {
   );
 }
 
-/** Signing, sending, installing: the phase under way in the text colour, the others quiet. */
-function stages(state: InstallerState, phase: number): string {
-  const words = [
-    say(state, phase > 0 ? "install_phase_signed" : "install_phase_signing"),
-    say(state, phase > 1 ? "install_stage_sent" : "install_stage_sending"),
-    say(state, "install_stage_installing")
-  ];
-  return (
-    '<p class="stages" aria-hidden="true">' +
-    words
-      .map(
-        (text, index) =>
-          (index === phase
-            ? '<span class="on">'
-            : index < phase
-              ? '<span class="was"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>'
-              : "<span>") +
-          escapeHtml(text) +
-          "</span>"
-      )
-      .join("") +
-    "</p>"
-  );
-}
-
 function installProgress(state: InstallerState, extras: ViewExtras): string {
   const progress = state.progress && state.progress.total > 0 ? state.progress : null;
   const phase = installPhase(state);
@@ -173,7 +148,6 @@ function installProgress(state: InstallerState, extras: ViewExtras): string {
     "</div>" +
     '<div class="status">' +
     well(words, spoken, share) +
-    (renewal || state.step === "handoff" ? "" : stages(state, phase)) +
     "</div>" +
     // Until the TV installs, stopping leaves it as it was (install.ts, cancel).
     (state.step === "install" && state.busy && STOPPABLE.includes(state.busy.key)

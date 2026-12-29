@@ -346,7 +346,6 @@ test("work is a line under the words, with a share only while bytes are counted"
   assert.doesNotMatch(signing, /role="progressbar"/);
   assert.match(signing, /<p class="waiting" role="status">Signing<\/p>/);
   assert.deepEqual(things(signing), [{ on: "install", share: null, whole: false, failed: false }]);
-  assert.match(signing, /<p class="stages" aria-hidden="true"><span class="on">Signing</);
   assert.doesNotMatch(signing, /on-ready/, "work under way is not interrupted by the tick");
 
   const sending = renderView(
@@ -362,7 +361,6 @@ test("work is a line under the words, with a share only while bytes are counted"
   );
   assert.match(sending, /<p class="waiting" role="status">Sending to the TV<\/p>/);
   assert.equal(things(sending)[0].share, 0.5);
-  assert.match(sending, /<span class="was"><svg[^]*<\/svg>Signed<\/span><span class="on">Sending</);
   assert.doesNotMatch(sending, /data-act="\{&quot;type&quot;:&quot;install/);
 
   const phone = renderView(

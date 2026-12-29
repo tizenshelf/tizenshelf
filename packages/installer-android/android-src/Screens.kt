@@ -1948,14 +1948,11 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                     phase < 0 || state.renewal || state.step == "handoff" -> say(state.busy)
                     else -> stringResource(listOf(R.string.install_phase_signing, R.string.install_phase_send, R.string.install_phase_install)[phase])
                 }.ifEmpty { stringResource(R.string.install_title) }
-                Column {
-                    Phase(
-                        words,
-                        share,
-                        spoken = if (progress != null) words + ", " + stringResource(R.string.install_sent, Formatter.formatShortFileSize(context, progress.sent), Formatter.formatShortFileSize(context, progress.total)) else words,
-                    )
-                    if (!state.renewal && state.step != "handoff") Stages(phase)
-                }
+                Phase(
+                    words,
+                    share,
+                    spoken = if (progress != null) words + ", " + stringResource(R.string.install_sent, Formatter.formatShortFileSize(context, progress.sent), Formatter.formatShortFileSize(context, progress.total)) else words,
+                )
             }
         },
     ) {
@@ -2038,37 +2035,6 @@ private fun Phase(words: String, share: Float?, spoken: String) = Text(
     style = UnderWay,
     color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
-
-/** Signed, sent, installing: the ones done with a tick, the phase under way in the text colour. Large text wraps between them. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Stages(current: Int) {
-    FlowRow(
-        Modifier.fillMaxWidth().padding(top = 14.dp).clearAndSetSemantics {},
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        val words = listOf(
-            if (current > 0) R.string.install_phase_signed else R.string.install_phase_signing,
-            if (current > 1) R.string.install_stage_sent else R.string.install_stage_sending,
-            R.string.install_stage_installing,
-        )
-        words.forEachIndexed { index, id ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (index < current) Icon(Icons.check, null, Modifier.padding(end = 4.dp).size(14.dp), tint = LocalExtra.current.ok)
-                Text(
-                    stringResource(id),
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold),
-                    color = when {
-                        index == current -> MaterialTheme.colorScheme.onSurface
-                        index < current -> MaterialTheme.colorScheme.onSurfaceVariant
-                        else -> LocalExtra.current.muted
-                    },
-                )
-            }
-        }
-    }
-}
 
 // ---- Done -----------------------------------------------------------------------------------
 

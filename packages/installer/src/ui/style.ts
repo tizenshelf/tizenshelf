@@ -129,9 +129,6 @@ kbd{font:inherit;font-size:${rem(size.small - 2)};font-weight:${font.strong};dis
 .tvrow input{position:absolute;opacity:0}
 .tvrow:has(input:focus-visible){outline:${focus};outline-offset:${px(size.focus)}}
 
-.stages{display:flex;flex-wrap:wrap;gap:${px(4)} ${px(size.space3 - 2)};margin-top:${px(size.space2 - 2)};white-space:nowrap;font-size:${rem(14)};font-weight:${font.strong};color:var(--m)}
-.stages .on{color:var(--t)}.stages .was{color:var(--t2)}
-.stages svg{width:${rem(14)};height:${rem(14)};vertical-align:${px(-2)};margin-inline-end:${px(4)};fill:none;stroke:var(--ok);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .phases{list-style:none;margin:${px(size.space1)} 0 ${px(size.space2)};padding:0}
 .phases li{display:flex;gap:${px(size.space1 + 4)};padding:${px(size.space1 - 2)} 0;color:var(--t)}
 .phases .miss{font-weight:${font.strong}}
