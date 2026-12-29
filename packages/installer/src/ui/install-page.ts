@@ -5,10 +5,10 @@
 import { STOPPABLE } from "../engine/install";
 import type { InstallerState } from "../engine/types";
 import type { InstallerString } from "@tizenshelf/core/dist/installer-strings";
-import { escapeHtml } from "./art";
 import {
   actions,
   body,
+  escapeHtml,
   failure,
   headline,
   help,
@@ -56,7 +56,7 @@ const FAILURES: Partial<Record<string, [InstallerString, InstallerString | null]
 function cancelled(state: InstallerState): Page {
   // The TV as it was, still trusting this computer.
   return {
-    art: "stopped",
+    thing: { on: "trusted" },
     description: say(state, "art_trusted"),
     words:
       '<div class="content">' +
@@ -157,7 +157,7 @@ function installProgress(state: InstallerState, extras: ViewExtras): string {
   ] as const;
   const words =
     phase < 0 || renewal || state.step === "handoff" ? busy : say(state, phaseKeys[phase]);
-  // Only the sending has a number: the well's bar shows only then.
+  // Only the sending has a number.
   const share = progress ? progress.sent / progress.total : null;
   const spoken = progress
     ? words + ", " + say(state, "install_sent", size(progress.sent), size(progress.total))
@@ -186,10 +186,20 @@ export function install(state: InstallerState, extras: ViewExtras): Page {
   const code = state.problem?.code ?? null;
   if (code === "INSTALL_CANCELLED" && !state.busy) return cancelled(state);
   const failed = code !== null && !state.busy;
+  const words = failed ? installFailure(state, code) : installProgress(state, extras);
+  // A question about the TizenShelf that is there, not a failure.
+  if (failed && code === "INSTALL_REFUSED_AUTHOR") {
+    return { thing: { on: "app", full: true }, description: say(state, "art_done"), words };
+  }
+  const { progress } = state;
   return {
-    // The question about the other TizenShelf is not a failure: no alert on the drawing.
-    art: failed && code !== "INSTALL_REFUSED_AUTHOR" ? "install-failed" : "installing",
+    thing: {
+      on: "install",
+      share: progress && progress.total > 0 ? progress.sent / progress.total : null,
+      whole: installPhase(state) === 2,
+      failed
+    },
     description: say(state, "art_installing_desc"),
-    words: failed ? installFailure(state, code) : installProgress(state, extras)
+    words
   };
 }

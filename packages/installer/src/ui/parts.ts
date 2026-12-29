@@ -5,7 +5,7 @@
 import type { InstallerState, Words } from "../engine/types";
 import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
 import { installerText, type InstallerString } from "@tizenshelf/core/dist/installer-strings";
-import { escapeHtml, type Art } from "./art";
+import type { Part, Thing } from "./shelf";
 
 export interface ViewExtras {
   /** A newer installer, from the releases check, or null. */
@@ -21,6 +21,17 @@ export interface ViewExtras {
   lang?: string;
   /** Whether the page is the app's own window, which its Done button closes. */
   quits?: boolean;
+}
+
+export function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, function (character) {
+    return (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" } as Record<
+        string,
+        string
+      >
+    )[character];
+  });
 }
 
 export const HELP_URL = "https://tizenshelf.github.io/tizenshelf/docs/troubleshooting.html";
@@ -161,37 +172,28 @@ export function actions(quiet: string, main: string, extra = ""): string {
 }
 
 /**
- * Work going on, as a line of its own under the words (a state is never shown inside a button): a
- * still dot and what it is.
+ * Work going on, as a line of its own under the words (a state is never shown inside a button).
  */
-export function working(text: string, spoken = text): string {
-  return (
-    '<p class="waiting" role="status"><i class="dot"></i>' + escapeHtml(text || spoken) + "</p>"
-  );
+export function working(text: string): string {
+  return '<p class="waiting" role="status">' + escapeHtml(text) + "</p>";
 }
 
 /**
- * The install's progress, a line under the words and nothing that looks pressable: the phase, and
- * while the share done is known, its number and a 4 px bar under them. The client sets the share as --p from data-p, as
- * the page may carry no inline style. `spoken` is what a screen reader hears.
+ * The install's phase, a line under the words; the line over them has the share. `spoken` is what a screen
+ * reader hears, with the share while it is known.
  */
 export function well(text: string, spoken: string, share: number | null): string {
   return (
-    '<div class="well"><span role="status">' +
+    '<p class="waiting" role="status">' +
     escapeHtml(text || spoken) +
-    "</span>" +
+    "</p>" +
     (share === null
       ? ""
-      : '<span class="pct">' +
-        escapeHtml(new Intl.NumberFormat(undefined, { style: "percent" }).format(share)) +
-        '</span><span class="pb" role="progressbar" aria-label="' +
+      : '<span class="sr" role="progressbar" aria-label="' +
         escapeHtml(spoken) +
         '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' +
         String(Math.round(share * 100)) +
-        '" data-p="' +
-        share.toFixed(3) +
-        '"><i></i></span>') +
-    "</div>"
+        '"></span>')
   );
 }
 
@@ -247,11 +249,62 @@ export function size(bytes: number): string {
 }
 
 export interface Page {
-  art: Art;
-  address?: string;
+  /** What stands on the header's line, and what a screen reader says for it. */
+  thing: Thing;
   description: string;
   /** Markup of the words and actions. */
   words: string;
+}
+
+/** The four boxes of an address the TV reported ("0" where it has none). */
+function boxesOf(address: string | null | undefined): string[] {
+  const parts = (address ?? "").split(".");
+  return parts.length === 4 && parts.every((part) => /^\d{1,3}$/.test(part))
+    ? parts
+    : ["0", "0", "0", "0"];
+}
+
+/** The TV near with a whole address in its dialog, or with one that is `wrong`. */
+export function addressOnTv(
+  state: InstallerState,
+  address: string | null,
+  bar: "wrong" | null = null
+): Thing {
+  const parts = boxesOf(address).map((text) => ({ text, typed: true, room: text }));
+  return { on: "near", title: say(state, "art_host_pc_ip"), parts, bar };
+}
+
+/**
+ * The TV on the Developer Mode and last steps, from what the engine knows: before any key, Apps, which the
+ * person opens; once the open keys went, the dialog with its switch; while the address is typed, each key's
+ * box and digits (state.typed); typed, the whole address; the TV silent after it, the restart.
+ */
+export function developerThing(state: InstallerState, address: string): Thing {
+  const { remote, remoteFor, typed } = state;
+  const word = (title: string | null, text: string, bar: number | null): Thing => ({
+    on: "near",
+    title,
+    parts: [{ text, typed: true, room: text }],
+    bar
+  });
+  const code = state.problem?.code ?? "";
+  if (code === "TV_SILENT" || code === "LOCK_SILENT") return { on: "off" };
+  if (remote === "sent" || ["TV_CLOSES", "TV_NOT_RESTARTED", "TV_NO_ANSWER"].includes(code)) {
+    return addressOnTv(state, address);
+  }
+  if (remoteFor === "type" && typed && typed.focus >= 0) {
+    const had = boxesOf(state.tv?.developerIp);
+    const parts = boxesOf(address).map((room, i): Part => {
+      const digits = typed.parts[i];
+      return { text: digits || had[i], typed: digits !== "", room };
+    });
+    return { on: "near", title: say(state, "art_host_pc_ip"), parts, bar: typed.focus };
+  }
+  // The open keys end with Enter on most TVs, which chooses On.
+  if (remote === "on" || remote === "no-dialog" || remoteFor === "type") {
+    return word(say(state, "art_developer_mode"), "On", 0);
+  }
+  return word(null, say(state, "art_apps"), null);
 }
 
 /** The TV's Host PC IP when the engine could read it and it is not this computer's. */

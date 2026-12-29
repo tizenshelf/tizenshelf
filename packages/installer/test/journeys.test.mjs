@@ -226,7 +226,7 @@ test("from the first page to Done, with the lock step", { skip }, async (t) => {
   await toSignIn(page, tv);
   await signInByPaste(page);
   await heading(page, "Installing TizenShelf");
-  await page.waitForSelector(".pb[data-p]");
+  await page.waitForSelector("[role=progressbar]");
   await heading(page, "Point Developer mode back at the TV");
   tv.trusts = "127.0.0.1";
   tv.restart();
@@ -242,7 +242,7 @@ test(
     const sizes = () =>
       page.evaluate(() => {
         const words = [...document.querySelectorAll("body *")].filter(
-          (e) => !e.closest(".win, .parts, script") && e.textContent.trim()
+          (e) => !e.closest(".parts, script") && e.textContent.trim()
         );
         return words.map((e) => [e.className, parseFloat(getComputedStyle(e).fontSize)]);
       });
@@ -352,7 +352,7 @@ test("Stop while sending leaves the TV as it was", { skip }, async (t) => {
   const { tv, page } = await open(t);
   await toSignIn(page, tv);
   await signInByPaste(page);
-  await page.waitForSelector(".pb[data-p]");
+  await page.waitForSelector("[role=progressbar]");
   await press(page, "Stop");
   await heading(page, "Stopped");
   assert.equal(tv.has, false);
@@ -416,7 +416,7 @@ test("a reload in each step opens where the engine is", { skip }, async (t) => {
     await page.fill("#answer", ANSWER);
     await press(page, "Send");
   });
-  await page.waitForSelector(".pb[data-p]");
+  await page.waitForSelector("[role=progressbar]");
   await page.reload();
   await heading(page, /^Installing TizenShelf$|^Point Developer mode back at the TV$/);
   await heading(page, "Point Developer mode back at the TV");

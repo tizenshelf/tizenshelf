@@ -2,7 +2,9 @@
 // The few lines the page runs in the browser: show the current view, send what the person does,
 // and keep what only the page knows: the open sheet, the step acknowledged, the time waited.
 
-import { motion } from "./tokens";
+import { startLine } from "./line";
+import { startShelf } from "./shelf";
+import { font, mark, motion, size } from "./tokens";
 
 // The little of the DOM these two use; the package builds without the DOM types.
 interface Box {
@@ -36,7 +38,8 @@ export interface Tree {
 
 /**
  * Makes `into` look like `from` and touches only what differs: a node that is the same before and
- * after stays in the page, so it does not flash, lose focus or restart its animation.
+ * after stays in the page, so it does not flash, lose focus or restart its animation. A canvas is
+ * the script's own.
  */
 export function morph(into: Tree, from: Tree): void {
   const now = into.childNodes;
@@ -44,7 +47,8 @@ export function morph(into: Tree, from: Tree): void {
   for (let index = 0; index < next.length; index++) {
     const old = now[index];
     const node = next[index];
-    if (index >= now.length) into.appendChild(node.cloneNode(true));
+    if (node.nodeName === "CANVAS" && index < now.length) continue;
+    else if (index >= now.length) into.appendChild(node.cloneNode(true));
     else if (old.isEqualNode(node)) continue;
     else if (old.nodeType === 3 && node.nodeType === 3) old.nodeValue = node.nodeValue;
     else if (old.nodeType === 1 && old.nodeName === node.nodeName) {
@@ -104,7 +108,6 @@ export const CLIENT_SCRIPT = `(function () {
   var app = document.getElementById("app");
   var last = "";
   var step = app.getAttribute("data-step");
-  var arts = [];
   var scanned = false;
   var started = false;
   var misses = 0;
@@ -113,6 +116,8 @@ export const CLIENT_SCRIPT = `(function () {
   var waiting = false;
   var morph = ${morph.toString()};
   var paint = ${paint.toString()};
+  var startShelf = ${startShelf.toString()};
+  var startLine = ${startLine.toString()};
   function visible(selector) {
     var all = app.querySelectorAll(selector);
     for (var i = 0; i < all.length; i++) if (all[i].getClientRects().length) return all[i];
@@ -127,48 +132,54 @@ export const CLIENT_SCRIPT = `(function () {
     app.className = "";
     app.style.setProperty("--since", "0ms");
     if (app.offsetWidth >= 0) app.className = "in";
+    look();
   }
-  // The window onto the TV holds 1000 x 720 of the TV's units at any size (Art.kt, cameraOf): Home and
-  // Apps from their left margin, Home down to its tiles' labels, Apps from its title.
-  function fit() {
-    var win = visible(".win");
-    if (!win) return;
-    var html = document.documentElement;
-    var root = html.style;
-    root.setProperty("--ww", String(win.clientWidth));
-    root.setProperty("--wh", String(win.clientHeight));
-    var scale = Math.min(win.clientWidth / 1000, win.clientHeight / 720);
-    if (!scale) return;
-    var across = win.clientWidth / scale;
-    var down = win.clientHeight / scale;
-    root.setProperty("--left", String(across >= 1648 ? 824 : Math.min(76 + across / 2, 1648 - across / 2)));
-    root.setProperty("--home", String(918 - down / 2));
-    root.setProperty("--apps", String(Math.max(392, 24 + down / 2)));
-    var z = String(scale);
-    if (root.getPropertyValue("--z") === z) return;
-    html.removeAttribute("data-fit");
-    root.setProperty("--z", z);
-    requestAnimationFrame(function () { requestAnimationFrame(function () { html.setAttribute("data-fit", ""); }); });
-  }
-  addEventListener("resize", fit);
   var calm = matchMedia("(prefers-reduced-motion: reduce)");
-  // What the server's markup cannot carry: the bar's share, the window's scale, a digit that lands.
+  var canvas = app.querySelector("canvas");
+  var colours = null;
+  function sized() {
+    var box = canvas.getBoundingClientRect();
+    var density = (devicePixelRatio * box.width) / (canvas.clientWidth || 1);
+    var width = Math.round(canvas.clientWidth * density);
+    var height = Math.round(canvas.clientHeight * density);
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    return { width: canvas.clientWidth, height: canvas.clientHeight, density: density };
+  }
+  var line = startLine({
+    pen: canvas.getContext("2d"),
+    family: ${JSON.stringify(font.family)},
+    mark: ${JSON.stringify(mark)},
+    size: sized,
+    colours: function () {
+      if (colours) return colours;
+      var style = getComputedStyle(app);
+      var read = function (name) { return style.getPropertyValue(name).trim(); };
+      return (colours = { line: read("--t"), screen: read("--o"), muted: read("--m"), bar: read("--a"), bad: read("--bad") });
+    },
+    percent: function (share) { return share.toLocaleString(undefined, { style: "percent", maximumFractionDigits: 0 }); },
+    rtl: function () { return getComputedStyle(canvas).direction === "rtl"; },
+    frame: function (draw) { requestAnimationFrame(draw); }
+  }, startShelf());
+  // What the person does on the page itself counts too: the TV they chose, the address they type.
+  function look() {
+    var shown = visible(".line");
+    if (!shown) return;
+    var thing = JSON.parse(shown.getAttribute("data-line"));
+    var chosen = [].findIndex.call(app.querySelectorAll('input[name="tv"]'), function (tv) { return tv.checked; });
+    if (thing.on === "found" && chosen > 0) thing.chosen = chosen;
+    line.put(app.getAttribute("data-open") === "address" ? { on: "empty" } : thing, calm.matches);
+  }
+  addEventListener("resize", line.draw);
+  function recolour() {
+    colours = null;
+    line.draw();
+  }
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", recolour);
+  matchMedia("(forced-colors: active)").addEventListener("change", recolour);
+  document.fonts.load("${font.heavy} ${String(size.body)}px Overpass").then(line.draw);
+  document.addEventListener("change", look);
   function settle(first) {
-    var waves = app.querySelectorAll(".pb[data-p]");
-    for (var i = 0; i < waves.length; i++) waves[i].style.setProperty("--p", waves[i].getAttribute("data-p"));
-    // The new tile's share, as a custom property: the page may carry no inline style.
-    var wins = app.querySelectorAll(".win[data-share]");
-    for (var k = 0; k < wins.length; k++) wins[k].style.setProperty("--share", wins[k].getAttribute("data-share"));
-    fit();
-    // A part typed into a box of the TV's dialog drops in from above, as the key reaches the TV.
-    var digits = app.querySelectorAll(".tb .v");
-    for (var j = 0; j < digits.length; j++) {
-      var now = digits[j].textContent;
-      if (!first && arts[j] !== undefined && arts[j] !== now && digits[j].animate) {
-        digits[j].animate(calm.matches ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: "translateY(-${String(motion.drop)}px)" }, { opacity: 1, transform: "none" }], { duration: calm.matches ? ${String(motion.reduced)} : 220, easing: "${motion.decelerate}" });
-      }
-      arts[j] = now;
-    }
     var now = app.getAttribute("data-step");
     if (now !== step || first) {
       step = now;
@@ -205,6 +216,7 @@ export const CLIENT_SCRIPT = `(function () {
       started = true;
       send(JSON.parse(start.getAttribute("data-act")));
     }
+    look();
   }
   // A new step or a new headline is a fade through: the old words fade out, then the new ones
   // fade in. A redraw within the same words changes only what differs.
@@ -280,6 +292,7 @@ export const CLIENT_SCRIPT = `(function () {
     var open = app.getAttribute("data-open");
     if (!open) return;
     app.removeAttribute("data-open");
+    look();
     var opener = visible('[data-open="' + open + '"]');
     if (opener) opener.focus();
   }
@@ -301,6 +314,7 @@ export const CLIENT_SCRIPT = `(function () {
     if (target.hasAttribute("data-open")) {
       var name = target.getAttribute("data-open");
       app.setAttribute("data-open", name);
+      look();
       var field = visible('[data-form="' + name + '"] input, [data-form="' + name + '"] textarea');
       if (field) field.focus();
       return;
@@ -362,7 +376,6 @@ export const CLIENT_SCRIPT = `(function () {
       if (step === "sign-in" && app.querySelector("[data-idle]")) app.setAttribute("data-noanswer", "");
     }, 3000);
   });
-  if (!(window.CSS && CSS.registerProperty)) document.documentElement.classList.add("plain");
   setInterval(refresh, 1000);
   // A host that runs the engine in this page says when its state changed.
   window.addEventListener("tizenshelf-state", refresh);
