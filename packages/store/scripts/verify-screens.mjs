@@ -33,7 +33,7 @@
 //   "state": {overrides}, "saved": "auto" (saved language; default the render's),
 //   "entries": [{id, ...overrides}] (first in the catalog; an id of a sample, e.g. "long-app", moves it),
 //   "only": [ids] (the catalog holds just these apps),
-//   "testing": {overrides} (GET /testing), "health": [GET /health rows], "events": [{type,data}] (sent once the page listens; each one
+//   "testing": {overrides} (GET /testing), "health": [GET /health rows], "events": [{type,data}] (sent once the page has drawn the first state; each one
 //   makes it read /state again), "later": {overrides} (/state from the second read on: what changed
 //   while the page showed), "shows": ".rb" (checked once this shows: what the change brings),
 //   "keys": ["ArrowDown"] ("ArrowEnd" and "ArrowStart" go along the reading direction), "perf": true,
@@ -42,6 +42,8 @@
 //   item lights up in between), "still": true (the screen fits, so the keys must not have moved it nor hidden
 //   the top bar), "reads": ".ap-tv li" (long text: each of these is whole on the screen at some stop on
 //   the way down with Down alone, and again on the way up),
+//   "fresh": true (on a page where no key was pressed yet: what opens by itself opens only there;
+//   false: on one where a key was, so nothing does),
 //   "kept": "img.os-art" (opened again until it shows this: pictures drawn before and kept),
 //   "tizen": "6.5" (the TV says that it has this version; without it, none),
 //   "pending": ["/health"] (routes that never answer: the loading state), "fail": ["/health"] (routes
@@ -826,9 +828,11 @@ const service = createServer((req, res) => {
   if (url.pathname === "/events") {
     res.writeHead(200, { ...cors, "Content-Type": "text/event-stream" });
     res.write(": open\n\n");
-    for (const e of render.fx.events ?? [])
-      res.write("event: " + e.type + "\ndata: " + JSON.stringify(e.data) + "\n\n");
-    return;
+    const tell = () => {
+      for (const e of render.fx.events ?? [])
+        res.write("event: " + e.type + "\ndata: " + JSON.stringify(e.data) + "\n\n");
+    };
+    return void (render.untold ? render.untold.push(tell) : tell());
   }
   if (url.pathname === "/qr") {
     // the service's own encoder: the codes drawn are the ones the TV shows
@@ -959,7 +963,7 @@ todo.forEach((r, i) => {
 const loadsWith = Object.fromEntries(
   langs.map((lang, i) => {
     const id = String(todo.length + i);
-    renders.set(id, { id, lang, reads: {}, fx: states.find((s) => s.id === PINNED.state) });
+    renders.set(id, { id, lang, reads: {}, fx: { route: "home", testing: NO_TESTING } });
     return [lang, id];
   })
 );
@@ -1377,8 +1381,10 @@ const until = (page, condition, ms) =>
         })();
       })`
     )
-    .then((held) => {
-      if (!held) throw new Error("timed out waiting for " + condition.slice(0, 120));
+    .then(async (held) => {
+      if (held) return;
+      const trail = await page.evaluate("(window.__trail || []).join(', ')");
+      throw new Error("timed out waiting for " + condition.slice(0, 120) + "; " + trail);
     });
 
 const calm = (page, condition, { from = null, ms = 2000 } = {}) =>
@@ -1487,6 +1493,7 @@ async function spokenWalk(page) {
 /** Presses `key`, then waits until the page changed and is calm again; false when nothing did. */
 async function press(page, key) {
   const from = await page.evaluate("window.__mut");
+  page.__pressed = true;
   await page.keyboard.press(key);
   if (await calm(page, DRAWN + " && " + LANDED, { from, ms: 1500 })) return true;
   // Not calm yet. A key that changed nothing is done; one that did may be still drawing on a busy
@@ -1561,10 +1568,12 @@ async function show(page, r) {
   const errors = [];
   page.__refused = [];
   r.reads = {};
+  r.untold = r.fx.events ? [] : null;
   const onError = (e) => errors.push(String(e));
   page.on("pageerror", onError);
   const route = JSON.stringify(r.fx.route) + ", " + JSON.stringify(r.fx.params ?? {});
-  if (page.__scale !== r.scale || r.fx.service) {
+  if (page.__scale !== r.scale || r.fx.service || (r.fx.fresh && page.__pressed)) {
+    page.__pressed = false;
     page.__scale = null;
     await page.goto(
       pageBase + "/s" + r.scale + "/index.html?r=" + (r.fx.service ? r.id : loadsWith[r.lang])
@@ -1581,6 +1590,7 @@ async function show(page, r) {
     await until(page, "window.__ready > 0", 15000);
     page.__scale = r.scale;
   }
+  if (r.fx.fresh === false && !page.__pressed) await press(page, "Shift");
   const at = await page.evaluate(
     `window.__cls = {}; window.__os.swap(${JSON.stringify(r.id)}, ${route})`
   );
@@ -1603,8 +1613,12 @@ async function show(page, r) {
       await page.evaluate(`window.__os.swap(${JSON.stringify(r.id)}, ${route})`);
       await calm(page, `!!document.querySelector(${JSON.stringify(r.fx.kept)})`, { ms: 500 });
     }
+  if (r.fx.events || r.fx.keys) await calm(page, DRAWN + " && " + idle, { ms: 15000 });
+  // (an event is news to a page that shows the state before it; one that comes sooner is lost)
+  const untold = r.untold ?? [];
+  r.untold = null;
+  untold.forEach((tell) => tell());
   if (r.fx.keys) {
-    await calm(page, DRAWN + " && " + idle, { ms: 15000 });
     const rtl = await page.evaluate("document.documentElement.dir === 'rtl'");
     const along = {
       ArrowEnd: rtl ? "ArrowLeft" : "ArrowRight",
