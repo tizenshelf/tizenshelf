@@ -83,6 +83,12 @@ val STATES: Map<String, Shot> = linkedMapOf(
             put("tvs", JSONArray().put(TV).put(JSONObject().put("ip", "192.0.2.32").put("name", "Bedroom").put("model", "UE43AU8000")))
         },
     ),
+    "find-three" to Shot(
+        state("find") {
+            put("tvs", JSONArray().put(TV).put(JSONObject().put("ip", "192.0.2.32").put("name", "Bedroom").put("model", "UE43AU8000"))
+                .put(JSONObject().put("ip", "192.0.2.33").put("name", "Kitchen").put("model", "Q60T")))
+        },
+    ),
     "find-address" to Shot(state("find") { problem("NO_TV") }, tap = listOf("Enter address")),
     "find-update" to Shot(
         state("find") {
@@ -125,6 +131,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "dev-late" to Shot(state("developer-mode") { atTv().put("remote", "sent").put("remoteFor", "type") }, waitMs = 31_000),
     "dev-paused" to Shot(state("developer-mode") { atTv().put("paused", true) }),
     "dev-restart" to Shot(state("developer-mode") { atTv().problem("TV_NOT_RESTARTED").put("remote", "sent").put("remoteFor", "type") }),
+    "dev-tv-off" to Shot(state("developer-mode") { atTv().problem("TV_SILENT").put("remote", "sent").put("remoteFor", "type") }),
     "dev-problem" to Shot(state("developer-mode") { atTv().problem("HOST_IP_OTHER") }),
     "dev-off" to Shot(state("developer-mode") { atTv().problem("DEVELOPER_MODE_OFF") }),
     "ready" to Shot(state("sign-in") { atTv().put("duid", "D") }),
@@ -161,6 +168,7 @@ val STATES: Map<String, Shot> = linkedMapOf(
         state("sign-in") { atTv().put("duid", "D").put("signInUrl", SIGN_IN).problem("RENEWAL_REFUSED") },
         tap = listOf("Continue"),
     ),
+    "signing" to Shot(state("install") { signed().put("busy", words("install_phase_signing")) }),
     "sending" to Shot(
         state("install") {
             signed().put("busy", words("install_phase_send"))
@@ -298,6 +306,18 @@ class Android11ScreenshotTest : ScreenshotTest("android11")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w393dp-h852dp-mdpi")
 class Android15ScreenshotTest : ScreenshotTest("android15")
+
+/** Right to left: the line and what stands on it mirror, an address and a share do not. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "ar-w393dp-h852dp-mdpi")
+class ArabicScreenshotTest : ScreenshotTest("android15") {
+    private val turned = listOf("find-three", "dev-typing-parts", "signing", "sending")
+
+    @Test override fun light() = capture("light", listOf(1f), turned, prefix = "ar-")
+
+    @Test @Config(qualifiers = "+night") override fun dark() = capture("dark", listOf(1f), turned, prefix = "ar-")
+}
 
 /** A small phone with larger text: the longest steps scroll, and nothing hides under the actions. */
 @RunWith(RobolectricTestRunner::class)
