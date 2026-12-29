@@ -1123,13 +1123,13 @@ private fun AddressParts(address: String, state: EngineState) {
     val parts = address.split(".")
     val typed = state.typed?.parts
     val extra = LocalExtra.current
-    // An address reads left to right in every language.
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        BoxWithConstraints(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
-            // 48 sp, or as large as the address fits on one line: by the font's own widths, as measuring shapes it twice.
-            val ems = address.sumOf { if (it == '1') 0.42 else if (it == '.') 0.26 else 0.65 }.toFloat()
-            val size = with(LocalDensity.current) { minOf(48.sp.toPx(), (maxWidth - 12.dp).toPx() / ems).toSp() }
-            val style = AddressLargeStyle.copy(fontSize = size, lineHeight = size * 1.15f)
+    BoxWithConstraints(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
+        // 48 sp, or as large as the address fits on one line: by the font's own widths, as measuring shapes it twice.
+        val ems = address.sumOf { if (it == '1') 0.42 else if (it == '.') 0.26 else 0.65 }.toFloat()
+        val size = with(LocalDensity.current) { minOf(48.sp.toPx(), (maxWidth - 12.dp).toPx() / ems).toSp() }
+        val style = AddressLargeStyle.copy(fontSize = size, lineHeight = size * 1.15f)
+        // An address reads left to right in every language.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Row(
                 Modifier.padding(top = 2.dp, bottom = 10.dp).clearAndSetSemantics { contentDescription = address },
                 verticalAlignment = Alignment.Bottom,
