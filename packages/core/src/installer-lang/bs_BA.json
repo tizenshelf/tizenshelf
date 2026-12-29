@@ -21,8 +21,6 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Aplikacije",
-  "art_tonight": "Večeras",
-  "art_continue": "Nastavite gdje ste stali",
   "art_find": {
     "computer": "Televizor i ovaj računar koji ga traži",
     "phone": "Televizor i ovaj telefon koji ga traži"
@@ -49,7 +47,6 @@
   "art_lock": "Ekran Developer mode na televizoru, uključen, Host PC IP je 127.0.0.1",
   "art_done": "TizenShelf među aplikacijama na televizoru",
   "find_looking": "Tražim vaš televizor",
-  "find_searching": "Traženje",
   "find_body": "Uključite televizor ako je isključen.",
   "find_tvs": "Vaši televizori",
   "find_one_title": "Je li ovo vaš televizor?",

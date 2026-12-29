@@ -21,8 +21,6 @@
   "art_developer_mode": "Kūrėjo režimas",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
-  "art_tonight": "Šįvakar",
-  "art_continue": "Tęskite nuo ten, kur baigėte",
   "art_find": {
     "computer": "Televizorius ir jo ieškantis kompiuteris",
     "phone": "Televizorius ir jo ieškantis telefonas"
@@ -49,7 +47,6 @@
   "art_lock": "Televizoriaus kūrėjo režimo ekranas, įjungtas, su Host PC IP 127.0.0.1",
   "art_done": "TizenShelf tarp televizoriaus programų",
   "find_looking": "Ieškome jūsų televizoriaus",
-  "find_searching": "Ieškoma",
   "find_body": "Įjunkite televizorių, jei jis išjungtas.",
   "find_tvs": "Jūsų televizoriai",
   "find_one_title": "Ar tai jūsų televizorius?",

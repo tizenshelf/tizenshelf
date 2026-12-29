@@ -21,8 +21,6 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
-  "art_tonight": "I aften",
-  "art_continue": "Fortsæt, hvor du slap",
   "art_find": {
     "computer": "Et tv, og denne computer der leder efter det",
     "phone": "Et tv, og denne telefon der leder efter det"
@@ -49,7 +47,6 @@
   "art_lock": "Tv'ets Developer mode-skærm, slået til, med Host PC IP 127.0.0.1",
   "art_done": "TizenShelf blandt apps på tv'et",
   "find_looking": "Leder efter dit tv",
-  "find_searching": "Søger",
   "find_body": "Tænd tv'et, hvis det er slukket.",
   "find_tvs": "Dine tv'er",
   "find_one_title": "Er det dit tv?",
