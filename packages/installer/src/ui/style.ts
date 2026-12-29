@@ -70,7 +70,11 @@ a{color:var(--l)}
 .bar{min-height:${px(size.bar)};flex:none;display:flex;align-items:center;gap:${px(size.space2)};width:100%;padding:0 ${px(size.space4)} 0 ${px(size.space6 - 8)}}
 .fill{flex:1}
 .pos{color:var(--t2);font-size:${rem(15)};font-weight:${font.strong};letter-spacing:${font.trackingLabel}}
-.bar .sec,.bar .ref{font-size:${rem(15)};color:var(--t2)}
+.bar .btn{font-size:${rem(15)}}
+.bar .ref{color:var(--t2)}
+/* A small pill; its target is as high as the others'. */
+.bar .sec{position:relative;min-width:0;min-height:${px(36)};padding:0 ${px(size.space2 + 2)}}
+.bar .sec::after{content:"";position:absolute;inset:${px(-6)} 0}
 
 /* Words on the left, the line on the right, up to the window's edge. */
 .stage{flex:1;position:relative;display:grid;grid-template-columns:minmax(0,${rem(430)}) minmax(0,1fr);column-gap:clamp(${px(size.space6)},5vw,${px(size.space9 + 8)});align-items:center;padding-block:${px(size.space3)};padding-inline:${px(size.space9)} ${px(size.space2)}}
@@ -143,8 +147,8 @@ kbd{font:inherit;font-size:${rem(size.small - 2)};font-weight:${font.strong};dis
 .pri{position:relative;min-width:${px(200)};min-height:${px(size.control)};padding:${px(size.space1)} ${px(size.space3 + 4)};border-radius:${px(size.pill)};background:var(--pl);color:var(--onpl);transition:box-shadow ${ms(motion.state)},background-color ${ms(motion.state)},transform 120ms ${expo}}
 /* Another answer: a pill of the main one's size on the raised ground, its edge 3:1 or more on both grounds. */
 .sec{min-width:${px(200)};min-height:${px(size.control)};padding:${px(size.space1)} ${px(size.space3 + 4)};border-radius:${px(size.pill)};background:var(--r);color:var(--t);box-shadow:inset 0 0 0 ${px(1.5)} var(--m);transition:transform 120ms ${expo}}
-/* A page to read (help, release notes), and a press in the bar: a link with a touch-size target, no edge. */
-.ref,.bar .sec{min-width:0;min-height:${px(size.touch)};padding:0 ${px(size.space1 + 2)};border:0;box-shadow:none;background:none;color:var(--l)}
+/* A page to read: a link with a touch-size target, no edge. */
+.ref{min-width:0;min-height:${px(size.touch)};padding:0 ${px(size.space1 + 2)};border:0;box-shadow:none;background:none;color:var(--l)}
 .inline{margin:0 0 ${px(size.space1)}}
 .trail{width:${rem(size.space2)};height:${rem(size.space2)}}
 /* Quiet, yet opaque: words may lie under a press. */
@@ -154,7 +158,7 @@ kbd{font:inherit;font-size:${rem(size.small - 2)};font-weight:${font.strong};dis
 :focus-visible{outline:${focus};outline-offset:${px(3)}}
 @media (hover:hover){
 .btn:not(:disabled):hover,.tvrow:hover{background-image:linear-gradient(${mix("currentColor", 8)},${mix("currentColor", 8)})}
-.ref:hover,.bar .sec:hover{background-image:none;text-decoration:underline;text-underline-offset:${px(size.underline)}}
+.ref:hover{background-image:none;text-decoration:underline;text-underline-offset:${px(size.underline)}}
 }
 .pri:not(:disabled):active,.sec:not(:disabled):active{transform:scale(.97)}
 
@@ -180,7 +184,7 @@ ${stagger}
 @keyframes rise{from{transform:translateY(${px(motion.enterRise)})}}
 
 @media (max-width:${em(size.narrow)}){
-.bar{min-height:${px(56)};padding:0 ${px(size.space1 + 4)} 0 ${px(size.space3)}}
+.bar{min-height:${px(56)};padding:0 ${px(size.space3)}}
 .stage{display:flex;flex-direction:column;align-items:stretch;padding:${px(14)} ${px(12)} 0}
 .art{margin:${px(-14)} ${px(-12)} 0;aspect-ratio:412/320;max-height:38vh}
 .words{flex:1;padding:${px(28)} ${px(12)} 0}
