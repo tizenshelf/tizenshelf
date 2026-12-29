@@ -979,7 +979,7 @@ function bar(state: InstallerState, extras: ViewExtras, first: boolean, lang: st
   const helpLink =
     state.step === "done"
       ? ""
-      : '<a class="btn ref" href="' +
+      : '<a class="btn sec" href="' +
         HELP_URL +
         '" target="_blank" rel="noopener noreferrer">' +
         escapeHtml(say(state, "nav_help")) +

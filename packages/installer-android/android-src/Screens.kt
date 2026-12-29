@@ -789,7 +789,7 @@ private fun Modifier.givesRoom(drawn: () -> Float): Modifier {
 private fun TopBar(page: Page, state: EngineState, open: (String) -> Unit, modifier: Modifier) {
     val number = stepNumber(page)
     val there = page == Page.THERE || page == Page.REPAIR
-    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             if (there) "" else if (number != null) stringResource(R.string.step_of, number.toString(), STEPS.toString()) else stringResource(R.string.done),
             style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold),
@@ -805,16 +805,20 @@ private fun TopBar(page: Page, state: EngineState, open: (String) -> Unit, modif
             }
         }
         // Help keeps its room when it goes, so the notice beside it does not move.
-        Box(Modifier.widthIn(min = 64.dp), contentAlignment = Alignment.CenterEnd) {
-            androidx.compose.animation.AnimatedVisibility(helpShown(page, state), enter = fadeIn(), exit = fadeOut()) {
-                TextButton(
-                    onClick = { open(helpFor(page)) },
-                    Modifier.heightIn(min = 48.dp).focusRing(RoundedCornerShape(8.dp)),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                ) {
-                    Text(stringResource(R.string.nav_help), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
-                }
-            }
+        val shown = helpShown(page, state)
+        val seen by animateFloatAsState(if (shown) 1f else 0f, label = "help")
+        val extra = LocalExtra.current
+        val text = MaterialTheme.colorScheme.onSurface
+        OutlinedButton(
+            onClick = { open(helpFor(page)) },
+            Modifier.graphicsLayer { alpha = seen }.focusRing(PillShape).then(if (shown) Modifier else Modifier.clearAndSetSemantics {}),
+            enabled = shown,
+            shape = PillShape,
+            border = BorderStroke(1.5.dp, extra.muted),
+            colors = ButtonDefaults.outlinedButtonColors(extra.raised, text, extra.raised, text),
+            contentPadding = PaddingValues(horizontal = 18.dp),
+        ) {
+            Text(stringResource(R.string.nav_help), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp), fontWeight = FontWeight.Bold)
         }
     }
 }
