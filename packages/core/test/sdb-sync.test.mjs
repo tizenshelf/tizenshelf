@@ -360,6 +360,18 @@ test("a reset before the file service opens is tried again, three times at most"
   sdbd.server.close();
 });
 
+test("a connection for a file that sdbd never answers is given up, and the next one gets the file", async (t) => {
+  const sdbd = await fakeSdbd({ files: { "/home/owner/share/a.json": Buffer.from("abc") } });
+  const silent = net.createServer((socket) => socket.on("error", () => {}).resume());
+  await new Promise((resolve) => silent.listen(0, "127.0.0.1", resolve));
+  const asked = connectPlan(t, [silent.address().port, sdbd.port]);
+  const file = await sdbPull("/home/owner/share/a.json", { port: 9 });
+  assert.equal(file.toString(), "abc");
+  assert.equal(asked.length, 2);
+  silent.close();
+  sdbd.server.close();
+});
+
 test("a TV that never opens the file service times out", async () => {
   const silent = net.createServer((socket) => socket.on("error", () => {}));
   await new Promise((resolve) => silent.listen(0, "127.0.0.1", resolve));
