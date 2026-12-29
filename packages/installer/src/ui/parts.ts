@@ -237,7 +237,7 @@ export function addressParts(state: InstallerState, address: string): string {
           (lit || (typed[i] && focus > i) ? " lit" : "") +
           '">' +
           escapeHtml(part) +
-          "<i></i></span>"
+          "</span>"
       )
       .join("") +
     "</p>"
