@@ -21,8 +21,6 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
-  "art_tonight": "Bu akşam",
-  "art_continue": "Kaldığınız yerden devam edin",
   "art_find": {
     "computer": "Bir TV ve onu arayan bu bilgisayar",
     "phone": "Bir TV ve onu arayan bu telefon"
@@ -49,7 +47,6 @@
   "art_lock": "TV'nin Developer mode ekranı, açık, Host PC IP 127.0.0.1",
   "art_done": "TV'deki uygulamalar arasında TizenShelf",
   "find_looking": "TV'niz aranıyor",
-  "find_searching": "Aranıyor",
   "find_body": "Kapalıysa TV'yi açın.",
   "find_tvs": "TV'leriniz",
   "find_one_title": "TV'niz bu mu?",

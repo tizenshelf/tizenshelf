@@ -21,8 +21,6 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
-  "art_tonight": "Esta noite",
-  "art_continue": "Continue onde ficou",
   "art_find": {
     "computer": "Uma TV, e este computador à procura dela",
     "phone": "Uma TV, e este telemóvel à procura dela"
@@ -49,7 +47,6 @@
   "art_lock": "O ecrã Developer mode da TV, ativado, com Host PC IP 127.0.0.1",
   "art_done": "O TizenShelf entre as apps da TV",
   "find_looking": "A procurar a sua TV",
-  "find_searching": "A pesquisar",
   "find_body": "Ligue a TV, se estiver desligada.",
   "find_tvs": "As suas TVs",
   "find_one_title": "Esta é a sua TV?",

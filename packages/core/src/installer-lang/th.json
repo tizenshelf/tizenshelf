@@ -21,8 +21,6 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
-  "art_tonight": "คืนนี้",
-  "art_continue": "ดูต่อจากที่ค้างไว้",
   "art_find": {
     "computer": "ทีวีหนึ่งเครื่อง และคอมพิวเตอร์เครื่องนี้ที่กำลังค้นหาทีวี",
     "phone": "ทีวีหนึ่งเครื่อง และโทรศัพท์เครื่องนี้ที่กำลังค้นหาทีวี"
@@ -49,7 +47,6 @@
   "art_lock": "หน้าจอ Developer mode ของทีวี เปิดอยู่ โดย Host PC IP เป็น 127.0.0.1",
   "art_done": "TizenShelf อยู่ในรายการแอปบนทีวี",
   "find_looking": "กำลังค้นหาทีวีของคุณ",
-  "find_searching": "กำลังค้นหา",
   "find_body": "เปิดทีวีหากปิดอยู่",
   "find_tvs": "ทีวีของคุณ",
   "find_one_title": "นี่คือทีวีของคุณใช่ไหม",

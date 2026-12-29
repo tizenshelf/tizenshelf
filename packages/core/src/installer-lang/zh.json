@@ -21,8 +21,6 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
-  "art_tonight": "今晚",
-  "art_continue": "從上次停下的地方繼續",
   "art_find": {
     "computer": "一台電視，以及正在尋找它的這台電腦",
     "phone": "一台電視，以及正在尋找它的這支手機"
@@ -49,7 +47,6 @@
   "art_lock": "電視的 Developer mode 畫面，已開啟，Host PC IP 為 127.0.0.1",
   "art_done": "電視的應用程式之中有 TizenShelf",
   "find_looking": "正在尋找你的電視",
-  "find_searching": "搜尋中",
   "find_body": "如果電視沒開，請開啟電視。",
   "find_tvs": "你的電視",
   "find_one_title": "這是你的電視嗎？",

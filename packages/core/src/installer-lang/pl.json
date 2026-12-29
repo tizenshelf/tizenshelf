@@ -21,8 +21,6 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
-  "art_tonight": "Dziś wieczorem",
-  "art_continue": "Wróć do przerwanego filmu",
   "art_find": {
     "computer": "Telewizor i komputer, który go szuka",
     "phone": "Telewizor i telefon, który go szuka"
@@ -49,7 +47,6 @@
   "art_lock": "Ekran Developer mode na telewizorze, tryb włączony, Host PC IP 127.0.0.1",
   "art_done": "TizenShelf wśród aplikacji na telewizorze",
   "find_looking": "Szukanie telewizora",
-  "find_searching": "Wyszukiwanie",
   "find_body": "Włącz telewizor, jeśli jest wyłączony.",
   "find_tvs": "Twoje telewizory",
   "find_one_title": "Czy to Twój telewizor?",

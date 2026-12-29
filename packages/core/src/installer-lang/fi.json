@@ -21,8 +21,6 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
-  "art_tonight": "Tänä iltana",
-  "art_continue": "Jatka siitä, mihin jäit",
   "art_find": {
     "computer": "Televisio ja tämä tietokone, joka etsii sitä",
     "phone": "Televisio ja tämä puhelin, joka etsii sitä"
@@ -49,7 +47,6 @@
   "art_lock": "Television Developer mode -näyttö, päällä, Host PC IP on 127.0.0.1",
   "art_done": "TizenShelf television sovellusten joukossa",
   "find_looking": "Etsitään televisiotasi",
-  "find_searching": "Haetaan",
   "find_body": "Kytke televisio päälle, jos se on pois päältä.",
   "find_tvs": "Televisiosi",
   "find_one_title": "Onko tämä televisiosi?",

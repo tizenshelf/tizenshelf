@@ -21,8 +21,6 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
-  "art_tonight": "Сегодня вечером",
-  "art_continue": "Продолжите с места остановки",
   "art_find": {
     "computer": "Телевизор и этот компьютер, который его ищет",
     "phone": "Телевизор и этот телефон, который его ищет"
@@ -49,7 +47,6 @@
   "art_lock": "Экран Developer mode на телевизоре, режим включён, Host PC IP 127.0.0.1",
   "art_done": "TizenShelf среди приложений на телевизоре",
   "find_looking": "Ищем ваш телевизор",
-  "find_searching": "Поиск",
   "find_body": "Включите телевизор, если он выключен.",
   "find_tvs": "Ваши телевизоры",
   "find_one_title": "Это ваш телевизор?",

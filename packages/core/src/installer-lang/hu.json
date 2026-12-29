@@ -21,8 +21,6 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
-  "art_tonight": "Ma este",
-  "art_continue": "Folytasd, ahol abbahagytad",
   "art_find": {
     "computer": "Egy tévé és ez a számítógép, amely keresi",
     "phone": "Egy tévé és ez a telefon, amely keresi"
@@ -49,7 +47,6 @@
   "art_lock": "A tévé Developer mode képernyője, bekapcsolva, Host PC IP: 127.0.0.1",
   "art_done": "A TizenShelf a tévé alkalmazásai között",
   "find_looking": "A tévéd keresése",
-  "find_searching": "Keresés",
   "find_body": "Kapcsold be a tévét, ha ki van kapcsolva.",
   "find_tvs": "A tévéid",
   "find_one_title": "Ez a te tévéd?",

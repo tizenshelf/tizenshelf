@@ -21,8 +21,6 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
-  "art_tonight": "Vanavond",
-  "art_continue": "Ga verder waar je was gebleven",
   "art_find": {
     "computer": "Een tv, en deze computer die ernaar zoekt",
     "phone": "Een tv, en deze telefoon die ernaar zoekt"
@@ -49,7 +47,6 @@
   "art_lock": "Het scherm Developer mode van de tv, aan, met Host PC IP 127.0.0.1",
   "art_done": "TizenShelf tussen de apps op de tv",
   "find_looking": "Zoeken naar je tv",
-  "find_searching": "Zoeken",
   "find_body": "Zet de tv aan als hij uit staat.",
   "find_tvs": "Je tv's",
   "find_one_title": "Is dit je tv?",
