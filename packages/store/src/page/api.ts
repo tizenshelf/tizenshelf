@@ -89,11 +89,12 @@ export interface Io {
     token: string,
     body?: object | Blob
   ): Promise<{ status: number; body: unknown }>;
-  /** Opens /events; `onError` fires when the stream breaks (the caller reconnects). */
+  /** Opens /events: `onOpen` fires once it hears all, `onError` when it breaks (the caller reconnects). */
   openEvents(
     path: string,
     onEvent: (event: StoreEvent) => void,
-    onError: () => void
+    onError: () => void,
+    onOpen: () => void
   ): { close(): void };
   wait(ms: number): Promise<void>;
   /** Milliseconds on a clock that nobody sets. */
@@ -158,7 +159,11 @@ export interface Api {
   /** A QR code of `text`: the SVG path of its dark modules and the modules per side. */
   qr(text: string): Promise<{ d: string; n: number }>;
   /** Subscribes to the event stream (reconnects with backoff); returns the unsubscriber. */
-  events(listener: (event: StoreEvent) => void, onBreak?: () => void): () => void;
+  events(
+    listener: (event: StoreEvent) => void,
+    onBreak?: () => void,
+    onOpen?: () => void
+  ): () => void;
 }
 
 /**
@@ -227,7 +232,7 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
     showing: (view) => post("/showing", view),
     forgetPhones: () => post("/phones/forget"),
     qr: (text) => call("POST", "/qr", { text: text }) as Promise<{ d: string; n: number }>,
-    events: function (listener, onBreak) {
+    events: function (listener, onBreak, onOpen) {
       let closed = false;
       let pause = 500;
       let stream: { close(): void } | null = null;
@@ -254,6 +259,9 @@ export function createApi(io: Io, first: string, renew?: () => Promise<string | 
                 )
               : Promise.resolve();
             void again.then(() => io.wait(wait)).then(open);
+          },
+          function () {
+            if (onOpen) onOpen();
           }
         );
       };
@@ -550,8 +558,9 @@ export function browserIo(): Io {
         };
         xhr.send(raw ? body : body ? JSON.stringify(body) : null);
       }),
-    openEvents: (path, onEvent, onError) => {
+    openEvents: (path, onEvent, onError, onOpen) => {
       const source = new EventSource(BASE + path);
+      source.onopen = onOpen;
       (["queue", "catalog", "notice", "preview", "testing", "phone", "tv"] as const).forEach(
         (type) => {
           source.addEventListener(type, (event) => {

@@ -571,13 +571,15 @@ export function createStore(io: Io): Store {
                 };
               });
               unsubscribe = api.events(
-                (event) => {
-                  onEvent(api, event);
-                },
+                onEvent.bind(null, api),
                 () => {
                   // the stream broke: the service may be gone; /state says whether it is
                   refresh(api);
                   tellShowing(null);
+                },
+                () => {
+                  // a job that ended after the state was read and before this told nobody its end
+                  if (view.state?.queue.length) refresh(api);
                 }
               );
               tellShowing(api.showing);
