@@ -100,10 +100,12 @@ private class Pens(context: Context) {
     val signature = Signature()
     val percent: NumberFormat = NumberFormat.getPercentInstance()
 
-    fun text(size: Float, bold: Boolean = false): Paint = paint.apply {
+    /** [tabular]: digits of one width, so that nothing moves when one takes the place of another. */
+    fun text(size: Float, bold: Boolean = false, tabular: Boolean = false): Paint = paint.apply {
         typeface = if (bold) strong else heavy ?: Typeface.DEFAULT_BOLD
         textSize = size
         letterSpacing = 0f
+        fontFeatureSettings = if (tabular) "tnum" else null
         textAlign = Paint.Align.LEFT
     }
 
@@ -324,11 +326,11 @@ private class Picture(private val scope: DrawScope, private val shelf: Shelf, pr
             words(title, middle.x - paint.measureText(title) / 2, middle.y - 146 * k, paint, ink.muted, shown)
         }
         var size = 39 * k
-        var widths = widths(near, size)
-        val room = (NEAR_WIDTH - 32) * k
-        if (sum(widths, size) > room) {
-            size *= room / sum(widths, size)
-            widths = widths(near, size)
+        size *= min(1f, (NEAR_WIDTH - 32) * k / sum(FloatArray(near.parts.size) { max(first(near.parts[it].room, size), first(near.parts[it].text, size)) }, size))
+        val widths = FloatArray(near.parts.size) {
+            val digits = face.digits.getValue(it).at(now)
+            val whole = digits.toInt()
+            mix(first(near.parts[it].text, size, whole), first(near.parts[it].text, size, whole + 1), digits - whole)
         }
         val y = middle.y - (if (near.title == null) 90 else 84) * k
         var x = middle.x - sum(widths, size) / 2
@@ -338,7 +340,7 @@ private class Picture(private val scope: DrawScope, private val shelf: Shelf, pr
             part(face, index, part, x, widths[index], y, size, shown)
             x += widths[index]
             if (index < widths.lastIndex) {
-                val paint = pens.text(size)
+                val paint = pens.text(size, tabular = true)
                 words(".", x + (size * DOT - paint.measureText(".")) / 2, y, paint, ink.muted, shown)
             }
             x += size * DOT
@@ -355,29 +357,31 @@ private class Picture(private val scope: DrawScope, private val shelf: Shelf, pr
         scope.drawRoundRect(if (near.bar == Bar.Wrong) ink.bad else ink.bar, Offset(from, middle.y - 64 * k), Size(end(face.barTo.at(now)) - from, 3 * k), CornerRadius(1.5f * k), alpha = bar)
     }
 
-    private fun widths(near: Thing.Near, size: Float): FloatArray {
-        val paint = pens.text(size)
-        return FloatArray(near.parts.size) { max(max(paint.measureText(near.parts[it].room), paint.measureText(near.parts[it].text)), size * 0.62f) }
+    /** The width of a text's first [digits]; one that is not there yet counts as a "0". */
+    private fun first(text: String, size: Float, digits: Int = text.length): Float {
+        val paint = pens.text(size, tabular = true)
+        return paint.measureText(text, 0, min(digits, text.length)) + max(0, digits - text.length) * paint.measureText("0")
     }
 
     private fun sum(widths: FloatArray, size: Float) = widths.sum() + size * DOT * (widths.size - 1)
 
-    /** A part's digits, each at its place in the whole part: a new one drops in, what the TV had before goes. */
+    /** A part's digits: a new one drops in, what the TV had before goes. */
     private fun part(face: Face, index: Int, part: Part, x: Float, width: Float, y: Float, size: Float, shown: Float) {
-        val paint = pens.text(size)
+        val paint = pens.text(size, tabular = true)
         val since = face.changed[index]?.let { ((now - it) / Shelf.DIGIT_MS).toFloat() } ?: 1f
         val before = face.before[index]
         if (before != null && !before.typed && part.typed && since < 1f) {
-            words(before.text, x + (width - paint.measureText(before.text)) / 2, y, paint, ink.muted, shown * (1 - since))
+            words(before.text, x, y, paint, ink.muted, shown * (1 - since))
         }
-        val whole = if (part.typed && part.room.startsWith(part.text)) part.room else part.text
-        val left = x + (width - paint.measureText(whole)) / 2
         val kept = if (since < 1f) face.kept.getValue(index) else part.text.length
         val colour = if (part.typed) ink.line else ink.muted
-        if (kept > 0) words(part.text.substring(0, kept), left, y, paint, colour, shown)
+        if (kept > 0) words(part.text.substring(0, kept), x, y, paint, colour, shown)
         if (kept < part.text.length) {
             val new = ExpoOut.transform(unit(since))
-            words(part.text.substring(kept), left + paint.measureText(part.text, 0, kept), y + (1 - new) * 7 * k, paint, colour, shown * new)
+            val old = paint.measureText(part.text, 0, kept)
+            // It shows as its place opens, so it never stands on the dot after it.
+            val open = unit((width - old) / paint.measureText(part.text, kept, part.text.length))
+            words(part.text.substring(kept), x + old, y + (1 - new) * 7 * k, paint, colour, shown * new * open)
         }
     }
 
