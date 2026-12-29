@@ -279,13 +279,15 @@ test("the browser io reads the token, starts the service, calls http and listens
     const stream = io.openEvents(
       "/events",
       (e) => events.push(e),
-      () => events.push("err")
+      () => events.push("err"),
+      () => events.push("open")
     );
+    ES.last.onopen();
     ES.last.handlers.queue({ data: '{"step":"done"}' });
     ES.last.handlers.queue({ data: "not json" });
     ES.last.onerror();
     stream.close();
-    assert.deepEqual(events, [{ type: "queue", data: { step: "done" } }, "err"]);
+    assert.deepEqual(events, ["open", { type: "queue", data: { step: "done" } }, "err"]);
     assert.equal(ES.last.closed, true);
     await io.wait(1);
     globalThis.window = {};

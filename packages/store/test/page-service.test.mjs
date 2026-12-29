@@ -46,6 +46,25 @@ test("the store shows starting, then ready; events refresh and reconnect with ba
   store.stop();
 });
 
+test("a job that ends before the events are open does not stay on the screen", async () => {
+  const fake = fakeIo();
+  fake.state.queue = [{ entryId: "x", kind: "repair", reason: "user", state: "running" }];
+  const store = createStore(fake.io);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  assert.equal(store.view().state.queue.length, 1);
+  fake.state.queue = [];
+  fake.events().onOpen();
+  await until(() => store.view().state.queue.length === 0, "the state was read again");
+  // with no job running, the first state is enough: the start reads it once
+  const reads = () => fake.log.requests.filter((r) => r[1] === "/state").length;
+  const before = reads();
+  fake.events().onOpen();
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.equal(reads(), before);
+  store.stop();
+});
+
 test("job steps reach the screens once per frame; only the end of a job reads the state again", async () => {
   const fake = fakeIo();
   // a job the state lists: its steps need no new state

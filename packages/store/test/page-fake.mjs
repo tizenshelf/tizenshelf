@@ -39,9 +39,9 @@ export function fakeIo(options = {}) {
         return { status: 409, body: { code: "UNDO_EXPIRED", message: "Too late" } };
       return { status: 200, body: { ok: true } };
     },
-    openEvents: (path, handler, onError) => {
+    openEvents: (path, handler, onError, onOpen) => {
       openCount++;
-      onEvent = { handler, onError };
+      onEvent = { handler, onError, onOpen };
       return { close() {} };
     },
     nonce: () => "0123456789abcdef0123456789abcdef",
