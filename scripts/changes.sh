@@ -18,7 +18,7 @@ if [ "$EVENT" = push ]; then release=$(bash "$(dirname "$0")/release.sh" version
 case "$EVENT" in
   pull_request) range=(HEAD^1 HEAD) ;;
   push) if [[ "${BEFORE:-0}" =~ ^0+$ ]] || [ -n "$release" ] ||
-    ! git fetch -q --depth=1 origin "$BEFORE"; then range=(); else range=("$BEFORE" HEAD); fi ;;
+    ! { git cat-file -e "$BEFORE^{commit}" 2> /dev/null || git fetch -q --depth=1 origin "$BEFORE"; }; then range=(); else range=("$BEFORE" HEAD); fi ;;
   *) range=() ;;
 esac
 
