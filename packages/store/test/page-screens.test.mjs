@@ -155,7 +155,13 @@ const setState = (patch) => {
       apps: [],
       queue: [],
       catalog: { entries: [], fetchedAt: "", expires: "", stale: false },
-      settings: { quietStart: "23:30", quietEnd: "07:00", language: "en", unreviewed: false },
+      settings: {
+        quietStart: "23:30",
+        quietEnd: "07:00",
+        language: "en",
+        unreviewed: false,
+        firstRunDone: true
+      },
       certificate: { present: false, deviceIds: [], signsApps: false },
       health: null
     },

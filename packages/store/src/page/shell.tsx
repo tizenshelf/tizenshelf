@@ -178,7 +178,7 @@ export function Shell(props: { store?: Store }): VNode {
   // an app's page closed over Home goes the way it came: it stays drawn for as long as it fades
   const [gone, setGone] = useState<{ key: number; params: Params } | null>(null);
   const land = useRef<(() => void) | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Back lands on the item that was focused when the screen was left, not on its initial one.
     const saved: Record<string, string> = {};
     const keyOf = (r: { name: string; params: object }): string =>
