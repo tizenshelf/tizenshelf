@@ -65,6 +65,24 @@ test("a job that ends before the events are open does not stay on the screen", a
   store.stop();
 });
 
+test("a job that ends while the events are broken does not stay on the screen", async () => {
+  const fake = fakeIo();
+  const store = createStore(fake.io);
+  store.start();
+  await until(() => store.view().status === "ready", "the store is ready");
+  const job = { entryId: "x", kind: "install", step: "install" };
+  const own = { entryId: "tizenshelf", kind: "update", step: "install" };
+  fake.state.queue = [job, own].map((one) => ({ ...one, reason: "user", state: "running" }));
+  for (const one of [job, own]) fake.events().handler({ type: "queue", data: one });
+  await until(() => store.view().state.queue.length === 2, "the state lists the jobs");
+  assert.deepEqual(Object.keys(store.view().jobs), ["x", "tizenshelf"]);
+  fake.state.queue = [];
+  fake.events().onError();
+  await until(() => store.view().state.queue.length === 0, "the state was read again");
+  assert.deepEqual(Object.keys(store.view().jobs), ["tizenshelf"], "its own screen follows it");
+  store.stop();
+});
+
 test("job steps reach the screens once per frame; only the end of a job reads the state again", async () => {
   const fake = fakeIo();
   // a job the state lists: its steps need no new state

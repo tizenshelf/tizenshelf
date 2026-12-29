@@ -198,6 +198,16 @@ function keepSeen(seen: Record<string, string>): void {
   }
 }
 
+/**
+ * Nobody tells the page of a job that ends while the events are broken: only what the next state
+ * lists is still under way. (The store's own update goes on without the service, on its own screen.)
+ */
+function mayHaveEnded(jobs: StoreView["jobs"], ended: Record<string, true>): void {
+  Object.keys(jobs).forEach((id) => {
+    if (id !== SELF) ended[id] = true;
+  });
+}
+
 export function createStore(io: Io): Store {
   const dismiss = (entryId: string): void => {
     // (a second press, or one after the next job of the app took the failure away)
@@ -574,6 +584,7 @@ export function createStore(io: Io): Store {
                 onEvent.bind(null, api),
                 () => {
                   // the stream broke: the service may be gone; /state says whether it is
+                  mayHaveEnded(view.jobs, ended);
                   refresh(api);
                   tellShowing(null);
                 },
