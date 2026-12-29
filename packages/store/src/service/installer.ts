@@ -20,7 +20,7 @@ import { signCheckedWgt, signFiles } from "@tizenshelf/core/dist/sign";
 import { readTarGzChecked } from "@tizenshelf/core/dist/tar";
 import { checkArchive, inflateEntry, readZip, writeZip } from "@tizenshelf/core/dist/zip";
 import { makeFolders } from "@tizenshelf/runtime/build/service/files";
-import { stageFile, unstage } from "./stage";
+import { flushStaged, stageFile, unstage } from "./stage";
 import { appIdOf, type AppRecord, type AppsStore, type PreviousVersion } from "./apps";
 import { readConfigXml, type ReadConfig } from "@tizenshelf/core/dist/config-xml";
 import { entryVersion, outOfDate, sameVersion, type CatalogSync } from "./catalog-sync";
@@ -436,7 +436,7 @@ function notOnTv(d: InstallerDeps, appId: string, packageId: string): Promise<bo
 
 function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): Promise<void> {
   const before = d.apps.get(input.entryId);
-  const started = installingRecord(d, input, before);
+  let started = installingRecord(d, input, before);
   d.apps.put(started);
   const digest = sha256Hex(input.signed);
   let staged: string | null = null;
@@ -483,6 +483,19 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
       staged = stageFile(d.stageDir, input.signed);
       verifySha256(fs.readFileSync(staged), digest);
       return checkName(d, input, before);
+    })
+    .then(function () {
+      return flushStaged(String(staged));
+    })
+    .then(function () {
+      // The TV may list the new version before its files are on the disk. When the power goes then,
+      // the next start puts this package in again, without the network.
+      const { signed, runtime } = input;
+      started = {
+        ...started,
+        staged: { file: String(staged), size: signed.length, sha256: digest, runtime: runtime }
+      };
+      d.apps.put(started);
     })
     .then(function () {
       // The TV closes an app that it installs over, and this one may have been opened meanwhile.

@@ -54,6 +54,23 @@ export function stageFile(dir: string, data: Buffer): string {
   return file;
 }
 
+/** Resolves once the staged file would outlast a power cut, or the TV cannot say so. */
+export function flushStaged(file: string): Promise<void> {
+  return new Promise(function (resolve) {
+    fs.open(file, "r", function (failed, fd) {
+      if (failed) {
+        resolve();
+        return;
+      }
+      fs.fsync(fd, function () {
+        fs.close(fd, function () {
+          resolve();
+        });
+      });
+    });
+  });
+}
+
 /** Deletes a staged file; a missing one is fine. */
 export function unstage(file: string): void {
   try {
