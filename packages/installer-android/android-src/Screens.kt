@@ -58,7 +58,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -1116,8 +1115,8 @@ private fun GuidedWords(state: EngineState, address: String, title: String, abov
 }
 
 /**
- * The address to compare with the TV, the largest text on the screen: one line under each part, in
- * orange once the part is typed on the TV. TalkBack reads it as one address.
+ * The address to compare with the TV, the largest text on the screen: a part is muted until it is
+ * typed on the TV. TalkBack reads it as one address.
  */
 @Composable
 private fun AddressParts(address: String, state: EngineState) {
@@ -1136,21 +1135,11 @@ private fun AddressParts(address: String, state: EngineState) {
                 verticalAlignment = Alignment.Bottom,
             ) {
                 parts.forEachIndexed { index, part ->
-                    if (index > 0) Text(".", style = style, color = extra.muted, modifier = Modifier.padding(horizontal = 2.dp).padding(bottom = 10.dp))
+                    if (index > 0) Text(".", style = style, color = extra.muted, modifier = Modifier.padding(horizontal = 2.dp))
                     // A part lights once it is whole on the TV: the focus has moved on to the next box.
                     val done = state.remote == "sent" || state.remote == "no-dialog" || (typed?.getOrNull(index)?.isNotEmpty() == true && (state.typed?.focus ?: -1) > index)
                     val lit by animateFloatAsState(if (done) 1f else 0f, tween(360, easing = ExpoOut), label = "part")
-                    Column(Modifier.width(IntrinsicSize.Max)) {
-                        Text(part, style = style, modifier = Modifier.graphicsLayer { alpha = 0.22f + 0.78f * lit; compositingStrategy = CompositingStrategy.ModulateAlpha })
-                        Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(2.dp).background(extra.hair, RoundedCornerShape(1.dp))) {
-                            Box(
-                                Modifier.fillMaxSize().graphicsLayer {
-                                    scaleX = lit
-                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
-                                }.background(extra.accent, RoundedCornerShape(1.dp)),
-                            )
-                        }
-                    }
+                    Text(part, style = style, modifier = Modifier.graphicsLayer { alpha = 0.22f + 0.78f * lit; compositingStrategy = CompositingStrategy.ModulateAlpha })
                 }
             }
         }
