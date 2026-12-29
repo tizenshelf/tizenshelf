@@ -19,7 +19,8 @@
 //               (over34Compositor, which a TV's GPU does not have)
 // Per line: frame times (the frames the browser showed, from its trace: p50, p95, max, the share
 // over one and over two frames at 60 Hz), the page's animation frames (p95), long tasks (over 50
-// ms) with the function that ran most in them, image decodes, layers and raster tiles, the
+// ms by the clock; the longest, and those over 100, by the time they worked) with the function that
+// ran most in them, image decodes, layers and raster tiles, the
 // compositor's draw of a frame (p50/p90, apart from the page's work), key to focus
 // drawn, rest to hero picture shown, for the starts the icons and hero shown, and the CPU slowdown
 // the run measured (the reference work, timed in the page under its throttle). Then, per
@@ -169,6 +170,28 @@ const CATEGORIES = [
   "blink.user_timing"
 ].join(",");
 
+/**
+ * The time (us) that a task of the page's thread worked. Not in it: the time that a busy machine gave
+ * its processor to others, and the wait in a commit while the browser's software compositor still
+ * draws the frame before (a TV's GPU does that).
+ */
+function worked(task, events) {
+  const within = (e) =>
+    e.pid === task.pid && e.tid === task.tid && e.ts >= task.ts && e.ts < task.ts + task.dur;
+  let ran = task.tdur;
+  for (const commit of events.filter((e) => e.name === "Commit" && e.ph === "X" && within(e))) {
+    const end = commit.ts + commit.dur;
+    const drawing = events
+      .filter((e) => e.name === "Display::DrawAndSwap" && e.ph === "X")
+      .map((e) => Math.min(end, e.ts + e.dur) - Math.max(commit.ts, e.ts))
+      .filter((shared) => shared > 0)
+      .reduce((a, b) => a + b, 0);
+    // (a part of the wait may be out of the thread's time already)
+    ran -= Math.max(0, drawing - (commit.dur - commit.tdur));
+  }
+  return ran;
+}
+
 /** The trace's numbers between two page marks: shown frames, long tasks, decodes, layers, tiles. */
 function traceWindow(events, profile, from, to) {
   const inside = events.filter((e) => e.ts >= from && e.ts <= to);
@@ -207,6 +230,7 @@ function traceWindow(events, profile, from, to) {
   const long = inside.filter(
     (e) => e.name === "RunTask" && e.ph === "X" && e.dur > 50000 && main.has(e.pid + ":" + e.tid)
   );
+  const work = new Map(long.map((e) => [e, worked(e, events)]));
   const top = (a, b) => {
     const self = {};
     for (const s of profile.samples)
@@ -227,12 +251,19 @@ function traceWindow(events, profile, from, to) {
       ? Math.round((100 * times.filter((t) => t > 34).length) / times.length)
       : null,
     longTasks: long.length,
-    longOver100: long.filter((e) => e.dur > 100000).length,
-    longestTaskMs: long.length ? Math.round(Math.max(...long.map((e) => e.dur)) / 1000) : 0,
+    longOver100: long.filter((e) => work.get(e) > 100000).length,
+    longestTaskMs: long.length ? Math.round(Math.max(...work.values()) / 1000) : 0,
     longTop: long
       .sort((a, b) => b.dur - a.dur)
       .slice(0, 3)
-      .map((e) => Math.round(e.dur / 1000) + " ms " + (top(e.ts, e.ts + e.dur)[0]?.[0] ?? "?")),
+      .map(
+        (e) =>
+          Math.round(e.dur / 1000) +
+          " ms (" +
+          Math.round(work.get(e) / 1000) +
+          " worked) " +
+          (top(e.ts, e.ts + e.dur)[0]?.[0] ?? "?")
+      ),
     selfTop: top(from, to)
       .filter(([fn]) => !/^\((idle|program)\)$/.test(fn))
       .slice(0, 12)
