@@ -18,7 +18,7 @@ description: Use when a screen of the TizenShelf store changes in look, layout, 
 6. Make the pictures again and open them. Compare with before. Look at each focused item at 200 %: one
    ring or one plate, inside its box, with room on all sides.
 7. Something moves or the page does more work: run
-   `node packages/store/scripts/smooth.mjs <dir> --part warm --art showcase` before and after, with
+   `node packages/store/scripts/smooth.mjs <dir> --part warm,tabs --art showcase` before and after, with
    nothing else heavy on the computer. Report both tables.
 
 A passed check says that nothing is cut or overlaps. It does not say that the screen is right. Do not

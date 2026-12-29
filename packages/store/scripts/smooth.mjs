@@ -28,10 +28,10 @@
 //
 //   node packages/store/scripts/smooth.mjs [out-dir] [--art dir] [--runs 3] [--cpu 6] [--cores 2] [--raster 1]
 //       [--mbit 10] [--rtt 80] [--only name] [--calibrate recording.json] [--budget] [--dump name,name]
-//       [--part warm,page,testing,update,back,cold] [--merge dir,dir]
+//       [--part warm,tabs,page,testing,update,back,cold] [--merge dir,dir]
 //
-// --part measures only the named groups (testing; warm: the warm start and scenarios; page; update; back:
-// update-back; cold: start-cold), so CI can run them on runners side by side. --merge measures
+// --part measures only the named groups (warm: the warm start and Home; tabs: the top bar's screens
+// and the held keys; page; testing; update; back: update-back; cold: start-cold), so CI can run them on runners side by side. --merge measures
 // nothing: it joins the smooth.json of each part's out-dir and makes the table and the budget
 // check from all of them, so the medians and the budget are those of one whole run.
 //
@@ -65,6 +65,7 @@ import {
   PAGE,
   PROBE,
   SCENARIOS,
+  TABS,
   TESTING,
   VISIBLE_CARDS,
   cardsShown,
@@ -116,7 +117,7 @@ const cpu = Number(option("--cpu", "6"));
 const link = { mbit: Number(option("--mbit", "10")), rttMs: Number(option("--rtt", "80")) };
 const raster = Number(option("--raster", "1"));
 const only = option("--only");
-const parts = new Set(option("--part", "warm,page,testing,update,back,cold").split(","));
+const parts = new Set(option("--part", "warm,tabs,page,testing,update,back,cold").split(","));
 const merged = option("--merge")
   ?.split(",")
   .map((dir) => JSON.parse(readFileSync(path.join(dir, "smooth.json"), "utf8")));
@@ -307,8 +308,9 @@ const there = (selector) => "document.querySelector(" + JSON.stringify(selector)
  */
 async function run(
   browser,
-  { cold, cpu: target, startOnly, testing, page: appPage, linkOf = link }
+  { cold, cpu: target, startOnly, scenarios = SCENARIOS, linkOf = link }
 ) {
+  const testing = scenarios === TESTING;
   const store = await startStore({
     dist,
     ...artDirs,
@@ -380,7 +382,7 @@ async function run(
     const url = store.entries.find((e) => id.endsWith("-" + e.id))?.icon?.url;
     return url && store.arrived[url] ? store.arrived[url] - origin : null;
   });
-  if (!testing && !appPage)
+  if (scenarios === SCENARIOS)
     windows.push({
       name: cold ? "start-cold" : "start-warm",
       from: 0,
@@ -400,7 +402,7 @@ async function run(
       // (the page reads the list and draws the first tiles once its start is over)
       await rest(cdp);
     }
-    for (const sc of testing ? TESTING : appPage ? PAGE : SCENARIOS) {
+    for (const sc of scenarios) {
       await play(send, sc.setup ?? [], rtl);
       const from = await mark(sc.name + "-start");
       await play(send, sc.keys, rtl);
@@ -743,13 +745,14 @@ const group = async (name, measure) => {
   console.log(name + ": " + Math.round((Date.now() - started) / 1000) + " s");
 };
 await group("warm", () => run(browser, { cold: false, cpu }));
+await group("tabs", () => run(browser, { cold: false, cpu, scenarios: TABS }));
 await group("page", async () => {
   const slow = await launch(args.includes("--raster") ? raster : PAGE_RASTER);
-  const lines = await run(slow, { cold: false, cpu, page: true });
+  const lines = await run(slow, { cold: false, cpu, scenarios: PAGE });
   await slow.close();
   return lines;
 });
-await group("testing", () => run(browser, { cold: false, cpu, testing: true }));
+await group("testing", () => run(browser, { cold: false, cpu, scenarios: TESTING }));
 await group("update", () => runUpdate(browser, cpu));
 await group("back", () => runUpdate(browser, cpu, true));
 await group("cold", () => run(browser, { cold: true, cpu, startOnly: true }));

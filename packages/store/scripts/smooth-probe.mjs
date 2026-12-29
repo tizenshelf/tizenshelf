@@ -122,7 +122,10 @@ export const SCENARIOS = [
     name: "walk-paced",
     setup: [step("down", 1500), step("down", 1500)],
     keys: times(5, "end", 130).concat([step(null, 2500)])
-  },
+  }
+];
+// From the top bar on, on a start of its own (Home's button has the focus, as at each start)
+export const TABS = [
   // Search opened from the top bar for the first time: its keyboard and the phone's code come with it
   {
     name: "search",
