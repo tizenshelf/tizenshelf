@@ -3704,9 +3704,9 @@ test("an install after a cut one keeps the data of the app that was there all al
     await s.idle();
     assert.equal(demoOf(s).counter, 8, "it counts on from the app that is there");
     assert.deepEqual(
-      packageCommands(s).filter((command) => command === "vd_appuninstall"),
-      [],
-      "the app is uninstalled with its data"
+      s.tv.commands.filter((command) => command.includes("vd_appuninstall")),
+      ["0 vd_appuninstall TizenShlfU"],
+      "the app is uninstalled with its data, and not only the updater, whose install was cut too"
     );
   } finally {
     s.store.stop();
