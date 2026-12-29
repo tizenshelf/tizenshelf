@@ -359,6 +359,23 @@ test("a helper the TV will not replace is removed and installed again; its versi
   assert.equal(version(), core.widgetVersionFor(1));
 });
 
+test("a helper whose install was cut off is removed and installed again, whether the TV lists it or not", async () => {
+  // The TV keeps the empty files of the first install under the next one, and answers that it is done.
+  const verbs = (s) => s.commands.map((command) => command.split(" ")[1]);
+  for (const listed of [false, true]) {
+    const s = setup();
+    writeFileSync(s.helperFile, JSON.stringify({ counter: 4 }));
+    if (listed) s.installed.add("TizenShlfU.App");
+    await s.selfUpdate.prepare();
+    const clean = ["vd_appuninstall", "vd_appinstall"];
+    assert.deepEqual(verbs(s), listed ? clean : ["vd_appinstall", ...clean]);
+    assert.ok(s.installed.has("TizenShlfU.App"));
+    await s.selfUpdate.prepare();
+    assert.deepEqual(verbs(s).slice(-2), clean, "it is ready now");
+    assert.equal(s.commands.length, listed ? 2 : 3);
+  }
+});
+
 test("the helper installed after a start and the one an update needs are one install", async () => {
   const s = setup();
   await Promise.all([s.selfUpdate.prepare(), s.run()]);
@@ -786,7 +803,6 @@ test("a plan still under way is left alone; one abandoned for an hour is cleaned
   const s = setup();
   await s.run();
   const pending = JSON.parse(readFileSync(s.pendingFile, "utf8"));
-  s.installed.clear();
   const count = s.commands.length;
   await s.selfUpdate.prepare();
   assert.equal(s.commands.length, count, "the helper may still be installing");
@@ -799,6 +815,7 @@ test("a plan still under way is left alone; one abandoned for an hour is cleaned
   await s.selfUpdate.prepare();
   assert.equal(existsSync(pending.stagedPath), false);
   assert.equal(existsSync(s.pendingFile), false);
+  assert.equal(s.commands[count], "0 vd_appuninstall TizenShlfU", "it is not taken for ready");
   assert.match(s.commands.at(-1), /^0 vd_appinstall TizenShlfU /);
 });
 

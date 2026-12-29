@@ -316,6 +316,8 @@ interface Helper {
   build: (identity: SigningIdentity, counter: number) => Buffer;
   /** Installs the helper unless the one installed was built from the same files and certificate. */
   ensure: (identity: SigningIdentity) => Promise<void>;
+  /** The helper did not do its work: the next `ensure` removes it and installs it again. */
+  distrust: () => void;
 }
 
 function createHelper(deps: SelfUpdateDeps): Helper {
@@ -379,18 +381,33 @@ function createHelper(deps: SelfUpdateDeps): Helper {
   // will not replace (another author after a certificate renewal, a higher version left by an
   // older store) is removed and the new one installed again.
   const install = function (identity: SigningIdentity, key: string): Promise<void> {
-    const last = helperRecord()?.counter;
+    const record = helperRecord();
+    const last = record?.counter;
+    // (the key is written when an install has ended)
+    const unsure = record !== null && record.key === undefined;
     const counter = typeof last === "number" && last >= 1 && last < 65535 ? last + 1 : 1;
     const staged = stageFile(deps.stageDir, build(identity, counter));
     writeJsonAtomic(deps.helperFile, { counter: counter });
     const installStaged = function (): Promise<void> {
       return packageCommand(deps, "0 vd_appinstall " + HELPER_PACKAGE_ID + " " + staged);
     };
-    return installStaged()
+    const uninstall = function (): Promise<void> {
+      return packageCommand(deps, "0 vd_appuninstall " + HELPER_PACKAGE_ID);
+    };
+    // The TV keeps the empty files of an install that was cut off, also under the next one, and says
+    // that it went well. Only an uninstall deletes them, and it needs an installed app.
+    const clear = function (there: boolean): Promise<void> {
+      if (!unsure) return Promise.resolve();
+      return (there ? Promise.resolve() : installStaged()).then(uninstall);
+    };
+    return deps
+      .installed(HELPER_PACKAGE_ID + ".App")
+      .then(clear)
+      .then(installStaged)
       .then(undefined, function (error: unknown) {
         return deps.installed(HELPER_PACKAGE_ID + ".App").then(function (there) {
           if (!there) throw error;
-          return packageCommand(deps, "0 vd_appuninstall " + HELPER_PACKAGE_ID).then(installStaged);
+          return uninstall().then(installStaged);
         });
       })
       .then(
@@ -424,7 +441,15 @@ function createHelper(deps: SelfUpdateDeps): Helper {
     return job;
   };
 
-  return { build: build, ensure: ensure };
+  const distrust = function (): void {
+    try {
+      writeJsonAtomic(deps.helperFile, { counter: helperRecord()?.counter });
+    } catch {
+      // A full disk: nothing can be installed now either.
+    }
+  };
+
+  return { build: build, ensure: ensure, distrust: distrust };
 }
 
 /** The store's version in a downloaded package; throws when it is not the store's package. */
@@ -789,6 +814,7 @@ export function createSelfUpdate(deps: SelfUpdateDeps): SelfUpdate {
         if (recent(deps, pending)) return Promise.resolve();
         unstagePlan(deps, pending);
         forgetPending(deps);
+        helper.distrust();
       }
       const identity = deps.identity();
       return identity ? helper.ensure(identity) : Promise.resolve();
