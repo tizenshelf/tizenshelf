@@ -205,7 +205,8 @@ private class Picture(private val scope: DrawScope, private val shelf: Shelf, pr
             line()
         }
         for (search in shelf.searches) for (box in search.boxes(now)) stand(box, 0f)
-        for (tv in shelf.tvs) tv(tv)
+        val size = modelSize()
+        for (tv in shelf.tvs) tv(tv, size)
         app()
         number()
     }
@@ -262,7 +263,7 @@ private class Picture(private val scope: DrawScope, private val shelf: Shelf, pr
         if (box.stem > 0f) scope.drawLine(ink.line, at(w / 2 + box.cx, 0f), at(w / 2 + box.cx, box.stem), stroke.width, alpha = alpha)
     }
 
-    private fun tv(tv: ShelfTv) {
+    private fun tv(tv: ShelfTv, size: Float) {
         val box = tv.box(now)
         if (box.h < 0.4f) return
         stand(box, tv.lit.at(now))
@@ -272,7 +273,7 @@ private class Picture(private val scope: DrawScope, private val shelf: Shelf, pr
             val near = face.near
             if (near != null) near(face, near, box, shown)
             else if (face.key == Thing.Trusted) tick(box, face.drawn.at(now), shown)
-            else model(face.key as String, box, shown)
+            else model(face.key as String, box, size, shown)
         }
     }
 
@@ -281,10 +282,20 @@ private class Picture(private val scope: DrawScope, private val shelf: Shelf, pr
         scope.drawIntoCanvas { it.nativeCanvas.drawText(text, x, y, paint) }
     }
 
-    private fun model(model: String, box: Box, shown: Float) {
+    /** The models in a row have one size, the smallest that any needs; a TV that comes brings it with it. */
+    private fun modelSize(): Float {
         val paint = pens.text(26 * k)
-        val wide = paint.measureText(model)
-        paint.textSize *= min(1f, (box.w - 24) * k / wide)
+        var fits = 1f
+        for (tv in shelf.tvs) for (face in tv.faces) {
+            val model = face.key as? String ?: continue
+            val own = min(1f, (tv.box(now).w - 24) * k / paint.measureText(model))
+            fits = min(fits, mix(1f, own, tv.grow.at(now)))
+        }
+        return 26 * k * fits
+    }
+
+    private fun model(model: String, box: Box, size: Float, shown: Float) {
+        val paint = pens.text(size)
         val middle = at(w / 2 + box.cx, box.stem + box.h / 2)
         words(model, middle.x - paint.measureText(model) / 2, middle.y + paint.textSize * 0.35f + (1 - shown / alpha) * 6 * k, paint, ink.line, shown)
     }
