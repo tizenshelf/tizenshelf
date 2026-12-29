@@ -200,9 +200,17 @@ export function startLine(page: Page, shelf: Shelf): Line {
     paint(colour, strength, w);
     pen.setLineDash([]);
   };
-  const drawModel = (face: Face, box: Box, x: number): void => {
+  /** The models in a row have one size, the smallest that any needs; a TV that comes brings it with it. */
+  const modelSize = (): number => {
     font(26);
-    const size = 26 * Math.min(1, (box.w - 24) / wide(face.model));
+    const sizes = tvs().flatMap((tv) =>
+      tv.faces
+        .filter((face) => face.thing.on === "found")
+        .map(({ model }) => mix(1, Math.min(1, (boxOf(tv).w - 24) / wide(model)), tv.grow.at))
+    );
+    return 26 * Math.min(1, ...sizes);
+  };
+  const drawModel = (face: Face, box: Box, x: number, size: number): void => {
     font(size);
     const y = foot - box.stem - box.h / 2 + size * 0.35 + (1 - face.alpha.at) * 6;
     write(face.model, x - wide(face.model) / 2, y, ink.line, face.alpha.at);
@@ -262,7 +270,7 @@ export function startLine(page: Page, shelf: Shelf): Line {
     pen.roundRect(from, foot - 64, to - from, 3, 1.5);
     paint(near.bar === "wrong" ? ink.bad : ink.bar, face.bar.at * strength);
   };
-  const drawTv = (tv: Tv): void => {
+  const drawTv = (tv: Tv, size: number): void => {
     const box = boxOf(tv);
     if (box.h < 0.4) return;
     stand(box, tv.lit.at);
@@ -270,7 +278,7 @@ export function startLine(page: Page, shelf: Shelf): Line {
     for (const face of tv.faces) {
       if (!face.alpha.at) continue;
       if (face.thing.on === "near") drawNear(face, face.thing, x);
-      else if (face.key !== "tick") drawModel(face, box, x);
+      else if (face.key !== "tick") drawModel(face, box, x, size);
       else if (face.drawn.at) {
         pen.beginPath();
         pen.moveTo(x - 23, foot - 81);
@@ -335,7 +343,8 @@ export function startLine(page: Page, shelf: Shelf): Line {
         stand(place({ cx: 0, w, h, r, stem }, i - at, search.up.at), 0);
       }
     }
-    tvs().forEach(drawTv);
+    const size = modelSize();
+    for (const tv of tvs()) drawTv(tv, size);
     drawApp();
     if (!number.at) return;
     font(104);
