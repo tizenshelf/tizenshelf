@@ -693,21 +693,18 @@
     },
     {
       "name": "tv-refused",
+      "fresh": false,
       "only": ["tizentube"],
-      "state": { "queue": [], "tv": { "takes": true }, "apps": [] },
-      "later": {
-        "tv": { "takes": false, "code": "SDB_CLOSED", "restart": false, "address": "10.0.0.50" }
+      "state": {
+        "queue": [],
+        "tv": { "takes": false, "code": "SDB_CLOSED", "restart": false, "address": "10.0.0.50" },
+        "apps": []
       },
-      "events": [
-        {
-          "type": "tv",
-          "data": { "takes": false, "code": "SDB_CLOSED", "restart": false, "address": "10.0.0.50" }
-        }
-      ],
-      "shows": ".w"
+      "shows": ".hm-st .w"
     },
     {
       "name": "tv-refused-open",
+      "fresh": true,
       "only": ["jellyfin"],
       "state": { "queue": [], "tv": { "takes": true } },
       "later": {
@@ -719,7 +716,7 @@
           "data": { "takes": false, "code": "SDB_CLOSED", "restart": false, "address": "10.0.0.50" }
         }
       ],
-      "shows": ".w"
+      "shows": "#f-fr-later"
     }
   ]
 }
