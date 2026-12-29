@@ -82,7 +82,11 @@ export function cargoPackages(dir, target) {
     dir
   );
   const linked = new Set(tree.split("\n").map((line) => line.split(" ").slice(0, 2).join(" ")));
-  const { packages } = JSON.parse(cargo(["metadata", "--locked", "--format-version", "1"], dir));
+  // (without a platform, cargo downloads the crates of every system to describe them)
+  const platform = target ?? /^host: (.+)$/m.exec(cargo(["-vV"], dir))[1];
+  const { packages } = JSON.parse(
+    cargo(["metadata", "--locked", "--format-version", "1", "--filter-platform", platform], dir)
+  );
   return packages
     .filter((crate) => crate.source && linked.has(crate.name + " v" + crate.version))
     .map((crate) => ({

@@ -294,7 +294,10 @@ jobs:
       - run: npm run build
       # The page and the icons go into the program when it compiles: they come first.
       - run: node packages/installer-desktop/scripts/build.mjs
-      - run: bash ../../../scripts/retry.sh cargo fetch --locked
+      # (this system's crates alone: those of the other systems are half of all)
+      - run: |
+          host=$(rustc -vV | sed -n 's/^host: //p')
+          bash ../../../scripts/retry.sh cargo fetch --locked --target "$host"
         working-directory: packages/installer-desktop/src-tauri
       # Outside a release, Linux keeps the program's symbols and line tables, so the backtrace of
       # a crash (the step after the self-check) names functions. A tag builds as Cargo.toml says.
