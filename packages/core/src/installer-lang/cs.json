@@ -21,8 +21,6 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
-  "art_tonight": "Dnes večer",
-  "art_continue": "Pokračujte tam, kde jste skončili",
   "art_find": {
     "computer": "Televizor a počítač, který ho hledá",
     "phone": "Televizor a telefon, který ho hledá"
@@ -49,7 +47,6 @@
   "art_lock": "Obrazovka Developer mode na televizoru, režim je zapnutý, Host PC IP 127.0.0.1",
   "art_done": "TizenShelf mezi aplikacemi v televizoru",
   "find_looking": "Hledá se váš televizor",
-  "find_searching": "Hledání",
   "find_body": "Pokud je televizor vypnutý, zapněte ho.",
   "find_tvs": "Vaše televizory",
   "find_one_title": "Je to váš televizor?",

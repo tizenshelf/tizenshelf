@@ -21,8 +21,6 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "التطبيقات",
-  "art_tonight": "الليلة",
-  "art_continue": "تابع من حيث توقفت",
   "art_find": {
     "computer": "تلفزيون، وهذا الكمبيوتر يبحث عنه",
     "phone": "تلفزيون، وهذا الهاتف يبحث عنه"
@@ -49,7 +47,6 @@
   "art_lock": "شاشة Developer mode في التلفزيون، والوضع مفعّل، وقيمة Host PC IP هي 127.0.0.1",
   "art_done": "تطبيق TizenShelf بين التطبيقات على التلفزيون",
   "find_looking": "جارٍ البحث عن تلفزيونك",
-  "find_searching": "جارٍ البحث",
   "find_body": "شغّل التلفزيون إذا كان مطفأً.",
   "find_tvs": "أجهزة التلفزيون لديك",
   "find_one_title": "هل هذا تلفزيونك؟",

@@ -21,8 +21,6 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
-  "art_tonight": "Heute Abend",
-  "art_continue": "Weiterschauen, wo du aufgehört hast",
   "art_find": {
     "computer": "Ein Fernseher, und dieser Computer sucht ihn",
     "phone": "Ein Fernseher, und dieses Handy sucht ihn"
@@ -49,7 +47,6 @@
   "art_lock": "Der Bildschirm „Developer mode“ des Fernsehers, an, mit Host PC IP 127.0.0.1",
   "art_done": "TizenShelf unter den Apps auf dem Fernseher",
   "find_looking": "Dein Fernseher wird gesucht",
-  "find_searching": "Suche läuft",
   "find_body": "Schalte den Fernseher ein, falls er aus ist.",
   "find_tvs": "Deine Fernseher",
   "find_one_title": "Ist das dein Fernseher?",

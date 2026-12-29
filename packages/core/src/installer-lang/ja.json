@@ -21,8 +21,6 @@
   "art_developer_mode": "Developer mode",
   "art_host_pc_ip": "Host PC IP",
   "art_apps": "Apps",
-  "art_tonight": "今夜",
-  "art_continue": "続きから見る",
   "art_find": {
     "computer": "テレビと、それを探しているこのパソコン",
     "phone": "テレビと、それを探しているこのスマートフォン"
@@ -49,7 +47,6 @@
   "art_lock": "テレビのDeveloper mode画面（オン）。Host PC IPは127.0.0.1",
   "art_done": "テレビのアプリの中にあるTizenShelf",
   "find_looking": "テレビを探しています",
-  "find_searching": "検索中",
   "find_body": "テレビの電源が切れている場合は入れてください。",
   "find_tvs": "お使いのテレビ",
   "find_one_title": "このテレビですか？",
