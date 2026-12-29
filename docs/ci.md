@@ -33,6 +33,15 @@ The `main` ruleset requires four checks: `required` (from `ci`), `analyze` (from
   smoothness parts and the check of the start only for a change to the page or
   to what it is built or judged with, and only the screen renders whose inputs
   changed since they last passed.
+- A push to `main` runs everything, unless a pull request's run of `ci` passed on
+  exactly the same files. That run leaves an artifact with the name of its git
+  tree, `passed-<tree>`, for 7 days, and `changes.sh` looks for the tree that was
+  pushed. The summary of `required` then links the run that it relies on. A
+  merge after `main` moved is another tree and runs everything. So do a
+  release commit, a change to `.github/` or to what names a cache, and any
+  answer that GitHub does not give. A pull request runs only the jobs that its
+  files need, so the other jobs wait for the nightly run, which also refreshes
+  the caches of Prettier and of the released stores.
 - `check` fails when a test was skipped. A test without its browser skips and
   passes, so a missing Chromium would hide more than 50 of them.
 - The desktop app's Rust is checked (`cargo fmt`, `clippy`, `cargo test`) in
