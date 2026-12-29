@@ -109,7 +109,7 @@ jobs:
           ARGS: ${{ env.SWEEP_ARGS }}
           SHARD: ${{ matrix.shard }}
           OUT: verdicts-out/screens-${{ strategy.job-index }}.json
-        run: npm run verify:screens -- "$RUNNER_TEMP/screens" --no-build --shard "$SHARD" --jobs 6 --cache "$OUT,verdicts/screens.json" ${ARGS:+"$ARGS"}
+        run: npm run verify:screens -- "$RUNNER_TEMP/screens" --no-build --shard "$SHARD" --jobs 10 --cache "$OUT,verdicts/screens.json" ${ARGS:+"$ARGS"}
       - if: always() && steps.passed.outputs.cache-hit != 'true'
         # (a report: GitHub's storage timing out is no defect of the change)
         continue-on-error: true

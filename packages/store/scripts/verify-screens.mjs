@@ -287,7 +287,9 @@ focus.unregister = function (id) {
 };
 router.subscribe(function () { there = {}; trail("> " + router.current().name); });
 document.addEventListener("keydown", function (e) { trail("[" + e.key + "]"); }, true);
+var go = router.go;
 window.__os = { router: router, screenFor: screenFor, focus: focus,
+  end: function () { render(null, document.getElementById("root")); sharedStore().stop(); },
   swap: function (r, route, params) {
     var root = document.getElementById("root");
     // unmounted first, so the old Shell does not see the route change (it would restore its focus)
@@ -300,9 +302,11 @@ window.__os = { router: router, screenFor: screenFor, focus: focus,
     var store = createStore(browserIo());
     replaceShared(store);
     store.start();
+    router.go = go; // (labelsMoved holds the page on its screen)
     router.go(route, params);
     focus.clear();
     render(h(Shell, null), root);
+    return router.current().name;
   } };
 `
 );
@@ -950,6 +954,15 @@ todo.forEach((r, i) => {
   r.reads = {};
   renders.set(r.id, r);
 });
+// what a page loads with before a render opens in place: Home at rest, in each language (the
+// render's own first read of the state, the one before `later`, is then still to come)
+const loadsWith = Object.fromEntries(
+  langs.map((lang, i) => {
+    const id = String(todo.length + i);
+    renders.set(id, { id, lang, reads: {}, fx: states.find((s) => s.id === PINNED.state) });
+    return [lang, id];
+  })
+);
 
 const initScript = (lang) => `window.__verifyLang = ${JSON.stringify(lang)};
 var renders = ${JSON.stringify(Object.fromEntries([...renders].map(([id, r]) => [id, r.fx.service ?? ""])))};
@@ -1036,23 +1049,59 @@ function readPng(buf) {
   const raw = inflateSync(Buffer.concat(idat));
   const line = w * k;
   const px = Buffer.alloc(line * hgt);
+  let up = Buffer.alloc(line);
+  // (a loop for each filter: a sweep reads thousands of pictures, in Node's one thread)
   for (let y = 0; y < hgt; y += 1) {
-    const f = raw[y * (line + 1)];
-    for (let i = 0; i < line; i += 1) {
-      const v = raw[y * (line + 1) + 1 + i];
-      const a = i >= k ? px[y * line + i - k] : 0;
-      const b = y > 0 ? px[(y - 1) * line + i] : 0;
-      const c = i >= k && y > 0 ? px[(y - 1) * line + i - k] : 0;
-      const p = a + b - c;
-      const pa = Math.abs(p - a);
-      const pb = Math.abs(p - b);
-      const pc = Math.abs(p - c);
-      const paeth = pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
-      const pred = f === 0 ? 0 : f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : paeth;
-      px[y * line + i] = (v + pred) & 255;
-    }
+    const start = y * (line + 1);
+    const filter = raw[start];
+    const from = raw.subarray(start + 1, start + 1 + line);
+    const row = px.subarray(y * line, (y + 1) * line);
+    if (filter === 0) row.set(from);
+    else if (filter === 1)
+      for (let i = 0; i < line; i += 1) row[i] = from[i] + (i < k ? 0 : row[i - k]);
+    else if (filter === 2) for (let i = 0; i < line; i += 1) row[i] = from[i] + up[i];
+    else if (filter === 3)
+      for (let i = 0; i < line; i += 1)
+        row[i] = from[i] + (((i < k ? 0 : row[i - k]) + up[i]) >> 1);
+    else
+      for (let i = 0; i < line; i += 1) {
+        const a = i < k ? 0 : row[i - k];
+        const b = up[i];
+        const c = i < k ? 0 : up[i - k];
+        const pa = Math.abs(b - c);
+        const pb = Math.abs(a - c);
+        const pc = Math.abs(a + b - 2 * c);
+        row[i] = from[i] + (pa <= pb && pa <= pc ? a : pb <= pc ? b : c);
+      }
+    up = row;
   }
   return { w, h: hgt, k, px };
+}
+
+/**
+ * The part of the page that holds `boxes` ({ l, t, r, b }) and `room` px around them, as
+ * page.screenshot's clip: a check reads a few boxes, and a whole page costs it ten times as much.
+ */
+function around(page, boxes, room) {
+  const { width, height } = page.viewportSize();
+  const inPage = (v, end) => Math.min(end, Math.max(0, v));
+  const x = inPage(Math.floor(Math.min(...boxes.map((b) => b.l)) - room), width - 1);
+  const y = inPage(Math.floor(Math.min(...boxes.map((b) => b.t)) - room), height - 1);
+  const right = inPage(Math.ceil(Math.max(...boxes.map((b) => b.r)) + room), width);
+  const bottom = inPage(Math.ceil(Math.max(...boxes.map((b) => b.b)) + room), height);
+  return { x, y, width: Math.max(1, right - x), height: Math.max(1, bottom - y) };
+}
+
+/** The colour at a place of the page, from a picture of its part `clip`; null outside the part. */
+function colourAt(png, clip) {
+  const shot = readPng(png);
+  return (x, y) => {
+    const left = Math.round(x) - clip.x;
+    const top = Math.round(y) - clip.y;
+    if (left < 0 || top < 0 || left >= shot.w || top >= shot.h) return null;
+    const i = (top * shot.w + left) * shot.k;
+    return [shot.px[i], shot.px[i + 1], shot.px[i + 2]];
+  };
 }
 
 const lum = (c) => {
@@ -1121,16 +1170,17 @@ async function wordsContrast(page) {
     content:
       ".hm-hero *, .ap-wd *, .ap-st *, .ap-low *, #os-bar *{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important}"
   });
-  const shot = readPng(await page.screenshot({ type: "png" }));
+  const clip = around(page, boxes, 1);
+  const colour = colourAt(await page.screenshot({ type: "png", clip }), clip);
   await hide.evaluate((el) => el.remove());
   const weak = [];
   let lowest = 21;
   for (const b of boxes) {
     let worst = 21;
-    for (let y = Math.max(0, Math.round(b.t)); y < Math.min(shot.h, Math.round(b.b)); y += 1)
-      for (let x = Math.max(0, Math.round(b.l)); x < Math.min(shot.w, Math.round(b.r)); x += 1) {
-        const i = (y * shot.w + x) * shot.k;
-        const bg = [shot.px[i], shot.px[i + 1], shot.px[i + 2]];
+    for (let y = Math.round(b.t); y < Math.round(b.b); y += 1)
+      for (let x = Math.round(b.l); x < Math.round(b.r); x += 1) {
+        const bg = colour(x, y);
+        if (!bg) continue;
         const fg = b.c.map((v, j) => b.a * v + (1 - b.a) * bg[j]);
         const lf = lum(fg);
         const lb = lum(bg);
@@ -1154,13 +1204,12 @@ async function ringOf(page) {
   try {
     const box = await page.evaluate(`(${focusRing.toString()})()`);
     if (!box) return null;
-    const shot = readPng(await page.screenshot({ type: "png" }));
     // (the gap and the ring scale with the box: 4 px at rest)
     const k = (box.r - box.l) / box.w;
-    const at = (x, y) => {
-      const i = (Math.round(y) * shot.w + Math.round(x)) * shot.k;
-      return lum([shot.px[i], shot.px[i + 1], shot.px[i + 2]]);
-    };
+    const clip = around(page, [box], 11 * k + 2);
+    const colour = colourAt(await page.screenshot({ type: "png", clip }), clip);
+    // (a side that is off the page has no ring to see: no ratio, and the check fails)
+    const at = (x, y) => lum(colour(x, y) ?? [NaN, NaN, NaN]);
     const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     const mx = (box.l + box.r) / 2;
     const my = (box.t + box.b) / 2;
@@ -1220,13 +1269,13 @@ async function cardEdges(page, name) {
  * drawn again at its own size a few frames later (until then it shows the lifted drawing scaled
  * down, its rim smeared), so frames are taken until two in a row are the same.
  */
-async function drawnAtRest(page) {
-  let last = await page.screenshot({ type: "png" });
+async function drawnAtRest(page, clip) {
+  let last = await page.screenshot({ type: "png", clip });
   for (let i = 0; i < 60; i += 1) {
     await page.evaluate(
       "new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); })"
     );
-    const now = await page.screenshot({ type: "png" });
+    const now = await page.screenshot({ type: "png", clip });
     if (now.equals(last)) return now;
     last = now;
   }
@@ -1252,15 +1301,11 @@ async function edgesNow(page) {
     });
   })()`);
   if (boxes.length === 0) return { weak: [], notched: [] };
-  const png = await drawnAtRest(page);
-  const shot = readPng(png);
-  const px = (x, y) => {
-    const i = (Math.round(y) * shot.w + Math.round(x)) * shot.k;
-    return [shot.px[i], shot.px[i + 1], shot.px[i + 2]];
-  };
-  const inside = (x, y) => x >= 0 && y >= 0 && x < shot.w && y < shot.h;
+  const clip = around(page, boxes, 12 * boxes[0].k + 2);
+  const png = await drawnAtRest(page, clip);
+  const colour = colourAt(png, clip);
   const mean = (pts) => {
-    const seen = pts.filter(([x, y]) => inside(x, y)).map(([x, y]) => px(x, y));
+    const seen = pts.map(([x, y]) => colour(x, y)).filter(Boolean);
     if (seen.length === 0) return null;
     return [0, 1, 2].map((c) => seen.reduce((s, p) => s + p[c], 0) / seen.length);
   };
@@ -1297,10 +1342,10 @@ async function edgesNow(page) {
       [b.l, b.b - 1, 1, -1],
       [b.r - 1, b.b - 1, -1, -1]
     ]) {
-      const near = [cx + sx * 9 * b.k, cy + sy * 9 * b.k];
-      const far = [cx + sx * w * 0.3, cy + sy * w * 0.3];
-      if (!inside(...near) || !inside(...far)) continue;
-      if (like(px(...near), ground, 8) && !like(px(...far), ground, 24)) {
+      const near = colour(cx + sx * 9 * b.k, cy + sy * 9 * b.k);
+      const far = colour(cx + sx * w * 0.3, cy + sy * w * 0.3);
+      if (!near || !far) continue;
+      if (like(near, ground, 8) && !like(far, ground, 24)) {
         notched.push(b.id.replace(/^f-home-/, ""));
         break;
       }
@@ -1499,8 +1544,8 @@ const settle = (page) =>
   );
 
 /**
- * Draws `r`: in place on a page that already shows a render of the same scale (window.__os.swap),
- * else by loading the page; a start screen (service not ready) always loads it.
+ * Draws `r` in place (window.__os.swap), on a page loaded for the scale if it is not yet; a start
+ * screen (service not ready) is a page that loads.
  */
 /** Collects what the page's content security policy refused (the browser logs it, not the page). */
 async function watchPolicy(page) {
@@ -1519,11 +1564,11 @@ async function show(page, r) {
   const onError = (e) => errors.push(String(e));
   page.on("pageerror", onError);
   const route = JSON.stringify(r.fx.route) + ", " + JSON.stringify(r.fx.params ?? {});
-  if (page.__scale === r.scale && !r.fx.service) {
-    await page.evaluate(`window.__cls = {}; window.__os.swap(${JSON.stringify(r.id)}, ${route})`);
-  } else {
+  if (page.__scale !== r.scale || r.fx.service) {
     page.__scale = null;
-    await page.goto(pageBase + "/s" + r.scale + "/index.html?r=" + r.id);
+    await page.goto(
+      pageBase + "/s" + r.scale + "/index.html?r=" + (r.fx.service ? r.id : loadsWith[r.lang])
+    );
     if (r.fx.service) {
       // The start screen: the service never gets ready, so there is no route to go to.
       // A problem screen has its one button.
@@ -1534,9 +1579,12 @@ async function show(page, r) {
       return { errors, stop: () => page.off("pageerror", onError) };
     }
     await until(page, "window.__ready > 0", 15000);
-    await page.evaluate(`window.__os.router.go(${route})`);
     page.__scale = r.scale;
   }
+  const at = await page.evaluate(
+    `window.__cls = {}; window.__os.swap(${JSON.stringify(r.id)}, ${route})`
+  );
+  if (at !== r.fx.route) throw new Error("opened " + at + ", not " + r.fx.route);
   record(
     r.name,
     "screen registered",
@@ -1575,6 +1623,9 @@ async function show(page, r) {
   // A loading state is checked once its indicator shows; every other state once nothing loads.
   const loaded = r.fx.pending ? "!!document.querySelector('.os-ld:not(.wait)')" : idle;
   await until(page, DRAWN + " && " + loaded, 15000);
+  // Home arrives anew in each render, and draws the rows of All apps after that, one a frame
+  await until(page, "!document.querySelector('.os-frame.arr')", 15000);
+  await calm(page, "true");
   // the key art is drawn one picture at a time after the screen: on a slow machine a render taken
   // as soon as the screen is drawn shows an empty field where the art lands later
   await until(page, ART_IN, 15000);
@@ -1590,6 +1641,25 @@ async function show(page, r) {
   await calm(page, "document.fonts.status === 'loaded'");
   return { errors, stop: () => page.off("pageerror", onError) };
 }
+
+/**
+ * The page of the context that is kept for one kind of walk, in front. A walk moves the focus and
+ * sets the page up in its own way, so the renders have another one; show() begins each walk with
+ * nothing left of the one before (window.__os.swap), and a page loads and arrives once, not each time.
+ */
+async function walkPage(page, kind, setUp) {
+  const kept = (page.context().__walks ??= {});
+  if (!kept[kind]) {
+    const own = await page.context().newPage();
+    await setUp?.(own);
+    kept[kind] = own;
+  }
+  await kept[kind].bringToFront();
+  return kept[kind];
+}
+
+/** Ends a walk: its page draws no more, and gives back its connection (a context has six). */
+const walkEnds = (own) => own.evaluate("window.__os.end()");
 
 async function check(page, r) {
   const mark = results.length;
@@ -1806,56 +1876,43 @@ async function check(page, r) {
   }
   // the arrows lead everywhere: in English, and right to left; on a page of its own, as below
   if (r.size === 1920 && r.scale === 100 && (r.lang === "en" || r.lang === "ar") && !r.fx.service) {
-    const own = await page.context().newPage();
-    try {
-      own.__refused = [];
-      await show(own, r).then((x) => x.stop());
-      const walk = await own.evaluate(`(${focusWalk.toString()})()`);
-      record(r.name, "arrows reach everything", walk.bad.length === 0, walk.bad.join("; "));
-      if (process.env.WALK_FILES)
-        writeFileSync(path.join(outDir, r.file + ".walk.json"), JSON.stringify(walk, null, 1));
-    } finally {
-      await own.close();
-    }
+    const own = await walkPage(page, "arrows");
+    await show(own, r).then((x) => x.stop());
+    const walk = await own.evaluate(`(${focusWalk.toString()})()`);
+    await walkEnds(own);
+    record(r.name, "arrows reach everything", walk.bad.length === 0, walk.bad.join("; "));
+    if (process.env.WALK_FILES)
+      writeFileSync(path.join(outDir, r.file + ".walk.json"), JSON.stringify(walk, null, 1));
   }
   // what the TV's Voice Guide reads: with it on, each item that takes the focus is the one focused
   // node of the accessibility tree, with a name a person understands
   if (r.size === 1920 && r.scale === 100 && r.lang === "en" && !r.fx.service) {
-    const own = await page.context().newPage();
-    try {
-      own.__refused = [];
-      await own.addInitScript(tvInfo(["VOICE_GUIDE_KEY"].concat(CONTRAST_ON)));
-      await show(own, r).then((x) => x.stop());
-      const { walked, bad, live } = await spokenWalk(own);
-      record(
-        r.name,
-        "voice guide reads every item",
-        bad.length === 0,
-        bad.length + " of " + walked + ": " + bad.slice(0, 3).join("; ")
-      );
-      if (live !== null) record(r.name, "voice guide hears the job", live !== "", "no live text");
-    } finally {
-      await own.close();
-      await page.bringToFront();
-    }
+    const own = await walkPage(page, "voice", (p) =>
+      p.addInitScript(tvInfo(["VOICE_GUIDE_KEY"].concat(CONTRAST_ON)))
+    );
+    await show(own, r).then((x) => x.stop());
+    const { walked, bad, live } = await spokenWalk(own);
+    await walkEnds(own);
+    record(
+      r.name,
+      "voice guide reads every item",
+      bad.length === 0,
+      bad.length + " of " + walked + ": " + bad.slice(0, 3).join("; ")
+    );
+    if (live !== null) record(r.name, "voice guide hears the job", live !== "", "no live text");
   }
   // last, as it moves the focus everywhere
   // at the TV's size, in English and in the long pseudo language, whose labels run as marquees
   if (r.size === 1920 && r.scale === 100 && (r.lang === "en" || r.lang === "xl")) {
-    // on a page of its own: screens remember where focus was, the next render must not
-    const own = await page.context().newPage();
-    let moved, near;
-    try {
-      own.__refused = [];
-      await show(own, r).then((x) => x.stop());
-      // a lift's end is what is measured, so it may run there ten times as fast
-      const cdp = await own.context().newCDPSession(own);
+    // (a lift's end is what is measured, so it may run there ten times as fast)
+    const own = await walkPage(page, "labels", async (p) => {
+      const cdp = await p.context().newCDPSession(p);
       await cdp.send("Animation.enable");
       await cdp.send("Animation.setPlaybackRate", { playbackRate: 10 });
-      ({ moved, near } = await labelsMoved(own));
-    } finally {
-      await own.close();
-    }
+    });
+    await show(own, r).then((x) => x.stop());
+    const { moved, near } = await labelsMoved(own);
+    await walkEnds(own);
     record(
       r.name,
       "focus leaves every label in place",
@@ -1864,6 +1921,7 @@ async function check(page, r) {
     );
     record(r.name, "focus plates keep their room", near.length === 0, near.slice(0, 3).join("; "));
   }
+  await page.bringToFront();
 }
 
 const startBrowser = (performance) =>
@@ -1909,7 +1967,19 @@ if (!only && (!screens || screens.includes("phone")) && phoneLangs.length > 0) {
   });
 }
 const browser = await startBrowser(null);
-let next = 0;
+// A page draws one render after the other in place, and is loaded again for another language, size
+// or text scale. So each of the jobs stays with one of these until it is done, then takes the one
+// with the most renders left. (In the order of the list, all jobs loaded a page at each change.)
+const alike = new Map();
+for (const r of todo) {
+  r.page = [r.size, r.lang, r.scale].join(" ");
+  alike.set(r.page, [...(alike.get(r.page) ?? []), r]);
+}
+const nextRender = (last) =>
+  (alike.get(last)?.length
+    ? alike.get(last)
+    : [...alike.values()].reduce((a, b) => (b.length > a.length ? b : a), [])
+  ).shift();
 let done = 0;
 const started = Date.now();
 await Promise.all(
@@ -1919,8 +1989,7 @@ await Promise.all(
     let key = "";
     const held = [];
     let holding = false;
-    while (next < todo.length) {
-      const r = todo[next++];
+    for (let r = nextRender(); r; r = nextRender(r.page)) {
       const want = r.size + " " + r.lang;
       if (want !== key) {
         if (context) await context.close();
