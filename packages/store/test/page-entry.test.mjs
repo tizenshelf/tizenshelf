@@ -75,3 +75,39 @@ test("the page waits for the TV language's strings, then draws in it, scaled to 
     delete globalThis.window;
   }
 });
+
+test("a screen that opens before the first one is on the TV is drawn", async () => {
+  const doc = fakeDocument();
+  const root = doc.body.appendChild(doc.createElement("div"));
+  globalThis.requestAnimationFrame = (f) => setTimeout(f, 1);
+  globalThis.cancelAnimationFrame = clearTimeout;
+  globalThis.getComputedStyle = () => ({});
+  globalThis.document = doc;
+  globalThis.window = {
+    innerWidth: 1920,
+    innerHeight: 1080,
+    addEventListener() {},
+    removeEventListener() {}
+  };
+  const { h, render } = require("preact");
+  const { Shell } = require("../build/page/shell.js");
+  const { router } = require("../build/page/router.js");
+  const store = require("../build/page/state.js").createStore(fakeIo().io);
+  try {
+    store.start();
+    await until(() => store.view().status === "ready", "the store is ready");
+    router.go("home");
+    render(h(Shell, { store }), root);
+    // (the first state can open the first run in that same frame)
+    router.go("first-run");
+    await until(() => /Quando possono aggiornarsi/.test(root.textContent), "the first run");
+  } finally {
+    render(null, root);
+    store.stop();
+    router.go("home");
+    await new Promise((done) => setTimeout(done, 1100));
+    delete globalThis.getComputedStyle;
+    delete globalThis.document;
+    delete globalThis.window;
+  }
+});
