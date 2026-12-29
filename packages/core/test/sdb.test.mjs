@@ -182,6 +182,29 @@ test("a connection reset before sdbd takes the command is retried", async () => 
   assert.equal(connections, 2);
 });
 
+test("a connection that sdbd never answers is given up, and the next one runs the command once", async () => {
+  const sdbd = await fakeSdbd({ chunks: ["ABC123\n"] });
+  const front = await resettingFront(sdbd, 1, (socket) => socket.resume());
+  const started = Date.now();
+  const result = await run("0 getduid", { port: front.port, timeoutMs: 180000 });
+  front.close();
+  sdbd.server.close();
+  assert.equal(result.error, null);
+  assert.equal(result.output, "ABC123\n");
+  assert.equal(front.seen.connections, 2);
+  assert.equal(sdbd.seen.commands, 1);
+  assert.ok(Date.now() - started < 10000, "in seconds, not in the command's three minutes");
+});
+
+test("a TV that never answers fails within the caller's time", async () => {
+  const sdbd = await fakeSdbd({ silent: true });
+  const started = Date.now();
+  const result = await run("0 getduid", { port: sdbd.port, timeoutMs: 2500, retryMaxMs: 10 });
+  sdbd.server.close();
+  assert.equal(result.error.code, "SDB_TIMEOUT");
+  assert.ok(Date.now() - started < 4000);
+});
+
 test("connection closed before the command finished", async () => {
   const server = net.createServer((socket) => socket.destroy());
   const port = await new Promise((resolve) =>
@@ -349,7 +372,7 @@ test("a package command with an unsafe argument is refused before anything is se
 });
 
 // A front that resets the first `resets` connections, then passes the rest to a fake sdbd.
-async function resettingFront(sdbd, resets) {
+async function resettingFront(sdbd, resets, fault = (socket) => socket.resetAndDestroy()) {
   const seen = { connections: 0, open: 0, maxOpen: 0 };
   const front = net.createServer((socket) => {
     seen.connections += 1;
@@ -358,7 +381,7 @@ async function resettingFront(sdbd, resets) {
     socket.on("close", () => (seen.open -= 1));
     socket.on("error", () => {});
     if (seen.connections <= resets) {
-      socket.resetAndDestroy();
+      fault(socket);
       return;
     }
     const upstream = net.connect(sdbd.port, "127.0.0.1");

@@ -8,7 +8,7 @@
 import * as net from "net";
 import * as buffers from "./buffers";
 import { CodedError, codedError } from "./errors";
-import { isSafeShellToken, SdbOptions } from "./sdb";
+import { greetingMs, isSafeShellToken, SdbOptions, SILENT } from "./sdb";
 
 const DEFAULT_HOST = "127.0.0.1";
 const DEFAULT_PORT = 26101;
@@ -92,7 +92,7 @@ interface Waiter<T> {
 
 // Opens "sync:" on sdbd. Rejects with `opened` false on the error when the
 // service was never opened, so the caller may retry.
-function openChannel(settings: SdbOptions): Promise<Channel> {
+function openChannel(settings: SdbOptions, attempt: number): Promise<Channel> {
   const timeoutMs = settings.timeoutMs || DEFAULT_TIMEOUT_MS;
   return new Promise<Channel>(function (resolve, reject) {
     const socket = net.connect({
@@ -110,10 +110,18 @@ function openChannel(settings: SdbOptions): Promise<Channel> {
     let openTimer: ReturnType<typeof setTimeout> | null = setTimeout(function () {
       fail(codedError("SDB_TIMEOUT", "The TV did not open the file service in time"));
     }, timeoutMs);
+    const silentMs = greetingMs(attempt, RETRY_ATTEMPTS, timeoutMs);
+    const greetingTimer =
+      silentMs < timeoutMs
+        ? setTimeout(function () {
+            fail(codedError(SILENT, "The TV's sdbd did not answer the connection"));
+          }, silentMs)
+        : undefined;
 
     function fail(error: CodedError): void {
       if (failure) return;
       failure = error;
+      clearTimeout(greetingTimer);
       if (openTimer) {
         clearTimeout(openTimer);
         openTimer = null;
@@ -196,6 +204,7 @@ function openChannel(settings: SdbOptions): Promise<Channel> {
 
     function onPacket(type: number, arg0: number, data: Buffer): void {
       if (type === CNXN) {
+        clearTimeout(greetingTimer);
         socket.write(encodePacket(OPEN, LOCAL_ID, 0, buffers.fromString("sync:\0")));
       } else if (type === OKAY) {
         if (!remoteId) {
@@ -262,10 +271,10 @@ function openChannel(settings: SdbOptions): Promise<Channel> {
   });
 }
 
-// Runs `job` on a fresh channel; a reset before the service opened is retried.
+// Runs `job` on a fresh channel; a reset or a silence before the service opened is retried.
 function withChannel<T>(settings: SdbOptions, job: (channel: Channel) => Promise<T>): Promise<T> {
   function attempt(count: number): Promise<T> {
-    return openChannel(settings).then(
+    return openChannel(settings, count).then(
       function (channel) {
         return job(channel).then(
           function (value) {
@@ -281,7 +290,8 @@ function withChannel<T>(settings: SdbOptions, job: (channel: Channel) => Promise
         );
       },
       function (error: unknown) {
-        if ((error as CodedError).code === "SDB_CLOSED" && count < RETRY_ATTEMPTS) {
+        const code = (error as CodedError).code;
+        if (code === SILENT || (code === "SDB_CLOSED" && count < RETRY_ATTEMPTS)) {
           return new Promise<void>(function (done) {
             setTimeout(done, RETRY_DELAY_MS);
           }).then(function () {

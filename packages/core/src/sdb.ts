@@ -107,12 +107,29 @@ function encodePacket(command: number, arg0: number, arg1: number, data?: Buffer
 const RETRY_ATTEMPTS = 5;
 const RETRY_MIN_MS = 250;
 const RETRY_MAX_MS = 3000;
+// sdbd answers the greeting (CNXN) within milliseconds, or never: on Tizen 4.0 a connection made
+// right after another one now and then stays open and silent for good, and the next one works. No
+// command was sent by then, so a silent connection is given up and made again. The wait doubles,
+// for a TV that is only slow, and is part of the caller's time.
+const GREETING_MS = 2000;
+/** The code of a connection given up like that. A caller never sees it: another attempt follows. */
+export const SILENT = "SDB_SILENT";
 // How long a finished session may take to close before the caller goes on.
 const CLOSE_WAIT_MS = 1000;
 
+/** How long the connection of this `attempt` may stay silent; the last one gets all the time left. */
+export function greetingMs(attempt: number, attempts: number, leftMs: number): number {
+  return attempt < attempts ? Math.min(leftMs, GREETING_MS * Math.pow(2, attempt - 1)) : leftMs;
+}
+
 // One connection running one command. Resolves, never rejects; `accepted`
 // tells whether sdbd took the command.
-function runSession(command: string, settings: SdbOptions): Promise<SessionResult> {
+function runSession(
+  command: string,
+  settings: SdbOptions,
+  timeoutMs: number,
+  silentMs: number
+): Promise<SessionResult> {
   return new Promise<SessionResult>(function (resolve) {
     let output = "";
     let remoteId = 0;
@@ -135,11 +152,18 @@ function runSession(command: string, settings: SdbOptions): Promise<SessionResul
 
     const timer = setTimeout(function () {
       finish(codedError("SDB_TIMEOUT", "The TV did not finish the command in time"));
-    }, settings.timeoutMs || DEFAULT_TIMEOUT_MS);
+    }, timeoutMs);
+    const greetingTimer =
+      silentMs < timeoutMs
+        ? setTimeout(function () {
+            finish(codedError(SILENT, "The TV's sdbd did not answer the connection"));
+          }, silentMs)
+        : undefined;
 
     function finish(error: CodedError | null): void {
       finished = true;
       clearTimeout(timer);
+      clearTimeout(greetingTimer);
       socket.removeAllListeners("data");
       result = { error: error, accepted: remoteId !== 0 };
       if (error) {
@@ -158,6 +182,7 @@ function runSession(command: string, settings: SdbOptions): Promise<SessionResul
 
     function onPacket(type: number, arg0: number, data: Buffer): void {
       if (type === CNXN) {
+        clearTimeout(greetingTimer);
         socket.write(encodePacket(OPEN, LOCAL_ID, 0, nulTerminated("shell:" + command)));
       } else if (type === OKAY) {
         remoteId = arg0;
@@ -229,7 +254,7 @@ function runSession(command: string, settings: SdbOptions): Promise<SessionResul
  * Runs `command` through sdbd's shell service and resolves with its output.
  * Rejects with `code` SDB_TIMEOUT, SDB_UNREACHABLE or SDB_CLOSED; the error
  * also carries `accepted`, whether sdbd took the command before it failed.
- * A reset before sdbd took the command is retried.
+ * A reset before sdbd took the command is retried, and so is a connection that stays silent.
  */
 export function sdbShell(command: string, options?: SdbOptions): Promise<string> {
   return shellSession(command, options).then(function (result) {
@@ -264,31 +289,32 @@ function backoff(attempt: number, settings: SdbOptions): number {
 
 function shellSession(command: string, options?: SdbOptions): Promise<SessionResult> {
   const settings = options || {};
-  function run(attempt: number): Promise<SessionResult> {
-    return runSession(command, settings).then(function (result) {
+  const attempts = settings.attempts ?? RETRY_ATTEMPTS;
+  function run(attempt: number, leftMs: number): Promise<SessionResult> {
+    const silentMs = greetingMs(attempt, attempts, leftMs);
+    return runSession(command, settings, leftMs, silentMs).then(function (result) {
+      const silent = result.error?.code === SILENT;
       // Reset before sdbd accepted anything and before any output: safe to send again.
-      if (
+      const reset =
         result.error?.code === "SDB_CLOSED" &&
         !result.accepted &&
         result.output === "" &&
-        attempt < (settings.attempts ?? RETRY_ATTEMPTS)
-      ) {
-        return new Promise<void>(function (resolve) {
-          setTimeout(
-            function () {
-              resolve();
-            },
-            backoff(attempt, settings)
-          );
-        }).then(function () {
-          return run(attempt + 1);
-        });
-      }
-      return result;
+        attempt < attempts;
+      if (!silent && !reset) return result;
+      return new Promise<void>(function (resolve) {
+        setTimeout(
+          function () {
+            resolve();
+          },
+          backoff(attempt, settings)
+        );
+      }).then(function () {
+        return run(attempt + 1, silent ? leftMs - silentMs : leftMs);
+      });
     });
   }
   const turn = sessions.then(function () {
-    return run(1);
+    return run(1, settings.timeoutMs || DEFAULT_TIMEOUT_MS);
   });
   sessions = turn.then(noop, noop);
   return turn;
