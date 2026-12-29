@@ -516,6 +516,50 @@ test("start-up reconciliation settles installs the TV never confirmed, both ways
   assert.equal(s.apps.get("demo-app"), null);
 });
 
+/** The power goes during an update that the TV lists already; then a new store settles it. */
+async function cutAfterListing(beforeTheStart = () => {}) {
+  const s = setup();
+  await s.queue.enqueue(job("install"));
+  s.catalog.publish(moduleArtifact("demo-app", "1.1.0"));
+  const { packageCommand } = s.tv.sdb;
+  await new Promise((resolve) => {
+    s.tv.sdb.packageCommand = (...args) => {
+      void packageCommand(...args).then(resolve);
+      return new Promise(() => {}); // nobody hears the end
+    };
+    void s.installer.run(job("update"), () => {});
+  });
+  s.tv.sdb.packageCommand = packageCommand;
+  beforeTheStart(s.tv.stagedPaths[1]);
+  // what the disk has, and no network
+  const apps = createAppsStore(path.join(s.dir, "apps.json"));
+  s.catalog.artifact = () => Promise.reject(new Error("offline"));
+  const installer = createInstaller({ catalog: s.catalog, apps, ...s.deps });
+  await installer.reconcile();
+  return { ...s, apps, installer };
+}
+
+test("an update that was cut off is put in again from its own package, also when the TV lists it", async () => {
+  const s = await cutAfterListing();
+  assert.equal(s.apps.get("demo-app").version, "1.1.0");
+  assert.equal((await s.installer.findTampered())[0].broken, true);
+  assert.equal((await s.installer.run(job("repair", "repair"), () => {})).ok, true);
+  assert.deepEqual(s.tv.staged.map(widgetVersion), ["1.0.1", "1.0.2", "1.0.3"]);
+  const { version, counter, status, broken, staged } = s.apps.get("demo-app");
+  assert.deepEqual(
+    { version, counter, status, broken, staged },
+    { version: "1.1.0", counter: 3, status: "installed", broken: undefined, staged: undefined }
+  );
+  assert.deepEqual(await s.installer.findTampered(), []);
+  assert.deepEqual(readdirSync(s.deps.stageDir), []);
+});
+
+test("a package that another app changed after the cut is not put in", async () => {
+  const s = await cutAfterListing((staged) => writeFileSync(staged, "another package"));
+  assert.equal(s.apps.get("demo-app").sha256, undefined);
+  assert.deepEqual(await s.installer.findTampered(), []);
+});
+
 test("remove uninstalls and forgets, and expired kept packages are deleted", async () => {
   const s = setup();
   await s.queue.enqueue(job("install"));

@@ -3,9 +3,11 @@
 // or removed outside the store, and the packages it keeps of each app (current/ and kept/).
 
 import * as fs from "fs";
+import { sha256Hex } from "@tizenshelf/core/dist/hash";
 import { widgetVersionFor } from "@tizenshelf/core/dist/package-id";
 import { appIdOf, type AppRecord, type AppsStore } from "./apps";
 import { sameVersion } from "./catalog-sync";
+import { readUntrusted, writeFileAtomic } from "./state";
 
 export interface RecordsDeps {
   apps: AppsStore;
@@ -80,7 +82,23 @@ export function cutRecord(record: AppRecord): AppRecord {
   delete cut.sha256;
   delete cut.previous;
   delete cut.otherKey;
+  delete cut.staged;
   return cut;
+}
+
+/** Keeps the package of an install that was cut off as the installed one; false when it is lost. */
+function keepStaged(d: RecordsDeps, record: AppRecord): boolean {
+  const staged = record.staged;
+  if (!staged) return false;
+  const signed = readUntrusted(staged.file, staged.size);
+  if (!signed || sha256Hex(signed) !== staged.sha256) return false;
+  try {
+    writeFileAtomic(currentFile(d, record.packageId), signed);
+  } catch {
+    return false; // (a full disk)
+  }
+  unlinkQuietly(staged.file);
+  return true;
 }
 
 /**
@@ -110,13 +128,19 @@ export function reconcileOne(d: RecordsDeps, snapshot: AppRecord, cut = false): 
       settled.counter = next.counter;
       if (next.low) settled.low = true;
       else delete settled.low;
-      // The install finished without the store seeing it: the files it keeps no longer match.
+      // The install ended without the store seeing it: the files it keeps no longer match.
       delete settled.sha256;
       delete settled.previous;
       delete settled.broken;
       unlinkQuietly(currentFile(d, record.packageId));
       unlinkQuietly(keptFile(d, record.packageId));
+      if (cut && record.staged && keepStaged(d, record)) {
+        settled.sha256 = record.staged.sha256;
+        if (record.staged.runtime !== undefined) settled.runtime = record.staged.runtime;
+        settled.broken = true;
+      }
     } else if (cut && record.sha256 !== undefined) settled.broken = true;
+    delete settled.staged;
     delete settled.next;
     delete settled.cut;
     d.apps.put(settled);

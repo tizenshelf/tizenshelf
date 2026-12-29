@@ -100,6 +100,7 @@ export function createStateView(d: StateDeps): () => StoreState {
     const shown: AppRecord = { ...record };
     delete shown.cut;
     delete shown.broken;
+    delete shown.staged;
     delete shown.upkeep;
     // (nor does the app look busy: nothing would tell the page that the repack ended)
     if (isRepack(d.queue.active(record.entryId))) shown.status = "installed";

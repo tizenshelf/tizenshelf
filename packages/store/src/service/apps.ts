@@ -56,9 +56,12 @@ export interface AppRecord {
    * store brings the app back by itself.
    */
   cut?: "update" | "repack";
+  /** Set while an install runs: the signed package that the TV was given, for a store that was cut off. */
+  staged?: { file: string; size: number; sha256: string; runtime?: string };
   /**
-   * An install over the app was cut off, and the TV still lists the version before it. Its files may
-   * be gone (Tizen 3.0 empties the folder first): the store puts the package it kept back.
+   * An install of the app was cut off. Its files may be gone, whether the TV lists the version
+   * before it (Tizen 3.0 empties the folder first) or the new one (Tizen 6.0 lists it before its
+   * files are on the disk): the store puts the package it kept back.
    */
   broken?: true;
   upkeep?: Upkeep;
