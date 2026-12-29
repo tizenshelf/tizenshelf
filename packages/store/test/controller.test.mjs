@@ -533,8 +533,9 @@ test("a store started with a new runtime packs a manual app again unseen, and un
       http.request(options, resolve).on("error", reject).end('{"entryId":"demo-app"}');
     });
     assert.equal(undo.statusCode, 200);
-    await s.until(async () => (await demo()).counter === 4);
-    assert.deepEqual(shimOf(s.tv.staged.at(-1)), files.pageShim);
+    // (the updater, the two versions, the repack, the undo; the next tick may pack the app once more)
+    await s.until(() => s.tv.staged.length > 4);
+    assert.deepEqual(shimOf(s.tv.staged[4]), files.pageShim);
   } finally {
     again.stop();
   }
