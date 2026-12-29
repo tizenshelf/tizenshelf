@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The installer's theme: the store's "Evening" colours and its font, Overpass, light or dark with the
-// system. One white plate is the one main action; orange marks only what is under way. The
+// system. One white plate is the one main action; orange marks only the part of the address being typed. The
 // values are the site's and the page's on a computer (packages/installer/src/ui/tokens.ts).
 package io.github.tizenshelf.tizenshelf.installer
 
@@ -37,7 +37,7 @@ data class Extra(
     val overlay: Color,
     val muted: Color,
     val hair: Color,
-    /** What is under way: the dot of the line in progress. Nothing else is orange. */
+    /** The bar under the part of the address that is typed. Nothing else is orange. */
     val accent: Color,
     val ok: Color,
     val bad: Color,
