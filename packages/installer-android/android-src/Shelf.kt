@@ -41,7 +41,7 @@ sealed interface Thing {
     data class App(val full: Boolean = true) : Thing
 }
 
-/** One box of the address, or a word. [room]: the text it will hold, so that nothing moves as it is typed. */
+/** One box of the address, or a word. [room]: the text it will hold, for the size of the whole. */
 data class Part(val text: String, val typed: Boolean = true, val room: String = text)
 
 /** The bar under the part with the TV's focus, or in red under all of a wrong address. */
@@ -107,6 +107,8 @@ class Face(val key: Any, var near: Thing.Near? = null) {
     val before = HashMap<Int, Part>()
     val changed = HashMap<Int, Double>()
     val kept = HashMap<Int, Int>()
+    /** How many digits wide each part is: it opens for a new one. */
+    val digits = HashMap<Int, Value>()
 }
 
 /** A shape's place and size on the shelf at one moment; [stem] is the height of its stand. */
@@ -438,6 +440,10 @@ class Shelf {
                 face.kept[index] = if (old.typed) old.text.commonPrefixWith(part.text).length else 0
                 until = max(until, now + DIGIT_MS)
             }
+        }
+        next.parts.forEachIndexed { index, part ->
+            val digits = part.text.length.toFloat()
+            face.digits.getOrPut(index) { Value(digits) }.go(digits, 255f, InOut)
         }
         val (from, to) = when (val bar = next.bar) {
             Bar.None -> null

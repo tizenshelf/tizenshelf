@@ -3,7 +3,7 @@
 // installer-android): a clock and measures, and no drawing. Every measure starts from what it is now, so a
 // change in the middle of a motion does not jump.
 
-/** One box of the address, or a word. `room`: the text it will hold, so that nothing moves as it is typed. */
+/** One box of the address, or a word. `room`: the text it will hold, for the size of the whole. */
 export interface Part {
   text: string;
   typed: boolean;
@@ -37,6 +37,8 @@ export interface Face {
   barTo: Value;
   bar: Value;
   changes: { before: Part; at: number; kept: number }[];
+  /** How many digits wide each part is: it opens for a new one. */
+  digits: Value[];
 }
 export interface Box {
   cx: number;
@@ -287,7 +289,8 @@ export function startShelf() {
       barFrom: value(0),
       barTo: value(1),
       bar: value(0),
-      changes: []
+      changes: [],
+      digits: []
     };
     face.alpha.go(1, thing.on === "found" ? 460 : 360, out, after);
     face.drawn.go(1, 460, inOut, after);
@@ -326,16 +329,16 @@ export function startShelf() {
 
   /** What the engine reports of the typing: the new digits drop in, the bar walks to the part with the focus. */
   const type = (face: Face, next: Extract<Thing, { on: "near" }>): void => {
-    if (face.thing.on === "near" && face.thing !== next) {
-      face.thing.parts.forEach((before, i) => {
-        const { text, typed } = next.parts[i];
-        if (before.text === text && before.typed === typed) return;
-        let kept = 0;
-        while (before.typed && kept < text.length && before.text[kept] === text[kept]) kept++;
-        face.changes[i] = { before, at: now, kept };
-        until = Math.max(until, now + 160);
-      });
-    }
+    const old = face.thing.on === "near" ? face.thing.parts : next.parts;
+    next.parts.forEach(({ text, typed }, i) => {
+      (face.digits[i] ??= value(text.length)).go(text.length, 255, inOut);
+      const before = old[i];
+      if (before.text === text && before.typed === typed) return;
+      let kept = 0;
+      while (before.typed && kept < text.length && before.text[kept] === text[kept]) kept++;
+      face.changes[i] = { before, at: now, kept };
+      until = Math.max(until, now + 160);
+    });
     face.thing = next;
     if (next.bar === null) {
       face.bar.go(0, 250, even);

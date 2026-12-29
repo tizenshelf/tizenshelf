@@ -223,37 +223,39 @@ export function startLine(page: Page, shelf: Shelf): Line {
     }
     const y = foot - (near.title ? 84 : 90);
     const count = near.parts.length;
-    const measure = (size: number): number[] => {
-      font(size);
-      return near.parts.map((part) => Math.max(wide(part.room), wide(part.text), size * 0.62));
-    };
-    const long = measure(39).reduce((a, b) => a + b, 0) + 39 * 0.52 * (count - 1);
-    const size = 39 * Math.min(1, 332 / long);
-    const widths = measure(size);
+    const across = (widths: number[], size: number): number =>
+      widths.reduce((a, b) => a + b, 0) + size * 0.52 * (count - 1);
+    font(39);
+    const most = near.parts.map(({ room, text }) => Math.max(wide(room), wide(text)));
+    const size = 39 * Math.min(1, 332 / across(most, 39));
+    font(size);
+    const first = (text: string, digits: number): number =>
+      wide(text.slice(0, digits)) + Math.max(0, digits - text.length) * wide("0");
+    const widths = near.parts.map(({ text }, i) => {
+      const digits = face.digits[i].at;
+      const whole = Math.floor(digits);
+      return mix(first(text, whole), first(text, whole + 1), digits - whole);
+    });
     const starts: number[] = [];
-    let left = x - (long * size) / 39 / 2;
+    let left = x - across(widths, size) / 2;
     near.parts.forEach((part, i) => {
       starts.push(left);
       const change = face.changes[i] as Face["changes"][number] | undefined;
       const since = change ? unit((now() - change.at) / 160) : 1;
-      const center = left + widths[i] / 2;
       if (change && since < 1 && !change.before.typed && part.typed) {
-        const { text } = change.before;
-        write(text, center - wide(text) / 2, y, ink.muted, strength * (1 - since));
+        write(change.before.text, left, y, ink.muted, strength * (1 - since));
       }
-      const whole = part.typed && part.room.startsWith(part.text) ? part.room : part.text;
       const kept = change && since < 1 ? change.kept : part.text.length;
       const colour = part.typed ? ink.line : ink.muted;
       const old = part.text.slice(0, kept);
-      const at = center - wide(whole) / 2;
-      write(old, at, y, colour, strength);
-      write(
-        part.text.slice(kept),
-        at + wide(old),
-        y + (1 - out(since)) * 7,
-        colour,
-        strength * out(since)
-      );
+      write(old, left, y, colour, strength);
+      const add = part.text.slice(kept);
+      if (add) {
+        // It shows as its place opens, so it never stands on the dot after it.
+        const open = unit((widths[i] - wide(old)) / wide(add));
+        const drop = (1 - out(since)) * 7;
+        write(add, left + wide(old), y + drop, colour, strength * out(since) * open);
+      }
       left += widths[i];
       if (i < count - 1) write(".", left + (size * 0.52 - wide(".")) / 2, y, ink.muted, strength);
       left += size * 0.52;
