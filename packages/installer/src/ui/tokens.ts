@@ -4,7 +4,7 @@
 /**
  * The store's "Evening" scheme, as the site and the phone installer draw it
  * (installer-android/android-src/Theme.kt): light or dark with the system. One plate is the one
- * main action; the accent marks only what is under way.
+ * main action; the accent marks only the part of the address being typed.
  */
 export interface Scheme {
   ground: string;
@@ -54,62 +54,8 @@ export const dark: Scheme = {
   bad: "#ff9b8f"
 };
 
-/** The TV's own colours (installer-android/android-src/Art.kt): the same in both schemes, as a TV screen is dark in any room. */
-export const tv = {
-  glass: "#050506",
-  body: "#0a0a0b",
-  rim: "#2c2c2e",
-  edge: "rgba(255, 255, 255, 0.08)",
-  ink: "#f4f4f4",
-  ink2: "#e4e6ea",
-  ink3: "#b9bdc5",
-  zero: "#6b717c",
-  dialog: "#2b2f36",
-  well: "#1a1d23",
-  key: "#3b4049",
-  line: "#4a505b",
-  boxDot: "#8a909a",
-  appTile: "#262a31",
-  scrim: "rgba(0, 0, 0, 0.72)",
-  black: "#040405",
-  led: "#ff3b30",
-  ledGlow: "rgba(255, 59, 48, 0.4)",
-  /** The TV's own focus. */
-  focus: "#ff8a4c",
-  bad: "#ff9b8f",
-  /** Words on a white plate on the TV (the switch's chosen side). */
-  onWhite: "#151413",
-  /** Home's light: warm from the featured picture, cool from the top left, on a dark ground. */
-  homeWarm: "rgba(255, 138, 76, 0.2)",
-  homeCool: "rgba(90, 120, 190, 0.3)",
-  homeTop: "#1d2430",
-  homeBottom: "#0c0e12",
-  appsTop: "#1a1f27",
-  appsBottom: "#0b0d11",
-  /** Over the new tile, lifting as the install goes. */
-  veil: "rgba(10, 12, 16, 0.74)",
-  white: "#ffffff",
-  /** The TizenShelf mark's tile, top left to bottom right. */
-  markLight: "#ffc58a",
-  markMid: "#ff8a4c",
-  markDeep: "#e5532e",
-  /** App tiles, top left to bottom right: quiet, so the new tile is the bright one. */
-  tiles: [
-    ["#3e5f9e", "#22386a"],
-    ["#8e3a44", "#551f28"],
-    ["#2f7a63", "#184638"],
-    ["#65509e", "#3a2c68"],
-    ["#2d7284", "#17414d"]
-  ],
-  /** The tick of a TV that trusts this device, and Samsung's certificate with its seal. */
-  trust: "#82e09f",
-  paper: "#f4f1ec",
-  paperLine: "#cfc9c1",
-  seal: "#3e5f9e",
-  sealDeep: "#22386a",
-  sealEdge: "rgba(255, 255, 255, 0.5)",
-  dark: "rgba(0, 0, 0, 0.6)"
-} as const;
+/** The TizenShelf mark's tile, top left to bottom right, and what is on it. */
+export const mark = { light: "#ffc58a", mid: "#ff8a4c", deep: "#e5532e", sign: "#ffffff" } as const;
 
 /** Pixels. Space runs on a base of 8. */
 export const size = {
@@ -137,9 +83,6 @@ export const size = {
   control: 56,
   controlWidth: 240,
   bar: 64,
-  /** The 2 px line of the steps done, and the 4 px bar inside the button. */
-  stepLine: 2,
-  progress: 4,
   radius: 14,
   /** Presses are pills, as the store's. */
   pill: 28,
@@ -151,9 +94,6 @@ export const size = {
   touch: 44,
   /** A press beside the main one. */
   quiet: 48,
-  /** The drawing's shadow on the ground: offset and blur. */
-  shadowY: 24,
-  shadowBlur: 30,
   underline: 4,
   focus: 2,
   hairline: 1,
@@ -188,8 +128,8 @@ export const font = {
 
 /**
  * Milliseconds and curves. A step change: the old words leave 8 px up in 120 ms, the new ones come
- * from 12 px below in 320 ms, one part 40 ms after the other. The camera over the TV pans in 760 ms.
- * Nothing loops. Reduced motion: opacity only, at most 180 ms.
+ * from 12 px below in 320 ms, one part 40 ms after the other. The line over them has its own motion
+ * (line.ts). Reduced motion: opacity only, at most 180 ms.
  */
 export const motion = {
   fadeOut: 120,
@@ -199,12 +139,8 @@ export const motion = {
   stagger: 40,
   /** How long after a step change a redraw still belongs to its entrance. */
   enterWindow: 520,
-  camera: 760,
   state: 150,
-  share: 260,
   reduced: 180,
-  /** A typed digit drops into its box from this far above. */
-  drop: 14,
   decelerate: "cubic-bezier(0.16, 1, 0.3, 1)",
   accelerate: "cubic-bezier(0.4, 0, 1, 1)"
 } as const;
