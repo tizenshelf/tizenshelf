@@ -6,7 +6,7 @@
 // tile below, not a diagonal neighbour). Groups remember their last focused item: moving into a
 // group other than the current one lands on its remembered item (the row you left). When the
 // focused item unregisters (list emptied, row moved) focus lands on the nearest remaining item,
-// preferring its own group, never on nothing while anything is registered. Left or Right at the end
+// preferring its own group and never the top bar while anything else is left. Left or Right at the end
 // of a row (an item with others of its group beside it) stays put. Inside a scroll area Up and Down
 // go row by row: every row gets its turn, also one that lies to the side.
 
@@ -285,8 +285,12 @@ export function createFocus(): Focus {
       if (current !== id) return;
       const rest = list();
       const sameGroup = rest.filter((item) => group !== undefined && item.options.group === group);
-      // the focused item's rect is where focus was: the nearest item takes over
-      const pick = nearest(gone.rect, sameGroup.length > 0 ? sameGroup : rest);
+      const below = rest.filter((item) => item.options.group !== "rail");
+      // the focused item's rect is where focus was: the nearest item takes over. The bar opens the
+      // tab that gets the focus, so it is the last resort, and then at the tab that is open
+      const pick =
+        nearest(gone.rect, sameGroup.length > 0 ? sameGroup : below) ??
+        (memory.rail in items ? items[memory.rail] : nearest(gone.rect, rest));
       current = null;
       setCurrent(pick ? pick.id : null);
     },
