@@ -57,7 +57,7 @@ export interface Line {
 /** Runs in the browser from its own source (client.ts), so it uses nothing from outside itself. */
 export function startLine(page: Page, shelf: Shelf): Line {
   const { unit, mix, soft, out, inOut, HOUSE, position, place, boxOf } = shelf;
-  const { written, pulled, edge, share, number, wave, known, rest, bad, app, fade } = shelf;
+  const { written, pulled, edge, share, number, wave, known, rest, bad, gone, app, fade } = shelf;
   const { now, tvs, searches, drops } = shelf;
   const { pen } = page;
   let ink = page.colours();
@@ -341,7 +341,14 @@ export function startLine(page: Page, shelf: Shelf): Line {
 
   const drawAll = (): void => {
     if (written.at > 0 && pulled.at < 1) drawSignature();
-    else drawLine();
+    else if (gone.at < 1) {
+      pen.save();
+      pen.beginPath();
+      pen.rect(middle * gone.at, 0, w * (1 - gone.at), foot * 2);
+      pen.clip();
+      drawLine();
+      pen.restore();
+    }
     for (const search of searches()) {
       const at = position(search);
       for (let i = Math.floor(at); i <= Math.ceil(at); i++) {

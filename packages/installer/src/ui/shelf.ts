@@ -158,6 +158,8 @@ export function startShelf() {
   const known = value(0);
   const rest = value(0);
   const bad = value(0);
+  /** The app takes the line in from both ends, until none is left under it. */
+  const gone = value(0);
   const app = {
     grow: value(0),
     fill: value(0),
@@ -373,6 +375,7 @@ export function startShelf() {
       app.alpha.go(0, 130, even);
       app.rim.go(0, 130, even);
       app.grow.go(0, 470, fall, 90);
+      gone.go(0, 560, inOut);
     }
     if (on !== "install") {
       if (rest.at > 0) flat = Math.max(flat, now + 150);
@@ -412,10 +415,10 @@ export function startShelf() {
     if (!stands) {
       for (const value of [app.bag, app.handle]) value.set(0);
       app.alpha.set(1);
-      drop(from + 620, 6);
     }
     app.alpha.go(1, 130, even);
     app.grow.go(1, 720, inOut, later(0));
+    gone.go(1, 720, inOut, later(360));
     app.fill.go(full ? 1 : 0, 620, out, later(430));
     app.rim.go(full ? 1 : 0, 320, soft, later(760));
     app.bag.go(1, 620, out, later(820));
@@ -457,7 +460,7 @@ export function startShelf() {
   const fade = value(1);
   return {
     ...{ unit, mix, soft, out, inOut, HOUSE, position, place, boxOf },
-    ...{ written, pulled, edge, share, number, wave, known, rest, bad, app, fade },
+    ...{ written, pulled, edge, share, number, wave, known, rest, bad, gone, app, fade },
     now: () => now,
     tvs: () => tvs,
     searches: () => searches,
