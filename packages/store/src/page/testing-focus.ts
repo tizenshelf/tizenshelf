@@ -4,6 +4,7 @@
 
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { afterMove, keysFast } from "./art";
+import { afterGlide } from "./plate";
 import { focus } from "./focus";
 import { focusComing, registerDrawn, registerShown } from "./focusable";
 import { GRID } from "./home-tiles";
@@ -82,9 +83,9 @@ export function useFollow(now: {
   const coming = useRef<Choice | null>(null);
   const lands = useRef(false);
   /** Runs `f` for the item the focus came to, unless it moves on first. */
-  const later = (f: () => void): void => {
+  const later = (f: () => void, wait = afterMove): void => {
     clear();
-    waits.current = afterMove(f);
+    waits.current = wait(f);
   };
   const stop = (): void => {
     clear();
@@ -151,7 +152,7 @@ export function useFollow(now: {
       later(() => {
         stop();
         last.current.onPick(to);
-      });
+      }, afterGlide);
     };
     const onTile = (id: string): void => {
       const c = last.current;

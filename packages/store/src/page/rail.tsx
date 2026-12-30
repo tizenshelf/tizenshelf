@@ -5,7 +5,6 @@
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
-import { afterMove } from "./art";
 import { dayText } from "./entry-info";
 import { Focusable } from "./focusable";
 import { addStrings, isRtl, t } from "./i18n";
@@ -14,7 +13,7 @@ import { router, screenFor, type RailItem } from "./router";
 import { At } from "./kit";
 import { Mark } from "./mark";
 import { PhonesHere } from "./phone-in";
-import { focusPlate, usePlates } from "./plate";
+import { afterGlide, focusPlate, usePlates } from "./plate";
 import { addCss } from "./css";
 import { focus, type Dir, type Focus } from "./focus";
 import { colors, ev, move, type } from "./tokens";
@@ -297,8 +296,8 @@ export function landing(saved: string | undefined, screen: string): string | und
 /** The tab's own screen is open (not an app's page, which only marks the tab it was opened from). */
 const isOpen = (tab: string): boolean => tab === router.current().name;
 /**
- * Selection follows focus in the bar: a tab opens its screen as it gets the focus (a held key passes tabs by),
- * and the focus stays on it. Returns the remover.
+ * Selection follows focus in the bar: a tab opens its screen once the pill is there (a held key passes tabs
+ * by), and the focus stays on it. Returns the remover.
  */
 export function followBar(engine: Focus): () => void {
   let cancel: (() => void) | undefined;
@@ -307,7 +306,7 @@ export function followBar(engine: Focus): () => void {
     cancel = undefined;
     const tab = id !== null && isBar(id) ? id.slice(5) : null;
     if (tab === null || isOpen(tab)) return;
-    cancel = afterMove(() => {
+    cancel = afterGlide(() => {
       cancel = undefined;
       if (engine.current() !== "rail-" + tab) return;
       barKeep = "rail-" + tab;
