@@ -124,6 +124,24 @@ test("the focused card's lift and room are read in the frame's own pixels", { sk
   }
 });
 
+test("a heading less than 8 px over the ring of the card under it is found", { skip }, async () => {
+  const headings = async (foot, left = 0) => {
+    await page.setContent(
+      "<!doctype html><style>*{margin:0}body{color:#fff;background:#000}" +
+        ".os-frame{position:relative;width:1920px;height:1080px;padding:200px}" +
+        `h4{font:32px/36px sans-serif;margin:0 0 ${foot}px ${left}px}` +
+        ".art{width:248px;height:248px;background:#246;transform:scale(1.12)}</style>" +
+        '<div class="os-frame"><div class="hm-row"><h4>Geprüft</h4>' +
+        '<div class="f"><div class="art"></div></div></div></div>'
+    );
+    return (await page.evaluate(`(${measure.toString()})(${JSON.stringify(CFG)})`)).heading;
+  };
+  assert.match((await headings(24)).join(), /"Geprüft" -?[\d.]+ px over the ring/);
+  assert.deepEqual(await headings(40), []);
+  // beside the card, not over it
+  assert.deepEqual(await headings(24, 600), []);
+});
+
 test("a focused row's icon ring is measured against the row's plate", { skip }, async () => {
   // a 96 px icon lifted by 1.12 from its start edge in a 124 px row with 14 px of padding: the
   // ring (8.96 px out) ends 0.72 px past the plate's top and 5 px inside its start

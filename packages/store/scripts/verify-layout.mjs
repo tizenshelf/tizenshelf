@@ -11,13 +11,15 @@
 //            taller than the Latin line that the box was made for
 //   tile     the line under a tile's name (what the app is, or how it stands with it) cut at 100 %
 //            in a shipped language (cfg.tile): the language needs a shorter word
+//   heading  the letters of a row's heading less than 8 px over the ring of the focused card
 //   overlap  sibling boxes that both carry text overlapping each other, and two pictures (app
 //            icons, images) that do not overlap but stand less than 8 px apart
 //   panel    text or a surface (a box with a fill or a shadow) reaching past the surface it sits on
 //            (a box marked data-layer, like a count badge or a notice, may hang over it)
 //   safe     text and icons outside the safe area, the frame outside the window
 //   grid     [data-grid] boxes whose start edge is not on a grid line
-//   white    a white fill wider than 400 px (1 px of room) on anything but a button or a tab: a slab, not focus
+//   white    a white fill wider than 400 px (1 px of room) on anything but a button or a tab: a
+//            slab, not focus
 //   states   an open item ([data-open]: a pane's row, the open tab, a chosen filter) with a plate,
 //            a sibling at rest with words as white as the open one's (but in high contrast,
 //            cfg.contrast, where every word is white and the open one has its mark),
@@ -36,6 +38,7 @@ export function measure(cfg) {
     text: [],
     ink: [],
     tile: [],
+    heading: [],
     overlap: [],
     panel: [],
     safe: [],
@@ -359,6 +362,22 @@ export function measure(cfg) {
       if (shown(line) && line.scrollWidth > line.clientWidth)
         out.tile.push(label(line) + " " + line.scrollWidth + " px in " + line.clientWidth);
     });
+
+  // ---- heading ----
+  // (Search sets its headings' place itself: search-row.tsx)
+  var lit = frame.querySelector(".hm-row:not(.sr-row) .f .art");
+  var over = lit && lit.closest(".hm-row").querySelector("h4");
+  if (over && shown(lit) && shown(over)) {
+    var card = box(lit.getBoundingClientRect());
+    var edge = (8 * (card.r - card.l)) / lit.offsetWidth;
+    var words = ownText(over);
+    var line = textBox(words);
+    if (line && line.l < card.r + edge && line.r > card.l - edge)
+      words.forEach(function (node) {
+        var room = card.t - edge - inkOf(node, over).b;
+        if (room < 8) out.heading.push(label(over) + " " + room.toFixed(1) + " px over the ring");
+      });
+  }
 
   // ---- text: a card whose picture is in view has its name in view (a name hidden for a row
   // that only peeks at the bottom edge must show once the row is on screen) ----
