@@ -8,6 +8,7 @@
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { jobOf, jobShare, useJobRoom, usePace } from "../app-progress";
+import { FullShot } from "../app-shots";
 import { afterArt, atRest, keepLetters, prefetchArt } from "../art";
 import { addCss } from "../css";
 import { focus } from "../focus";
@@ -46,7 +47,7 @@ import {
   type Lists,
   type TestApp
 } from "../testing-model";
-import { Acts, BuildPage, Details, headed, pinned, PULLS, TrialPage } from "../testing-page";
+import { Acts, BuildPage, headed, pinned, PULLS, TrialPage } from "../testing-page";
 import {
   Choices,
   closeRow,
@@ -115,9 +116,9 @@ function useTile(p: {
   /** On its page, an app that cannot be tried is dark. */
   dark: boolean;
   away: boolean;
-}): void {
   /** The focus went on to another app: this one's picture leaves with its words. */
   out: boolean;
+}): void {
   const { app, mark, out } = p;
   const away = useAway(p.away, out);
   const job = app ? jobOf(p.view, app.id) : undefined;
@@ -132,8 +133,8 @@ function useTile(p: {
         ...(going ? { cover: 0, ms: 320 } : {}),
         light: 0,
         away: away,
-        back: 260
         out: out,
+        back: 260
       });
     else setRoom({ picture: mark ? "mark" : null, dim: mark, light: 0 });
   }, [app?.id, app && iconState(app.id), mark, away, out, room.cover, going]);
@@ -318,9 +319,9 @@ function useAsked(
   }, [asking]);
 }
 
-/** What covers the place: an app's page, a question over it, or the details. */
-function layerOf(details: boolean, asked: boolean, page: boolean): string {
-  if (details) return "details";
+/** What covers the place: an app's page, a question over it, or its picture. */
+function layerOf(shot: boolean, asked: boolean, page: boolean): string {
+  if (shot) return "shot";
   if (asked) return "ask";
   return page ? "page" : "";
 }
@@ -342,6 +343,8 @@ function usePlace(
   const [at, setAt] = useState(memo.app);
   const [page, setPage] = useState<string | null>(id ?? null);
   const [details, setDetails] = useState(false);
+  // the app's picture has the whole screen
+  const [shot, setShot] = useState(false);
   // (on an app's page: about that app; else about all that is tried)
   const [asks, setAsks] = useState(false);
   const [allowed, setAllowed] = useAllowed();
@@ -371,7 +374,15 @@ function usePlace(
     onApp: setAt
   });
   const asked = asks || (question !== null && page === null);
-  const land = useLayer(layerOf(details, asked, page !== null));
+  // (Up from the details goes back to the buttons, and the page with it)
+  useLayoutEffect(
+    () =>
+      focus.onChange((to) => {
+        if (to?.startsWith("tg-b-")) setDetails(false);
+      }),
+    []
+  );
+  const land = useLayer(layerOf(shot, asked, page !== null));
 
   const open = (to: string): void => {
     follow.stop();
@@ -466,10 +477,8 @@ function usePlace(
   // Back: the details, then the page, then the question; then the bar, as on every screen
   const back = useRef<() => boolean>(() => false);
   back.current = () => {
-    if (details) {
-      land.current = "tg-details";
-      setDetails(false);
-    } else if (asks) keep();
+    if (details) setDetails(false);
+    else if (asks) keep();
     else if (page !== null) {
       if (page === id && router.depth() > 1) return false;
       close();
@@ -504,8 +513,16 @@ function usePlace(
     remove,
     respond,
     keep,
-    showDetails: () => {
-      setDetails(true);
+    turnDetails: () => {
+      setDetails(!details);
+    },
+    shot,
+    showShot: () => {
+      setShot(true);
+    },
+    closeShot: () => {
+      land.current = "tg-shot";
+      setShot(false);
     },
     ask,
     removeAll: () => {
@@ -572,7 +589,7 @@ function QuestionActs({ place }: { place: Place }): VNode {
       : two("testing.keepThem", "testing.removeThem", place.keep, place.removeAll);
 }
 
-/** The app's page, the details over it, or the question. */
+/** The app's page, its picture over it, or the question. */
 function Over(props: {
   place: Place;
   view: StoreView;
@@ -585,7 +602,6 @@ function Over(props: {
   const app = place.shown;
   if (place.question || place.asks) return <QuestionActs place={place} />;
   if (!app || !place.page) return null;
-  if (place.details) return <Details app={app} entry={pinned(view, app.id)} />;
   const page = {
     app: app,
     view: view,
@@ -594,11 +610,28 @@ function Over(props: {
     refused: props.refused,
     onNext: place.goNext,
     onRemove: place.ask,
-    onDetails: place.showDetails,
+    details: place.details,
+    onDetails: place.turnDetails,
+    onShot: place.showShot,
     onBack: place.close,
     onAgain: props.onAgain
   };
-  if (!isBuild(app.id)) return <TrialPage {...page} />;
+  if (!isBuild(app.id))
+    return (
+      <div>
+        <div data-held={place.shot ? "1" : undefined}>
+          <TrialPage {...page} />
+        </div>
+        {place.shot ? (
+          <FullShot
+            entry={app.entry}
+            shas={view.state?.screenshots?.[app.id] ?? []}
+            index={0}
+            onClose={place.closeShot}
+          />
+        ) : null}
+      </div>
+    );
   const pc = computerOf(testing);
   return <BuildPage {...page} host={props.host} connected={pc.here ? pc.name : ""} />;
 }
@@ -623,7 +656,7 @@ function CheckLine(props: {
       // (over what the check found stands its own line, also for an app that is on the TV)
       head={heading && shown.row ? verdictOf(shown.row) : said.head}
       parts={said.parts}
-      page={place.page ? (heading ? "up" : "gone") : undefined}
+      page={place.page ? (heading ? (place.details ? "more" : "up") : "gone") : undefined}
       out={place.follow.out}
     />
   );
@@ -658,8 +691,8 @@ function Head(props: {
   const covered = place.page || asks || question !== null;
   return (
     <div class="tg-top" data-held={covered ? "1" : undefined}>
-      {place.details ? null : <TestWords {...words} up={place.page && !asks} out={follow.out} />}
-      {about || asks || place.details || first ? null : (
+      <TestWords {...words} up={place.page && !asks} out={follow.out || place.details} />
+      {about || asks || first ? null : (
         <CheckLine place={place} view={view} testing={testing} refused={props.refused} />
       )}
       {about ? <PcTile code={question?.code} out={follow.out} /> : null}
@@ -760,12 +793,23 @@ function useVisit(view: StoreView, down: boolean): void {
   );
 }
 
+/** Opened by its tab in the bar: it starts at the top. Back and its Search come to where one was. */
+function useFromBar(): boolean {
+  const [fromBar] = useState(() => {
+    const bar = focusAt() === "rail-testing";
+    if (bar) memo.app = "";
+    return bar;
+  });
+  return fromBar;
+}
+
 function Testing(props: { id?: string }): VNode | null {
   if (memo.of !== sharedStore()) {
     memo.of = sharedStore();
     memo.pick = null;
     memo.app = "";
   }
+  const fromBar = useFromBar();
   const view = useStore();
   const { answer, lists } = useTesting(view);
   const place = usePlace(props.id, view, answer, lists);
@@ -793,23 +837,12 @@ function Testing(props: { id?: string }): VNode | null {
   });
   usePrefetch(apps);
   useVisit(view, down);
-/** Opened by its tab in the bar: it starts at the top. Back and its Search come to where one was. */
-function useFromBar(): boolean {
-  const [fromBar] = useState(() => {
-    const bar = focusAt() === "rail-testing";
-    if (bar) memo.app = "";
-    return bar;
-  });
-  return fromBar;
-}
-
   if (!view.state) return null;
   if (reading || answer === null) return <Reading enters={enters} />;
 
   const host = hostOf(view.state);
   const covered = place.page || question !== null;
   return (
-  const fromBar = useFromBar();
     <div>
       <div class={"tg" + (down ? " down" : "")} style={moved(follow, down)}>
         <Low place={place} view={view} most={most} about={about} host={host} list={answer.list} />

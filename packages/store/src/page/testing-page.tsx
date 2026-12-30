@@ -7,7 +7,7 @@
 // It is drawn in two steps, the buttons with the key and the lower half a frame later, and comes in
 // by fields of the ground that leave it or by parts that fade alone.
 
-import { h, type ComponentChildren, type VNode } from "preact";
+import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import {
@@ -21,6 +21,7 @@ import {
   usePace
 } from "./app-progress";
 import { worksOn } from "./app-parts";
+import { shotLabel } from "./app-shots";
 import { addCss, tall } from "./css";
 import { dayText, hostGroups, sizeText } from "./entry-info";
 import { Focusable } from "./focusable";
@@ -46,11 +47,13 @@ import {
   whenText
 } from "./testing-words";
 import { Moves } from "./row-moves";
-import { ev } from "./tokens";
+import { ev, move } from "./tokens";
 
 export const PULLS = "https://github.com/tizenshelf/tizenshelf-catalog/pull/";
 /** The lower half's height, down to the edge of the safe area. */
 const ROOM = ev.safe.bottom - AT.lower;
+/** The same with the details open, down to the line of facts. */
+const DETAILS_ROOM = 580;
 
 /** How many lines fit: one less after each look, while the box ends under `room` (large text, a
  *  long language). The box stands in an <At>, from whose top the room is counted. */
@@ -60,10 +63,12 @@ function useFitting(
   most: number,
   least: number
 ): number {
-  const [lines, setLines] = useState(most);
+  const [fit, setFit] = useState({ room: room, lines: most });
+  const lines = fit.room === room ? fit.lines : most;
   useLayoutEffect(() => {
     const el = box.current;
-    if (el && lines > least && el.offsetTop + el.offsetHeight > room) setLines(lines - 1);
+    if (el && lines > least && el.offsetTop + el.offsetHeight > room)
+      setFit({ room: room, lines: lines - 1 });
   });
   return lines;
 }
@@ -106,7 +111,21 @@ addCss(
     ".tg-sh{position:absolute;left:0;top:0;width:640px;height:360px;border-radius:20px;object-fit:cover;opacity:0;transition:opacity 200ms " +
       ev.fadeEase +
       "}.tg-sh.on{opacity:1}",
-    ".tg-sb{position:relative;width:640px;height:360px;border-radius:20px;background:#1a1817}",
+    ".tg-sb{position:relative;width:640px;height:360px;border-radius:20px;background:#1a1817;transition:" +
+      move("transform", ev.ms.focus) +
+      "}.tg-sb:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;border-radius:20px;box-shadow:" +
+      ev.ring +
+      ";opacity:0}.tg-sb.f{transform:scale(" +
+      String(ev.lift.row) +
+      ")}.tg-sb.f:after{opacity:1}",
+    // the details open in place: the buttons leave, and what the check found moves up to the name
+    ".tg-up{transition:" + move("opacity", 120, ev.fadeEase) + "}.tg-pg.more .tg-up{opacity:0}",
+    ".tg-mv{position:absolute;left:0;top:0;width:1920px;height:0;will-change:transform;transition:" +
+      move("transform", 340) +
+      "}.tg-pg.more .tg-mv{transform:translateY(" +
+      String(AT.details - AT.lower) +
+      "px)}",
+    ".tg-pg.more .tg-d svg{transform:rotate(180deg)}",
     ".tg-qr{font-size:24px;line-height:1.3;color:" + ev.muted + "}",
     ".tg-qr>b{display:block;margin-top:14px;font-weight:600;color:" + ev.mutedLit + "}",
     ".tg-qr>svg+span{display:block;margin-top:18px}",
@@ -124,7 +143,6 @@ addCss(
     ".tg-dt b+span+b{margin:8px 0}.tg-dt small{display:block;font-size:24px;color:" +
       ev.muted +
       "}",
-    // the details: a page of words, with nothing to press but Back
     ".tg-dv h2{margin:0;" +
       tall() +
       ";font-size:68px;font-weight:700;letter-spacing:-.03em;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
@@ -149,8 +167,8 @@ function PullCode(props: { pull: number; says: boolean }): VNode {
   );
 }
 
-/** The app at work, fading in once it is decoded. */
-function Shot(props: { sha: string }): VNode {
+/** The app at work, fading in once it is decoded; OK shows it on the whole screen. */
+function Shot(props: { sha: string; count: number; onOpen: () => void }): VNode {
   const ref = useRef<HTMLImageElement>(null);
   useLayoutEffect(() => {
     const img = ref.current;
@@ -161,9 +179,16 @@ function Shot(props: { sha: string }): VNode {
   }, [props.sha]);
   return (
     <At x={712} y={AT.lower + 4} w={640} h={360} class="tg-r">
-      <div class="tg-sb">
+      <Focusable
+        id="tg-shot"
+        group="tg-low"
+        row
+        class="tg-sb"
+        label={shotLabel(0, props.count)}
+        onSelect={props.onOpen}
+      >
         <img ref={ref} class="tg-sh" alt="" src={pictureUrl(props.sha)} />
-      </div>
+      </Focusable>
     </At>
   );
 }
@@ -185,19 +210,21 @@ function Found(props: {
   app: TestApp;
   row: NonNullable<TestApp["row"]>;
   since: string[] | null;
+  /** The details are open: all that was found, with the check's own words. */
+  details: boolean;
   onDetails: () => void;
 }): VNode {
-  const { app, row, since } = props;
+  const { app, row, since, details } = props;
   const box = useRef<HTMLDivElement>(null);
-  const most = useFitting(box, ROOM, 6, 3);
+  const most = useFitting(box, details ? DETAILS_ROOM : ROOM, details ? 11 : 6, 3);
   const all = row.card ? findingsOf(row.card) : [];
+  const reasons = details && row.card ? row.card.reasons.slice(0, all.length > 5 ? 1 : 2) : [];
   // (the line that counts the rest takes the last one's place)
   const cut = all.length > most ? most - 1 : most;
-  const lines = since
-    ? since.concat(verdictOf(row).text)
-    : all.length
-      ? all.slice(0, cut).map(findingText)
-      : [scanners(app)];
+  const found = all.length ? all.slice(0, cut).map(findingText) : [scanners(app)];
+  const lines = !since
+    ? found
+    : since.concat(verdictOf(row).text, details && all.length ? found : []);
   return (
     <At
       x={ev.safe.x}
@@ -209,14 +236,27 @@ function Found(props: {
       <div ref={box} class="tg-l">
         {since ? <b>{t("testing.since")}</b> : null}
         {lines.map((line, i) => (
-          <span key={i} class={since && i === lines.length - 1 ? "m" : undefined}>
+          <span key={i} class={i === since?.length ? "m" : undefined}>
             {line}
           </span>
         ))}
-        {!since && all.length > cut ? (
+        {(!since || details) && all.length > cut ? (
           <span class="m">{t("testing.more", { n: all.length - cut })}</span>
         ) : null}
-        <Focusable id="tg-details" class="os-row tg-d" onSelect={props.onDetails}>
+        {/* (as the check wrote them, in English) */}
+        {reasons.map((reason, i) => (
+          <small key={"r" + String(i)} class="os-clamp" dir="ltr" data-trunc="1">
+            {reason}
+          </small>
+        ))}
+        <Focusable
+          id="tg-details"
+          group="tg-low"
+          row
+          class="os-row tg-d"
+          open={details}
+          onSelect={props.onDetails}
+        >
           <Icon name="more" size={24} />
           {t("testing.details")}
         </Focusable>
@@ -256,60 +296,44 @@ function factsOf(app: TestApp, entry: CatalogEntry | null, nothing: boolean): st
   ].filter((fact) => fact !== "");
 }
 
-/** Everything the check and the entry say, in three columns. A stranger's words stay plain text. */
-export function Details(props: { app: TestApp; entry: CatalogEntry | null }): VNode {
+/** What the entry says, beside what the check found. A stranger's words stay plain text. */
+function Beside(props: { app: TestApp; entry: CatalogEntry | null }): VNode {
   const { app, entry } = props;
-  const box = useRef<HTMLDivElement>(null);
-  const most = useFitting(box, 580, 6, 3);
   const card = app.row?.card ?? null;
-  const verdict = app.row ? verdictOf(app.row) : null;
-  const found = card ? findingsOf(card).map(findingText) : [];
   const access = (entry?.privileges ?? []).map((p) => accessFor(p).title);
   const connects = entry ? connectsTo(entry, card ? unnamedHosts(card) : []) : [];
-  const cut = (list: string[], most: number): string[] =>
-    list.length > most
-      ? list.slice(0, most - 1).concat(t("testing.more", { n: list.length - most + 1 }))
-      : list;
-  const column = (at: number, title: VNode, lines: string[], more?: ComponentChildren): VNode => (
-    <At x={ev.safe.x + at * 584} y={274} w={560}>
-      <div ref={at === 0 ? box : undefined} class="tg-l">
-        {title}
-        {lines.map((line, i) => (
+  const column = (at: number, title: string, lines: string[]): VNode => (
+    <At x={ev.safe.x + at * 584} y={AT.details} w={560} class="tg-r">
+      <div class="tg-l">
+        <b>{title}</b>
+        {(lines.length > 11
+          ? lines.slice(0, 10).concat(t("testing.more", { n: lines.length - 10 }))
+          : lines
+        ).map((line, i) => (
           <span key={i}>{line}</span>
         ))}
-        {more}
       </div>
     </At>
   );
   return (
     <div class="tg-dv">
-      <Focusable id="tg-dv" initial class="tg-dvf">
-        <At x={ev.safe.x} y={156} w={1728}>
-          <h2 data-trunc="1">
-            <bdi>{app.name}</bdi>
-          </h2>
-        </At>
-        {column(
-          0,
-          <b class={verdict?.tone}>{verdict?.text ?? ""}</b>,
-          cut(found, most),
-          // (as the check wrote them, in English)
-          card?.reasons.slice(0, found.length > 5 ? 1 : 2).map((reason, i) => (
-            <small key={"r" + String(i)} class="os-clamp" dir="ltr" data-trunc="1">
-              {reason}
-            </small>
-          ))
-        )}
-        {column(
-          1,
-          <b>{t("testing.may")}</b>,
-          entry ? cut(access.length ? access : [t("testing.noAccess")], 11) : []
-        )}
-        {column(2, <b>{t("testing.connects")}</b>, cut(connects, 11))}
-        <At x={ev.safe.x} y={880} w={1728}>
-          <Status parts={factsOf(app, entry, found.length === 0).map((text) => ({ text: text }))} />
-        </At>
-      </Focusable>
+      <At x={ev.safe.x} y={156} w={1728} class="tg-r">
+        <h2 data-trunc="1">
+          <bdi>{app.name}</bdi>
+        </h2>
+      </At>
+      {/* (known once the service has opened it) */}
+      {entry ? column(1, t("testing.may"), access.length ? access : [t("testing.noAccess")]) : null}
+      {entry ? column(2, t("testing.connects"), connects) : null}
+      <At x={ev.safe.x} y={880} w={1728} class="tg-r">
+        <Status
+          parts={factsOf(app, entry, card !== null && findingsOf(card).length === 0).map(
+            (text) => ({
+              text: text
+            })
+          )}
+        />
+      </At>
     </div>
   );
 }
@@ -330,7 +354,10 @@ export interface PageProps {
   refused: Refusal | null;
   onNext: () => void;
   onRemove: () => void;
+  /** All that is known of it is open, in place. */
+  details: boolean;
   onDetails: () => void;
+  onShot: () => void;
   onBack: () => void;
   onAgain: () => void;
 }
@@ -605,9 +632,9 @@ function sinceOf(app: TestApp): string[] | null {
 /** Under the buttons: why it cannot be tried or how it was answered, else what the check found. */
 function Lower(props: { page: PageProps; why: [string, string] | null }): VNode {
   const { why } = props;
-  const { app, view, onDetails } = props.page;
+  const { app, view, details, onDetails, onShot } = props.page;
   const pull = app.row?.pull ?? app.app?.trial?.pull;
-  const shot = (view.state?.screenshots?.[app.id] ?? [])[0] as string | undefined;
+  const shots = view.state?.screenshots?.[app.id] ?? [];
   const answer = app.app?.trial?.answer;
   const code = pull !== undefined && app.adopted === undefined && answer?.what !== "approved";
   return (
@@ -615,10 +642,21 @@ function Lower(props: { page: PageProps; why: [string, string] | null }): VNode 
       {why ? (
         <Why words={why} />
       ) : app.row?.card ? (
-        <Found app={app} row={app.row} since={sinceOf(app)} onDetails={onDetails} />
+        <div class="tg-mv">
+          <Found
+            app={app}
+            row={app.row}
+            since={sinceOf(app)}
+            details={details}
+            onDetails={onDetails}
+          />
+        </div>
       ) : null}
-      {!why && shot ? <Shot sha={shot} /> : null}
-      {code ? <PullCode pull={pull} says={answer === undefined} /> : null}
+      {details ? <Beside app={app} entry={pinned(view, app.id)} /> : null}
+      {!why && !details && shots.length > 0 ? (
+        <Shot sha={shots[0]} count={shots.length} onOpen={onShot} />
+      ) : null}
+      {code && !details ? <PullCode pull={pull} says={answer === undefined} /> : null}
     </div>
   );
 }
@@ -632,7 +670,7 @@ function Upper(props: {
 }): VNode {
   const { id, busy } = props;
   return (
-    <div>
+    <div class="tg-up">
       <Acts acts={busy ? busy.acts : props.acts} lead={busy?.line} of={id} />
       <i key={"f-" + id} class="tg-f" />
       <At key={busy ? "stages" : "st-" + id} x={ev.safe.x} y={LINES.status} w={1300}>
@@ -650,7 +688,7 @@ export function TrialPage(props: PageProps): VNode {
   const { acts, status, why } = nowOf(props);
   const lower = useSecond(app.id);
   return (
-    <div class="tg-pg">
+    <div class={"tg-pg" + (props.details ? " more" : "")}>
       <Upper id={app.id} acts={acts} status={status} busy={busy} />
       {lower ? <Lower key={app.id + (why ? "w" : "")} page={props} why={why} /> : null}
     </div>

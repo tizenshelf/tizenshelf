@@ -324,7 +324,17 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   assert.equal(root.querySelector(".up"), null);
   await press("tg-details");
   await sees("<script>1</script>");
+  // they open in place: the same row has the focus, Down stays on it, and the buttons close them
+  assert.equal(focus.current(), "tg-details");
+  focus.move("down");
+  assert.equal(focus.current(), "tg-details");
   router.back();
+  await until(() => !root.querySelector(".tg-dv"), "Back closes the details");
+  assert.equal(focus.current(), "tg-details");
+  await press("tg-details");
+  await until(() => root.querySelector(".tg-dv"), "open again");
+  focus.set("tg-b-1");
+  await until(() => !root.querySelector(".tg-dv"), "the buttons bring the page back");
   await press("tg-b-1");
   await posted("/install", { entryId: "try_8" });
   await press("tg-b-2");

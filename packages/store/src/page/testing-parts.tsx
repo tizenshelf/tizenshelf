@@ -32,6 +32,8 @@ export const AT = {
   tiles: 664,
   veil: 640,
   lower: 636,
+  /** Where the check's line and what it found stand with the details open. */
+  details: 274,
   page: 162,
   top: GRID.rowGap
 };
@@ -84,6 +86,7 @@ addCss(
     ".tg-ck svg{flex:none;margin-right:10px}",
     ".tg-ck.w{color:" + ev.attention + "}",
     ".tg-ck.head{transform:translateY(" + px(AT.page) + ")}",
+    ".tg-ck.head.more{transform:translateY(" + px(AT.details - AT.check) + ")}",
     ".tg-fl{display:flex;align-items:center;font-size:24px;line-height:1.35;white-space:nowrap;color:" +
       ev.muted +
       ";" +
@@ -218,8 +221,9 @@ export function TestWords(props: {
 export function TestCheck(props: {
   head: StatusPart | null;
   parts: StatusPart[];
-  /** Its page is open: the line is that page's heading ("up"), or not there ("gone"). */
-  page?: "up" | "gone";
+  /** Its page is open: the line is that page's heading ("up"; "more": its details are open), or
+   *  not there ("gone"). */
+  page?: "up" | "more" | "gone";
   out?: boolean;
 }): VNode {
   const { head, page, out } = props;
@@ -231,7 +235,7 @@ export function TestCheck(props: {
           class={
             "tg-ck" +
             (head?.tone === "w" ? " w" : "") +
-            (page === "up" ? " head" : "") +
+            (page === "up" ? " head" : page === "more" ? " head more" : "") +
             (gone ? " out" : "")
           }
         >

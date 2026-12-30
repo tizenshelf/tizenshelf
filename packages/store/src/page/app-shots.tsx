@@ -125,7 +125,7 @@ addStrings({
 });
 
 /** What Voice Guide says for screenshot `i` of `count`. */
-const shotLabel = (i: number, count: number): string =>
+export const shotLabel = (i: number, count: number): string =>
   t("shots.label", { n: String(i + 1), count: String(count) });
 
 /** The screenshot `sha` of the app was taken by TizenShelf, not by its makers. */
