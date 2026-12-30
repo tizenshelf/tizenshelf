@@ -261,12 +261,17 @@ export function measure(cfg) {
         if (t.t < at - 1 && t.b > at + 1 && !fades)
           out.text.push(label(el) + " cut at the top of a scrolled area " + where(t));
       }
+      // (the copy of a row's words shows only inside its plate, on purpose: plate.ts. Ink that the
+      // plate's own edge cuts goes on outside it in the words below)
+      var copy = el.closest(".pl-w");
+      var pill = copy && box(copy.previousElementSibling.firstElementChild.getBoundingClientRect());
       own.forEach(function (node) {
         var ink = inkOf(node, el);
         for (var c = el; ink && c && c !== frame; c = c.parentElement) {
           if (c.hasAttribute("data-scroll")) break;
           if (getComputedStyle(c).display === "inline" || !clips(c)) continue;
           var cut = box(c.getBoundingClientRect());
+          if (pill && copy.contains(c) && cut.t < pill.t + 0.5 && cut.b > pill.b - 0.5) continue;
           // (more than one line: those past the last that shows are left out as a whole)
           var under = c.scrollHeight > c.clientHeight + 1 ? 0 : ink.b - cut.b;
           if (cut.t - ink.t > 1 || under > 1) {
@@ -310,7 +315,7 @@ export function measure(cfg) {
         )
           out.text.push(label(el) + " text spills out of " + label(host) + " " + where(t));
         // cut off by a box above it that hides overflow (scroll regions excepted)
-        for (var p = el.parentElement; p && p !== frame; p = p.parentElement) {
+        for (var p = copy ? null : el.parentElement; p && p !== frame; p = p.parentElement) {
           if (p.hasAttribute("data-scroll")) break;
           if (clips(p) && !truncationOk(p) && !inside(t, box(p.getBoundingClientRect()), 1)) {
             out.text.push(label(el) + " cut off by " + label(p));

@@ -1145,6 +1145,8 @@ async function wordsContrast(page) {
       });
       // (an icon's letter is part of its picture, not words)
       if (!text.length || !seen(el) || el.closest(".os-appicon")) continue;
+      // (under the plate of the focus, which has these words again on it: plate.ts)
+      if (el.closest(".os-tab.f")) continue;
       var r = document.createRange();
       text.forEach(function (n) {
         r.selectNodeContents(n);

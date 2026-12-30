@@ -21,7 +21,7 @@ import type { LiveJob } from "./state";
 import { afterDrawn, jump } from "./testing-focus";
 import type { Choice, TestApp } from "./testing-model";
 import { underName } from "./testing-words";
-import { plate, usePlates } from "./plate";
+import { focusPlate, usePlates } from "./plate";
 import { ev, move } from "./tokens";
 
 /**
@@ -123,11 +123,13 @@ addCss(
       "}",
     ".tg-s{display:flex;align-items:center}",
     ".tg-c.on{color:" + ev.text + "}",
+    // (in the row the plate is the one mark, as in the bar; on Search it is not on a choice)
+    ".tg-cs[data-in='1'] .tg-c.on{color:" + ev.muted + "}",
+    ".tg-cs[data-in='1'] .tg-s.f~.tg-c.on{color:" + ev.text + "}",
     ".tg-c.on:after{content:'';position:absolute;left:50%;bottom:-3px;width:24px;height:3px;margin:0 -12px;border-radius:2px;background:" +
       ev.text +
       "}",
     "html[dir=rtl] .tg-c.on:after{bottom:-6px}",
-    ".tg-c.f,.tg-c.f b{color:" + ev.ink + "}",
     ".tg-c.f:after{display:none}",
     // the tiles are Home's, each in its own place: only the rows near the focus are drawn
     ".tg-ts{position:absolute;left:0;top:" +
@@ -313,10 +315,14 @@ export function Choices(props: {
 }): VNode {
   const box = useRef<HTMLDivElement>(null);
   usePlates(box, props.list.map((c) => c.id + String(c.n)).join("|") + String(!!props.onSearch));
+  const search = <Icon name="search" size={28} />;
+  const words = (c: (typeof props.list)[number]): ComponentChildren => [
+    t("testing." + c.id),
+    c.n === null ? null : <b>{String(c.n)}</b>
+  ];
   return (
     <At x={ev.safe.x - 24} y={AT.choices} w={1800}>
       <div ref={box} class={"tg-cs" + (props.look ? " " + props.look : "")}>
-        {plate("pl-f", 52)}
         {props.onSearch ? (
           <Focusable
             id="tg-search"
@@ -326,7 +332,7 @@ export function Choices(props: {
             initial={props.searched}
             onSelect={props.onSearch}
           >
-            <Icon name="search" size={28} />
+            {search}
           </Focusable>
         ) : null}
         {props.list.map((c) => (
@@ -340,10 +346,17 @@ export function Choices(props: {
             initial={props.enters && !props.searched && c.id === props.chosen}
             onSelect={props.onSelect}
           >
-            {t("testing." + c.id)}
-            {c.n === null ? null : <b>{String(c.n)}</b>}
+            {words(c)}
           </Focusable>
         ))}
+        {focusPlate(52, [
+          props.onSearch ? <div class="tg-c tg-s">{search}</div> : null,
+          props.list.map((c) => (
+            <div key={c.id} class="tg-c">
+              {words(c)}
+            </div>
+          ))
+        ])}
       </div>
     </At>
   );

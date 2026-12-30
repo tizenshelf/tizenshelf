@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The plate under one item of a row (a tab of the bar, a choice), which glides to the next one.
+// The plate of a row (the bar's tabs, a choice), which glides from one item to the next. The words
+// of the row lie under it and never change as it moves; over it lies a dark copy of them, seen only
+// inside the plate.
 
-import { h, type VNode } from "preact";
+import { Fragment, h, type ComponentChildren, type VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { addCss } from "./css";
 import { focus } from "./focus";
@@ -13,14 +15,20 @@ const PART = 100;
 
 addCss(
   // its two round ends and the part between them, each a layer that only moves
-  ".pl>i{position:absolute;top:0;opacity:0;will-change:transform;transition:" +
+  ".pl>i,.pl-w{opacity:0}.pl>i,.pl-w,.pl-w>div,.pl-w>div>div{position:absolute;top:0;will-change:transform;transition:" +
     move("transform", 280) +
     "}.pl{position:absolute;width:0}.pl-f>i{background:" +
     ev.text +
     "}" +
-    // the words change as the plate has come under them
-    ".gl>.os-tab,.gl>.tg-c,.gl>.tg-c b{transition:color 0s 60ms}.gl>.os-tab i{transition:background-color 0s 60ms}" +
-    "@media (prefers-reduced-motion:reduce){.pl>i{transition-duration:0s}}"
+    // the copy: a box as high as the plate that ends the words at its left edge, in it one that ends them at its
+    // right edge, and in that the words, moved back by as much, so that they stand still
+    ".pl-w,.pl-w>div,.pl-w>div>div{left:0;right:0;bottom:0}.pl-w,.pl-w>div{overflow:hidden}" +
+    ".pl-w>div>div{display:flex}.pl-w .os-tab,.pl-w .tg-c,.pl-w .tg-c b{color:" +
+    ev.ink +
+    "}.pl-w .os-tab i{background:" +
+    ev.ink +
+    "}" +
+    "@media (prefers-reduced-motion:reduce){.pl>i,.pl-w,.pl-w>div,.pl-w>div>div{transition-duration:0s}}"
 );
 
 /** `cls`: "pl-f" or "pl-s" (usePlates). Its ends are half circles. */
@@ -44,45 +52,83 @@ export const plate = (cls: string, height: number, top = 0): VNode =>
   );
 
 /**
- * Puts the plate `kind` of `box` under `item`, a child of the box; null: it goes. It comes in its
+ * The plate of the focus, after the row's items: `words` are the same items again, without their
+ * ids. `inset`: the row's padding.
+ */
+export const focusPlate = (height: number, words: ComponentChildren, inset = 0): VNode =>
+  h(
+    Fragment,
+    null,
+    plate("pl-f", height, inset),
+    h(
+      "div",
+      {
+        class: "pl-w",
+        "aria-hidden": "true",
+        "data-layer": "1",
+        style: { top: inset, bottom: inset }
+      },
+      h("div", null, h("div", { style: { padding: "0 " + String(inset) + "px" } }, words))
+    )
+  );
+
+const px = (n: number): string => "translateX(" + String(n) + "px)";
+
+/**
+ * Puts the plate `kind` of `box` at `item`, a child of the box; null: it goes. It comes in its
  * place in one frame, and glides only from one item to another.
  */
-function putPlate(box: HTMLElement, kind: string, item: HTMLElement | null): boolean {
+function putPlate(box: HTMLElement, kind: string, item: HTMLElement | null): void {
   const el = box.querySelector<HTMLElement>(".pl-" + kind);
-  if (!el) return false;
+  if (!el) return;
+  const x = item?.offsetLeft ?? 0;
+  const w = item?.offsetWidth ?? 0;
+  const row = box.offsetWidth;
+  // (the same place again: a glide on its way to it goes on)
+  const to = item ? [item.id, x, w, row].join(" ") : "";
+  if (to === (el.getAttribute("data-to") ?? "")) return;
+  el.setAttribute("data-to", to);
   const was = el.getAttribute("data-at") ?? "";
   const now = item?.id ?? "";
-  const parts = Array.from(el.children) as HTMLElement[];
   if (now !== was) el.setAttribute("data-at", now);
-  if (!item) {
-    parts.forEach((part) => {
-      part.style.opacity = "0";
-    });
-    return false;
-  }
-  const x = item.offsetLeft;
-  const w = item.offsetWidth;
+  const parts = Array.from(el.children) as HTMLElement[];
+  const clip = kind === "f" ? box.querySelector<HTMLElement>(".pl-w") : null;
+  const seen = clip ? parts.concat(clip) : parts;
+  seen.forEach((part) => {
+    part.style.opacity = item ? "1" : "0";
+  });
+  if (!item) return;
   const r = item.offsetHeight / 2;
-  const to = [
-    "translateX(" + String(x) + "px)",
-    "translateX(" + String(x + w - 2 * r) + "px)",
-    "translateX(" + String(x + r) + "px) scaleX(" + String((w - 2 * r) / PART) + ")"
+  const moves: [Element | null | undefined, string][] = [
+    [parts[0], px(x)],
+    [parts[1], px(x + w - 2 * r)],
+    [parts[2], px(x + r) + " scaleX(" + String((w - 2 * r) / PART) + ")"],
+    [clip, px(x)],
+    // (z shows nothing. It differs from item to item, also between two as wide: a glide that turns
+    // half-way then starts anew here as in the others, and the three stay in step)
+    [
+      clip?.firstElementChild,
+      "translate3d(" +
+        String(w - row) +
+        "px,0," +
+        String(Array.from(box.children).indexOf(item)) +
+        "px)"
+    ],
+    [clip?.firstElementChild?.firstElementChild, px(row - w - x)]
   ];
   const glides = was !== "" && was !== now;
-  parts.forEach((part, i) => {
-    // (the same item again: a glide on its way to it goes on)
-    if (part.style.transform !== to[i]) {
-      part.style.transition = glides ? "" : "none";
-      part.style.transform = to[i];
-    }
-    part.style.opacity = "1";
+  moves.forEach(([part, transform]) => {
+    if (!part) return;
+    const { style } = part as HTMLElement;
+    style.transition = glides ? "" : "none";
+    style.transform = transform;
   });
-  return glides;
 }
 
 /**
  * A row's box with the plates "f", under the item that has the focus, and "s", under the `chosen`
- * one. `drawn`: changes when the items or their widths do.
+ * one. `drawn`: changes when the items or their widths do. The box has data-in="1" while the focus
+ * is in it.
  */
 export function usePlates(
   box: { current: HTMLElement | null },
@@ -99,10 +145,10 @@ export function usePlates(
   const follow = (): void => {
     const el = box.current;
     if (!el) return;
-    const glides = putPlate(el, "f", child(focusAt()));
-    const on = / gl( |$)/.test(el.className);
-    if (glides !== on)
-      el.className = el.className.replace(/ gl(?= |$)/, "") + (glides ? " gl" : "");
+    const item = child(focusAt());
+    putPlate(el, "f", item);
+    const inside = item ? "1" : "0";
+    if (el.getAttribute("data-in") !== inside) el.setAttribute("data-in", inside);
   };
   useLayoutEffect(() => {
     follow();

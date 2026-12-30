@@ -9,7 +9,7 @@ import { addCss } from "../css";
 import { addStrings } from "../i18n";
 import { Icon } from "../icons";
 import { Label } from "../kit";
-import { plate, usePlates } from "../plate";
+import { focusPlate, plate, usePlates } from "../plate";
 import { ev, move, type as typeScale } from "../tokens";
 
 /** Runs an action (none before the service answers); `message` shows its failure or its answer. */
@@ -73,7 +73,6 @@ export function Segmented(props: {
   return (
     <div ref={box} class="os-nav os-seg">
       {plate("pl-s", 48, 12)}
-      {plate("pl-f", 48, 12)}
       {props.options.map((o) => (
         <Focusable
           key={o.value}
@@ -88,6 +87,15 @@ export function Segmented(props: {
           <Label text={o.label} />
         </Focusable>
       ))}
+      {focusPlate(
+        48,
+        props.options.map((o) => (
+          <div key={o.value} class="os-tab">
+            <Label text={o.label} />
+          </div>
+        )),
+        12
+      )}
     </div>
   );
 }
