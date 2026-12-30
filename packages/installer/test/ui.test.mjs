@@ -293,7 +293,7 @@ test("the install stops while nothing is on the TV, and says so", () => {
   const sending = renderView(
     at("install", {
       busy: { key: "install_phase_send", values: [] },
-      progress: { sent: 1, total: 4 }
+      progress: { sent: 1, total: 4, share: 0.05 }
     }),
     NO_UPDATE
   );
@@ -351,16 +351,29 @@ test("work is a line under the words, with a share only while bytes are counted"
   const sending = renderView(
     at("install", {
       busy: { key: "install_phase_send", values: [] },
-      progress: { sent: 5e6, total: 1e7 }
+      progress: { sent: 5e6, total: 1e7, share: 0.1 }
     }),
     NO_UPDATE
   );
   assert.match(
     sending,
-    /aria-label="Sending to the TV, 5\.0 MB of 10\.0 MB"[^>]*aria-valuenow="50"/
+    /aria-label="Sending to the TV, 5\.0 MB of 10\.0 MB"[^>]*aria-valuenow="10"/
   );
   assert.match(sending, /<p class="waiting" role="status">Sending to the TV<\/p>/);
-  assert.equal(things(sending)[0].share, 0.5);
+  assert.equal(things(sending)[0].share, 0.1);
+
+  // the TV installs: the number goes on, the line is not whole before the end
+  const installing = renderView(
+    at("install", {
+      busy: { key: "install_phase_install", values: [] },
+      progress: { sent: 1e7, total: 1e7, share: 0.6 }
+    }),
+    NO_UPDATE
+  );
+  assert.match(installing, /aria-label="Installing on the TV"[^>]*aria-valuenow="60"/);
+  assert.deepEqual(things(installing), [
+    { on: "install", share: 0.6, whole: false, failed: false }
+  ]);
   assert.doesNotMatch(sending, /data-act="\{&quot;type&quot;:&quot;install/);
 
   const phone = renderView(

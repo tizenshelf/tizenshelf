@@ -127,7 +127,7 @@ class InstallService : Service() {
             .setSmallIcon(R.drawable.ic_stat_tizenshelf)
             .setContentTitle(getString(R.string.install_title))
             .setContentText(
-                if (progress != null && name != null) getString(R.string.install_sending_to, name)
+                if (state.busy?.key == "install_phase_send" && name != null) getString(R.string.install_sending_to, name)
                 else state.busy?.text(this) ?: getString(R.string.install_title),
             )
             .setOngoing(true)
@@ -138,7 +138,7 @@ class InstallService : Service() {
             .setContentIntent(opener())
             .apply {
                 if (progress != null && progress.total > 0) {
-                    setProgress(1000, (progress.sent * 1000 / progress.total).toInt(), false)
+                    setProgress(1000, (progress.share * 1000).toInt(), false)
                 } else {
                     setProgress(0, 0, true)
                 }

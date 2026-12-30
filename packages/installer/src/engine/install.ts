@@ -125,6 +125,23 @@ async function refusedAsOther(
   return /\[\s*118(012)?\s*\]\s*$/.test(line) && (await listed(ctx, host)) === true;
 }
 
+/** Where the sending and then the install end in the share; the certificate of the hand-off is the rest. */
+const SENT = 0.2;
+const INSTALLED = 0.9;
+
+/** Moves the share on with the TV's own lines, "installing[42]", which may come in pieces. */
+function tvProgress(ctx: Context): (text: string) => void {
+  let seen = "";
+  return function (text) {
+    seen += text;
+    const { progress } = ctx.state();
+    const percent = /.*installing\[(\d+)\]/s.exec(seen)?.[1];
+    if (!progress || percent === undefined) return;
+    const share = SENT + ((INSTALLED - SENT) * Math.min(100, Number(percent))) / 100;
+    if (share > progress.share) ctx.set({ progress: { ...progress, share } });
+  };
+}
+
 /** Asks the TV to install the store that is staged on it; what it refused, or null. */
 async function installStaged(
   ctx: Context,
@@ -135,10 +152,12 @@ async function installStaged(
   // Written before the TV installs: an app killed while the TV installs finds this copy as its own
   // when it is opened again, and installs over it instead of offering to remove it.
   markInstalled(ctx.deps.dir, host);
-  ctx.set({ busy: words("install_phase_install"), progress: null });
+  // (the share stays where the sending left it, and the TV's own count moves it on)
+  ctx.set({ busy: words("install_phase_install") });
   const result = await ctx.deps.packageCommand("0 vd_appinstall " + PACKAGE_ID + " " + staged, {
     host,
-    timeoutMs: INSTALL_TIMEOUT_MS
+    timeoutMs: INSTALL_TIMEOUT_MS,
+    onOutput: tvProgress(ctx)
   });
   if (result.ok) {
     await keepKey(ctx, identity);
@@ -208,7 +227,7 @@ async function put(
           const now = Date.now();
           if (sent < total && now - lastTick < PROGRESS_EVERY_MS) return;
           lastTick = now;
-          ctx.set({ progress: { sent, total } });
+          ctx.set({ progress: { sent, total, share: (SENT * sent) / Math.max(1, total) } });
         }
       });
       stopIfCancelled(ctx);
@@ -223,7 +242,7 @@ async function put(
       problem = (await remove(ctx, host)) ?? (await installStaged(ctx, host, staged, identity));
     }
     if (problem) {
-      ctx.set({ busy: null, problem, renews: mayRenew(ctx) });
+      ctx.set({ busy: null, progress: null, problem, renews: mayRenew(ctx) });
       return false;
     }
     // Busy until the handoff ends: a phone keeps the app awake only while there is work.

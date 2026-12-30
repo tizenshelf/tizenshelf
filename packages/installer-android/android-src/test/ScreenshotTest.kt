@@ -172,14 +172,24 @@ val STATES: Map<String, Shot> = linkedMapOf(
     "sending" to Shot(
         state("install") {
             signed().put("busy", words("install_phase_send"))
-                .put("progress", JSONObject().put("sent", 7340032).put("total", 16777216))
+                .put("progress", JSONObject().put("sent", 7340032).put("total", 16777216).put("share", 0.09))
         },
     ),
-    "handoff" to Shot(state("handoff") { signed().put("busy", words("handoff_waiting")) }),
+    "installing" to Shot(
+        state("install") {
+            signed().put("busy", words("install_phase_install"))
+                .put("progress", JSONObject().put("sent", 16777216).put("total", 16777216).put("share", 0.64))
+        },
+    ),
+    "handoff" to Shot(
+        state("handoff") {
+            signed().put("busy", words("handoff_waiting"))
+                .put("progress", JSONObject().put("sent", 16777216).put("total", 16777216).put("share", 0.9))
+        },
+    ),
     "compare" to Shot(state("handoff") { signed().put("busy", words("handoff_waiting")).put("compare", "048213") }),
     "compare-differs" to Shot(state("handoff") { signed().problem("HANDOFF_NOT_SAME") }),
     "handoff-other-cert" to Shot(state("handoff") { signed().problem("HANDOFF_OTHER_CERT") }),
-    "installing" to Shot(state("install") { signed().put("busy", words("install_phase_install")) }),
     "install-tv-lost" to Shot(state("install") { signed().problem("SDB_UNREACHABLE") }),
     "install-no-space" to Shot(state("install") { signed().problem("INSTALL_STAGING_FAILED") }),
     "cancelled" to Shot(state("install") { signed().problem("INSTALL_CANCELLED") }),

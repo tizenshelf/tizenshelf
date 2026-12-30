@@ -36,7 +36,7 @@ export function finish(ctx: Context): void {
     rememberTv(ctx.deps.dir, tv);
   }
   clearSecrets(ctx);
-  ctx.set({ busy: null, problem: null, step: "lock" });
+  ctx.set({ busy: null, progress: null, problem: null, step: "lock" });
 }
 
 /** AES-256-GCM, no AAD, in the shape the store's identity store reads. */
@@ -167,7 +167,7 @@ export async function askCsr(ctx: Context): Promise<string | null> {
     csr = null;
   } finally {
     if (server) await server.close();
-    ctx.set({ busy: null });
+    ctx.set({ busy: null, progress: null });
   }
   return csr === "" ? null : csr;
 }
@@ -178,13 +178,14 @@ export async function handoff(ctx: Context): Promise<void> {
   const identity = ctx.secret.identity;
   if (step !== "handoff") return;
   if (!tv || !hostIp || !identity) {
-    ctx.set({ busy: null });
+    ctx.set({ busy: null, progress: null });
     return;
   }
   if (addressMoved(ctx)) return;
   if (!(ctx.deps.allowHost ?? privateLan)(hostIp)) {
     ctx.set({
       busy: null,
+      progress: null,
       problem: { code: "HANDOFF_ADDRESS", words: words("fail_handoff_address") }
     });
     return;
@@ -241,6 +242,7 @@ async function giveRenewal(
     } else {
       ctx.set({
         busy: null,
+        progress: null,
         problem: { code: "HANDOFF_TIMEOUT", words: words("fail_handoff_never") }
       });
     }
@@ -249,6 +251,7 @@ async function giveRenewal(
     await files.clear();
     ctx.set({
       busy: null,
+      progress: null,
       problem: { code: "HANDOFF_FAILED", words: words("fail_handoff_body") }
     });
   } finally {

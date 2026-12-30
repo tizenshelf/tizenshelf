@@ -641,8 +641,8 @@ private fun artFor(page: Page, state: EngineState, memory: Memory): Pair<Thing, 
             // A question about the TizenShelf that is there, not a failure.
             "INSTALL_REFUSED_AUTHOR" -> Thing.App() to stringResource(R.string.art_done)
             else -> Thing.Install(
-                share = state.progress?.takeIf { it.total > 0 }?.let { it.sent.toFloat() / it.total },
-                whole = installPhase(state) == 2,
+                share = state.progress?.takeIf { it.total > 0 }?.share,
+                whole = installPhase(state) == 2 && state.progress == null,
                 failed = code != null && !state.writing,
             ) to stringResource(R.string.art_installing_desc)
         }
@@ -1936,7 +1936,7 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
         status = if (failed) null else {
             {
                 // The line over the words has the number, once there is one: this says the phase.
-                val share = progress?.let { it.sent.toFloat() / it.total }
+                val share = progress?.share
                 val words = when {
                     phase < 0 || state.renewal || state.step == "handoff" -> say(state.busy)
                     else -> stringResource(listOf(R.string.install_phase_signing, R.string.install_phase_send, R.string.install_phase_install)[phase])
@@ -1944,7 +1944,7 @@ private fun InstallPage(state: EngineState, open: (String) -> Unit) {
                 Phase(
                     words,
                     share,
-                    spoken = if (progress != null) words + ", " + stringResource(R.string.install_sent, Formatter.formatShortFileSize(context, progress.sent), Formatter.formatShortFileSize(context, progress.total)) else words,
+                    spoken = if (progress != null && phase == 1) words + ", " + stringResource(R.string.install_sent, Formatter.formatShortFileSize(context, progress.sent), Formatter.formatShortFileSize(context, progress.total)) else words,
                 )
             }
         },
