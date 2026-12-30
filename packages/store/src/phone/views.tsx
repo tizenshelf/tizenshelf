@@ -116,7 +116,8 @@ export function standingOf(
         : { is: "down", share: 0 };
     if (job.kind === "remove") return { is: "wait", words: "phone.remove" };
     const share = shareOf(id, job);
-    if (job.step === "download") return { is: "down", share };
+    // (no step is told in the first moment of a job)
+    if (!job.step || job.step === "queued" || job.step === "download") return { is: "down", share };
     return { is: "down", share, words: job.step === "install" ? "phone.installing" : "phone.sign" };
   }
   if (asked.includes(id)) return { is: "down", share: 0 };

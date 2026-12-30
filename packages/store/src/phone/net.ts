@@ -28,6 +28,20 @@ export interface PhoneState {
   /** The apps whose install this phone started. */
   mine: string[];
 }
+export const ended = (job: PhoneJob): boolean =>
+  ["done", "failed", "cancelled"].includes(String(job.step));
+
+/** The state after a step that the TV told. A job that ended stands as it was: the state is read. */
+export function withStep(state: PhoneState, job: PhoneJob): PhoneState {
+  if (ended(job)) return state;
+  const queue = state.queue.map((one): PhoneJob =>
+    one.entryId === job.entryId
+      ? { ...one, state: "running", step: job.step, percent: job.percent }
+      : one
+  );
+  return { ...state, queue };
+}
+
 /**
  * Why the TV gives no state: it wants a code, it forgot the phone and its address, too many wrong
  * codes (then for how many seconds), or no answer.
