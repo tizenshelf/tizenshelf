@@ -26,6 +26,8 @@ android {
         unitTests {
             includeAndroidResources = true
             all {
+                // another Java writes an Arabic share with other digits
+                javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
                 dependsOn robolectricSync
                 systemProperty 'robolectric.offline', 'true'
                 systemProperty 'robolectric.dependency.dir', robolectricDir.get().asFile.path
