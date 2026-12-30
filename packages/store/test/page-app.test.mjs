@@ -125,7 +125,10 @@ test("the ribbon says when it was released and which TVs it works on", async () 
   assert.doesNotMatch(render(h(Ribbon, { entry: entry("o", "verified") })), /Updated/);
   // an app found on the TV: no version is claimed for it
   assert.match(html, /Version/);
-  assert.doesNotMatch(render(h(Ribbon, { entry: entry("o", "verified"), version: "" })), /Version/);
+  const on = (status, version) =>
+    render(h(Ribbon, { entry: entry("o", "verified"), installed: { status, version } }));
+  assert.doesNotMatch(on("installed", ""), /Version/);
+  assert.match(on("installing", ""), /Version/, "its first install: the version that comes");
 });
 
 test("you need and new in show only when the entry says so", async () => {

@@ -1038,9 +1038,7 @@ export function AppParts(props: {
                 />
               )
             ) : null}
-            <div class="ap-low">
-              {why ? null : <Ribbon entry={e} version={installed?.version} />}
-            </div>
+            <div class="ap-low">{why ? null : <Ribbon entry={e} installed={installed} />}</div>
             <div class="ap-sh">
               {rest && !why ? <Screenshots entry={e} shas={shots} onOpen={openShot} /> : null}
             </div>
