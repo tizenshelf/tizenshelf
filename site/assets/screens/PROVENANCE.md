@@ -57,7 +57,8 @@ npm run build
 node docs/screens/product.mjs
 ```
 
-The TV that the installer draws is a plain drawing, not Samsung's screen.
+The TV beside the installer is the website's own drawing
+(`docs/screens/tv.html`), not Samsung's screen.
 Its addresses (`192.0.2.*`) are documentation addresses.
 
 ## Film
