@@ -5,10 +5,6 @@
 
 import type { Box, Face, Shelf, Thing, Tv } from "./shelf";
 
-interface Gradient {
-  addColorStop(at: number, colour: string): void;
-}
-
 /** The little of a canvas and its 2D context the drawing uses; the package builds without the DOM types. */
 export interface Pen {
   globalAlpha: number;
@@ -30,13 +26,14 @@ export interface Pen {
   roundRect(x: number, y: number, w: number, h: number, r: number): void;
   setLineDash(dash: number[]): void;
   clip(): void;
-  stroke(): void;
-  fill(): void;
+  stroke(path?: unknown): void;
+  fill(path?: unknown): void;
+  translate(x: number, y: number): void;
+  scale(x: number, y: number): void;
   save(): void;
   restore(): void;
   fillText(text: string, x: number, y: number): void;
   measureText(text: string): { width: number };
-  createLinearGradient(ax: number, ay: number, bx: number, by: number): Gradient;
 }
 
 /** What the drawing needs of the page: its size in CSS pixels, its colours and its next frame. */
@@ -45,8 +42,8 @@ export interface Page {
   size(): { width: number; height: number; density: number };
   colours(): { line: string; screen: string; muted: string; bar: string; bad: string };
   family: string;
-  /** The app icon: its tile from the top left to the bottom right, and the sign on it. */
-  mark: { light: string; mid: string; deep: string; sign: string };
+  /** The app icon: its tile, and the ink bag and its handle on it as Path2Ds of 64 x 64 units. */
+  mark: { tile: string; ink: string; bag: unknown; handle: unknown };
   percent(share: number): string;
   rtl(): boolean;
   frame(draw: (ms: number) => void): void;
@@ -296,10 +293,6 @@ export function startLine(page: Page, shelf: Shelf): Line {
     if (box.h < 0.4) return;
     const left = middle - 75;
     const top = foot - 150;
-    const warm = pen.createLinearGradient(left, top, left + 150, foot);
-    warm.addColorStop(0, page.mark.light);
-    warm.addColorStop(0.55, page.mark.mid);
-    warm.addColorStop(1, page.mark.deep);
     const fill = app.fill.at;
     outline(box);
     if (fill) {
@@ -307,31 +300,43 @@ export function startLine(page: Page, shelf: Shelf): Line {
       pen.clip();
       pen.beginPath();
       pen.rect(left, foot - box.h * fill, 150, box.h * fill);
-      paint(warm, 1);
+      paint(page.mark.tile, 1);
       pen.restore();
       outline(box);
     }
-    paint(ink.line, 1, 3);
-    if (app.rim.at) paint(warm, app.rim.at, 3.8);
-    if (!app.line.at || !app.alpha.at) return;
-    // The app's mark, in its 64 x 64 units.
-    const m = 150 / 64;
-    const x = (v: number): number => left + v * m;
-    const y = (v: number): number => top + v * m;
-    pen.beginPath();
-    pen.moveTo(x(16), y(30));
-    pen.arcTo(x(16), y(47), x(23), y(47), 7 * m);
-    pen.arcTo(x(48), y(47), x(48), y(40), 7 * m);
-    pen.lineTo(x(48), y(30));
+    // Under a whole rim the line would still show as a hair at both its edges.
+    if (app.rim.at < 1) paint(ink.line, 1, 3);
+    if (app.rim.at) paint(page.mark.tile, app.rim.at, 3.8);
+    if (!app.bag.at || !app.alpha.at) return;
     const marks: [string, number][] = [
       [ink.line, app.alpha.at * (1 - fill)],
-      [page.mark.sign, app.alpha.at * fill]
+      [page.mark.ink, app.alpha.at * fill]
     ];
-    for (const [colour, strength] of marks) drawn(60 * m, app.line.at, colour, strength, 5.5 * m);
-    if (!app.box.at) return;
-    pen.beginPath();
-    pen.roundRect(x(24.5), y(15 - (1 - app.box.at) * 70), 15 * m, 15 * m, 4 * m);
-    for (const [colour, strength] of marks) paint(colour, strength * unit(app.box.at * 5));
+    pen.save();
+    pen.translate(left, top);
+    pen.scale(150 / 64, 150 / 64);
+    pen.save();
+    pen.translate(0, (app.bag.at - 1) * 10);
+    for (const [colour, strength] of marks) {
+      pen.globalAlpha = alpha * strength * unit(app.bag.at * 5);
+      pen.fillStyle = colour;
+      pen.fill(page.mark.bag);
+    }
+    pen.restore();
+    if (app.handle.at) {
+      // It ends flat on the bag's top edge, and round where it is open.
+      pen.beginPath();
+      pen.rect(0, 0, 64, 24.2);
+      pen.clip();
+      pen.lineWidth = 2.54;
+      pen.setLineDash([26.1 * app.handle.at, 53]);
+      for (const [colour, strength] of marks) {
+        pen.globalAlpha = alpha * strength;
+        pen.strokeStyle = colour;
+        pen.stroke(page.mark.handle);
+      }
+    }
+    pen.restore();
   };
 
   const drawAll = (): void => {

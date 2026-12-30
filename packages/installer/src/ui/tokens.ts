@@ -55,7 +55,13 @@ export const dark: Scheme = {
 };
 
 /** The TizenShelf mark's tile, top left to bottom right, and what is on it. */
-export const mark = { light: "#ffc58a", mid: "#ff8a4c", deep: "#e5532e", sign: "#ffffff" } as const;
+export const mark = {
+  tile: "#ece4d6",
+  ink: "#1d1a17",
+  bag: "M19.52 24.2H37.36V28.641A2.05 2.05 0 1 0 39.9 28.641V24.2H44.48Q46.04 24.2 46.23 25.76L47.99 49.16Q48.19 51.89 45.45 51.89H18.55Q15.81 51.89 16.01 49.16L17.77 25.76Q17.96 24.2 19.52 24.2ZM27.42 30.25A2.05 2.05 0 1 0 23.32 30.25A2.05 2.05 0 1 0 27.42 30.25Z",
+  /** A line of 2.54 units, from the bag's top edge to its open end. */
+  handle: "M38.63 24.2V19.52A6.63 6.63 0 0 0 25.37 19.52V20.11"
+} as const;
 
 /** Pixels. Space runs on a base of 8. */
 export const size = {

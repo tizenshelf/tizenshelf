@@ -163,8 +163,8 @@ export function startShelf() {
     fill: value(0),
     rim: value(0),
     alpha: value(0),
-    line: value(0),
-    box: value(0)
+    bag: value(0),
+    handle: value(0)
   };
 
   const drop = (delay: number, height: number): void => {
@@ -410,7 +410,7 @@ export function startShelf() {
     const from = stands ? -430 : wait;
     const later = (ms: number): number => Math.max(0, from + ms);
     if (!stands) {
-      for (const value of [app.line, app.box]) value.set(0);
+      for (const value of [app.bag, app.handle]) value.set(0);
       app.alpha.set(1);
       drop(from + 620, 6);
     }
@@ -418,8 +418,8 @@ export function startShelf() {
     app.grow.go(1, 720, inOut, later(0));
     app.fill.go(full ? 1 : 0, 620, out, later(430));
     app.rim.go(full ? 1 : 0, 320, soft, later(760));
-    app.line.go(1, 700, out, later(820));
-    app.box.go(1, 620, out, later(1150));
+    app.bag.go(1, 620, out, later(820));
+    app.handle.go(1, 700, out, later(1070));
   };
 
   const change = (next: Thing): void => {
