@@ -39,7 +39,24 @@ const P: Record<string, string> = {
   // more actions, as tvOS's round "…" button
   dots: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.4v.4"/>'
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.4v.4"/>',
+  bluetooth: '<path d="m7 7.5 10 9-5 4.5V3l5 4.5-10 9"/>',
+  camera:
+    '<rect x="2.5" y="6.5" width="12.5" height="11" rx="2.5"/><path d="m15 13 6 3.5v-9L15 11"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
+  photo:
+    '<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="m3.5 17 5-4.5 3.5 3 3.5-3.5 5 4.5"/><circle cx="8.5" cy="9" r=".9"/>',
+  list: '<path d="M9 6h11.5M9 12h11.5M9 18h11.5M4 6h.1M4 12h.1M4 18h.1"/>',
+  edit: '<path d="m4 20 1-4.6L16.2 4.2l3.6 3.6L8.6 19z"/>',
+  usb: '<rect x="6" y="9.5" width="12" height="11.5" rx="2.5"/><path d="M8.5 9.5V3h7v6.5"/>',
+  card: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/>',
+  folder:
+    '<path d="M3 17V7a2 2 0 0 1 2-2h4.2l2.3 2.8H19a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.8v1.7M12 19.5v1.7M2.8 12h1.7M19.5 12h1.7M5.5 5.5l1.2 1.2M17.3 17.3l1.2 1.2M18.5 5.5l-1.2 1.2M6.7 17.3l-1.2 1.2"/>',
+  expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  sound:
+    '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18.3 6.5a7.8 7.8 0 0 1 0 11"/>',
+  bell: '<path d="M6 16.5V10.5a6 6 0 0 1 12 0v6l1.5 1.5h-15z"/><path d="M10.5 21h3"/>'
 };
 export type IconName =
   | "home"
@@ -69,7 +86,20 @@ export type IconName =
   | "more"
   | "dots"
   | "key"
-  | "info";
+  | "info"
+  | "bluetooth"
+  | "camera"
+  | "mic"
+  | "photo"
+  | "list"
+  | "edit"
+  | "usb"
+  | "card"
+  | "folder"
+  | "sun"
+  | "expand"
+  | "sound"
+  | "bell";
 
 /** Drawn inline: `<use href>` is ignored before Chrome 50, and Preact turns xlinkHref into href. */
 export function Icon(props: { name: IconName | "mark"; size?: number; class?: string }): VNode {
