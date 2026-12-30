@@ -607,6 +607,8 @@ function painter(
       put(free, p, el);
       keys[free] = key;
       if (!shown) flip();
+      // (its place was taken while out of sight, and it came into sight without its picture)
+      else appear();
     };
     if (code !== undefined)
       codeOf(code, (el) => {
@@ -666,9 +668,10 @@ function painter(
       if (loading === "") appear();
     } else {
       tile();
-      if (next.out) alone(0);
-      if (was.dim !== next.dim || was.out !== next.out)
+      if (was.dim !== next.dim || was.out !== next.out) {
+        alone(next.out ? 0 : MS.tile);
         fade(slots[on], full(), next.out ? MS.out : MS.tile);
+      }
     }
     if (share === null) {
       if (covered) fade(cover, 0, MS.uncover);
