@@ -24,7 +24,8 @@
 //   states   an open item ([data-open]: a pane's row, the open tab, a chosen filter) with a plate,
 //            a sibling at rest with words as white as the open one's (but in high contrast,
 //            cfg.contrast, where every word is white and the open one has its mark),
-//            or without full-white words, or a focused row, tab or filter without its plate
+//            or without full-white words, or with its line while the plate of the focus is in its
+//            row, or a focused row, tab or filter without its plate
 //            Labels inside [data-whole] (the Settings list) show in full at rest in every shipped
 //            language (cfg.whole: all but the pseudo language), with no ellipsis to read them by.
 //            A scrolled area ([data-scroll] with data-off) fades its top edge where a line crosses it.
@@ -509,6 +510,14 @@ export function measure(cfg) {
     var m = /rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)/.exec(color);
     return m ? (m[4] ? +m[4] : 1) : 0;
   };
+  // the short line under the chosen item of a row
+  var lined = function (el) {
+    return [":before", ":after"].some(function (pseudo) {
+      var st = getComputedStyle(el, pseudo);
+      if (st.content === "none" || st.content === "normal" || st.display === "none") return false;
+      return alpha(st.backgroundColor) >= 0.1 && +st.opacity > 0.05;
+    });
+  };
   var plated = function (el) {
     return [null, ":before", ":after"].some(function (pseudo) {
       var st = getComputedStyle(el, pseudo);
@@ -542,6 +551,8 @@ export function measure(cfg) {
       out.states.push(label(o) + " is at rest with full-white words, as the open one");
     });
     if (el.classList.contains("f")) return;
+    if (el.parentNode.querySelector(".pl-f") && el.parentNode.querySelector(".f") && lined(el))
+      out.states.push(label(el) + " has its line while the focus is in its row");
     if (plated(el)) out.states.push(label(el) + " is open and wears a plate, as focus does");
     if (!white(getComputedStyle(el).color))
       out.states.push(label(el) + " is open without full-white words");

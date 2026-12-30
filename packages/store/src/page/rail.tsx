@@ -60,12 +60,15 @@ addCss(
     ".os-tab:before{content:'';position:absolute;left:0;right:0;bottom:-1px;width:24px;height:3px;margin:auto;border-radius:2px;background:" +
     ev.text +
     ";opacity:0}" +
-    // (the bar hides it while focus is in it: the pill is then the one mark)
-    ".os-tab.on:before{opacity:1}" +
+    // (gone at once as the focus comes into the bar, where the pill is the one mark; it fades in
+    // once the focus has left)
+    ".os-tab.on:before{opacity:1;transition:" +
+    move("opacity", ev.ms.text, ev.fadeEase) +
+    "}" +
     // (Arabic's dots below the line reach to the tab's edge: its words are not set down, and the
     // line goes under the tab, into the track's room)
     "html[dir=rtl] .os-tab>span:not(.os-rail-ic){top:0}html[dir=rtl] .os-tab:before{bottom:-6px}" +
-    ".os-nav[data-in='1'] .os-tab.on:before{opacity:0}" +
+    ".os-nav[data-in='1'] .os-tab.on:before{opacity:0;transition:none}" +
     ".os-tab.ic{padding:0 22px}" +
     ".os-tab.on{color:" +
     ev.text +

@@ -204,6 +204,28 @@ test("a line under a tile that does not fit is found", { skip }, async () => {
 });
 
 test(
+  "the line of the chosen item shows only while the focus is not in its row",
+  { skip },
+  async () => {
+    const states = async (focused) => {
+      await page.setContent(
+        "<!doctype html><style>body{margin:0;color:#aaa;background:#000}.os-frame{position:relative;width:1920px;height:1080px}" +
+          ".row{position:absolute;left:200px;top:200px;display:flex}.pl-f{position:absolute}.i{position:relative;padding:20px}" +
+          ".on{color:#fff}.on:after{content:'';position:absolute;left:20px;bottom:0;width:24px;height:3px;background:#fff}</style>" +
+          '<div class="os-frame"><div class="row"><div id="f-a" class="i' +
+          focused +
+          '">Search</div><div id="f-b" class="i on" data-open="1">New</div><div class="pl-f"></div></div></div>'
+      );
+      return (await page.evaluate(`(${measure.toString()})(${JSON.stringify(CFG)})`)).states;
+    };
+    assert.deepEqual(await states(""), []);
+    const found = await states(" f");
+    assert.equal(found.length, 1, found.join("; "));
+    assert.match(found[0], /its line/);
+  }
+);
+
+test(
   "letters of the dark copy may be cut at the plate's edge, not inside it",
   { skip },
   async () => {
