@@ -14,45 +14,56 @@ export interface Access {
   warn?: boolean;
 }
 
+/** Its sign ("key" where the store has none that says it). */
 const ICONS: Record<string, IconName> = {
   alarm: "clock",
   "application.info": "apps",
   "application.launch": "play",
-  bluetooth: "warn",
-  "content.read": "play",
-  "content.write": "warn",
+  bluetooth: "key",
+  "content.read": "key",
+  "content.write": "key",
   display: "gear",
   download: "down",
-  externalstorage: "warn",
+  externalstorage: "key",
   "filesystem.read": "down",
   "filesystem.write": "down",
-  fullscreen: "play",
+  fullscreen: "computer",
   ime: "remote",
   internet: "globe",
-  mediacapture: "warn",
-  mediastorage: "warn",
+  mediacapture: "key",
+  mediastorage: "key",
   "network.get": "globe",
   notification: "info",
   "package.info": "apps",
   power: "power",
   system: "info",
   "tv.audio": "gear",
-  "tv.channel": "play",
+  "tv.channel": "remote",
   "tv.display": "info",
   "tv.inputdevice": "remote",
-  "tv.window": "play",
+  "tv.window": "computer",
   unlimitedstorage: "down",
   "volume.set": "gear",
   websetting: "gear",
   adinfo: "info",
-  avplay: "play",
-  billing: "warn",
+  avplay: "playpause",
+  billing: "key",
   drmplay: "lock",
   "network.public": "globe",
   productinfo: "info",
-  recorder: "warn",
+  recorder: "key",
   widgetdata: "lock"
 };
+
+const WARNED = [
+  "billing",
+  "bluetooth",
+  "content.write",
+  "externalstorage",
+  "mediacapture",
+  "mediastorage",
+  "recorder"
+];
 
 addStrings({
   "priv.alarm.title": "Start at set times",
@@ -149,6 +160,6 @@ export function accessFor(privilege: string): Access {
     icon: ICONS[name],
     title: t("priv." + name + ".title"),
     detail: t("priv." + name + ".detail"),
-    warn: ICONS[name] === "warn"
+    warn: WARNED.includes(name)
   };
 }
