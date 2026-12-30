@@ -135,6 +135,12 @@ const CHECKS = `(() => {
     " \u201c" + (el.textContent || "").trim().slice(0, 30) + "\u201d";
   if (document.documentElement.scrollWidth > innerWidth)
     out.push("wider than the screen: " + document.documentElement.scrollWidth + " px");
+  // a browser moves its address bar, and the page's height, with the document or what looks like it
+  const layers = document.querySelectorAll(".v");
+  if (layers.length && document.documentElement.scrollHeight > innerHeight)
+    out.push("the document scrolls, not the layer in it");
+  for (const el of layers)
+    if (el.getBoundingClientRect().height >= innerHeight) out.push("fills the window: " + name(el));
   for (const el of document.querySelectorAll("#root *")) {
     // (the picture, the bar's fill and the row of screenshots go past their edges by design)
     if (el.closest(".big, .sh, .til, .ln, .go > i, [inert]")) continue;
@@ -189,7 +195,7 @@ async function draw(size, locale) {
       await page.waitForFunction(STILL);
     }
     if (state.type) await page.fill("input", state.type);
-    if (state.away) await page.waitForSelector(".aw");
+    if (state.away) await page.waitForSelector(".aw", { state: "attached" });
     await page.waitForFunction(STILL);
     const id = state.name + "_" + locale + "_" + size.width;
     const found = await page.evaluate(CHECKS);

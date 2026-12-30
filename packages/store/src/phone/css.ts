@@ -2,7 +2,8 @@
 // phone.css: the look of the TV's store for a phone in the hand. One dark look, as on the TV. Phones
 // run modern browsers (the script is ES2017), so this has grid, custom properties and min(). What
 // moves is moved by stage.tsx, with transform and opacity only; the places here are plain layout, so
-// that any width and any size of text works.
+// that any width and any size of text works. The layers are fixed and take no room, so #root gets its
+// height by itself: Firefox gives screen readers nothing of a page that has none.
 
 export const phoneCss = (): string => `
 @font-face{font-family:Overpass;src:url(overpass.woff2) format("woff2");font-weight:400 900}
@@ -10,6 +11,7 @@ export const phoneCss = (): string => `
 :root{color-scheme:dark;--ground:#0d0c0b;--text:#f5f5f7;--t2:rgba(245,245,247,.92);--mut:rgba(245,245,247,.7);--fill:#2b2927;--hair:rgba(255,255,255,.12);--amber:#dfb88a;--ink:#151413;--side:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));--m:max(24px,var(--side));--sb:env(safe-area-inset-top,0px);--foot:calc(env(safe-area-inset-bottom,0px) + 12px);--under:calc(var(--foot) + 24px + max(56px,3.5rem) + 1rem);--soft:cubic-bezier(.4,0,.2,1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--ground);scrollbar-width:none}
+html,body,#root{height:100%}
 body{margin:0;overscroll-behavior-y:none;-webkit-user-select:none;user-select:none;color:var(--text);font-family:Overpass,"Noto Sans","Noto Sans Arabic",system-ui,sans-serif;font-variant-numeric:tabular-nums;line-height:1.4}
 h1,h2,p,ul,dl,dd{margin:0;padding:0;font-weight:400}ul{list-style:none}img,svg{display:block}h1:focus{outline:none}
 button,input{margin:0;border:0;border-radius:0;padding:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:inherit;touch-action:manipulation}
@@ -19,7 +21,8 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--text);outline-offse
 @keyframes come{from{opacity:0}}
 
 /* over the list: what is found, your TV, an app; the list under them is never drawn again */
-.v{position:fixed;inset:0;overflow:hidden auto;overscroll-behavior:contain;visibility:hidden;background:var(--ground);scrollbar-width:none}
+/* a layer; one that fills the whole window Chrome takes for the document, and moves its address bar with it */
+.v{position:fixed;inset:0 0 1px;overflow:hidden auto;overscroll-behavior:contain;visibility:hidden;background:var(--ground);scrollbar-width:none}
 .in{position:relative;min-height:calc(100% + 1px);padding-bottom:var(--under)}
 .v::-webkit-scrollbar,.sh::-webkit-scrollbar,html::-webkit-scrollbar{display:none}
 .lid{position:fixed;inset:0 0 auto;height:var(--sb);background:var(--ground);pointer-events:none}
@@ -30,7 +33,7 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--text);outline-offse
 .dim{transition:opacity 200ms var(--soft)}.big .til{transition:opacity 200ms var(--soft)}.aw .dim,.aw .big .til{opacity:.35}
 
 /* all apps, and what a search finds */
-.br{padding:calc(var(--sb) + 8px) 0 var(--under)}
+.br{visibility:visible;padding:calc(var(--sb) + 8px) 0 var(--under)}
 .gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(20rem,100%),1fr))}
 .ap button{display:flex;align-items:center;gap:18px;width:100%;min-height:96px;padding:10px var(--m);overflow-wrap:anywhere}.ap button:focus-visible{outline-offset:-4px;border-radius:24px}.ap .dim{width:76px;flex:none}.ap button>span{min-width:0}
 .ap b,.ap small{display:block}.ap b{font-size:1.25rem;line-height:1.25;font-weight:600;letter-spacing:-.01em}.ap small{margin-top:1px;font-size:1rem;line-height:1.4;color:var(--mut)}.ap small .tk{color:var(--text)}[dir=rtl] .ap b{text-align:right}

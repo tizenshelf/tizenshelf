@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The phone page once the phone is in: the list, and over it what a search finds, your TV and an app,
-// each on a layer of its own, so that the list is never drawn again. This file moves the layers when
-// what is true changes; index.tsx says what is true.
+// each on a layer of its own, so that the list is never drawn again. Each layer scrolls by itself and
+// the document never does: a browser hides and shows its address bar with the document, and the bar at
+// the bottom would jump with it. This file moves the layers when what is true changes; index.tsx says
+// what is true.
 
 import { Fragment, h, type RefObject, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -397,7 +399,7 @@ export function Stage(props: StageProps): VNode {
   const on = (name: string): string => (bar === name ? " on" : "");
   return (
     <div class={away ? "aw" : ""} ref={root}>
-      <main class="br" ref={list}>
+      <main class="v br" ref={list}>
         <div class="gr">
           {searchEntries(entries, "").map((entry) => (
             <Row
