@@ -14,7 +14,7 @@ import { communityNote } from "./community";
 import { actionFor } from "./entry-info";
 import { focus } from "./focus";
 import { Focusable } from "./focusable";
-import { lean, stripOffset } from "./home-tiles";
+import { stripOffset } from "./home-tiles";
 import { addStrings, isRtl, language, t } from "./i18n";
 import { Icon } from "./icons";
 import { At, iconState, Label, Same } from "./kit";
@@ -89,10 +89,8 @@ function Place(props: {
   return (
     <div class="sr-p" data-held={props.empty ? "1" : undefined}>
       <Focusable id={props.id} group="hits" row class="hm-card" onSelect={props.onSelect}>
-        <div class="hm-lean">
-          <div class="art">
-            <div class={fade}>{props.art}</div>
-          </div>
+        <div class="art">
+          <div class={fade}>{props.art}</div>
         </div>
         <div class={"lab " + fade + (props.id === "hit-hidden" ? " sr-to" : "")}>{props.lab}</div>
       </Focusable>
@@ -153,14 +151,6 @@ export function ResultRow(props: {
   useLayoutEffect(() => {
     if (ids.length > 0) focus.remember("hits", "hit-" + ids[0]);
   }, [row]);
-  useLayoutEffect(() => {
-    let was: string | null = null;
-    return focus.onChange((id) => {
-      const hit = id?.startsWith("hit-") ? id : null;
-      if (hit && was && hit !== was) lean(was, hit);
-      was = hit;
-    });
-  }, []);
   const opened = useRef(false);
   useEffect(() => {
     opened.current = true;

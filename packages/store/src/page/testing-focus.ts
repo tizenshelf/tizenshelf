@@ -5,7 +5,7 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { focus } from "./focus";
 import { focusComing, registerDrawn, registerShown } from "./focusable";
-import { GRID, lean } from "./home-tiles";
+import { GRID } from "./home-tiles";
 import { warmTile } from "./room";
 import type { Choice, TestApp } from "./testing-model";
 import { ev } from "./tokens";
@@ -130,7 +130,6 @@ export function useFollow(now: {
     setNear(place.near);
   }, [now.pick, list]);
   useLayoutEffect(() => {
-    let was: string | null = null;
     let settle: ReturnType<typeof setTimeout> | undefined;
     const onChoice = (to: Choice): void => {
       const { appsOf, apps } = last.current;
@@ -179,8 +178,6 @@ export function useFollow(now: {
       }, ev.ms.rest);
     };
     const off = focus.onChange((id) => {
-      const before = was;
-      was = id;
       if (id === null || last.current.page) return;
       if (id.startsWith("tg-c-")) onChoice(id.slice(5) as Choice);
       else if (/^tg-(t-|all$)/.test(id)) {
@@ -189,7 +186,6 @@ export function useFollow(now: {
           enter();
           return;
         }
-        if (before !== null && /^tg-(t-|all$)/.test(before)) lean(before, id);
         onTile(id);
       }
     });

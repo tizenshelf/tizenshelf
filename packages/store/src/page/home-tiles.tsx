@@ -122,7 +122,7 @@ addCss(
     ".hm-card .job-c:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;border-radius:" +
     String(ev.radius.card) +
     "px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.36)}" +
-    ".hm-lean,.hm-card .art{will-change:transform}.hm-card .art:after{will-change:opacity}" +
+    ".hm-card .art{will-change:transform}.hm-card .art:after{will-change:opacity}" +
     // two lines of one size, clear of the ring; the name is white once its card has the focus
     ".hm-row .lab{position:relative;margin:32px 0 0;font-size:" +
     String(typeScale.secondary) +
@@ -209,27 +209,6 @@ function shift(px: number): Record<string, string> {
   return { transform: "translateX(" + String(isRtl() ? px : -px) + "px)" };
 }
 
-/** How far a card settles as the focus comes to it, from the side it came from. */
-const LEAN = 6;
-/** The focus went from one item to another of a row or a grid: the new one's card settles. */
-export function lean(from: string | null, to: string): void {
-  const a = from === null ? null : document.getElementById("f-" + from);
-  const el = document.getElementById("f-" + to);
-  const box = el?.querySelector<HTMLElement>(".hm-lean");
-  if (!a || !el || !box || typeof box.animate !== "function") return;
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  // (from the layout: neither the page's move nor the lift counts)
-  const at = (x: HTMLElement): number[] => [x.offsetLeft, x.offsetTop];
-  const [x0, y0] = at(a);
-  const [x1, y1] = at(el);
-  const px = (d: number): string => String(d === 0 ? 0 : d > 0 ? -LEAN : LEAN) + "px";
-  const axis = y1 !== y0 ? "Y(" + px(y1 - y0) : "X(" + px(x1 - x0);
-  box.animate([{ transform: "translate" + axis + ")" }, { transform: "none" }], {
-    duration: ev.ms.focus,
-    easing: ev.ease
-  });
-}
-
 interface CardProps {
   entry: CatalogEntry;
   id: string;
@@ -270,15 +249,13 @@ function Card(props: CardProps): VNode {
         router.push("app", { id: e.id });
       }}
     >
-      <div class="hm-lean">
-        <div class="art">
-          {/* always the icon on its field: every card in a row is the same kind of thing (the
-            pictures belong to the app page) */}
-          <ArtCanvas entry={e} kind="card" />
-          {share !== null && job?.kind !== "remove" ? (
-            <Cover share={share} size={CARD.w} radius={ev.radius.card} ms={ms} />
-          ) : null}
-        </div>
+      <div class="art">
+        {/* always the icon on its field: every card in a row is the same kind of thing (the
+          pictures belong to the app page) */}
+        <ArtCanvas entry={e} kind="card" />
+        {share !== null && job?.kind !== "remove" ? (
+          <Cover share={share} size={CARD.w} radius={ev.radius.card} ms={ms} />
+        ) : null}
       </div>
       <div class="lab">
         <Label text={e.name} isolate />
@@ -406,11 +383,9 @@ export function AllApps(props: {
             class={"hm-card" + (far(props.entries.length) ? " far" : "")}
             onSelect={props.onCommunity}
           >
-            <div class="hm-lean">
-              <div class="art">
-                <div class="hm-cm">
-                  <Icon name="shield" size={72} />
-                </div>
+            <div class="art">
+              <div class="hm-cm">
+                <Icon name="shield" size={72} />
               </div>
             </div>
             <div class="lab">
