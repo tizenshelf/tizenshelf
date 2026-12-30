@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The mark's shelf and box, for the status bar. -->
+<!-- The mark's bag, for the status bar. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#ffffff" android:strokeWidth="2.4" android:strokeLineCap="round"
-        android:pathData="M4,11v5a3,3 0,0 0,3 3h10a3,3 0,0 0,3 -3v-5" />
-    <path android:fillColor="#ffffff"
-        android:pathData="M10.5,4h3a1.5,1.5 0,0 1,1.5 1.5v3a1.5,1.5 0,0 1,-1.5 1.5h-3a1.5,1.5 0,0 1,-1.5 -1.5v-3a1.5,1.5 0,0 1,1.5 -1.5z" />
+    <group android:translateX="-4" android:translateY="-3.78" android:scaleX="0.5" android:scaleY="0.5">
+        <path android:fillColor="#ffffff"
+            android:pathData="M19.52 24.2H36.975V28.323A2.54 2.54 0 1 0 40.285 28.323V24.2H44.48Q46.04 24.2 46.23 25.76L47.99 49.16Q48.19 51.89 45.45 51.89H18.55Q15.81 51.89 16.01 49.16L17.77 25.76Q17.96 24.2 19.52 24.2ZM27.91 30.25A2.54 2.54 0 1 0 22.83 30.25A2.54 2.54 0 1 0 27.91 30.25ZM36.975 24.2V19.52A4.975 4.975 0 0 0 27.025 19.52V19.52A1.655 1.655 0 0 1 23.715 19.52V19.52A8.285 8.285 0 0 1 40.285 19.52V24.2Z" />
+    </group>
 </vector>
