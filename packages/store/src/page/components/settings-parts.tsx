@@ -8,7 +8,6 @@ import { Focusable } from "../focusable";
 import { addCss } from "../css";
 import { addStrings } from "../i18n";
 import { Icon } from "../icons";
-import { Label } from "../kit";
 import { focusPlate, plate, usePlates } from "../plate";
 import { ev, move, type as typeScale } from "../tokens";
 
@@ -84,14 +83,14 @@ export function Segmented(props: {
             props.onPick(o.value);
           }}
         >
-          <Label text={o.label} />
+          <span>{o.label}</span>
         </Focusable>
       ))}
       {focusPlate(
         48,
         props.options.map((o) => (
           <div key={o.value} class="os-tab">
-            <Label text={o.label} />
+            <span>{o.label}</span>
           </div>
         )),
         12
