@@ -110,6 +110,24 @@ test("an app that the focus left leaves at once, and is not seen again beside th
   assert.equal(at(false, true), false, "along the first row it fades");
 });
 
+test("no picture shows through the dim mark that takes its place", async () => {
+  const seen = () => slots().filter((el) => Number(el.style.opacity) > 0);
+  // (twice: the mark comes into the lower place and into the upper one)
+  for (const id of ["a", "b", "c"]) {
+    setRoom({ picture: entry(id) });
+    await until(() => shown().length === 1 && shown()[0].firstChild?.localName === "img", id);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    setRoom({ picture: "mark", dim: true });
+    await until(() => seen().some((el) => / mark/.test(el.className)), "the mark");
+    assert.deepEqual(
+      seen().map((el) => el.className),
+      ["room-s mark"]
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    if (id === "b") setRoom({ picture: null });
+  }
+});
+
 test("a download pushes the dark up by its share; a share that falls does not run back", () => {
   setRoom({ picture: entry("c"), light: 0.2, cover: 0 });
   const [cover] = all("room-c");

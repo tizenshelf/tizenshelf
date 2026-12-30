@@ -532,6 +532,10 @@ function painter(
 
   /** How much the place that shows does so. */
   const full = (): number => (now.out ? 0 : now.dim ? 0.4 : 1);
+  /** What stands in the other place would show through a picture that is not whole. */
+  const alone = (ms: number): void => {
+    if (full() < 1) fade(slots[1 - on], 0, ms);
+  };
   /** The picture comes back into sight, `coming` ms from now (null: it is in sight already). */
   let coming: number | null = null;
   const appear = (): void => {
@@ -575,8 +579,9 @@ function painter(
         return;
       }
       // (a code is not read through a picture)
-      if (on === 0) fade(slots[0], full(), 0);
+      if (on === 0) fade(slots[0], full(), slots[1].style.opacity === "1" ? 0 : MS.tile);
       fade(slots[1], on * full(), on === 0 && code !== undefined ? 0 : MS.tile);
+      if (on === 1) alone(MS.tile);
       until = performance.now() + (lessMotion() ? 160 : MS.tile);
     };
     if (keys[free] === key) {
@@ -661,8 +666,7 @@ function painter(
       if (loading === "") appear();
     } else {
       tile();
-      // (the lower place would show through the upper one as that fades out)
-      if (next.out) fade(slots[1 - on], 0, 0);
+      if (next.out) alone(0);
       if (was.dim !== next.dim || was.out !== next.out)
         fade(slots[on], full(), next.out ? MS.out : MS.tile);
     }
