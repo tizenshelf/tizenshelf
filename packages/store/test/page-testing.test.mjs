@@ -286,6 +286,16 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   focus.set("tg-c-all");
   await until(() => words(root.querySelector(".tg-w")).includes("App 7"), "App 7 is shown");
 
+  // left at App 7: its tab opens the place at the first app again
+  focus.set("rail-my-apps");
+  await until(() => router.current().name === "my-apps", "another screen is open");
+  focus.set("rail-testing");
+  await until(() => router.current().name === "testing", "its tab opened it");
+  await until(() => words(root.querySelector(".tg-w")).includes(nasty), "the first app is shown");
+  await until(() => focus.set("tg-t-try_7"), "its tile is there");
+  focus.set("tg-c-all");
+  await until(() => words(root.querySelector(".tg-w")).includes("App 7"), "App 7 is shown again");
+
   // Search from here: only what is in Testing; Back goes to the app found, its letters, and here
   await press("tg-search");
   await until(() => router.current().name === "find", "Search of Testing is open");
