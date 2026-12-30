@@ -90,7 +90,6 @@ addCss(
       comes("tg-out", 120, 0, ev.fadeEase) +
       "}",
     ".tg-pg .hm-st,.tg-pg .ap-stages{animation:" + comes("tg-in", 160, 0, ev.fadeEase) + "}",
-    ".tg-pg .hm-st{margin-top:0}",
     ".tg-r{will-change:opacity,transform;animation:" +
       comes("tg-in", 160, 0, ev.fadeEase) +
       "," +

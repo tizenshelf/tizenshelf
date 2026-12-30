@@ -841,6 +841,40 @@ export function labelAt(id) {
 }
 
 /**
+ * From the lower edge of the focused, lifted button to the ink of the line under the buttons (what is
+ * true of the app now, or the steps of its job), in px of the 1920 frame; null without either.
+ * `own`: the store's font draws all of the line. Arabic, Thai or Japanese has a font of the system,
+ * with taller letters on one machine than on another.
+ */
+export function lineRoom() {
+  var el = document.querySelector(".os-frame .os-btn.f");
+  var line = document.querySelector(".os-frame .hm-st,.os-frame .ap-stages");
+  if (!el || !line) return null;
+  var k = document.querySelector(".os-frame").getBoundingClientRect().width / 1920;
+  var r = el.getBoundingClientRect();
+  var lift = /^matrix\([^,]+,[^,]+,[^,]+,([^,]+)/.exec(getComputedStyle(el, ":after").transform);
+  var foot = r.bottom + (r.height * ((lift ? Number(lift[1]) : 1) - 1)) / 2;
+  // (the buttons at the page's end have no such line)
+  if (line.getBoundingClientRect().top < r.top) return null;
+  var pen = document.createElement("canvas").getContext("2d");
+  var ink = Infinity;
+  Array.prototype.forEach.call(line.querySelectorAll("svg *"), function (shape) {
+    ink = Math.min(ink, shape.getBoundingClientRect().top);
+  });
+  var walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  for (var n = walk.nextNode(); n; n = walk.nextNode()) {
+    var st = getComputedStyle(n.parentElement);
+    pen.font = st.fontWeight + " " + st.fontSize + " " + st.fontFamily;
+    var words = pen.measureText(n.nodeValue);
+    var range = document.createRange();
+    range.selectNodeContents(n);
+    var top = range.getBoundingClientRect().top;
+    ink = Math.min(ink, top + (words.fontBoundingBoxAscent - words.actualBoundingBoxAscent) * k);
+  }
+  return { px: (ink - foot) / k, own: !/[\u0590-\u0fff\u3000-\uffff]/.test(line.textContent) };
+}
+
+/**
  * Room around the focused item `id`'s plate, lifted as it is drawn: at least `min` px to every
  * other focusable item and to the edge of the surface it sits on (the nearest box under it with a
  * fill or a shadow: the bar's track, a panel, a sheet). Returns what is nearer, or "".
