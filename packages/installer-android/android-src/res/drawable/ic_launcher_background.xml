@@ -1,17 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The Evening mark's warm light, corner to corner over the visible tile. -->
+<!-- The mark's ivory. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="18" android:startY="18" android:endX="90" android:endY="90">
-                <item android:offset="0" android:color="#ffffc58a" />
-                <item android:offset="0.55" android:color="#ffff8a4c" />
-                <item android:offset="1" android:color="#ffe5532e" />
-            </gradient>
-        </aapt:attr>
-    </path>
+    <path android:fillColor="#ece4d6" android:pathData="M0,0h108v108h-108z" />
 </vector>

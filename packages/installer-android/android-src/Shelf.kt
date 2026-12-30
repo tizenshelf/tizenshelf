@@ -234,8 +234,8 @@ class Shelf {
         val fill = Value(0f)
         val rim = Value(0f)
         val alpha = Value(0f)
-        val line = Value(0f)
-        val box = Value(0f)
+        val bag = Value(0f)
+        val handle = Value(0f)
     }
 
     /** The search and the wave move by themselves; anything else ends. */
@@ -511,13 +511,13 @@ class Shelf {
         app.rim.go(if (next.full) 1f else 0f, 320f, Soft, max(0f, from + 760f))
         if (!stands) {
             app.alpha.set(1f)
-            app.line.set(0f)
-            app.box.set(0f)
+            app.bag.set(0f)
+            app.handle.set(0f)
             drop(from + 620f, 6f)
         }
         app.alpha.go(1f, 130f, Even)
-        app.line.go(1f, 700f, ExpoOut, max(0f, from + 820f))
-        app.box.go(1f, 620f, ExpoOut, max(0f, from + 1150f))
+        app.bag.go(1f, 620f, ExpoOut, max(0f, from + 820f))
+        app.handle.go(1f, 700f, ExpoOut, max(0f, from + 1070f))
     }
 
     private fun lowerApp() {
