@@ -8,7 +8,7 @@ import test from "node:test";
 import { gunzipSync } from "node:zlib";
 import { buildWidget } from "../scripts/build-widget.mjs";
 import { fakeClock, tempDir } from "./helpers.mjs";
-import { fakeDocument, until } from "./page-fake.mjs";
+import { fakeDocument, setClock, until } from "./page-fake.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -330,6 +330,79 @@ test("a phone locked again as its wait ends waits again", async (t) => {
   await until(() => root.textContent.includes("1 second"), "locked");
   await until(() => waits.length === 0, "the TV is asked again");
   await until(() => root.textContent.includes("30 seconds"), "the new wait counts");
+});
+
+test("the bar's fill goes on through quick shares, and is never far behind them", async (t) => {
+  const { AppBar } = await import("../build/phone/views.js");
+  const dom = require("preact");
+  let now = 1000;
+  let frame = now;
+  let move = null;
+  const doc = fakeDocument((el) => {
+    el.animate = ([{ transform: from }, { transform: to }], { duration }) =>
+      (move = { from, to, began: null, duration, cancel: () => (move = null) });
+  });
+  // the share that a transform shows (the fill is moved in from the start)
+  const shown = (transform) => 1 + parseFloat(/\+ (-?[\d.]+)%/.exec(transform)[1]) / 100;
+  const place = () => {
+    if (!move) return shown(fill().style.transform);
+    const part = move.began === null ? 0 : (frame - move.began) / move.duration;
+    return shown(move.from) + (shown(move.to) - shown(move.from)) * part;
+  };
+  const env = {
+    document: doc,
+    matchMedia: () => ({ matches: false }),
+    getComputedStyle: () => ({
+      transform: "translate(calc(0px + " + String((place() - 1) * 100) + "%),0px) scale(1)"
+    })
+  };
+  const before = Object.fromEntries(Object.keys(env).map((key) => [key, globalThis[key]]));
+  const clock = performance.now;
+  Object.assign(globalThis, env);
+  setClock(() => now);
+  const root = doc.documentElement;
+  const fill = () => root.querySelector(".go").querySelector("i");
+  t.after(() => {
+    dom.render(null, root);
+    setClock(clock);
+    Object.assign(globalThis, before);
+  });
+  const report = (share) => {
+    const none = () => undefined;
+    const props = { entry: entry(), mine: true, onBack: none, onInstall: none, onStop: none };
+    dom.render(h(AppBar, { ...props, standing: { is: "down", share } }), root);
+  };
+  const told = [];
+  let last = 0;
+  // a frame each 16 ms, a report each 20 ms
+  for (let ms = 0; ms <= 2000; ms += 4) {
+    now = 1000 + ms;
+    if (ms % 20 === 0) {
+      told.push([now, ms / 2000]);
+      report(ms / 2000);
+    }
+    if (ms % 16 !== 0) continue;
+    // (as in a browser, a move begins with the first frame after it was asked for, and stands still
+    // between two frames)
+    frame = now;
+    if (move) move.began ??= now;
+    if (move && now >= move.began + move.duration) {
+      const { onfinish } = move;
+      move = null;
+      onfinish?.();
+    }
+    const at = place();
+    assert.ok(
+      at >= last - 1e-6,
+      `at ${String(ms)} ms it goes back from ${String(last)} to ${String(at)}`
+    );
+    const old = told.filter(([when]) => when <= now - 400).pop();
+    if (old) assert.ok(at >= old[1], `at ${String(ms)} ms it shows ${String(at)}, 0.4 s behind`);
+    last = at;
+  }
+  report(0.1);
+  assert.equal(move, null, "a new job");
+  assert.ok(Math.abs(place() - 0.1) < 1e-6, "starts at once");
 });
 
 test("an app's bar offers the one thing to press, and the line under its name says why", async () => {
