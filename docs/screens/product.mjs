@@ -17,7 +17,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repo = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const require = createRequire(import.meta.url);
@@ -49,7 +49,13 @@ async function draw() {
   const pictures = {};
   const browser = await chromium.launch();
   try {
-    Object.assign(pictures, await store(browser), await installer(browser), phone());
+    Object.assign(
+      pictures,
+      await store(browser),
+      await tv(browser),
+      await computer(browser),
+      phone()
+    );
   } finally {
     await browser.close();
   }
@@ -237,71 +243,78 @@ function storeState() {
   };
 }
 
-/** The installer's page on a computer, and the TV that it draws. */
-async function installer(browser) {
+/** The website's own drawing of the TV (tv.html), and the two parts of it that a page shows near. */
+async function tv(browser) {
+  const page = await browser.newPage({
+    viewport: { width: 698, height: 566 },
+    deviceScaleFactor: 2
+  });
+  await page.goto(pathToFileURL(path.join(repo, "docs/screens/tv.html")).href);
+  const shot = async (scene, clip) => {
+    await page.evaluate((name) => {
+      document.body.dataset.scene = name;
+      return document.fonts.ready;
+    }, scene);
+    return page.screenshot({ omitBackground: true, clip });
+  };
+  const pictures = {};
+  for (const scene of ["before", "check", "installing", "after"])
+    pictures["tv-" + scene] = [await shot(scene), 1396, 84];
+  await page.addStyleTag({ content: "#window, #screen { background: none !important }" });
+  const dialog = { x: 21, y: 53, width: 656, height: 460 };
+  pictures["tv-dialog"] = [await shot("check", dialog), 1312, 86];
+  await page.addStyleTag({
+    content: "#screen > :not(#tizenshelf, #tizenshelf + b) { display: none }"
+  });
+  const tile = { x: 182, y: 330, width: 172, height: 206 };
+  pictures["tv-tile"] = [await shot("after", tile), 344, 86];
+  await page.close();
+  return pictures;
+}
+
+/** The installer's page on a computer while it waits for the TV. */
+async function computer(browser) {
   const build = path.join(repo, "packages/installer/build");
   const ui = require(path.join(build, "ui/page.js"));
   const { initialState } = require(path.join(build, "engine/types.js"));
-  const tv = {
+  const found = {
     ip: "192.0.2.24",
     name: "Living room",
     model: "QE55QN90C",
     developerMode: false,
     developerIp: ""
   };
-  const at = (step, more) => ({
+  const state = {
     ...initialState(),
-    step,
-    tv,
-    tvs: [tv],
+    step: "developer-mode",
+    tv: found,
+    tvs: [found],
     hostIp: "192.0.2.18",
-    ...more
-  });
+    remote: "sent",
+    remoteFor: "type"
+  };
   const extras = { update: null, lang: "en", quits: true };
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     deviceScaleFactor: 2,
     colorScheme: "dark"
   });
+  await context.route("http://installer.test/*", (route) => {
+    const name = path.basename(new URL(route.request().url()).pathname);
+    const [contentType, body] =
+      {
+        "style.css": ["text/css", ui.stylesheet()],
+        "app.js": ["text/javascript", ui.CLIENT_SCRIPT],
+        view: ["text/html", ui.renderView(state, extras)]
+      }[name] ?? (name ? ["text/plain", ""] : ["text/html", ui.renderPage(state, extras)]);
+    return route.fulfill({ contentType, body });
+  });
   const page = await context.newPage();
-  const open = async (state) => {
-    await context.unrouteAll();
-    await context.route("http://installer.test/*", (route) => {
-      const name = path.basename(new URL(route.request().url()).pathname);
-      const [contentType, body] =
-        {
-          "style.css": ["text/css", ui.stylesheet()],
-          "app.js": ["text/javascript", ui.CLIENT_SCRIPT],
-          view: ["text/html", ui.renderView(state, extras)]
-        }[name] ?? (name ? ["text/plain", ""] : ["text/html", ui.renderPage(state, extras)]);
-      return route.fulfill({ contentType, body });
-    });
-    await page.goto("http://installer.test/");
-    await page.waitForTimeout(1500); // the drawing comes to rest
-  };
-  const window = async (part, style = "") => {
-    if (style) await page.addStyleTag({ content: style });
-    const { x, y, width, height } = await page.locator(".win").boundingBox();
-    const [left, top, w, h] = part ?? [0, 0, width, height];
-    return page.screenshot({
-      omitBackground: true,
-      clip: { x: x + left, y: y + top, width: w, height: h }
-    });
-  };
-  const pictures = {};
-  await open(at("find"));
-  pictures["tv-before"] = [await window(), 1396, 84];
-  await open(at("developer-mode", { remote: "sent", remoteFor: "type" }));
-  pictures["pc-check"] = [await page.screenshot(), 1480, 84];
-  pictures["tv-check"] = [await window(), 1396, 84];
-  pictures["tv-dialog"] = [await window([21, 53, 656, 460], only(".dlg")), 1312, 86];
-  await open(at("install", { busy: { key: "install_phase_install", values: [] } }));
-  pictures["tv-installing"] = [await window(), 1396, 84];
-  await open(at("done", { restartSeen: true }));
-  pictures["tv-after"] = [await window(), 1396, 84];
-  pictures["tv-tile"] = [await window([182, 330, 172, 206], only(".new")), 344, 86];
+  await page.goto("http://installer.test/");
+  await page.waitForTimeout(1500); // the drawing comes to rest
+  const picture = await page.screenshot();
   await context.close();
-  return pictures;
+  return { "pc-check": [picture, 1480, 84] };
 }
 
 /** The installer on a phone, dark and light. */

@@ -1,0 +1,257 @@
+<!doctype html>
+<!-- The website's drawing of a TV: a plain one, not Samsung's screen. product.mjs photographs it.
+     data-scene on <body>: before, check, installing or after. Lengths are the TV's own pixels. -->
+<meta charset="utf-8" />
+<style>
+  @font-face {
+    font-family: Overpass;
+    src: url("../../packages/runtime/fonts/Overpass-latin.woff2");
+    font-weight: 100 900;
+  }
+  body {
+    margin: 0;
+    background: transparent;
+    font-family: Overpass;
+    color: #f4f4f4;
+  }
+  body * {
+    position: absolute;
+    box-sizing: border-box;
+    white-space: nowrap;
+  }
+  /* The window that a picture shows: a part of the TV, at 0.698 of its size. */
+  #window {
+    width: 698px;
+    height: 566px;
+    overflow: hidden;
+    border-radius: 28px;
+    background: #050506;
+  }
+  #screen {
+    width: 1600px;
+    height: 900px;
+    transform-origin: 0 0;
+    transform: scale(0.698) translate(-52px, -83px);
+    background:
+      radial-gradient(900px 520px at 78% 18%, rgba(255, 138, 76, 0.2), transparent 70%),
+      radial-gradient(1000px 640px at 12% 0%, rgba(90, 120, 190, 0.3), transparent 70%),
+      linear-gradient(170deg, #1d2430, #0c0e12 64%);
+  }
+  h1 {
+    left: 96px;
+    top: 318px;
+    margin: 0;
+    font-size: 64px;
+    line-height: 1.25;
+  }
+  h1 + p {
+    left: 96px;
+    top: 410px;
+    margin: 0;
+    font-size: 32px;
+    line-height: 1.35;
+    color: #b9bdc5;
+  }
+
+  /* The row of apps. TizenShelf takes the second place. */
+  .app {
+    top: 580px;
+    width: 200px;
+    height: 200px;
+    border-radius: 40px;
+  }
+  .app svg {
+    inset: 25%;
+    fill: #f4f4f4;
+  }
+  #video {
+    left: 96px;
+    background: linear-gradient(135deg, #3e5f9e, #22386a);
+  }
+  #music {
+    left: 336px;
+    background: linear-gradient(135deg, #8e3a44, #551f28);
+  }
+  #photos {
+    left: 576px;
+    background: linear-gradient(135deg, #2f7a63, #184638);
+  }
+  #games {
+    left: 816px;
+    background: linear-gradient(135deg, #65509e, #3a2c68);
+  }
+  #tizenshelf,
+  #tizenshelf + b {
+    display: none;
+  }
+  :is([data-scene="installing"], [data-scene="after"]) {
+    #music,
+    #photos,
+    #games {
+      transform: translateX(240px);
+    }
+    #tizenshelf {
+      display: block;
+      left: 336px;
+    }
+  }
+  [data-scene="after"] {
+    #tizenshelf {
+      transform: scale(1.08);
+      outline: 5.6px solid #f4f4f4;
+      outline-offset: 5.6px;
+    }
+    #tizenshelf + b {
+      display: block;
+      left: 261px;
+      top: 812px;
+      width: 350px;
+      text-align: center;
+      font-size: 30px;
+    }
+  }
+
+  /* Developer mode, with the address that the installer typed. */
+  #dialog {
+    display: none;
+    left: 21px;
+    top: 53px;
+    width: 940px;
+    height: 660px;
+    transform-origin: 0 0;
+    transform: scale(0.698);
+    border-radius: 28px;
+    background: #2b2f36;
+    font-size: 28px;
+  }
+  [data-scene="check"] {
+    #screen {
+      background: #040405;
+    }
+    #screen > * {
+      display: none;
+    }
+    #dialog {
+      display: block;
+    }
+  }
+  #dialog h2 {
+    left: 56px;
+    top: 48px;
+    margin: 0;
+    font-size: 44px;
+  }
+  #dialog p {
+    left: 56px;
+    margin: 0;
+    color: #e4e6ea;
+  }
+  #dialog hr {
+    left: 56px;
+    height: 18px;
+    margin: 0;
+    border: 0;
+    border-radius: 9px;
+    background: #4a505b;
+  }
+  #switch {
+    left: 584px;
+    top: 136px;
+    width: 300px;
+    height: 68px;
+    border-radius: 34px;
+    background: #1a1d23;
+  }
+  #switch b {
+    top: 5px;
+    width: 145px;
+    height: 58px;
+    border-radius: 29px;
+    line-height: 60px;
+    text-align: center;
+  }
+  #switch b:first-child {
+    left: 5px;
+    background: #f4f4f4;
+    color: #151413;
+  }
+  #switch b:last-child {
+    left: 150px;
+    color: #b9bdc5;
+  }
+  .number {
+    top: 384px;
+    width: 170px;
+    height: 88px;
+    border-radius: 14px;
+    background: #1a1d23;
+    font-size: 44px;
+    font-weight: 700;
+    line-height: 92px;
+    text-align: center;
+  }
+  .number:not(:last-of-type)::after {
+    content: "";
+    position: absolute;
+    left: 188px;
+    top: 68px;
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: #8a909a;
+  }
+  .number:last-of-type {
+    outline: 5px solid #f4f4f4;
+  }
+  .key {
+    top: 528px;
+    width: 260px;
+    height: 72px;
+    border-radius: 36px;
+    background: #3b4049;
+    line-height: 76px;
+    text-align: center;
+  }
+</style>
+<div id="window">
+  <div id="screen">
+    <h1>Tonight</h1>
+    <p>Continue where you stopped</p>
+    <div class="app" id="video">
+      <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+    </div>
+    <img class="app" id="tizenshelf" src="../../packages/runtime/assets/mark.svg" />
+    <b>TizenShelf</b>
+    <div class="app" id="music">
+      <svg viewBox="0 0 24 24"><path d="M12 3v10.55a4 4 0 1 0 2 3.45V7h4V3z" /></svg>
+    </div>
+    <div class="app" id="photos">
+      <svg viewBox="0 0 24 24">
+        <path
+          d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5z"
+        />
+      </svg>
+    </div>
+    <div class="app" id="games">
+      <svg viewBox="0 0 24 24">
+        <path
+          d="M7.5 6h9a4 4 0 0 1 4 3.5l1 7A2.4 2.4 0 0 1 17.5 18.3L15 16H9l-2.5 2.3A2.4 2.4 0 0 1 2.5 16.5l1-7a4 4 0 0 1 4-3.5z"
+        />
+      </svg>
+    </div>
+  </div>
+  <div id="dialog">
+    <h2>Developer mode</h2>
+    <p style="top: 150px; font-size: 30px">Developer mode</p>
+    <div id="switch"><b>On</b><b>Off</b></div>
+    <hr style="top: 244px; width: 780px" />
+    <hr style="top: 278px; width: 420px" />
+    <p style="top: 326px">Host PC IP</p>
+    <b class="key" style="left: 198px">OK</b>
+    <b class="key" style="left: 482px">Cancel</b>
+    <div class="number" style="left: 64px">192</div>
+    <div class="number" style="left: 278px">0</div>
+    <div class="number" style="left: 492px">2</div>
+    <div class="number" style="left: 706px">18</div>
+  </div>
+</div>
