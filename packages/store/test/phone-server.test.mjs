@@ -18,7 +18,7 @@ const {
 } = require("../build/service/phone-server.js");
 const { createPhones } = require("../build/service/phones.js");
 
-const TV = { name: "Samsung QN90C", page: "home", app: "", letters: "" };
+const TV = { name: "Samsung QN90C" };
 /** What every start needs; `now` is the clock's milliseconds. */
 const basics = (now = () => 0) => ({
   widgetDir: tempDir("os-phone-"),
@@ -32,6 +32,7 @@ const basics = (now = () => 0) => ({
   }),
   state: () => ({}),
   tv: () => TV,
+  takesLetters: () => true,
   subscribe: () => () => undefined,
   install: async () => {},
   stop: () => false,
@@ -627,19 +628,19 @@ test("a phone stops only the download that it started", async () => {
   ctx.phone.close();
 });
 
-test("words for Search: plain and short, ten a second, and only on Home and Search", async () => {
-  let page = "search";
-  const ctx = await start({ tv: () => ({ ...TV, page }) });
+test("words for Search: plain and short, ten a second, and only where the store takes them", async () => {
+  let takes = true;
+  const ctx = await start({ takesLetters: () => takes });
   const cookie = await paired(ctx);
   const type = (text) => call(ctx, { method: "POST", route: "search", cookie, body: { text } });
   const typed = () => ctx.events.filter((e) => e.type === "phone").map((e) => e.data.search);
   await type(" <b>\u202etwi\n" + "x".repeat(99));
   assert.deepEqual(typed(), ["<b>twi " + "x".repeat(33)]);
   assert.equal((await type(7)).status, 400);
-  page = "settings";
+  takes = false;
   assert.equal((await type("quiet")).status, 200);
   assert.equal(typed().length, 1, "nothing for another screen");
-  page = "home";
+  takes = true;
   for (let i = 0; i < 8; i += 1) await type("a" + i);
   assert.equal((await type("too much")).json.code, "TOO_FAST");
   ctx.tick(1000);

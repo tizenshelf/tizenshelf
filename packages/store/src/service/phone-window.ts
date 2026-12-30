@@ -38,13 +38,22 @@ export interface PhoneWindow {
   close: () => void;
 }
 
-const NOTHING: Showing = { page: "other", app: "", letters: "" };
+const NOTHING: Showing = { page: "other" };
 
 export interface PhoneWindowDeps
   extends
     Omit<
       PhoneDeps,
-      "address" | "port" | "now" | "computer" | "phones" | "tv" | "state" | "install" | "stop"
+      | "address"
+      | "port"
+      | "now"
+      | "computer"
+      | "phones"
+      | "tv"
+      | "takesLetters"
+      | "state"
+      | "install"
+      | "stop"
     >,
     Omit<ComputerRoutesDeps, "used"> {
   /** The store's private data folder. */
@@ -106,8 +115,7 @@ export function createPhoneWindow(d: PhoneWindowDeps): PhoneWindow {
   });
 
   const show = function (next: Showing): void {
-    view = next.app === "" || d.actions.onPhone(next.app) ? next : { ...next, app: "" };
-    if (phone) phone.tvChanged();
+    view = next;
   };
   const listen = d.listen;
   const server: PhoneDeps | null =
@@ -127,7 +135,10 @@ export function createPhoneWindow(d: PhoneWindowDeps): PhoneWindow {
             return phoneState(d.state(), d.actions.onPhone);
           },
           tv: function () {
-            return { ...view, name: name };
+            return { name: name };
+          },
+          takesLetters: function () {
+            return view.page === "home" || view.page === "search";
           },
           subscribe: function (listener: (event: StoreEvent) => void) {
             return d.subscribe(function (event) {

@@ -63,7 +63,7 @@ test("the page waits for the TV language's strings, then draws in it, scaled to 
     // the service hears what the page shows, a second after the last key
     await new Promise((done) => setTimeout(done, 1100));
     const shown = log.requests.filter((r) => r[1] === "/showing").map((r) => r[3]);
-    assert.deepEqual(shown, [{ page: "home", app: "", letters: "" }]);
+    assert.deepEqual(shown, [{ page: "home" }]);
   } finally {
     // the page's pending effects end with it, before the document goes
     require("preact").render(null, root);

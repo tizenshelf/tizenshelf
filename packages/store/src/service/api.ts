@@ -7,7 +7,7 @@ import * as urlModule from "url";
 import { codedError, type CodedError } from "@tizenshelf/core/dist/errors";
 import { MADE_MAX } from "./icons";
 import { QR_MAX, qrPath } from "./qr";
-import { contains, plain } from "./util";
+import { contains } from "./util";
 
 export const API_PORT = 2790;
 export type Policy = "auto" | "ask" | "manual";
@@ -25,13 +25,9 @@ export interface StoreEvent {
   data: unknown;
 }
 
-/** What the store's page has on the screen, so that a phone can draw it. */
+/** What the store's page has on the screen: a phone's words go only to some of them. */
 export interface Showing {
   page: "home" | "search" | "app" | "apps" | "settings" | "other";
-  /** The app in front, or "". */
-  app: string;
-  /** The text in Search. */
-  letters: string;
 }
 
 /** What the routes do; the controller implements it. A rejection carries a `code`. */
@@ -293,11 +289,7 @@ function storeRoute(actions: StoreActions, route: string, body: Body): Promise<u
       if (typeof body.page !== "string" || !contains(PAGES, body.page)) {
         throw codedError("BAD_REQUEST", "page must be one of " + PAGES.join(", "));
       }
-      return actions.showing({
-        page: body.page as Showing["page"],
-        app: body.app === undefined || body.app === "" ? "" : entryIdOf({ entryId: body.app }),
-        letters: body.letters === undefined ? "" : plain(body.letters, LETTERS_MAX)
-      });
+      return actions.showing({ page: body.page as Showing["page"] });
     case "/phones/forget":
       return actions.forgetPhones();
     case "/qr": {
