@@ -149,7 +149,12 @@ export const CLIENT_SCRIPT = `(function () {
   var line = startLine({
     pen: canvas.getContext("2d"),
     family: ${JSON.stringify(font.family)},
-    mark: ${JSON.stringify(mark)},
+    mark: {
+      tile: ${JSON.stringify(mark.tile)},
+      ink: ${JSON.stringify(mark.ink)},
+      bag: new Path2D(${JSON.stringify(mark.bag)}),
+      handle: new Path2D(${JSON.stringify(mark.handle)})
+    },
     size: sized,
     colours: function () {
       if (colours) return colours;
