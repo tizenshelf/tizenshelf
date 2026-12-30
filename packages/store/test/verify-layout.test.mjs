@@ -158,6 +158,21 @@ test("a focused row's icon ring is measured against the row's plate", { skip }, 
   assert.ok(Math.abs(box.room + 0.72) < 0.05, "room " + String(box.room));
 });
 
+test("the words of a job that come near their progress line are found", { skip }, async () => {
+  const near = async (height) => {
+    await page.setContent(
+      "<!doctype html><style>*{margin:0}body{font:32px/40px sans-serif;color:#fff;background:#000}" +
+        ".os-frame{position:relative;width:1920px;height:1080px;padding:200px}" +
+        `.ap-line{width:440px}.w{height:${height}px}.job-b{height:4px;background:#fff}</style>` +
+        '<div class="os-frame"><div class="ap-line"><div class="w"><span>Downloading</span></div>' +
+        '<div class="job-b"></div></div></div>'
+    );
+    return (await page.evaluate(`(${measure.toString()})(${JSON.stringify(CFG)})`)).line;
+  };
+  assert.match((await near(34)).join(), /"Downloading" -?[\d.]+ px over the line/);
+  assert.deepEqual(await near(50), []);
+});
+
 /** What the check says about one line of text in a tile's place, by the check's name. */
 async function lineIn(css, text) {
   await page.setContent(
