@@ -28,7 +28,7 @@ import { ev, move } from "./tokens";
  */
 export const AT = {
   check: 474,
-  choices: 586,
+  choices: 572,
   tiles: 664,
   veil: 640,
   lower: 636,
@@ -148,7 +148,7 @@ addCss(
       ev.panel +
       "}",
     // the large tile of a computer: its sign, or the code to compare
-    ".tg-pc{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:35px;background:#1c1b1a;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);text-align:center;" +
+    ".tg-pc{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:35px;background:#1c1b1a;text-align:center;" +
       fades +
       "}",
     ".tg-pc b{font-size:96px;letter-spacing:.08em;margin-right:-.08em;line-height:1.2}",
