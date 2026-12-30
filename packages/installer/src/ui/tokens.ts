@@ -4,7 +4,7 @@
 /**
  * The store's "Evening" scheme, as the site and the phone installer draw it
  * (installer-android/android-src/Theme.kt): light or dark with the system. One plate is the one
- * main action; the accent marks only the part of the address being typed.
+ * main action.
  */
 export interface Scheme {
   ground: string;
@@ -14,11 +14,10 @@ export interface Scheme {
   text2: string;
   muted: string;
   hair: string;
-  accent: string;
-  link: string;
   plate: string;
   onPlate: string;
   ok: string;
+  /** Signs of a warning or a failure: calm, as in the store. */
   bad: string;
 }
 
@@ -30,12 +29,10 @@ export const light: Scheme = {
   text2: "#3a3633",
   muted: "#6a645f",
   hair: "rgba(21, 20, 19, 0.12)",
-  accent: "#b2491f",
-  link: "#a3401a",
   plate: "#151413",
   onPlate: "#faf8f6",
   ok: "#2e6a3e",
-  bad: "#b3261e"
+  bad: "#7d5f34"
 };
 
 export const dark: Scheme = {
@@ -46,12 +43,10 @@ export const dark: Scheme = {
   text2: "#d6d5d8",
   muted: "#9d9c9f",
   hair: "rgba(255, 255, 255, 0.12)",
-  accent: "#ff8a4c",
-  link: "#ffb08a",
   plate: "#f5f5f7",
   onPlate: "#151413",
   ok: "#82e09f",
-  bad: "#ff9b8f"
+  bad: "#dfb88a"
 };
 
 /** The TizenShelf mark's tile, top left to bottom right, and what is on it. */

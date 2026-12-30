@@ -31,8 +31,8 @@ function ms(value: number): string {
 function scheme(colors: Scheme): string {
   return (
     `--g:${colors.ground};--r:${colors.raised};--o:${colors.overlay};--t:${colors.text};` +
-    `--t2:${colors.text2};--m:${colors.muted};--h:${colors.hair};--a:${colors.accent};` +
-    `--l:${colors.link};--pl:${colors.plate};--onpl:${colors.onPlate};--ok:${colors.ok};--bad:${colors.bad}`
+    `--t2:${colors.text2};--m:${colors.muted};--h:${colors.hair};` +
+    `--pl:${colors.plate};--onpl:${colors.onPlate};--ok:${colors.ok};--bad:${colors.bad}`
   );
 }
 
@@ -62,7 +62,7 @@ body{margin:0;font-size:${rem(size.body)}}
 #app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
 p{margin:0}
 b{font-weight:${font.strong};color:var(--t)}
-a{color:var(--l)}
+a{color:var(--t)}
 .sr{position:absolute;width:${px(size.hairline)};height:${px(size.hairline)};overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .defs{position:absolute}
 .ic{width:${rem(size.icon)};height:${rem(size.icon)};fill:currentColor;flex:none;display:block}
@@ -115,7 +115,7 @@ div.own:not(.acts){flex:1;display:flex;flex-direction:column}
 .status .mini{margin:0}
 .said{display:flex;align-items:flex-start;gap:${px(size.space1 + 2)};color:var(--t2);font-size:${rem(15)};font-weight:${font.strong}}
 .said .ic{width:${rem(size.mark)};height:${rem(size.mark)};margin-top:${px(2)}}
-.said.ask .ic{fill:var(--a)}.said.ok .ic{fill:var(--ok)}.said.bad .ic{fill:var(--bad)}
+.said.ok .ic{fill:var(--ok)}.said.ask .ic,.said.bad .ic{fill:var(--bad)}
 kbd{font:inherit;font-size:${rem(size.small - 2)};font-weight:${font.strong};display:inline-block;min-width:${font.keyWidth};text-align:center;line-height:1.6;padding:0 ${px(size.space1 - 1)};margin:0 ${px(size.hairline)};border-radius:${px(size.keyRadius)};background:var(--o);color:var(--t)}
 .waiting{display:flex;align-items:center;gap:${px(size.space1 + 2)};min-height:${px(size.space3)};color:var(--t2);font-size:${rem(15)};font-weight:${font.strong}}
 .body.after{margin-top:${px(size.space3 - 4)}}
@@ -148,7 +148,7 @@ kbd{font:inherit;font-size:${rem(size.small - 2)};font-weight:${font.strong};dis
 /* Another answer: a pill of the main one's size on the raised ground, its edge 3:1 or more on both grounds. */
 .sec{min-width:${px(200)};min-height:${px(size.control)};padding:${px(size.space1)} ${px(size.space3 + 4)};border-radius:${px(size.pill)};background:var(--r);color:var(--t);box-shadow:inset 0 0 0 ${px(1.5)} var(--m);transition:transform 120ms ${expo}}
 /* A page to read: a link with a touch-size target, no edge. */
-.ref{min-width:0;min-height:${px(size.touch)};padding:0 ${px(size.space1 + 2)};border:0;box-shadow:none;background:none;color:var(--l)}
+.ref{min-width:0;min-height:${px(size.touch)};padding:0 ${px(size.space1 + 2)};border:0;box-shadow:none;background:none;color:var(--t)}
 .inline{margin:0 0 ${px(size.space1)}}
 .trail{width:${rem(size.space2)};height:${rem(size.space2)}}
 /* Quiet, yet opaque: words may lie under a press. */
@@ -217,7 +217,7 @@ ${stagger}
 }
 @media (forced-colors:active){
 .btn,.list.one,.tvrow,.offline{border:${px(size.hairline)} solid ButtonText}
-:root{--t:CanvasText;--o:Canvas;--m:GrayText;--a:Highlight;--bad:CanvasText}
+:root{--t:CanvasText;--o:Canvas;--m:GrayText;--bad:CanvasText}
 :focus-visible{outline-color:Highlight}
 kbd{border:${px(size.hairline)} solid CanvasText}
 }
