@@ -16,6 +16,7 @@ import {
 } from "../page/entry-info";
 import { addStrings, isRtl, language, t } from "../page/i18n";
 import { Icon, type IconName } from "../page/icons";
+import { shareOf } from "../page/job-share";
 import { failText, refusedBy } from "../page/install-problem";
 import { searchEntries } from "../page/search-model";
 import { go, SOFT } from "./motion";
@@ -83,7 +84,8 @@ export type Standing =
   | { is: "free" }
   | { is: "on" }
   | { is: "next" }
-  | { is: "down"; share: number }
+  /** On its way; `words`: the step after the download, which nobody can stop. */
+  | { is: "down"; share: number; words?: string }
   | { is: "wait"; words: string }
   | { is: "failed"; code: string }
   /** The TV cannot run it, and why. */
@@ -112,9 +114,10 @@ export function standingOf(
       return state.queue.some((one) => one.state === "running")
         ? { is: "next" }
         : { is: "down", share: 0 };
-    if (job.step === "download") return { is: "down", share: (job.percent ?? 0) / 100 };
     if (job.kind === "remove") return { is: "wait", words: "phone.remove" };
-    return { is: "wait", words: job.step === "install" ? "phone.installing" : "phone.sign" };
+    const share = shareOf(id, job);
+    if (job.step === "download") return { is: "down", share };
+    return { is: "down", share, words: job.step === "install" ? "phone.installing" : "phone.sign" };
   }
   if (asked.includes(id)) return { is: "down", share: 0 };
   if (state.apps.some((app) => app.entryId === id && app.status === "installed"))
@@ -126,8 +129,11 @@ export function standingOf(
 }
 
 /** (its sign stays on its line) */
-const downWords = (share: number): string =>
-  t("phone.downPct", { n: String(Math.round(share * 100)) }).replace(" %", "\u00a0%");
+const percent = (share: number): string => String(Math.round(share * 100)) + "\u00a0%";
+const downWords = (at: { share: number; words?: string }): string =>
+  at.words
+    ? t(at.words) + " " + percent(at.share)
+    : t("phone.downPct", { n: String(Math.round(at.share * 100)) }).replace(" %", "\u00a0%");
 
 /** The address of the app's kept icon, under this page. */
 export const iconOf = (state: PhoneState, id: string): string | undefined =>
@@ -189,7 +195,7 @@ function Under(props: { entry: CatalogEntry; standing: Standing }): VNode {
     case "next":
       return <span class="tk">{t("phone.next")}</span>;
     case "down":
-      return <span class="tk">{downWords(standing.share)}</span>;
+      return <span class="tk">{downWords(standing)}</span>;
     case "wait":
       return <span class="tk">{t(standing.words)}</span>;
     default:
@@ -428,7 +434,7 @@ export function AppBar(props: {
 }): VNode {
   const { standing } = props;
   const since = useRef(0);
-  const stoppable = standing.is === "down" && props.mine;
+  const stoppable = standing.is === "down" && !standing.words && props.mine;
   useEffect(() => {
     if (stoppable) since.current = performance.now();
   }, [stoppable]);
@@ -465,8 +471,15 @@ export function AppBar(props: {
         return (
           <div class="go">
             <Share share={standing.share} />
-            {/* (not said aloud: a hundred numbers) */}
-            <span aria-hidden="true">{downWords(standing.share)}</span>
+            {/* (the numbers are not said aloud: there are a hundred) */}
+            {standing.words ? (
+              <span>
+                <bdi role="status">{t(standing.words)}</bdi>
+                <bdi aria-hidden="true">{" " + percent(standing.share)}</bdi>
+              </span>
+            ) : (
+              <span aria-hidden="true">{downWords(standing)}</span>
+            )}
             {stoppable ? (
               <button
                 type="button"
@@ -586,7 +599,7 @@ export function TvPage(props: {
   const words = (id: string): string => {
     const standing = props.standing(id);
     return standing.is === "down"
-      ? downWords(standing.share)
+      ? downWords(standing)
       : t(standing.is === "wait" ? standing.words : "phone.next");
   };
   return (
