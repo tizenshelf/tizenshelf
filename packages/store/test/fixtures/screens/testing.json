@@ -1036,6 +1036,108 @@
       "focus": "tg-details"
     },
     {
+      "name": "details-sentence",
+      "keys": ["ArrowEnd", "ArrowDown", "ArrowStart", "Enter"],
+      "params": {
+        "id": "try_271"
+      },
+      "state": {
+        "previews": [
+          {
+            "id": "try_271",
+            "name": "Lantern IPTV",
+            "summary": "A free player for your own channel lists, with a guide, favourites and subtitles, without ads, on every TV of the house, and with the same lists and the same favourites on each of them.",
+            "category": "video",
+            "kind": "wgt",
+            "source": {
+              "type": "github-release",
+              "repo": "sample/lantern-iptv",
+              "ownerId": 1,
+              "tag": "v1.4.0",
+              "asset": "x"
+            },
+            "artifact": {
+              "url": "u",
+              "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+              "size": 5138022
+            },
+            "author": {
+              "name": "swenson",
+              "confirmed": false
+            },
+            "badge": "community",
+            "privileges": [
+              "http://tizen.org/privilege/filesystem.read",
+              "http://tizen.org/privilege/internet",
+              "http://tizen.org/privilege/tv.inputdevice",
+              "http://developer.samsung.com/privilege/productinfo"
+            ],
+            "hosts": ["*"],
+            "minTizen": "2.4",
+            "debugStart": false,
+            "rollout": {
+              "approvedBy": "human",
+              "mergedAt": "2026-11-28T10:00:00Z"
+            },
+            "license": "GPL-3.0-only",
+            "preview": true,
+            "pull": 271,
+            "trial": {
+              "id": "lantern-iptv"
+            }
+          }
+        ]
+      },
+      "testing": {
+        "rows": [
+          {
+            "pull": 271,
+            "title": "build(catalog): add lantern-iptv",
+            "author": "sample-author",
+            "opened": "2026-11-30T08:23:42Z",
+            "draft": false,
+            "commit": "000000000000000000000000000000000000010f",
+            "change": "new",
+            "card": {
+              "findings": 153,
+              "kinds": {
+                "remote-script": 28
+              },
+              "clamav": "clean",
+              "osv": "clean",
+              "yara": "no new match",
+              "emulator": "clean",
+              "emulatorKinds": {},
+              "virustotal": {
+                "malicious": 0,
+                "suspicious": 0
+              },
+              "reasons": [
+                "The dynamic run reached hosts whose domains observedHosts does not list: api.lantern.example, geo.lantern.example, ip.example, cdn.example, node1.lantern.example, node2.lantern.example, node3.lantern.example, node4.lantern.example, node5.lantern.example, node6.lantern.example, node7.lantern.example, node8.lantern.example, node9.lantern.example, node10.lantern.example, node11.lantern.example, node12.lantern.example, node13.lantern.example, node14.lantern.example, node15.lantern.example, node16.lantern.example, node17.lantern.example, node18.lantern.example, node19.lantern.example, node20.lantern.example, node21.lantern.example, node22.lantern.example, node23.lantern.example, node24.lantern.example."
+              ]
+            },
+            "app": {
+              "id": "lantern-iptv",
+              "name": "Lantern IPTV",
+              "summary": "A free player for your own channel lists, with a guide, favourites and subtitles, without ads, on every TV of the house, and with the same lists and the same favourites on each of them.",
+              "author": "swenson",
+              "category": "video",
+              "kind": "wgt",
+              "version": "1.4.0",
+              "size": 5138022,
+              "minTizen": "2.4"
+            },
+            "picture": "1111111111111111111111111111111111111111111111111111111111111111",
+            "blocked": null,
+            "refused": null,
+            "entryId": "try_271"
+          }
+        ]
+      },
+      "focus": "tg-details",
+      "reads": ".tg-sm"
+    },
+    {
       "name": "trying",
       "state": {
         "queue": [

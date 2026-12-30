@@ -24,6 +24,7 @@ import { worksOn } from "./app-parts";
 import { shotLabel } from "./app-shots";
 import { addCss, tall } from "./css";
 import { dayText, hostGroups, sizeText } from "./entry-info";
+import { focus } from "./focus";
 import { Focusable } from "./focusable";
 import { LINES, Status, type StatusPart } from "./home-hero";
 import { t } from "./i18n";
@@ -32,7 +33,7 @@ import { failText, notInstalled, refusedBy } from "./install-problem";
 import { At, Button, Spoken } from "./kit";
 import { pictureUrl, whenDecoded } from "./picture";
 import { accessFor, type Access } from "./privileges";
-import { ScrollArea } from "./scroll";
+import { ScrollArea, showFocused } from "./scroll";
 import { Qr, useQr } from "./search-qr";
 import type { StoreView } from "./state";
 import type { AppView, LogLine, Refusal, TestingState } from "./state-types";
@@ -53,7 +54,7 @@ import { ev, FRAME, move } from "./tokens";
 export const PULLS = "https://github.com/tizenshelf/tizenshelf-catalog/pull/";
 /** The lower half's height, down to the edge of the safe area. */
 const ROOM = ev.safe.bottom - AT.lower;
-/** From the longest column of the details to the line of facts under it. */
+/** From the longest column of the details to what is under it, and from there to the line of facts. */
 const FACTS_GAP = 48;
 
 /** How many lines fit: one less after each look, while the box ends under `room` (large text, a
@@ -125,6 +126,9 @@ addCss(
       "}.tg-pg.more .tg-mv{transform:translateY(" +
       String(AT.details - AT.lower) +
       "px)}",
+    ".tg-sm{max-width:1240px;line-height:1.35;text-align:left;word-wrap:break-word;color:" +
+      ev.text2 +
+      "}",
     // (its parts have their places on the screen: the area starts at the safe edge, and 1 px in)
     ".tg-pt{position:relative;margin-top:-" + String(FRAME.safeY + 1) + "px}",
     ".tg-pg.more .tg-l{max-width:560px}",
@@ -319,8 +323,15 @@ const may = (row: Access): VNode => (
 );
 
 /** What the entry says, beside what the check found. A stranger's words stay plain text. */
-function Beside(props: { app: TestApp; entry: CatalogEntry | null; facts: number }): VNode {
-  const { app, entry, facts } = props;
+function Beside(props: {
+  app: TestApp;
+  entry: CatalogEntry | null;
+  /** The whole sentence about the app, when the page had it cut. */
+  words: string;
+  foot: Foot;
+}): VNode {
+  const { app, entry, words } = props;
+  const { under, facts } = props.foot;
   const card = app.row?.card ?? null;
   const access = (entry?.privileges ?? []).map(accessFor);
   const connects = entry ? connectsTo(entry, card ? unnamedHosts(card) : []) : [];
@@ -346,6 +357,13 @@ function Beside(props: { app: TestApp; entry: CatalogEntry | null; facts: number
         ? column(1, t("testing.may"), access.length ? access.map(may) : [t("testing.noAccess")])
         : null}
       {entry ? column(2, t("testing.connects"), connects) : null}
+      {words ? (
+        <At x={ev.safe.x} y={under} w={1728} class="tg-r">
+          <div class="tg-sm" dir="auto">
+            {words}
+          </div>
+        </At>
+      ) : null}
       <At x={ev.safe.x} y={facts} w={1728} class="tg-r tg-ft">
         <Status
           parts={factsOf(app, entry, card !== null && findingsOf(card).length === 0).map(
@@ -650,20 +668,42 @@ function sinceOf(app: TestApp): string[] | null {
   ];
 }
 
-/** With the details open: where the longest column ends, and with it the line of facts. */
-function useFoot(box: { current: HTMLElement | null }, details: boolean): [number, number] {
-  const [[facts, end], setFoot] = useState<[number, number]>([0, 0]);
+interface Foot {
+  /** Under the longest column: the whole sentence, if the page had it cut. */
+  under: number;
+  /** Under that: the line of facts. */
+  facts: number;
+  /** Where that line ends. */
+  end: number;
+}
+/** What stands where with the details open. */
+function useFoot(box: { current: HTMLElement | null }, details: boolean): Foot {
+  const [foot, setFoot] = useState<Foot>({ under: 0, facts: 0, end: 0 });
   useLayoutEffect(() => {
     if (!details || !box.current) return;
+    const words = box.current.querySelector<HTMLElement>(".tg-sm");
     const ends = Array.from(box.current.querySelectorAll<HTMLElement>(".tg-l")).map(
       (column) => AT.details + column.offsetTop + column.offsetHeight
     );
     const line = box.current.querySelector<HTMLElement>(".tg-ft");
-    const now = Math.max(...ends) + FACTS_GAP;
-    const foot = now + (line?.offsetHeight ?? 0) + FACTS_GAP / 2;
-    if (now !== facts || foot !== end) setFoot([now, foot]);
+    const under = Math.max(...ends) + FACTS_GAP;
+    const facts = under + (words ? words.offsetHeight + FACTS_GAP : 0);
+    const end = facts + (line?.offsetHeight ?? 0) + FACTS_GAP / 2;
+    if (under !== foot.under || facts !== foot.facts || end !== foot.end)
+      setFoot({ under, facts, end });
   });
-  return [facts, end];
+  return foot;
+}
+
+/** The app's sentence, if the page over the buttons has no room for all of it. */
+function useCutWords(details: boolean): string {
+  const [words, setWords] = useState("");
+  useLayoutEffect(() => {
+    const line = document.querySelector<HTMLElement>(".tg-w p");
+    const cut = line !== null && line.scrollHeight > line.clientHeight + 1;
+    setWords(details && cut ? line.textContent : "");
+  }, [details]);
+  return words;
 }
 
 /** Under the buttons: why it cannot be tried or how it was answered, else what the check found. */
@@ -675,9 +715,21 @@ function Lower(props: { page: PageProps; why: [string, string] | null }): VNode 
   const answer = app.app?.trial?.answer;
   const code = pull !== undefined && app.adopted === undefined && answer?.what !== "approved";
   const box = useRef<HTMLDivElement>(null);
-  const [facts, end] = useFoot(box, details);
+  const words = useCutWords(details);
+  const foot = useFoot(box, details);
+  // the button that opened the details glides under all that was found: a long list ends below the
+  // screen, and the page goes on just as far as shows it
+  useEffect(() => {
+    const part = box.current;
+    const glide = part?.querySelector(".tg-mv");
+    if (!details || !part || !glide) return;
+    const from = part.getBoundingClientRect();
+    const at =
+      (glide.getBoundingClientRect().top - from.top) / (from.width / part.offsetWidth || 1);
+    showFocused(focus, AT.details - AT.lower - at);
+  }, [details, words, foot.end]);
   const all = (
-    <div ref={box} class="tg-pt" style={{ height: details ? end : FRAME.h - 1 }}>
+    <div ref={box} class="tg-pt" style={{ height: details ? foot.end : FRAME.h - 1 }}>
       {why ? (
         <Why words={why} />
       ) : app.row?.card ? (
@@ -691,7 +743,7 @@ function Lower(props: { page: PageProps; why: [string, string] | null }): VNode 
           />
         </div>
       ) : null}
-      {details ? <Beside app={app} entry={pinned(view, app.id)} facts={facts} /> : null}
+      {details ? <Beside app={app} entry={pinned(view, app.id)} words={words} foot={foot} /> : null}
       {!why && !details && shots.length > 0 ? (
         <Shot sha={shots[0]} count={shots.length} onOpen={onShot} />
       ) : null}

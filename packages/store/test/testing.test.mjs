@@ -257,6 +257,16 @@ test("a stranger's list is cut and checked", () => {
   }
 });
 
+test("a sentence of the check that names many addresses is kept whole", () => {
+  const hosts = Array.from({ length: 12 }, (_, i) => `host-${String(i)}.sample-network.example`);
+  const said = `The dynamic run reached hosts whose domains observedHosts does not list: ${hosts.join(", ")}.`;
+  const reasons = [said, "x".repeat(50000)];
+  const app = row(7, "new-app");
+  const { rows } = readList(listOf({ ...app, card: { ...app.card, reasons } }));
+  assert.equal(rows[0].card.reasons[0], said);
+  assert.equal(rows[0].card.reasons[1].length, 2000, "a stranger's text has a bound");
+});
+
 test("small pictures are checked, kept by name and dropped with their app", async () => {
   const at = WAITING_BASE + "pictures/" + SHOT + ".jpg";
   const picture = "pictures/" + SHOT + ".jpg";
