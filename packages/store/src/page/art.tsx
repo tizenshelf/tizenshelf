@@ -1206,12 +1206,14 @@ export function prefetchArt(list: CatalogEntry[], kind: ArtKind): void {
 /**
  * The kept picture as a box's background (a canvas copy when it cannot be encoded); it fades in once it is
  * drawn and decoded, and shows at once when it already was. Preact only owns the empty wrapper.
+ * `place`: what stands there until the picture covers it.
  */
 export function ArtCanvas(props: {
   entry: CatalogEntry;
   kind: ArtKind;
   shot?: string;
   class?: string;
+  place?: { current: HTMLElement | null };
 }): VNode {
   const ref = useRef<HTMLSpanElement>(null);
   const size = SIZE[props.kind];
@@ -1234,6 +1236,9 @@ export function ArtCanvas(props: {
         while (box.firstChild) box.removeChild(box.firstChild);
         box.appendChild(el);
       };
+      const covered = (): void => {
+        if (props.place?.current) props.place.current.style.display = "none";
+      };
       if (typeof art === "string") {
         // an image element, not a box's background: Chromium composites a lone image directly,
         // as the picture it is, so it is never painted into tiles again (decorative: no alt
@@ -1252,16 +1257,21 @@ export function ArtCanvas(props: {
           if (!live) return;
           put(img);
           // (a frame without, then the fade in; none for one shown before)
-          if (on.endsWith(" now")) img.className = on;
-          else
+          if (on.endsWith(" now")) {
+            img.className = on;
+            covered();
+          } else {
+            img.addEventListener("transitionend", covered);
             requestAnimationFrame(() => {
               img.className = on;
             });
+          }
         });
       } else {
         const copy = copyOf(art);
         copy.className = on;
         put(copy);
+        covered();
         const source = sourceOf(props.entry, props.kind, props.shot);
         if (source && !artNow(props.entry, props.kind, props.shot)) stop = whenFound(source, ask);
       }
@@ -1269,7 +1279,12 @@ export function ArtCanvas(props: {
     const ask = (): void => {
       requestArt(props.entry, props.kind, props.shot, show);
     };
-    ask();
+    if (props.place?.current && iconState(props.entry.id) === "wait")
+      // on its way: a quiet plate on the field, there at once (a drawing of it would wait for the
+      // remote to rest, and hold up the cards whose icon is there)
+      props.place.current.style.background =
+        "linear-gradient(" + ev.plate + "," + ev.plate + "),rgb(" + artColor(props.entry) + ")";
+    else ask();
     sync = false;
     return () => {
       live = false;

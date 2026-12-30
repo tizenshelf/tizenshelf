@@ -165,6 +165,30 @@ test("a letter tile drawn for an icon that did not load is never kept as that ic
   }
 });
 
+test("a card has its place until its picture covers it, and none is drawn before its icon is there", async () => {
+  const root = doc.body.appendChild(doc.createElement("div"));
+  const place = { current: doc.createElement("i") };
+  const show = () =>
+    preact.render(h(art.ArtCanvas, { entry: entry("coming"), kind: "card", place }), root);
+  const box = () => root.querySelector(".os-art-w");
+  setIconSources(SOURCES, ["coming"]);
+  try {
+    show();
+    await new Promise((resolve) => art.afterArt(resolve));
+    assert.equal(box().firstChild, null, "nothing that would turn into the icon");
+    assert.match(place.current.style.background, /rgb\(63,175,243\)$/, "its category's colour");
+    setIconSources({ ...SOURCES, coming: "http://x/coming.png" });
+    show();
+    assert.notEqual(place.current.style.display, "none", "it stands while the icon is drawn");
+    await until(() => box().firstChild !== null, "the icon's card");
+    assert.equal(place.current.style.display, "none");
+    await new Promise((resolve) => art.afterArt(resolve));
+  } finally {
+    preact.render(null, root);
+    setIconSources(SOURCES);
+  }
+});
+
 test("pictures that did not load come once the service answers again", async (t) => {
   const icon = "http://x/icon/" + "e".repeat(64);
   const file = "f".repeat(64) + ".card3-square.png";

@@ -20,7 +20,7 @@ import { iconState, Label, Same } from "./kit";
 import { isPreview } from "./entry-info";
 import { router } from "./router";
 import type { Failure, LiveJob } from "./state";
-import { ev, move, type as typeScale } from "./tokens";
+import { contrast, ev, move, type as typeScale } from "./tokens";
 
 addStrings({
   "home.mixed": "Reviewed, then the newest",
@@ -103,6 +103,21 @@ addCss(
     ".hm-row .art .os-art,.hm-row .art:after{border-radius:" +
     String(ev.radius.card) +
     "px}" +
+    // a card is there before its picture: a place as the start shows them, opaque over those. All
+    // of a row's are drawn before its first art (z-index): one after an art, whose shadow reaches
+    // it, would be a layer of its own. So would one on a card that comes in by itself
+    ".arr .hm-sh .hm-pl{visibility:hidden}" +
+    ".hm-pl{position:absolute;z-index:-1;left:0;top:0;width:" +
+    String(CARD.w) +
+    "px;height:" +
+    String(CARD.h) +
+    "px;border-radius:" +
+    String(ev.radius.card) +
+    "px;background:" +
+    contrast[ev.panel] +
+    "}.f>.hm-pl{transform:scale(" +
+    String(ev.lift.card) +
+    ")}.under .hm-pl{opacity:0}" +
     // the ring and the shadow are a layer over the art, cast outside it only. They are on the card
     // in the key's own frame, and grow with it
     ".hm-row .art:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;box-shadow:" +
@@ -239,6 +254,7 @@ function Card(props: CardProps): VNode {
   const what = job ? stepWords(job) : (props.failed ?? (isPreview(e) ? t("preview.not") : null));
   const percent = jobPercent(job);
   const have = what === null && props.owned !== undefined;
+  const place = useRef<HTMLElement>(null);
   return (
     <Focusable
       id={props.id}
@@ -252,10 +268,11 @@ function Card(props: CardProps): VNode {
         router.push("app", { id: e.id });
       }}
     >
+      <i ref={place} class="hm-pl" />
       <div class="art">
         {/* always the icon on its field: every card in a row is the same kind of thing (the
           pictures belong to the app page) */}
-        <ArtCanvas entry={e} kind="card" />
+        <ArtCanvas entry={e} kind="card" place={place} />
         {share !== null ? (
           <Cover share={share} size={CARD.w} radius={ev.radius.card} ms={ms} />
         ) : null}
