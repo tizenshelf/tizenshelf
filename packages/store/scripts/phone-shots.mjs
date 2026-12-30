@@ -106,7 +106,11 @@ const server = createServer((req, res) => {
     req.on("close", () => clearInterval(beat));
     return res.write("event: alive\ndata: \n\n");
   }
-  const types = { html: "text/html", js: "text/javascript", css: "text/css", woff2: "font/woff2" };
+  if (name === "phone.js") {
+    res.setHeader("Content-Encoding", "gzip");
+    return reply(200, readFileSync(path.join(dist, "phone.js.gz")), "text/javascript");
+  }
+  const types = { html: "text/html", css: "text/css", woff2: "font/woff2" };
   try {
     return reply(
       200,

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Bundles the phone page (src/phone, served to phones by the store service) into `outDir`:
-// phone.js as one IIFE for current browsers (ES2017, no ES5 lowering), phone.css from the tokens,
-// the font and index.html. Phones run modern browsers; the TV page keeps its ES5 build.
+// phone.js.gz as one IIFE for current browsers (ES2017, no ES5 lowering; the server sends it packed),
+// phone.css from the tokens, the font and index.html. Phones run modern browsers; the TV page keeps its ES5 build.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { parse } from "acorn";
 import { build } from "esbuild";
 
@@ -35,7 +36,7 @@ const ownWords = {
   }
 };
 
-/** Writes index.html, phone.js, phone.css and the fonts into `outDir`; returns the file names. */
+/** Writes index.html, phone.js.gz, phone.css and the fonts into `outDir`; returns the file names. */
 export async function buildPhone(outDir) {
   mkdirSync(outDir, { recursive: true });
   await build({
@@ -53,7 +54,11 @@ export async function buildPhone(outDir) {
     minify: true,
     plugins: [ownWords]
   });
-  parse(readFileSync(path.join(outDir, "phone.js"), "utf8"), { ecmaVersion: 2017 });
+  const script = path.join(outDir, "phone.js");
+  const text = readFileSync(script);
+  parse(text.toString("utf8"), { ecmaVersion: 2017 });
+  writeFileSync(script + ".gz", gzipSync(text, { level: 9 }));
+  rmSync(script);
   const { phoneCss } = require(path.join(root, "build", "phone", "css.js"));
   writeFileSync(path.join(outDir, "phone.css"), phoneCss());
   for (const [from, to] of [
@@ -70,5 +75,5 @@ export async function buildPhone(outDir) {
       '    <link rel="stylesheet" href="phone.css" />\n  </head>\n  <body>\n' +
       '    <div id="root"></div>\n    <script src="phone.js"></script>\n  </body>\n</html>\n'
   );
-  return ["index.html", "phone.js", "phone.css", "overpass.woff2", "overpass-vi.woff2"];
+  return ["index.html", "phone.js.gz", "phone.css", "overpass.woff2", "overpass-vi.woff2"];
 }
