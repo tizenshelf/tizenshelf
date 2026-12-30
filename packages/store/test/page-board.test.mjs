@@ -245,7 +245,7 @@ test("the sheet calls the service, and Remove asks before it removes", async () 
   assert.equal(closed, 3);
 });
 
-test("rows: a staged next version, clock times, a job with no percent yet, an unreadable date", async () => {
+test("rows: a staged next version, clock times, a job that signs, an unreadable date", async () => {
   const { BoardRowView } = await import("../build/page/board-row.js");
   const at = (hh, mm) => new Date(2026, 11, 1, hh, mm).toISOString();
   const s = {
@@ -274,7 +274,7 @@ test("rows: a staged next version, clock times, a job with no percent yet, an un
   const view = (row, open) =>
     h(BoardRowView, { row, initial: false, open, focused: open, onPrimary() {}, onMore() {} });
   const html = render(h("div", null, [view(byId.a, false), view(byId.c, true)]));
-  assert.match(html, /class="job-b"[^>]*>.*class="os-run"/, "a step with no percent runs the line");
+  assert.match(html, /<em>60 %<\/em>/, "signing stands at the end of the download");
   assert.match(html, /Signing for this TV<.*2\.1\.0</);
   assert.match(html, /Updated at 09:05\.</, "an unreadable date is left out");
   assert.match(html, /os-btn ma-btn f.*Open.*More/, "the focused row's button is white");

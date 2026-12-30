@@ -5,7 +5,7 @@
 import { letters } from "@tizenshelf/core/dist/letter-tile";
 import type { AppView, Policy, StoreState } from "./api";
 import { communityOf, entries, previewsOf, two } from "./entry-info";
-import type { LiveJob } from "./state";
+import { liveJob, type LiveJob } from "./state";
 import type { TestEntry } from "./testing-model";
 
 export type Filter = "all" | "updates" | "installing";
@@ -148,9 +148,12 @@ function boardRow(facts: BoardFacts, app: AppView): BoardRow {
     removing: isRunning && (live ? live.kind : job?.kind) === "remove",
     job: isRunning
       ? (live ??
-        (job
-          ? { kind: job.kind, step: job.step ?? "ready", percent: job.percent, asked: job.asked }
-          : { kind: app.version ? "update" : "install", step: "install" }))
+        liveJob(
+          app.entryId,
+          job
+            ? { ...job, step: job.step ?? "ready" }
+            : { kind: app.version ? "update" : "install", step: "install" }
+        ))
       : undefined,
     undoUntil: app.previous ? app.previous.expires : null,
     needsNewerTv: app.needsNewerTv === true,

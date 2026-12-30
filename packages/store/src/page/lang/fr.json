@@ -68,7 +68,6 @@
   "app.stage.got": "Téléchargée et vérifiée",
   "app.stage.signed": "Signée",
   "app.step.download": "Téléchargement",
-  "app.step.downloadPct": "Téléchargement {n} %",
   "app.step.install": "Installation",
   "app.step.pack": "Préparation",
   "app.step.queued": "En file d'attente",

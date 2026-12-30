@@ -68,7 +68,6 @@
   "app.stage.got": "ดาวน์โหลดและตรวจสอบแล้ว",
   "app.stage.signed": "ลงนามแล้ว",
   "app.step.download": "กำลังดาวน์โหลด",
-  "app.step.downloadPct": "กำลังดาวน์โหลด {n} %",
   "app.step.install": "กำลังติดตั้ง",
   "app.step.pack": "กำลังแพ็กสำหรับทีวีเครื่องนี้",
   "app.step.queued": "รอคิว",

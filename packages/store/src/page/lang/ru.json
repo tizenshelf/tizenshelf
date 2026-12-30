@@ -68,7 +68,6 @@
   "app.stage.got": "Загружено и проверено",
   "app.stage.signed": "Подписано",
   "app.step.download": "Загрузка",
-  "app.step.downloadPct": "Загрузка {n} %",
   "app.step.install": "Установка",
   "app.step.pack": "Упаковка",
   "app.step.queued": "В очереди",

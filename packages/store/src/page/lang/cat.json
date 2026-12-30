@@ -68,7 +68,6 @@
   "app.stage.got": "Baixada i comprovada",
   "app.stage.signed": "Signada",
   "app.step.download": "S'està baixant",
-  "app.step.downloadPct": "S'està baixant {n} %",
   "app.step.install": "S'està instal·lant",
   "app.step.pack": "S'està empaquetant",
   "app.step.queued": "A la cua",

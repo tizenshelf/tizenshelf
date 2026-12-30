@@ -68,7 +68,6 @@
   "app.stage.got": "Downloaded and checked",
   "app.stage.signed": "Signed",
   "app.step.download": "Downloading",
-  "app.step.downloadPct": "Downloading {n} %",
   "app.step.install": "Installing",
   "app.step.pack": "Packing for this TV",
   "app.step.queued": "Waiting in line",

@@ -41,7 +41,7 @@ paired phone can also start an install. Then the flow starts at step 3.
    [controller.ts](../../packages/store/src/service/controller.ts) sends each
    step as a `queue` event on `/events`. `onEvent` in
    [state.ts](../../packages/store/src/page/state.ts) keeps the step, or the
-   failure. The app page shows the step on its button (`stepLabel` in
+   failure. The app page shows the step on its button (`stepWords` in
    [app-progress.tsx](../../packages/store/src/page/app-progress.tsx)).
 
 ## Where it can fail

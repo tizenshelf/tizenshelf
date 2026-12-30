@@ -69,8 +69,10 @@ The focus is the pointer. A person must find it at once, from the sofa.
   between them. The code for a phone stands in the same place.
 - A layer exists before the key that moves it. A new key takes over from where
   the movement stands.
-- Progress is true or it is not shown. The bar and the filling icon show bytes
-  that arrived. A step with no known share runs a line and says its name.
+- Progress is true or it is not shown. The bar, its percent and the filling
+  icon are one share of the whole install: the bytes that arrived, then the
+  TV's own percent. It never goes back, and is full when the app is there.
+  While it stands, a light runs over it.
 
 ## The phone page
 

@@ -68,7 +68,6 @@
   "app.stage.got": "Letöltve és ellenőrizve",
   "app.stage.signed": "Aláírva",
   "app.step.download": "Letöltés",
-  "app.step.downloadPct": "Letöltés {n} %",
   "app.step.install": "Telepítés",
   "app.step.pack": "Csomagolás",
   "app.step.queued": "Sorban áll",

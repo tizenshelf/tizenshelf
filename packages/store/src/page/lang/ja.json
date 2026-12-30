@@ -68,7 +68,6 @@
   "app.stage.got": "ダウンロードと確認が完了",
   "app.stage.signed": "署名済み",
   "app.step.download": "ダウンロード中",
-  "app.step.downloadPct": "ダウンロード中 {n} %",
   "app.step.install": "インストール中",
   "app.step.pack": "パッケージ中",
   "app.step.queued": "順番待ち",

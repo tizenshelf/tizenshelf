@@ -68,7 +68,6 @@
   "app.stage.got": "Đã tải xuống và kiểm tra",
   "app.stage.signed": "Đã ký",
   "app.step.download": "Đang tải xuống",
-  "app.step.downloadPct": "Đang tải xuống {n} %",
   "app.step.install": "Đang cài đặt",
   "app.step.pack": "Đang đóng gói",
   "app.step.queued": "Đang chờ",

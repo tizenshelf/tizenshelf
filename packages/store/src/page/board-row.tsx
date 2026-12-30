@@ -13,7 +13,7 @@ import { Focusable } from "./focusable";
 import { addStrings, t } from "./i18n";
 import { AppIcon, Label } from "./kit";
 import { Mark } from "./mark";
-import { Bar, Cover, jobShare, stepWords, usePace } from "./app-progress";
+import { Bar, Cover, jobPercent, jobShare, stepWords, usePace } from "./app-progress";
 import { addCss, tallLine } from "./css";
 import { Icon } from "./icons";
 import { ev, type as typeScale } from "./tokens";
@@ -160,6 +160,7 @@ export function BoardRowView(props: {
   const rowFocused = props.focused;
   const running = r.status === "running";
   const share = running ? jobShare(r.job) : null;
+  const percent = running ? jobPercent(r.job) : "";
   const ms = usePace(share);
   return (
     <Focusable
@@ -174,7 +175,7 @@ export function BoardRowView(props: {
     >
       <div class="ma-ic">
         <RowIcon row={r} size={ICON} />
-        {share !== null && r.removing !== true ? (
+        {share !== null ? (
           <Cover share={share} size={ICON} radius={Math.round(ICON * 0.22)} ms={ms} />
         ) : null}
       </div>
@@ -192,9 +193,7 @@ export function BoardRowView(props: {
               <bdi>{versionWords(r.to)}</bdi>
             </span>
           ) : null}
-          {share !== null && r.job?.step === "download" ? (
-            <em>{String(Math.round(share * 100)) + " %"}</em>
-          ) : null}
+          {percent ? <em>{percent}</em> : null}
         </div>
       </div>
       {running ? (

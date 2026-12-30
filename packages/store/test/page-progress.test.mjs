@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createRequire } from "node:module";
-import { jobOf, stepLabel, useLanded } from "../build/page/app-progress.js";
+import { jobOf, jobPercent, jobRoom, stepWords, useLanded } from "../build/page/app-progress.js";
+import { liveJob } from "../build/page/state.js";
 import { fakeDocument } from "./page-fake.mjs";
 
 const preact = createRequire(import.meta.url)("preact");
@@ -30,31 +31,58 @@ test("the live step wins over the last state, a queued job waits in line", () =>
   assert.equal(jobOf(view, "d").step, "ready");
   // the TV took it before the service started anew
   view.state.apps = [{ entryId: "e", status: "installing", version: "1.0" }];
-  assert.deepEqual(jobOf(view, "e"), { kind: "update", step: "install" });
+  assert.equal(jobOf(view, "e").kind, "update");
+  assert.equal(jobOf(view, "e").step, "install");
 });
 
-test("the button names the step, with the percent while it downloads", () => {
-  assert.equal(stepLabel({ kind: "install", step: "download", percent: 41.6 }), "Downloading 42 %");
-  assert.equal(stepLabel({ kind: "install", step: "ready" }), "Getting ready");
-  assert.equal(stepLabel({ kind: "install", step: "sign" }), "Signing for this TV");
-  assert.equal(stepLabel({ kind: "install", step: "something-new" }), "Installing");
-  assert.equal(stepLabel(undefined), "Waiting in line");
-  // a removal is never called an install, whatever step it reports
-  assert.equal(stepLabel({ kind: "remove", step: "install" }), "Removing");
+test("the line names the step, with the percent once the job has begun", () => {
+  const says = (kind, step, percent) => {
+    const job = liveJob("a", { kind, step, percent });
+    return [stepWords(job), jobPercent(job)].join(" ").trim();
+  };
+  assert.equal(says("install", "queued"), "Waiting in line");
+  assert.equal(says("install", "ready"), "Getting ready");
+  assert.equal(says("install", "download", 50), "Downloading 30 %");
+  assert.equal(says("install", "sign"), "Signing for this TV 60 %");
+  assert.equal(says("install", "install", 40), "Installing 76 %");
+  assert.equal(says("install", "something-new"), "Installing 60 %");
+  assert.equal(stepWords(undefined), "Waiting in line");
+  // a removal is never called an install, whatever step it reports, and nobody knows its share
+  assert.equal(says("remove", "install"), "Removing");
 });
 
-test("the bar fills with the download; no share is made up for the other steps", async () => {
-  const { jobShare, jobRoom } = await import("../build/page/app-progress.js");
-  const install = (step, percent) => ({ kind: "install", step, percent });
-  assert.equal(jobShare(undefined), null);
-  assert.equal(jobShare(install("queued")), 0);
-  assert.equal(jobShare(install("download", 50)), 0.5);
-  assert.equal(jobShare(install("download")), null);
-  assert.equal(jobShare(install("sign")), null);
-  // the large picture fills with it, stands whole while the TV works, and is dark after a failure
-  assert.equal(jobRoom(install("download", 50), false, 200).cover, 0.5);
-  assert.equal(jobRoom(install("sign"), false, 200).cover, undefined);
-  assert.equal(jobRoom({ kind: "remove", step: "remove" }, false, 200).light, 1);
+test("one share for the whole job: it only rises, and is whole only with the app", () => {
+  const play = (id, kind, steps) => {
+    let job;
+    return steps.map(([step, percent]) => {
+      job = liveJob(id, { kind, step, percent }, job);
+      return job;
+    });
+  };
+  const rises = (jobs) => {
+    jobs.forEach((job, i) => {
+      assert.ok(job.share >= (jobs[i - 1]?.share ?? 0), job.step + " " + String(job.share));
+      assert.ok(job.share < 1);
+      assert.notEqual(jobPercent(job), "100 %");
+      // the large picture shows the same share
+      assert.equal(jobRoom(job, false, 200).cover, job.share);
+    });
+    return jobs.map((job) => Math.round(job.share * 100));
+  };
+  const tv = [0, 10, 51, 100].map((n) => ["install", n]);
+  const got = [["queued"], ["download", 0], ["download", 50], ["download", 100], ["verify"]];
+  assert.deepEqual(
+    rises(play("a", "install", got.concat([["pack"], ["sign"]], tv))),
+    [0, 0, 30, 60, 60, 60, 60, 60, 64, 80, 99]
+  );
+  // the TV refused it for the app that is there, which goes first; then it installs again
+  rises(play("a", "update", got.concat(tv.slice(0, 3), [["remove"]], tv)));
+  // tried again after a failure, it begins anew
+  assert.equal(play("a", "install", got.concat([["queued"]])).pop().share, 0);
+  // nothing to download: a build from a computer, and an undo
+  assert.deepEqual(rises(play("dev-a", "update", [["sign"]].concat(tv))), [0, 0, 10, 51, 99]);
+  assert.deepEqual(rises(play("a", "undo", [["sign"]].concat(tv))), [0, 0, 10, 51, 99]);
+  assert.equal(jobRoom(undefined, false, 200).light, 1);
   assert.equal(jobRoom(undefined, true, 200).cover, 0);
 });
 

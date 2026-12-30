@@ -68,7 +68,6 @@
   "app.stage.got": "Gedownload en gecontroleerd",
   "app.stage.signed": "Ondertekend",
   "app.step.download": "Downloaden",
-  "app.step.downloadPct": "Downloaden {n} %",
   "app.step.install": "Installeren",
   "app.step.pack": "Verpakken",
   "app.step.queued": "Wacht in de rij",
