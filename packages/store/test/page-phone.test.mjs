@@ -236,6 +236,21 @@ test("an app's page has a code that opens it on a phone, while its button has th
   assert.doesNotMatch(root.textContent, /Scan the code/);
 });
 
+test("Back from an app's code to All apps: the page that fades out puts no picture there", async () => {
+  router.go("home");
+  await until(() => focus.set("home-all-twellie"), "All apps is there");
+  await until(() => place() === undefined, "the page moved down: no picture");
+  router.push("app", { id: "twellie" });
+  await until(() => focus.set("app-on-phone"), "the button is there");
+  await key(13);
+  await until(() => place() === "room-s code", "the code is the picture");
+  router.back();
+  await until(() => focus.current() === "home-all-twellie", "Home, where it was left");
+  await until(() => !classOf("gone"), "the page has faded out");
+  await settle();
+  assert.equal(place(), undefined);
+});
+
 test("the invitation comes once, after first run, and gives way to the phone", async () => {
   const settings = { ...state.settings, phoneInvited: false };
   await now({ settings });

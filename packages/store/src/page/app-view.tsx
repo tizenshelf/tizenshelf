@@ -941,7 +941,10 @@ export function AppParts(props: {
   const code = usePhoneCode(phoneFor(props.state, e), e);
   const dark = problem !== undefined && !refused && !installed;
   const room = useJobRoom(e.id, busy ? job : undefined, dark, ms);
+  const route = useRef(router.current().name).current;
   useLayoutEffect(() => {
+    // (left, and still fading out over Home: the picture is Home's by now)
+    if (router.current().name !== route) return;
     setRoom(roomOf(views.view, e, { ...room, code: code.text }));
   }, [e.id, iconState(e.id), views.view, room.light, room.cover, code.text]);
   const otherKey = refusedForKey(props.state, e.id);
