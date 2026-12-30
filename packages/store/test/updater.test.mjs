@@ -165,7 +165,7 @@ const place = (page) =>
       const r = document.querySelector(q).getBoundingClientRect();
       return [r.left, r.top, r.width, r.height];
     };
-    return [".up-tile", ".up-t", ".up-p", ".up-row", ".up-line"].map(box).flat();
+    return [".up-own", ".up-t", ".up-p", ".up-row", ".up-line"].map(box).flat();
   });
 const job = async (page, steps, id = "tizenshelf") => {
   for (const step of steps) await play(page, id, step);
@@ -777,7 +777,7 @@ test("no card for a person who has moved on, or who came for an app", { skip }, 
   }
 });
 
-test("Arabic fills the shelf from the right, in its own words", { skip }, async () => {
+test("Arabic fills the line from the right, in its own words", { skip }, async () => {
   const { page } = await openHelper("installing", "ar");
   await page.waitForSelector(".up-p.on");
   const lefts = await page.$$eval(".up-row i", (all) => all.map((e) => e.offsetLeft));

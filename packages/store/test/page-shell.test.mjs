@@ -167,7 +167,7 @@ test("the page bundle is ES5 and its stylesheet has nothing Chromium 47 lacks", 
   // Runtime APIs and markup Chromium 47 lacks (globalThis 71, <use href> 50).
   assert.doesNotMatch(js, /\bglobalThis\b/);
   assert.doesNotMatch(js, /<use\b/);
-  assert.match(css, /#ff8a4c/);
+  assert.match(css, /#ece4d6/);
   // the shell's own rules ship too, not only the screens'
   assert.match(css, /\.os-notice\{/);
   assert.match(css, /@keyframes st-up\{/);

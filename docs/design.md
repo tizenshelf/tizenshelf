@@ -13,7 +13,8 @@ bring the colour, and the thing with the focus lifts.
   white, less opaque, never a grey of its own.
 - Colour comes from the apps' pictures and icons. The store adds none. The light
   behind the large picture has the main colour of the app's icon.
-- Terracotta belongs to the mark only.
+- The mark is an ink bag on ivory. Only the tiles of the update screen go from
+  that ivory to brown.
 - Amber means attention: a warning or a failure. Success is white text with a
   tick.
 - In Testing, amber is for what the check found and is rare and important. Other

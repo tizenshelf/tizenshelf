@@ -377,8 +377,7 @@ function showAppScreen(u: Shown, app: AppUpdate, known: boolean): void {
     title: known ? say(app.w, "updater.title", app.name) : "",
     line: known ? say(app.w, "updater.ready") : "",
     landed: 0,
-    rightToLeft: isRightToLeft(app.tag),
-    app: true
+    rightToLeft: isRightToLeft(app.tag)
   });
 }
 

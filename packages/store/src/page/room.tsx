@@ -23,6 +23,7 @@ import {
   sourceOf,
   whenFound
 } from "./art";
+import { IVORY } from "./bag";
 import { addCss } from "./css";
 import { artColor } from "./entry-info";
 import { lightOf } from "./field";
@@ -72,8 +73,8 @@ const LIGHT =
     : { x: 1064, y: 132, w: 372, h: 224, k: 2 };
 
 const MS = { tile: 160, out: 120, light: 240, cover: 240, uncover: 260, back: 200, late: 120 };
-/** The mark's own colour (its light on the start screen). */
-const MARK = [255, 122, 60];
+/** The mark's light on the start screen: a dim sand. */
+const MARK = [205, 180, 140];
 
 addCss(
   ".room-l,.room-s,.room-c{position:absolute;opacity:0;will-change:opacity}" +
@@ -97,8 +98,10 @@ addCss(
     ".room-s.code{background:" +
     ev.text +
     "}" +
-    // (the mark's own colours to the tile's corners, which are less round than its own)
-    ".room-s.mark{background:linear-gradient(135deg,#ffc58a,#ff8a4c 55%,#e5532e)}" +
+    // (the mark's ivory to the tile's corners, which are less round than its own)
+    ".room-s.mark{background:" +
+    IVORY +
+    "}" +
     // the cover: a box that slides up while the dark in it slides down as much. The chip cuts a plain
     // rectangle; the corners are the dark's own
     ".room-c,.room-c>i,.room-c b{left:0;top:0;width:400px;height:400px}" +
