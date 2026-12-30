@@ -366,10 +366,10 @@ export function measure(cfg) {
     });
 
   // ---- heading ----
-  // (Search sets its headings' place itself: search-row.tsx)
-  var lit = frame.querySelector(".hm-row:not(.sr-row) .f .art");
-  var over = lit && lit.closest(".hm-row").querySelector("h4");
-  if (over && shown(lit) && shown(over)) {
+  // (Search has two in one row: the apps of the catalog, and those from outside it)
+  var lit = frame.querySelector(".hm-row .f .art");
+  var overs = lit && shown(lit) ? lit.closest(".hm-row").querySelectorAll("h4") : [];
+  Array.prototype.filter.call(overs, shown).forEach(function (over) {
     var card = box(lit.getBoundingClientRect());
     var edge = (8 * (card.r - card.l)) / lit.offsetWidth;
     var words = ownText(over);
@@ -379,7 +379,7 @@ export function measure(cfg) {
         var room = card.t - edge - inkOf(node, over).b;
         if (room < 8) out.heading.push(label(over) + " " + room.toFixed(1) + " px over the ring");
       });
-  }
+  });
 
   // ---- line ----
   Array.prototype.forEach.call(frame.querySelectorAll(".ap-line"), function (job) {

@@ -250,7 +250,7 @@ addCss(
     ".sr-row .art>.sr-fd{height:100%}",
     ".sr-row h4{margin-top:0}",
     // (the foot of a heading stays 24 px over the cards: larger text grows into the 16 px above)
-    ".sr-row .sr-heads{position:relative;display:block;height:76px;margin-top:-16px;padding:0}",
+    ".sr-row .sr-heads{position:relative;display:block;height:84px;margin-top:-24px;padding:0}",
     ".sr-row .hm-card>.lab{transition-duration:180ms}",
     ".sr-row .hm-card>.lab.go{opacity:0;transition-duration:80ms}",
     // the way to the hidden apps: a place with nothing in it but the sign
