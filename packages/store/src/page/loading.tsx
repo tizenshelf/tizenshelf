@@ -36,9 +36,9 @@ export const loadingCss = [
   ".os-run{position:relative;display:block;flex:none;overflow:hidden;direction:ltr;height:6px;border-radius:3px;background:" +
     ev.hair +
     "}",
-  ".os-run>i{position:absolute;top:0;width:30%;height:100%;border-radius:3px;background:" +
-    ev.text +
-    ";animation:os-run 1.5s cubic-bezier(.45,0,.55,1) infinite}",
+  // The light is part of a strip that always covers the track. As a box of its own that came in from
+  // outside, it was not to be seen on a TV (Tizen 9) for the first second of each 1.5 s.
+  ".os-run>i{position:absolute;left:0;top:0;width:230%;height:100%;will-change:transform;background:linear-gradient(90deg,transparent 43.4%,rgba(245,245,247,1) 44.4%,rgba(245,245,247,1) 55.6%,transparent 56.6%);animation:os-run 1.5s cubic-bezier(.45,0,.55,1) infinite}",
   "html[dir=rtl] .os-run{transform:scaleX(-1)}",
   ".os-bone{display:block;border-radius:" + ev.radius.button + "px;background:" + ev.panel + "}",
   // on a panel, the next step up
@@ -53,11 +53,11 @@ export const loadingCss = [
     "ms ease-in both}",
   // (not held at its end: a held opacity stands over any later fade of the same thing)
   ".os-ld-in{animation:os-ld-in " + FADE_MS + "ms ease-out backwards}",
-  "@keyframes os-run{0%{transform:translateX(-100%)}100%{transform:translateX(334%)}}",
+  "@keyframes os-run{0%{transform:translateX(-56.6%)}100%{transform:translateX(0)}}",
   "@keyframes os-ld-in{0%{opacity:0}100%{opacity:1}}",
   "@keyframes os-ld-out{0%{opacity:1}100%{opacity:0}}",
   "@keyframes os-ld-pulse{0%,100%{opacity:1}50%{opacity:.55}}",
-  "@media (prefers-reduced-motion:reduce){.os-run>i{transform:translateX(117%);animation-name:os-ld-pulse}" +
+  "@media (prefers-reduced-motion:reduce){.os-run>i{transform:translateX(-28.3%);animation-name:os-ld-pulse}" +
     ".os-ld .os-bone{animation:none}}"
 ].join("\n");
 addCss(loadingCss);
