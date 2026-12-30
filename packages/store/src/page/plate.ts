@@ -5,6 +5,7 @@ import { h, type VNode } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { addCss } from "./css";
 import { focus } from "./focus";
+import { focusAt } from "./focusable";
 import { ev, move } from "./tokens";
 
 /** The straight part is drawn this wide and scaled to its place. */
@@ -18,7 +19,7 @@ addCss(
     ev.text +
     "}" +
     // the words change as the plate has come under them
-    ".gl>.os-tab,.gl>.tg-c,.gl>.tg-c b{transition:color 0s 60ms}" +
+    ".gl>.os-tab,.gl>.tg-c,.gl>.tg-c b{transition:color 0s 60ms}.gl>.os-tab i{transition:background-color 0s 60ms}" +
     "@media (prefers-reduced-motion:reduce){.pl>i{transition-duration:0s}}"
 );
 
@@ -94,16 +95,17 @@ export function usePlates(
     Array.from((box.current?.children ?? []) as ArrayLike<HTMLElement>).find(
       (el) => el.id === "f-" + String(id)
     ) ?? null;
-  const follow = (id: string | null): void => {
+  // (while a screen opens the engine empties and fills again: the plate stays where the focus lands)
+  const follow = (): void => {
     const el = box.current;
     if (!el) return;
-    const glides = putPlate(el, "f", child(id));
+    const glides = putPlate(el, "f", child(focusAt()));
     const on = / gl( |$)/.test(el.className);
     if (glides !== on)
       el.className = el.className.replace(/ gl(?= |$)/, "") + (glides ? " gl" : "");
   };
   useLayoutEffect(() => {
-    follow(focus.current());
+    follow();
     return focus.onChange(follow);
   }, []);
   useLayoutEffect(() => {
@@ -111,7 +113,7 @@ export function usePlates(
   }, [chosen]);
   const again = (): void => {
     if (box.current) putPlate(box.current, "s", child(at.current));
-    follow(focus.current());
+    follow();
   };
   useLayoutEffect(again, [drawn]);
   // (the font, once it is in, gives the words their widths)
