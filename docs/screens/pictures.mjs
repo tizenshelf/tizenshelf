@@ -70,7 +70,7 @@ const android = (name, scale) =>
     )
   );
 const font = url(path.join(repo, "packages/runtime/fonts/Overpass-latin.woff2"));
-const mark = url(path.join(repo, "site/assets/mark.svg"));
+const mark = url(path.join(repo, "packages/runtime/assets/mark.svg"));
 
 // Evening's flat ground; the only light is the TV's own, a blurred copy of its screen.
 const css = `
