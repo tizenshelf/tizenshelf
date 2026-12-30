@@ -359,7 +359,7 @@ export function startShelf() {
 
   // ---- What goes, and what comes ---------------------------------------------------------------
 
-  const leave = (next: Thing): void => {
+  const leave = (next: Thing, before: Thing): void => {
     const { on } = next;
     const tv = on === "found" || on === "near" || on === "trusted";
     if (!tv) for (const one of tvs) lower(one, on === "off");
@@ -384,7 +384,7 @@ export function startShelf() {
     }
     if (on !== "signature") {
       if (written.at === 0) written.set(0);
-      else if (pulled.at < 1) {
+      else if (before.on === "signature" && pulled.at < 1) {
         pulled.go(1, 900, even);
         flat = Math.max(flat, now + 900);
       }
@@ -433,7 +433,7 @@ export function startShelf() {
       (one) => one.stop === null || (one.up.at > 0 && !(one.taken && position(one) === one.stop))
     );
     drops = drops.filter((one) => one.at <= now && now - one.at < 1400);
-    leave(next);
+    leave(next, before);
     const wait = Math.max(0, flat - now);
     if (next.on === "search") {
       const search = { begin: now + wait, up: value(0), stop: null, taken: false };

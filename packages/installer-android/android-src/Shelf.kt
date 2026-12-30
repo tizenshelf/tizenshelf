@@ -284,7 +284,7 @@ class Shelf {
         if (!isTv && next != Thing.Search) endSearch()
         if (next !is Thing.App) lowerApp()
         if (next !is Thing.Install) endInstall()
-        if (next != Thing.Signature) pullSignature()
+        if (before == Thing.Signature && next != Thing.Signature) pullSignature()
         val wait = max(0.0, flat - now).toFloat()
         when (next) {
             Thing.Empty, Thing.Off -> {}
