@@ -37,8 +37,8 @@ import {
  */
 export const POLL_MS = 1500;
 /**
- * The longest a background check may look at the TV, a search for a lost one included: the next one
- * starts then. What follows once the TV lets this device in has its own ends.
+ * The longest a background check may look at the TV: the next one starts then. What follows once
+ * the TV lets this device in has its own ends.
  */
 const CHECK_LIMIT_MS = 30_000;
 /** Where a check of the TV runs: a person who presses something there does not wait for its answer. */
@@ -133,7 +133,7 @@ async function lockCheck(context: Context, quiet: boolean): Promise<void> {
     return;
   }
   await checkLocked(context, quiet);
-  if (context.state().step === "lock") await followTv(context, !context.secret.boot?.silent);
+  if (context.state().step === "lock") followTv(context, !context.secret.boot?.silent);
 }
 
 /** The check by hand: of the lock on its step, else of Developer Mode, then the sign-in starts. */

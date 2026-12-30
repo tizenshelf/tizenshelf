@@ -74,7 +74,7 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
     ctx.set({ busy: null, duid: null, problem: NO_ADDRESS, rows: rows(null) });
     return false;
   }
-  if (live) await followTv(ctx, true);
+  if (live) followTv(ctx, true);
   else {
     ctx.set({
       busy: null,
@@ -95,7 +95,7 @@ export async function checkDeveloperMode(ctx: Context, quiet = false): Promise<b
     return true;
   }
   if (!live) {
-    await followTv(ctx);
+    followTv(ctx);
     return false;
   }
   // After a restart during the step, what the TV says is what it started with after the person's

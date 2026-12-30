@@ -198,6 +198,33 @@ test("a TV that is gone is shown in 4 s, not after the sdb try ends", async () =
   }
 });
 
+test("a TV that comes back while the network is searched for it shows within 4 s", async () => {
+  const worst = await worstDelay(
+    () => {
+      const tv = {
+        live: { ...TV, id: "uuid:real-tv-1", developerIp: HERE },
+        sdb: () => refused("SDB_TIMEOUT"),
+        change() {
+          tv.silent = false;
+          tv.sdb = () => "TESTDUID123\n";
+        }
+      };
+      setTimeout(() => (tv.silent = true), 5000);
+      // a phone asks a whole network in about this time
+      const found = [{ ...TV, id: "uuid:real-tv-1" }];
+      let searches = 0;
+      const discover = () => later(searches++ ? 7000 : 0, found);
+      const engine = createEngine({ ...deps(tv), discover });
+      engine.act({ type: "scan" }).then(() => engine.act({ type: "choose", ip: TV.ip }));
+      return { engine, tv };
+    },
+    35_000,
+    60_000,
+    (state) => state.step === "sign-in"
+  );
+  assert.ok(worst <= LIMIT_MS, "worst " + worst + " ms");
+});
+
 test("a TV that comes back at a new address is followed", async () => {
   const MOVED = { ...TV, id: "uuid:real-tv-1", ip: "192.0.2.77" };
   let found = [{ ...TV, id: "uuid:real-tv-1" }];
