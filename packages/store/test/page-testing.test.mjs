@@ -426,6 +426,12 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
     () => fake.log.requests.filter((r) => r[1] === "/remove").length === 2,
     "it was removed"
   );
+  // while it goes, the row says so and has nothing to press a second time
+  fake.state.queue = [{ id: "r1", entryId: "try_7", kind: "remove", state: "running" }];
+  set(fake.state.apps, answer(rows));
+  await sees("Removing");
+  assert.equal(doc.getElementById("f-set-dev-removeall"), null);
+  fake.state.queue = [];
   const known = [{ id: "c1", name: "my-laptop", added: "", until: "" }];
   set(fake.state.apps, answer(rows, { computer: { open: false, ended: false, ask: null, known } }));
   await press("set-dev-forget");
