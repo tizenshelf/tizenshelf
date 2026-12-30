@@ -697,8 +697,11 @@ export function focusWalk() {
       var still = 0;
       var wait = function () {
         tries += 1;
-        // (loading, or a Settings page that still waits for the focus to rest on its row)
-        still = document.querySelector(".os-ld,.set-p.go") ? 0 : still + 1;
+        // (loading, a Settings page that still waits for the focus to rest on its row, or an app's
+        // details in Testing that glide back as they close: their boxes are not where they will be)
+        var glide = document.querySelector(".tg-mv");
+        var gliding = glide !== null && glide.getAnimations().length > 0;
+        still = gliding || document.querySelector(".os-ld,.set-p.go") ? 0 : still + 1;
         if (still > 2 || tries > 120) ok();
         else requestAnimationFrame(wait);
       };

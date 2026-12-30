@@ -304,11 +304,13 @@ export function scrollFirst(engine: Focus, dir: Dir): boolean {
   return offsetOf(v) !== off;
 }
 
-/** Scrolls the area holding `el` so `el` is in view. */
-function reveal(el: HTMLElement): void {
+/** Scrolls the area holding `el` so `el` is in view, `to` px from where it is now (it glides there). */
+function reveal(el: HTMLElement, to = 0): void {
   const v = el.closest<HTMLElement>(AREA);
   if (!v?.firstElementChild) return;
-  const { top, bottom } = spanOf(el, v);
+  const now = spanOf(el, v);
+  const top = now.top + to;
+  const bottom = now.bottom + to;
   const off = offsetOf(v);
   // (a page that fades at the fold: clear of it, or the fade takes the ring's lower edge)
   const room = v.matches(PAGE) ? PAGE_FOLD + 4 : MARGIN;
@@ -326,10 +328,10 @@ function reveal(el: HTMLElement): void {
   }
 }
 
-/** Scrolls the focused item into view: it came, or it grew. */
-export function showFocused(engine: Focus): void {
+/** Scrolls the focused item into view: it came, it grew, or it glides on by `to` px. */
+export function showFocused(engine: Focus, to = 0): void {
   const el = focusedEl(engine);
-  if (el) reveal(el);
+  if (el) reveal(el, to);
 }
 
 /** Keeps the focused item in view; returns the remover. */

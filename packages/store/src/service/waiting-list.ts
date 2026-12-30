@@ -104,7 +104,8 @@ function readCard(value: unknown): WaitingCard | null {
       suspicious: count(engines.suspicious)
     },
     reasons: (Array.isArray(card.reasons) ? card.reasons : []).slice(0, 6).map(function (reason) {
-      return plain(reason, 200);
+      // (one may name every address that the test saw: the page shows it whole)
+      return plain(reason, 2000);
     })
   };
 }
