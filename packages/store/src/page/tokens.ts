@@ -18,8 +18,8 @@ export const colors = {
   focus: "#ff8a4c",
   // Success is white text with a tick; the one alert hue (amber) carries warnings and failures.
   ok: "#f5f5f7",
-  warn: "#ffbd6b",
-  err: "#ffbd6b",
+  warn: "#dfb88a",
+  err: "#dfb88a",
   warnPlate: "#3a2a1a",
   onPlate: "#151413",
   markShelf: "#0a1830"
@@ -37,7 +37,7 @@ export const ev = {
   muted: "rgba(245,245,247,.62)",
   mutedLit: "rgba(245,245,247,.8)",
   passed: "#f5f5f7",
-  attention: "#ffbd6b",
+  attention: "#dfb88a",
   /** Text on the focused plate, the one white fill on screen. */
   ink: "#151413",
   /** Light fills over art: panels, buttons at rest, the selected tab, focused rows. */
