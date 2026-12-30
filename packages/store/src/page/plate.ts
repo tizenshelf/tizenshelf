@@ -8,7 +8,10 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 import { addCss } from "./css";
 import { focus } from "./focus";
 import { focusAt } from "./focusable";
+import { nextPart } from "./next-part";
 import { ev, move } from "./tokens";
+
+const GLIDE_MS = ev.ms.rest;
 
 /** The straight part is drawn this wide and scaled to its place. */
 const PART = 100;
@@ -16,7 +19,7 @@ const PART = 100;
 addCss(
   // its two round ends and the part between them, each a layer that only moves
   ".pl>i,.pl-w{opacity:0}.pl>i,.pl-w,.pl-w>div,.pl-w>div>div{position:absolute;top:0;will-change:transform;transition:" +
-    move("transform", 280) +
+    move("transform", GLIDE_MS) +
     "}.pl{position:absolute;width:0}.pl-f>i{background:" +
     ev.text +
     "}" +
@@ -71,6 +74,21 @@ export const focusPlate = (height: number, words: ComponentChildren, inset = 0):
       h("div", null, h("div", { style: { padding: "0 " + String(inset) + "px" } }, words))
     )
   );
+
+/**
+ * Runs `show` once the plate that sets off now has arrived; returns its cancel. A TV paints a new
+ * screen with the processor that also draws the glide: both at once, and the glide loses frames.
+ */
+export function afterGlide(show: () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const cancel = nextPart(() => {
+    timer = setTimeout(show, GLIDE_MS);
+  });
+  return () => {
+    cancel();
+    if (timer !== undefined) clearTimeout(timer);
+  };
+}
 
 const px = (n: number): string => "translateX(" + String(n) + "px)";
 

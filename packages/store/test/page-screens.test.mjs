@@ -1206,6 +1206,9 @@ test("the top bar: the screen follows the focused tab, OK goes into the open scr
   // was left on: focus.set alone would leave it pending, to take the focus back off the tab)
   for (const fn of keyListeners.slice()) fn({ keyCode: 0 });
   await until(() => focus.set("rail-my-apps"), "the bar's tabs are there");
+  // (not under the pill's glide, which would lose frames to it)
+  await new Promise((done) => setTimeout(done, 100));
+  assert.equal(router.current().name, "home");
   await on("my-apps");
   await focused("rail-my-apps");
   // a tab passed by within the rest does not open
