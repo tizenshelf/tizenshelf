@@ -63,7 +63,7 @@ build provenance.
 
 ## 2. Follow the installer
 
-![A TV's Home screen, as the installer draws it.](../site/assets/product/tv-before.webp)
+![A TV's Home screen.](../site/assets/product/tv-before.webp)
 
 ### Find your TV
 
