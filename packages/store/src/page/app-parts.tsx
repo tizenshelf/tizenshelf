@@ -459,7 +459,7 @@ export function ReachList(props: { entry: CatalogEntry }): VNode {
       {accessRows(props.entry).map((row, i) => (
         <Row
           key={i}
-          icon={row.icon}
+          icon={row.warn ? "warn" : row.icon}
           tone={row.warn ? "w" : undefined}
           title={row.title}
           detail={row.hosts?.length ? "‪" + row.hosts.join(", ") + "‬" : row.detail}

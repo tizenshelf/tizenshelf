@@ -519,4 +519,5 @@ test("the details of an app say all that is known, however much it is", async (a
     columns.map((column) => column.childNodes.length),
     [findings + 3 + 1, 20 + 1, 1 + 1]
   );
+  assert.equal(columns[1].querySelectorAll(".tg-may").length, 20, "each permission has its sign");
 });

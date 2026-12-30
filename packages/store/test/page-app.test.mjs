@@ -94,6 +94,11 @@ test("every privilege an app can carry has plain words", async () => {
   const added = await import("@tizenshelf/core/dist/privileges.js");
   const unknown = accessFor("http://tizen.org/privilege/odd.thing").detail;
   const all = PUBLIC_PRIVILEGES.concat(added.RUNTIME_PRIVILEGES, added.REPACK_PRIVILEGES);
+  // (what is warned of says so with its tone; its sign is no triangle)
+  assert.deepEqual(
+    all.filter((name) => accessFor(name).icon === "warn"),
+    []
+  );
   assert.deepEqual(
     all.filter((name) => accessFor(name).detail === unknown),
     []

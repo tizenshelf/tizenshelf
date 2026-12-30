@@ -7,7 +7,7 @@
 // It is drawn in two steps, the buttons with the key and the lower half a frame later, and comes in
 // by fields of the ground that leave it or by parts that fade alone.
 
-import { h, type VNode } from "preact";
+import { h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import {
@@ -31,7 +31,7 @@ import { Icon } from "./icons";
 import { failText, notInstalled, refusedBy } from "./install-problem";
 import { At, Button, Spoken } from "./kit";
 import { pictureUrl, whenDecoded } from "./picture";
-import { accessFor } from "./privileges";
+import { accessFor, type Access } from "./privileges";
 import { ScrollArea } from "./scroll";
 import { Qr } from "./search-qr";
 import type { StoreView } from "./state";
@@ -130,6 +130,9 @@ addCss(
     ".tg-pt{position:relative;margin-top:-" + String(FRAME.safeY + 1) + "px}",
     ".tg-pg.more .tg-l{max-width:560px}",
     ".tg-pg.more .tg-d svg{transform:rotate(180deg)}",
+    ".tg-may{display:flex}.tg-may svg{flex:none;margin-top:.12em;margin-right:14px;color:" +
+      ev.muted +
+      "}",
     // (its line grows upwards into the room that the column leaves for it)
     ".tg-vd{position:absolute;left:0;top:0}",
     ".tg-ft .hm-st{flex-wrap:wrap}.tg-ft .hm-st>.x{flex:none;max-width:100%;white-space:normal;word-wrap:break-word}",
@@ -306,13 +309,21 @@ function factsOf(app: TestApp, entry: CatalogEntry | null, nothing: boolean): st
   ].filter((fact) => fact !== "");
 }
 
+/** A permission: its sign as on the app's page, quiet, and the words in a column of their own. */
+const may = (row: Access): VNode => (
+  <span class="tg-may">
+    <Icon name={row.icon} size={26} />
+    <bdi>{row.title}</bdi>
+  </span>
+);
+
 /** What the entry says, beside what the check found. A stranger's words stay plain text. */
 function Beside(props: { app: TestApp; entry: CatalogEntry | null; facts: number }): VNode {
   const { app, entry, facts } = props;
   const card = app.row?.card ?? null;
-  const access = (entry?.privileges ?? []).map((p) => accessFor(p).title);
+  const access = (entry?.privileges ?? []).map(accessFor);
   const connects = entry ? connectsTo(entry, card ? unnamedHosts(card) : []) : [];
-  const column = (at: number, title: string, lines: string[]): VNode => (
+  const column = (at: number, title: string, lines: ComponentChildren[]): VNode => (
     <At x={ev.safe.x + at * 584} y={AT.details} w={560} class="tg-r">
       <div class="tg-l">
         <b>{title}</b>
@@ -330,7 +341,9 @@ function Beside(props: { app: TestApp; entry: CatalogEntry | null; facts: number
         </h2>
       </At>
       {/* (known once the service has opened it) */}
-      {entry ? column(1, t("testing.may"), access.length ? access : [t("testing.noAccess")]) : null}
+      {entry
+        ? column(1, t("testing.may"), access.length ? access.map(may) : [t("testing.noAccess")])
+        : null}
       {entry ? column(2, t("testing.connects"), connects) : null}
       <At x={ev.safe.x} y={facts} w={1728} class="tg-r tg-ft">
         <Status
