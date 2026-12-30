@@ -37,30 +37,29 @@ data class Extra(
     val overlay: Color,
     val muted: Color,
     val hair: Color,
-    /** The bar under the part of the address that is typed. Nothing else is orange. */
-    val accent: Color,
     val ok: Color,
+    /** Signs of a warning or a failure: calm, as in the store. */
     val bad: Color,
 )
 
 private val LightExtra = Extra(
     plate = Color(0xFF151413), onPlate = Color(0xFFFAF8F6), raised = Color(0xFFF1EDE9), overlay = Color(0xFFE4DFDA),
-    muted = Color(0xFF6A645F), hair = Color(0x1F151413), accent = Color(0xFFB2491F), ok = Color(0xFF2E6A3E), bad = Color(0xFFB3261E),
+    muted = Color(0xFF6A645F), hair = Color(0x1F151413), ok = Color(0xFF2E6A3E), bad = Color(0xFF7D5F34),
 )
 
 private val DarkExtra = Extra(
     plate = Color(0xFFF5F5F7), onPlate = Color(0xFF151413), raised = Color(0xFF1A1817), overlay = Color(0xFF2B2826),
-    muted = Color(0xFF9D9C9F), hair = Color(0x1FFFFFFF), accent = Color(0xFFFF8A4C), ok = Color(0xFF82E09F), bad = Color(0xFFFF9B8F),
+    muted = Color(0xFF9D9C9F), hair = Color(0x1FFFFFFF), ok = Color(0xFF82E09F), bad = Color(0xFFDFB88A),
 )
 
 val LocalExtra = staticCompositionLocalOf { DarkExtra }
 
 // Material's roles, for the parts drawn by Material (text fields, the snackbar, text buttons): the
-// ground, the text, the links in the link colour.
+// ground and the text; a link has the colour of the text.
 private val Light = lightColorScheme(
-    primary = Color(0xFFA3401A), onPrimary = Color.White,
-    secondary = Color(0xFFA3401A), onSecondary = Color.White,
-    tertiary = Color(0xFFA3401A), onTertiary = Color.White,
+    primary = Color(0xFF151413), onPrimary = Color.White,
+    secondary = Color(0xFF151413), onSecondary = Color.White,
+    tertiary = Color(0xFF151413), onTertiary = Color.White,
     background = Color(0xFFFAF8F6), onBackground = Color(0xFF151413),
     surface = Color(0xFFFAF8F6), onSurface = Color(0xFF151413),
     surfaceVariant = Color(0xFFF1EDE9), onSurfaceVariant = Color(0xFF3A3633),
@@ -68,14 +67,14 @@ private val Light = lightColorScheme(
     surfaceContainer = Color(0xFFF1EDE9), surfaceContainerHigh = Color(0xFFE4DFDA),
     surfaceContainerHighest = Color(0xFFE4DFDA),
     outline = Color(0xFF6A645F), outlineVariant = Color(0xFFDCD6D0),
-    error = Color(0xFFB3261E), onError = Color.White,
-    inverseSurface = Color(0xFF151413), inverseOnSurface = Color(0xFFFAF8F6), inversePrimary = Color(0xFFFFB08A),
+    error = Color(0xFF7D5F34), onError = Color.White,
+    inverseSurface = Color(0xFF151413), inverseOnSurface = Color(0xFFFAF8F6), inversePrimary = Color(0xFFFAF8F6),
 )
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFFFFB08A), onPrimary = Color(0xFF151413),
-    secondary = Color(0xFFFFB08A), onSecondary = Color(0xFF151413),
-    tertiary = Color(0xFFFFB08A), onTertiary = Color(0xFF151413),
+    primary = Color(0xFFF5F5F7), onPrimary = Color(0xFF151413),
+    secondary = Color(0xFFF5F5F7), onSecondary = Color(0xFF151413),
+    tertiary = Color(0xFFF5F5F7), onTertiary = Color(0xFF151413),
     background = Color(0xFF0D0C0B), onBackground = Color(0xFFF5F5F7),
     surface = Color(0xFF0D0C0B), onSurface = Color(0xFFF5F5F7),
     surfaceVariant = Color(0xFF1A1817), onSurfaceVariant = Color(0xFFD6D5D8),
@@ -83,8 +82,8 @@ private val Dark = darkColorScheme(
     surfaceContainer = Color(0xFF1A1817), surfaceContainerHigh = Color(0xFF2B2826),
     surfaceContainerHighest = Color(0xFF2B2826),
     outline = Color(0xFF9D9C9F), outlineVariant = Color(0xFF2E2C2B),
-    error = Color(0xFFFF9B8F), onError = Color(0xFF151413),
-    inverseSurface = Color(0xFFF5F5F7), inverseOnSurface = Color(0xFF151413), inversePrimary = Color(0xFFA3401A),
+    error = Color(0xFFDFB88A), onError = Color(0xFF151413),
+    inverseSurface = Color(0xFFF5F5F7), inverseOnSurface = Color(0xFF151413), inversePrimary = Color(0xFF151413),
 )
 
 /** Overpass in the three weights the screens use. Letters it lacks come from the system's fonts. */

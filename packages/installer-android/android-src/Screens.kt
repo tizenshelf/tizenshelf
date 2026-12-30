@@ -1191,7 +1191,7 @@ private fun GuidedStatus(state: EngineState, always: Boolean, foot: @Composable 
             when (shown) {
                 null -> if (idle != null) Text(idle, style = MaterialTheme.typography.bodyMedium, color = LocalExtra.current.muted, modifier = Modifier.heightIn(min = 32.dp))
                 R.string.remote_allow -> Answer(Icons.tv, shown, strong = true)
-                R.string.remote_denied, R.string.remote_failed, R.string.remote_elsewhere -> Answer(Icons.error, shown, LocalExtra.current.bad)
+                R.string.remote_denied, R.string.remote_failed, R.string.remote_elsewhere -> Answer(Icons.error, shown)
                 else -> Answer(null, shown)
             }
         }
@@ -1201,7 +1201,7 @@ private fun GuidedStatus(state: EngineState, always: Boolean, foot: @Composable 
 
 /** What the TV does with a press: a mark once it answered, and a sentence. */
 @Composable
-private fun Answer(mark: ImageVector?, text: Int, tint: Color = LocalExtra.current.accent, strong: Boolean = false) {
+private fun Answer(mark: ImageVector?, text: Int, tint: Color = LocalExtra.current.bad, strong: Boolean = false) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (mark != null) Mark(Modifier.size(18.dp)) { Icon(mark, null, tint = tint) }
         Text(html(text), style = MaterialTheme.typography.bodyLarge, fontWeight = if (strong) FontWeight.Medium else null)
@@ -1582,7 +1582,7 @@ private fun TherePage(state: EngineState, leave: () -> Unit) {
                     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                         when (state.opening) {
                             "opening" -> Answer(null, R.string.there_opening)
-                            "failed" -> Answer(Icons.error, R.string.there_failed, LocalExtra.current.bad)
+                            "failed" -> Answer(Icons.error, R.string.there_failed)
                             "open" -> Answer(Icons.check, R.string.there_opened, LocalExtra.current.ok)
                         }
                     }

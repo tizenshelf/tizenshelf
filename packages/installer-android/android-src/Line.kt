@@ -62,7 +62,7 @@ private const val DOWN = 284f
 private const val BELOW = 58f
 private const val STROKE = 3f
 
-private class Ink(val line: Color, val screen: Color, val muted: Color, val bar: Color, val bad: Color)
+private class Ink(val line: Color, val screen: Color, val muted: Color, val bad: Color)
 
 /** What stands on the shelf; [description] is what TalkBack reads for it. [still]: at rest from its first frame. */
 @Composable
@@ -84,7 +84,7 @@ fun Line(thing: Thing, description: String, still: Boolean, modifier: Modifier =
         while (shelf.moves) if (shelf.loops) withInfiniteAnimationFrameNanos(step) else withFrameNanos(step)
     }
     val extra = LocalExtra.current
-    val ink = Ink(MaterialTheme.colorScheme.onSurface, extra.overlay.copy(alpha = 0.83f), extra.muted, extra.accent, extra.bad)
+    val ink = Ink(MaterialTheme.colorScheme.onSurface, extra.overlay.copy(alpha = 0.83f), extra.muted, extra.bad)
     // A layer of its own: a frame of the line draws the line only.
     Canvas(modifier.graphicsLayer().clearAndSetSemantics { contentDescription = description; role = Role.Image }) {
         frame.longValue
@@ -352,7 +352,7 @@ private class Picture(private val scope: DrawScope, private val shelf: Shelf, pr
             from + mix(widths[part], widths[min(part + 1, widths.lastIndex)], unit(of - 1 - part))
         }
         val from = start(face.barFrom.at(now))
-        scope.drawRoundRect(if (near.bar == Bar.Wrong) ink.bad else ink.bar, Offset(from, middle.y - 64 * k), Size(end(face.barTo.at(now)) - from, 3 * k), CornerRadius(1.5f * k), alpha = bar)
+        scope.drawRoundRect(if (near.bar == Bar.Wrong) ink.bad else ink.line, Offset(from, middle.y - 64 * k), Size(end(face.barTo.at(now)) - from, 3 * k), CornerRadius(1.5f * k), alpha = bar)
     }
 
     /** The width of a text's first [digits]; one that is not there yet counts as a "0". */
