@@ -82,6 +82,14 @@ class ShelfTest {
         assertEquals(132f, film.shelf.tvs.single().box(film.shelf.now).h, 0f)
     }
 
+    @Test fun theShareClimbsHoweverOftenItComesAfterTheSignature() {
+        val film = Film()
+        film.play(Thing.Signature, 600, "signature")
+        for (step in 1..16) film.play(Thing.Install(share = step / 100f), 100, "share $step")
+        assertTrue("the line waits", film.shelf.edge.at(film.shelf.now) > 0.1f)
+        assertEquals("the number waits", 1f, film.shelf.numberShown.at(film.shelf.now), 0f)
+    }
+
     @Test fun onlyTheSearchAndTheInstallGoOn() {
         val rest = listOf(Thing.Empty, found, apps, Thing.Trusted, Thing.Signature, Thing.App(), Thing.Install(share = 0.4f, failed = true))
         for (thing in rest) {
