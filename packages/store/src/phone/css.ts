@@ -32,8 +32,8 @@ button{cursor:pointer}:focus-visible{outline:3px solid var(--text);outline-offse
 /* all apps, and what a search finds */
 .br{padding:calc(var(--sb) + 8px) 0 var(--under)}
 .gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(20rem,100%),1fr))}
-.ap button{display:flex;align-items:center;gap:18px;width:100%;min-height:96px;padding:10px var(--m)}.ap button:focus-visible{outline-offset:-4px;border-radius:24px}.ap .dim{width:76px;flex:none}.ap button>span{min-width:0}
-.ap b,.ap small{display:block}.ap b{font-size:1.25rem;line-height:1.25;font-weight:600;letter-spacing:-.01em;overflow-wrap:break-word}.ap small{margin-top:1px;font-size:1rem;line-height:1.4;color:var(--mut)}.ap small .tk{color:var(--text)}[dir=rtl] .ap b{text-align:right}
+.ap button{display:flex;align-items:center;gap:18px;width:100%;min-height:96px;padding:10px var(--m);overflow-wrap:anywhere}.ap button:focus-visible{outline-offset:-4px;border-radius:24px}.ap .dim{width:76px;flex:none}.ap button>span{min-width:0}
+.ap b,.ap small{display:block}.ap b{font-size:1.25rem;line-height:1.25;font-weight:600;letter-spacing:-.01em}.ap small{margin-top:1px;font-size:1rem;line-height:1.4;color:var(--mut)}.ap small .tk{color:var(--text)}[dir=rtl] .ap b{text-align:right}
 .re .in{padding-top:calc(var(--sb) + 8px);padding-bottom:calc(var(--under) + var(--k,0px))}.re .ap button{gap:16px;min-height:80px}.re .ap .dim{width:60px}.re .ap b{font-size:1.125rem}.re .ap small{font-size:.94rem}
 .re h1{padding:12px var(--m) 16px;font-size:min(1.5rem,11vw);line-height:1.2;font-weight:700;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:anywhere}.re p{padding:6px var(--m);color:var(--t2)}
 
