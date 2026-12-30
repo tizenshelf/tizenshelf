@@ -126,11 +126,12 @@ addCss(
     // (in the row the plate is the one mark, as in the bar; on Search it is not on a choice)
     ".tg-cs[data-in='1'] .tg-c.on{color:" + ev.muted + "}",
     ".tg-cs[data-in='1'] .tg-s.f~.tg-c.on{color:" + ev.text + "}",
-    ".tg-c.on:after{content:'';position:absolute;left:50%;bottom:-3px;width:24px;height:3px;margin:0 -12px;border-radius:2px;background:" +
+    ".tg-c:after{content:'';position:absolute;left:50%;bottom:-3px;width:24px;height:3px;margin:0 -12px;border-radius:2px;background:" +
       ev.text +
-      "}",
-    "html[dir=rtl] .tg-c.on:after{bottom:-6px}",
-    ".tg-c.f:after{display:none}",
+      ";opacity:0}",
+    ".tg-c.on:after{opacity:1;transition:" + move("opacity", ev.ms.text, ev.fadeEase) + "}",
+    ".tg-cs[data-in='1'] .tg-c.on:after{opacity:0;transition:none}",
+    "html[dir=rtl] .tg-c:after{bottom:-6px}",
     // the tiles are Home's, each in its own place: only the rows near the focus are drawn
     ".tg-ts{position:absolute;left:0;top:" +
       px(AT.tiles) +
