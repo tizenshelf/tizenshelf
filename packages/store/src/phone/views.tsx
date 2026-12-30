@@ -162,26 +162,49 @@ const Running = (): VNode => (
   </div>
 );
 
-/** The time between two shares, so that the fill goes on evenly from one to the next. */
-function useStep(share: number): number {
-  const last = useRef({ share, at: 0, ms: 0 });
-  if (last.current.share !== share) {
-    const at = performance.now();
-    const ms = share < last.current.share ? 0 : Math.min(400, Math.max(100, at - last.current.at));
-    last.current = { share, at, ms };
-  }
-  return last.current.ms;
-}
+/** The fill takes at least `least` ms for a move, and stays at most `behind` ms behind the TV. */
+const FILL = { least: 150, most: 300, behind: 400 };
 
-/** How much of the app the TV has. (As wide as its place, moved in from the start.) */
+/**
+ * How much of the app the TV has. (As wide as its place, moved in from the start.) It goes on evenly:
+ * a move takes the time between two shares, and a share that comes during one waits for its end. One
+ * that took over each time would never get going, and shows its end for a frame before it starts.
+ */
 function Share(props: { share: number }): VNode {
   const fill = useRef<HTMLElement>(null);
-  const ms = useStep(props.share);
-  useLayoutEffect(() => {
-    go(fill.current, { across: (isRtl() ? 1 : -1) * (1 - props.share) }, ms, {
+  const it = useRef({
+    share: props.share,
+    to: props.share,
+    told: 0,
+    step: 0,
+    waits: 0,
+    moves: false
+  });
+  const move = (ms: number): void => {
+    const now = it.current;
+    now.to = now.share;
+    now.waits = 0;
+    now.moves = true;
+    go(fill.current, { across: (isRtl() ? 1 : -1) * (1 - now.to) }, ms, {
       ease: "linear",
-      real: true
+      real: true,
+      end: () => {
+        now.moves = false;
+        if (now.share !== now.to)
+          move(Math.min(now.step, FILL.behind - (performance.now() - now.waits)));
+      }
     });
+  };
+  useLayoutEffect(() => {
+    const now = it.current;
+    const at = performance.now();
+    now.step = Math.min(FILL.most, Math.max(FILL.least, at - now.told));
+    now.told = at;
+    now.share = props.share;
+    // (the first one, and one that falls, a new job: there at once)
+    if (props.share <= now.to) move(0);
+    else if (!now.moves) move(now.step);
+    else now.waits = now.waits || at;
   }, [props.share]);
   return <i ref={fill} />;
 }
