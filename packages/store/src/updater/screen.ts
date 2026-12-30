@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// The update screen: the mark in the middle with its square lifted out, the words under it, and
-// a shelf filling with six tiles. A tile lands when a step has really ended; the next
-// one hovers, so a long step still moves.
+// The update screen: the mark in the middle, the words under it, and a line filling with six
+// tiles. A tile lands when a step has really ended; the next one hovers, so a long step still
+// moves.
 //
 // The store's page, the updater app and the new store's page draw it one after the other, each
 // going on where the last one stopped: everything stands at fixed places of the 1920x1080 frame.
@@ -9,9 +9,10 @@
 // transform and opacity move.
 
 /* eslint-disable @typescript-eslint/restrict-plus-operands -- px sizes join into CSS text */
+import { BAG } from "../page/bag";
 import { ev, shadows, type } from "../page/tokens";
 
-export const TILES = ["#ffd3a8", "#ffb07a", "#ff8a4c", "#f06a3a", "#e5532e", "#c4432a"];
+export const TILES = ["#f4eee3", "#ece4d6", "#dccfb9", "#cbb898", "#b8a07c", "#a08864"];
 const EASE = ev.ease;
 /** The mark's place in the middle: its left, top and size. */
 const MARK = { x: 896, y: 386, size: 128 };
@@ -40,15 +41,9 @@ export const CSS = [
     EASE +
     ",opacity 260ms}",
   ".up-in{position:relative;width:128px;height:128px}",
-  ".up-own>*,.up-icon{position:absolute;left:0;top:0}",
+  ".up-own,.up-icon{position:absolute;left:0;top:0}",
+  ".up-own svg{display:block}",
   ".up-own,.up-icon{transition:opacity 260ms}",
-  ".up-tile{width:128px;height:128px;border-radius:30px;background:linear-gradient(135deg,#ffc58a,#ff8a4c 55%,#e5532e)}",
-  ".up-own>.up-sq{left:49px;top:30px;width:30px;height:30px;transition:transform 520ms " +
-    EASE +
-    "}",
-  ".up-sq b{display:block;width:30px;height:30px;border-radius:8px;background:#fff}",
-  ".up-sq.up-lift{transform:translateY(-78px)}",
-  ".up-sq.up-lift b{animation:up-bob 1200ms ease-in-out 520ms infinite alternate}",
   ".up-beat{animation:up-beat 620ms " + EASE + "}",
   ".up-icon{width:128px;height:128px;border-radius:29px;opacity:0}",
   ".up-icon.on{opacity:1}",
@@ -99,14 +94,13 @@ export const CSS = [
   ".up-btn.f:before,.up-btn.f:after{transform:scale(" + ev.lift.button + ")}",
   ".up-btn.f:before{opacity:1}",
   ".up-btn.f:after{background:" + ev.text + "}",
-  "@keyframes up-bob{0%{transform:none}100%{transform:translateY(-12px)}}",
   "@keyframes up-hover{0%{transform:none}100%{transform:translateY(-10px)}}",
   "@keyframes up-hop{0%{transform:none}40%{transform:translateY(-22px)}100%{transform:none}}",
   "@keyframes up-beat{0%{transform:none}35%{transform:scale(1.09)}100%{transform:none}}",
   "@keyframes up-out{0%{opacity:1}100%{opacity:0}}",
   "@media (prefers-reduced-motion:reduce){" +
-    ".up-mark,.up-sq,.up-line,.up-row i,.up-btns{transition-property:opacity!important}" +
-    ".up-sq.up-lift b,.up-row i.wait b,.up-row i b.up-hop,.up-beat{animation:none}" +
+    ".up-mark,.up-line,.up-row i,.up-btns{transition-property:opacity!important}" +
+    ".up-row i.wait b,.up-row i b.up-hop,.up-beat{animation:none}" +
     ".up-row i,.up-row i.wait,.up-btns{transform:none}}"
 ].join("");
 
@@ -122,13 +116,11 @@ export interface ScreenOptions {
   line: string;
   /** A small line at the bottom, or none. */
   note?: string;
-  /** How many tiles stand on the shelf already. */
+  /** How many tiles stand on the line already. */
   landed: number;
   rightToLeft: boolean;
   /** The mark comes from here, over the page it leaves; without it the picture is there at once. */
   from?: Spot | null;
-  /** An app's update: the mark stays whole, until the app's icon (`icon()`) takes its place. */
-  app?: boolean;
   /** Built out of sight, ready: it comes in at start(). */
   hold?: boolean;
 }
@@ -202,12 +194,7 @@ export function createScreen(options: ScreenOptions): UpdateScreen {
   const mark = add(root, "up-mark");
   const inner = add(mark, "up-in");
   const own = add(inner, "up-own");
-  add(own, "up-tile");
-  const shelf = add(own, "up-shelf");
-  shelf.innerHTML =
-    '<svg width="128" height="128" viewBox="0 0 64 64" style="display:block"><path d="M16 30v10a7 7 0 0 0 7 7h18a7 7 0 0 0 7-7V30" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/></svg>';
-  const square = add(own, "up-sq");
-  const bob = add(square, "", "b");
+  own.innerHTML = '<svg width="128" height="128" viewBox="0 0 64 64">' + BAG + "</svg>";
   const title = add(root, "up-x up-t");
   const line = add(root, "up-x up-p");
   const note = add(root, "up-x up-n");
@@ -256,10 +243,10 @@ export function createScreen(options: ScreenOptions): UpdateScreen {
   const setTitle = wording(title);
   const setLine = wording(line);
 
-  // ---- the shelf ----
+  // ---- the tiles ----
   let landed = options.landed;
   let target = landed;
-  // the shelf is not there yet (the mark is on its way), or a tile is landing
+  // the line is not there yet (the mark is on its way), or a tile is landing
   let busy = from !== null;
   let failed = false;
   let full: (() => void) | null = null;
@@ -282,11 +269,6 @@ export function createScreen(options: ScreenOptions): UpdateScreen {
       full = null;
       then();
     }
-  };
-  const lower = (): void => {
-    if (!square.classList.contains("up-lift")) return;
-    square.classList.remove("up-lift");
-    settle(bob);
   };
 
   // ---- the keys: all of them stop here; only the buttons of a failure use some ----
@@ -351,7 +333,6 @@ export function createScreen(options: ScreenOptions): UpdateScreen {
     line.classList.add("on");
     note.classList.add("on");
     rule.classList.add("on");
-    if (!options.app) square.classList.add("up-lift");
   }
   // Held, it waits out of sight, styled at rest, for start(): that then only changes classes, so
   // nothing has to be laid out at once.
@@ -381,9 +362,6 @@ export function createScreen(options: ScreenOptions): UpdateScreen {
       title.classList.add("on");
       line.classList.add("on");
       rule.classList.add("on");
-    });
-    later(690, () => {
-      if (!failed) square.classList.add("up-lift");
     });
     later(890, () => {
       if (!failed) note.classList.add("on");
@@ -417,7 +395,6 @@ export function createScreen(options: ScreenOptions): UpdateScreen {
     done: (newTitle, newLine, then) => {
       target = TILES.length;
       full = () => {
-        lower();
         if (newTitle !== null) setTitle(newTitle);
         if (newLine !== null) setLine(newLine);
         note.classList.remove("on");
@@ -441,7 +418,6 @@ export function createScreen(options: ScreenOptions): UpdateScreen {
         tiles[landed].className = "";
         settle(tiles[landed].firstChild as HTMLElement);
       }
-      lower();
       setTitle(newTitle);
       setLine(text);
       note.classList.remove("on");

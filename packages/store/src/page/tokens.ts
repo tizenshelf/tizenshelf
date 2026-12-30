@@ -14,15 +14,12 @@ export const colors = {
   text2: "#dddce0",
   muted: "#a3a2a5",
   faint: "#7c7a79",
-  /** The mark's terracotta: the mark only. */
-  focus: "#ff8a4c",
   // Success is white text with a tick; the one alert hue (amber) carries warnings and failures.
   ok: "#f5f5f7",
   warn: "#dfb88a",
   err: "#dfb88a",
   warnPlate: "#3a2a1a",
-  onPlate: "#151413",
-  markShelf: "#0a1830"
+  onPlate: "#151413"
 };
 
 /** The Evening look. Chromium 47 has no custom properties: css.ts and components read these. */

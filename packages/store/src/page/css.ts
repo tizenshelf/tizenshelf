@@ -47,7 +47,6 @@ const base = [
     type.body +
     "px;line-height:1.3;font-variant-numeric:tabular-nums}",
   ".os-ic{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;display:block;flex:none}",
-  ".os-mark{stroke:none}",
   // a block of text cut to a number of lines (-webkit-line-clamp, set where it is used)
   ".os-clamp{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden}",
   ".os-label{font-size:" + String(type.secondary) + "px;font-weight:600;color:" + c.muted + "}",

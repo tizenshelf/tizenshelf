@@ -10,10 +10,10 @@ transparent.
 Samsung's guide asks for 512 x 423 pixels, but a 2023 TV draws every app icon in a square tile and
 stretched that size to fit (the logo came out tall and filled the tile). TizenBrew, which runs on
 the same TVs from Tizen 3.0, ships a 512 x 512 icon with its own rounded tile; this one does the
-same. The logo is 272 pixels wide, a little over half the tile.
+same. The bag is 256 pixels wide, half the tile.
 
-`launcher.svg` is the drawing of `packages/runtime/assets/mark.svg`: the same gradient, shelf and
-square. The store page keeps `mark.png`.
+`launcher.svg` is the drawing of `packages/runtime/assets/mark.svg`: the same bag, as large
+in the tile, whose corners are less round. The store page keeps `mark.png`.
 
 ## The black second
 

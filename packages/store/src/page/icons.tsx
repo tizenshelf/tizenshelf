@@ -4,6 +4,7 @@
 //   <Icon name="shield" size={28} />
 
 import { h, type VNode } from "preact";
+import { BAG, SMALL_BAG } from "./bag";
 
 const P: Record<string, string> = {
   home: '<path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9v11h13V9"/><path d="M10 20v-5.5h4V20"/>',
@@ -38,9 +39,7 @@ const P: Record<string, string> = {
   // more actions, as tvOS's round "…" button
   dots: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.4v.4"/>',
-  // the warm mark: a tile from apricot to terracotta, the white shelf and the square on it
-  mark: '<defs><linearGradient id="os-mk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc58a"/><stop offset=".55" stop-color="#ff8a4c"/><stop offset="1" stop-color="#e5532e"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#os-mk)" stroke="none"/><path d="M16 30v10a7 7 0 0 0 7 7h18a7 7 0 0 0 7-7V30" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/><rect x="24.5" y="15" width="15" height="15" rx="4" fill="#fff" stroke="none"/>'
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.4v.4"/>'
 };
 export type IconName =
   | "home"
@@ -72,18 +71,15 @@ export type IconName =
   | "key"
   | "info";
 
-const VIEWBOX: Record<string, string> = { mark: "0 0 64 64" };
-
 /** Drawn inline: `<use href>` is ignored before Chrome 50, and Preact turns xlinkHref into href. */
 export function Icon(props: { name: IconName | "mark"; size?: number; class?: string }): VNode {
   const size = props.size ?? 28;
+  const mark = props.name === "mark";
   return h("svg", {
     class: "os-ic" + (props.class ? " " + props.class : ""),
     width: size,
     height: size,
-    viewBox: VIEWBOX[props.name] ?? "0 0 24 24",
-    // (marks of two sizes have a gradient each: when the first one with an id leaves the page, a
-    // TV of 2019 draws the others without their ground)
-    dangerouslySetInnerHTML: { __html: P[props.name].replace(/os-mk/g, "os-mk" + String(size)) }
+    viewBox: mark ? "0 0 64 64" : "0 0 24 24",
+    dangerouslySetInnerHTML: { __html: mark ? (size > 64 ? BAG : SMALL_BAG) : P[props.name] }
   } as object);
 }
