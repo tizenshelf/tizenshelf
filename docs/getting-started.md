@@ -74,29 +74,38 @@ Choose your TV from the list. No TV there? Turn it on, and check that it is on t
 ### Developer mode
 
 The installer opens it on the TV and types the address for you. The first time, the TV asks you to
-allow "TizenShelf Installer". Check that the TV shows the same address, choose OK, then hold the
-power button for about 5 seconds until the TV restarts.
+allow "TizenShelf Installer". Check that the TV shows the same address, then choose OK.
+
+Many TVs trust the installer at once, and it continues. If yours does not, hold the power button on
+the remote for about 5 seconds, until the TV turns off and on again.
 
 ![The TV's Home screen with TizenShelf in the row of apps.](../site/assets/product/tv-installing.webp)
 
 ### Install
 
 Sign in to Samsung. The installer signs the store for this TV and installs it, in about a minute.
-The last step sets Developer mode back to the TV's own address, `127.0.0.1`: from then on, only the
-TV itself installs apps.
+
+### Developer mode back to the TV
+
+The installer types the TV's own address, `127.0.0.1`. Choose OK. Restart the TV if the installer
+asks for it. From then on, only the TV itself installs apps.
 
 <details>
 <summary>Developer mode by hand</summary>
 
-1. On the TV, open **Apps** and press `1` `2` `3` `4` `5` on the remote.
-2. Turn **Developer mode** on.
-3. Enter the address that the installer shows as the Host PC IP, and choose OK.
-4. Hold the power button on the remote for about 5 seconds, until the TV turns off and on again.
+1. On the TV, open **Apps**. On newer TVs, open **App settings** in it.
+2. Press `1` `2` `3` `4` `5`. In **App settings**, press **123**, type the digits, then choose
+   **Done**.
+3. Turn **Developer mode** on.
+4. Enter the address that the installer shows as the Host PC IP, and choose OK.
+5. If the installer still waits, hold the power button on the remote for about 5 seconds, until the
+   TV turns off and on again.
 
 </details>
 
 If the TV has TizenShelf already, the installer says so. Choose **Open on the TV**: the store
-updates itself and keeps its settings and your apps.
+updates itself and keeps its settings and your apps. **It does not work** installs it again, or
+renews its certificate ([TizenShelf is already on the TV](troubleshooting.md#tizenshelf-is-already-on-the-tv)).
 
 Apps that TizenBrew installed keep working. The installer makes its own certificate and never uses
 the one of TizenBrew Installer.
