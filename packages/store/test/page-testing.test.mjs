@@ -163,6 +163,7 @@ const { sharedStore } = require("../build/page/state.js");
 const { focus } = require("../build/page/focus.js");
 const { router } = require("../build/page/router.js");
 const { Shell } = require("../build/page/shell.js");
+const { followBar } = require("../build/page/rail.js");
 const { t } = require("../build/page/i18n.js");
 const { sha256Hex } = require("../build/page/hmac.js");
 const { dayText } = require("../build/page/entry-info.js");
@@ -228,7 +229,9 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   const store = sharedStore(fake.io);
   const root = doc.body.appendChild(doc.createElement("div"));
   preact.render(preact.h(Shell, {}), root);
+  const unfollow = followBar(focus);
   at.after(() => {
+    unfollow();
     preact.render(null, root);
     store.stop();
   });
@@ -244,8 +247,17 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   await sees(t("settings.dev.warn"));
 
   // the list, the names as plain text
-  await press("rail-testing");
+  const plate = root.querySelector(".os-nav").querySelector(".pl-f");
+  const stops = [];
+  const setAttribute = plate.setAttribute.bind(plate);
+  plate.setAttribute = (name, value) => {
+    if (name === "data-at") stops.push(value);
+    setAttribute(name, value);
+  };
+  // (its tab opens it once the focus has rested there)
+  await until(() => focus.set("rail-testing"), "the tab is in the bar");
   await posted("/testing/refresh", undefined);
+  assert.deepEqual(stops, ["f-rail-testing"], "the plate goes to the tab, and nowhere on the way");
   await until(() => focus.set("tg-t-try_8"), "the first tile is on screen");
   await sees(nasty);
   await sees("Loads code from the internet");

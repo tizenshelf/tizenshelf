@@ -200,8 +200,6 @@ export function Shell(props: { store?: Store }): VNode {
       const here = focus.current();
       if (here) saved[keyOf(last)] = here;
       flipLeave();
-      // A new screen starts with a clean focus map; its initial item takes focus.
-      focus.clear();
       const left = last;
       last = router.current();
       // (Home's tab on Home: a new Home)
@@ -225,6 +223,8 @@ export function Shell(props: { store?: Store }): VNode {
       depth = router.depth();
       const back = takeBarKeep() ?? (opens ? undefined : landing(saved[keyOf(last)], last.name));
       focusComing(back ?? null);
+      // A new screen starts with a clean focus map; its initial item takes focus.
+      focus.clear();
       // The item takes the focus as the screen is drawn (below). One that is drawn later is
       // tried for until it is there, or until the screen is left (its item must not take the
       // focus on a later visit) or a key is pressed (the focus the key moved stays where it
