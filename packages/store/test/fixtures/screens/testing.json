@@ -52,6 +52,65 @@
         "trial": {
           "id": "lantern-iptv"
         }
+      },
+      {
+        "id": "try_249",
+        "name": "Sample Media Centre Extended Edition Pro for the Living Room and the Kitchen",
+        "summary": "A free player for your own channel lists, with a guide, favourites and subtitles, without ads.",
+        "category": "video",
+        "kind": "wgt",
+        "source": {
+          "type": "github-release",
+          "repo": "the-sample-collective-of-developers/sample-media-centre-extended-edition",
+          "ownerId": 1,
+          "tag": "v1.4.0",
+          "asset": "x"
+        },
+        "artifact": {
+          "url": "u",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "size": 5138022
+        },
+        "author": {
+          "name": "The Sample Collective of Independent Developers and Friends",
+          "confirmed": false
+        },
+        "badge": "community",
+        "privileges": [
+          "http://tizen.org/privilege/alarm",
+          "http://tizen.org/privilege/application.info",
+          "http://tizen.org/privilege/application.launch",
+          "http://tizen.org/privilege/bluetooth",
+          "http://tizen.org/privilege/content.read",
+          "http://tizen.org/privilege/content.write",
+          "http://tizen.org/privilege/display",
+          "http://tizen.org/privilege/download",
+          "http://tizen.org/privilege/externalstorage",
+          "http://tizen.org/privilege/filesystem.read",
+          "http://tizen.org/privilege/filesystem.write",
+          "http://tizen.org/privilege/fullscreen",
+          "http://tizen.org/privilege/internet",
+          "http://tizen.org/privilege/mediacapture",
+          "http://tizen.org/privilege/mediastorage",
+          "http://tizen.org/privilege/network.get",
+          "http://tizen.org/privilege/notification",
+          "http://tizen.org/privilege/power",
+          "http://tizen.org/privilege/tv.audio",
+          "http://tizen.org/privilege/tv.inputdevice"
+        ],
+        "hosts": ["api.media-centre.example", "*.cdn.media-centre.example"],
+        "minTizen": "2.4",
+        "debugStart": false,
+        "rollout": {
+          "approvedBy": "human",
+          "mergedAt": "2026-11-28T10:00:00Z"
+        },
+        "license": "GPL-3.0-only",
+        "preview": true,
+        "pull": 249,
+        "trial": {
+          "id": "long-names"
+        }
       }
     ],
     "screenshots": {
@@ -970,10 +1029,11 @@
     },
     {
       "name": "details-long",
-      "keys": ["ArrowEnd", "ArrowDown", "Enter"],
+      "keys": ["ArrowEnd", "ArrowDown", "Enter", "ArrowDown", "ArrowDown", "ArrowDown"],
       "params": {
         "id": "try_249"
-      }
+      },
+      "focus": "tg-details"
     },
     {
       "name": "trying",

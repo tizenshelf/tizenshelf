@@ -32,11 +32,12 @@ import { failText, notInstalled, refusedBy } from "./install-problem";
 import { At, Button, Spoken } from "./kit";
 import { pictureUrl, whenDecoded } from "./picture";
 import { accessFor } from "./privileges";
+import { ScrollArea } from "./scroll";
 import { Qr } from "./search-qr";
 import type { StoreView } from "./state";
 import type { AppView, LogLine, Refusal, TestingState } from "./state-types";
 import { findingsOf, unnamedHosts, type TestApp } from "./testing-model";
-import { AT } from "./testing-parts";
+import { AT, Verdict } from "./testing-parts";
 import {
   buildText,
   findingText,
@@ -47,13 +48,13 @@ import {
   whenText
 } from "./testing-words";
 import { Moves } from "./row-moves";
-import { ev, move } from "./tokens";
+import { ev, FRAME, move } from "./tokens";
 
 export const PULLS = "https://github.com/tizenshelf/tizenshelf-catalog/pull/";
 /** The lower half's height, down to the edge of the safe area. */
 const ROOM = ev.safe.bottom - AT.lower;
-/** The same with the details open, down to the line of facts. */
-const DETAILS_ROOM = 580;
+/** From the longest column of the details to the line of facts under it. */
+const FACTS_GAP = 48;
 
 /** How many lines fit: one less after each look, while the box ends under `room` (large text, a
  *  long language). The box stands in an <At>, from whose top the room is counted. */
@@ -97,7 +98,7 @@ addCss(
       "}",
     ".tg-l>span{display:block;margin-top:10px;font-size:24px;line-height:1.35;color:rgba(245,245,247,.92);word-wrap:break-word}",
     ".tg-l>span.m,.tg-l>small{color:" + ev.muted + "}",
-    ".tg-l>small{margin-top:14px;font-size:24px;line-height:1.35;-webkit-line-clamp:3}",
+    ".tg-l>small{display:block;margin-top:14px;font-size:24px;line-height:1.35;word-wrap:break-word}",
     ".tg-l>b{display:block;font-weight:600;line-height:1.35}",
     ".tg-l>b.w{color:" + ev.attention + "}",
     // the way to the details: a row's plate round its words
@@ -125,7 +126,13 @@ addCss(
       "}.tg-pg.more .tg-mv{transform:translateY(" +
       String(AT.details - AT.lower) +
       "px)}",
+    // (its parts have their places on the screen: the area starts at the safe edge, and 1 px in)
+    ".tg-pt{position:relative;margin-top:-" + String(FRAME.safeY + 1) + "px}",
+    ".tg-pg.more .tg-l{max-width:560px}",
     ".tg-pg.more .tg-d svg{transform:rotate(180deg)}",
+    // (its line grows upwards into the room that the column leaves for it)
+    ".tg-vd{position:absolute;left:0;top:0}",
+    ".tg-ft .hm-st{flex-wrap:wrap}.tg-ft .hm-st>.x{flex:none;max-width:100%;white-space:normal;word-wrap:break-word}",
     ".tg-qr{font-size:24px;line-height:1.3;color:" + ev.muted + "}",
     ".tg-qr>b{display:block;margin-top:14px;font-weight:600;color:" + ev.mutedLit + "}",
     ".tg-qr>svg+span{display:block;margin-top:18px}",
@@ -205,7 +212,10 @@ function scanners(app: TestApp): string {
   return ["ClamAV", "OSV", "YARA"].concat(app.row?.card?.virustotal ? "VirusTotal" : []).join(", ");
 }
 
-/** What the check found, under its heading. `since`: what is new comes before it. */
+/**
+ * What the check found, under its heading (the screen's own line, testing-parts.tsx, until the
+ * details are open: then its own, which scrolls with it). `since`: what is new comes before it.
+ */
 function Found(props: {
   app: TestApp;
   row: NonNullable<TestApp["row"]>;
@@ -216,15 +226,14 @@ function Found(props: {
 }): VNode {
   const { app, row, since, details } = props;
   const box = useRef<HTMLDivElement>(null);
-  const most = useFitting(box, details ? DETAILS_ROOM : ROOM, details ? 11 : 6, 3);
+  const most = useFitting(box, details ? Infinity : ROOM, 6, 3);
   const all = row.card ? findingsOf(row.card) : [];
-  const reasons = details && row.card ? row.card.reasons.slice(0, all.length > 5 ? 1 : 2) : [];
+  const reasons = details && row.card ? row.card.reasons : [];
+  const verdict = verdictOf(row);
   // (the line that counts the rest takes the last one's place)
-  const cut = all.length > most ? most - 1 : most;
+  const cut = details || all.length <= most ? all.length : most - 1;
   const found = all.length ? all.slice(0, cut).map(findingText) : [scanners(app)];
-  const lines = !since
-    ? found
-    : since.concat(verdictOf(row).text, details && all.length ? found : []);
+  const lines = !since ? found : since.concat(verdict.text, details && all.length ? found : []);
   return (
     <At
       x={ev.safe.x}
@@ -233,6 +242,7 @@ function Found(props: {
       class="tg-r"
       style={since ? undefined : { paddingTop: "1.44em" }}
     >
+      {details && !since ? <Verdict part={verdict} class="tg-vd" /> : null}
       <div ref={box} class="tg-l">
         {since ? <b>{t("testing.since")}</b> : null}
         {lines.map((line, i) => (
@@ -245,7 +255,7 @@ function Found(props: {
         ) : null}
         {/* (as the check wrote them, in English) */}
         {reasons.map((reason, i) => (
-          <small key={"r" + String(i)} class="os-clamp" dir="ltr" data-trunc="1">
+          <small key={"r" + String(i)} dir="ltr">
             {reason}
           </small>
         ))}
@@ -297,8 +307,8 @@ function factsOf(app: TestApp, entry: CatalogEntry | null, nothing: boolean): st
 }
 
 /** What the entry says, beside what the check found. A stranger's words stay plain text. */
-function Beside(props: { app: TestApp; entry: CatalogEntry | null }): VNode {
-  const { app, entry } = props;
+function Beside(props: { app: TestApp; entry: CatalogEntry | null; facts: number }): VNode {
+  const { app, entry, facts } = props;
   const card = app.row?.card ?? null;
   const access = (entry?.privileges ?? []).map((p) => accessFor(p).title);
   const connects = entry ? connectsTo(entry, card ? unnamedHosts(card) : []) : [];
@@ -306,10 +316,7 @@ function Beside(props: { app: TestApp; entry: CatalogEntry | null }): VNode {
     <At x={ev.safe.x + at * 584} y={AT.details} w={560} class="tg-r">
       <div class="tg-l">
         <b>{title}</b>
-        {(lines.length > 11
-          ? lines.slice(0, 10).concat(t("testing.more", { n: lines.length - 10 }))
-          : lines
-        ).map((line, i) => (
+        {lines.map((line, i) => (
           <span key={i}>{line}</span>
         ))}
       </div>
@@ -325,7 +332,7 @@ function Beside(props: { app: TestApp; entry: CatalogEntry | null }): VNode {
       {/* (known once the service has opened it) */}
       {entry ? column(1, t("testing.may"), access.length ? access : [t("testing.noAccess")]) : null}
       {entry ? column(2, t("testing.connects"), connects) : null}
-      <At x={ev.safe.x} y={880} w={1728} class="tg-r">
+      <At x={ev.safe.x} y={facts} w={1728} class="tg-r tg-ft">
         <Status
           parts={factsOf(app, entry, card !== null && findingsOf(card).length === 0).map(
             (text) => ({
@@ -629,6 +636,22 @@ function sinceOf(app: TestApp): string[] | null {
   ];
 }
 
+/** With the details open: where the longest column ends, and with it the line of facts. */
+function useFoot(box: { current: HTMLElement | null }, details: boolean): [number, number] {
+  const [[facts, end], setFoot] = useState<[number, number]>([0, 0]);
+  useLayoutEffect(() => {
+    if (!details || !box.current) return;
+    const ends = Array.from(box.current.querySelectorAll<HTMLElement>(".tg-l")).map(
+      (column) => AT.details + column.offsetTop + column.offsetHeight
+    );
+    const line = box.current.querySelector<HTMLElement>(".tg-ft");
+    const now = Math.max(...ends) + FACTS_GAP;
+    const foot = now + (line?.offsetHeight ?? 0) + FACTS_GAP / 2;
+    if (now !== facts || foot !== end) setFoot([now, foot]);
+  });
+  return [facts, end];
+}
+
 /** Under the buttons: why it cannot be tried or how it was answered, else what the check found. */
 function Lower(props: { page: PageProps; why: [string, string] | null }): VNode {
   const { why } = props;
@@ -637,8 +660,10 @@ function Lower(props: { page: PageProps; why: [string, string] | null }): VNode 
   const shots = view.state?.screenshots?.[app.id] ?? [];
   const answer = app.app?.trial?.answer;
   const code = pull !== undefined && app.adopted === undefined && answer?.what !== "approved";
-  return (
-    <div>
+  const box = useRef<HTMLDivElement>(null);
+  const [facts, end] = useFoot(box, details);
+  const all = (
+    <div ref={box} class="tg-pt" style={{ height: details ? end : FRAME.h - 1 }}>
       {why ? (
         <Why words={why} />
       ) : app.row?.card ? (
@@ -652,12 +677,20 @@ function Lower(props: { page: PageProps; why: [string, string] | null }): VNode 
           />
         </div>
       ) : null}
-      {details ? <Beside app={app} entry={pinned(view, app.id)} /> : null}
+      {details ? <Beside app={app} entry={pinned(view, app.id)} facts={facts} /> : null}
       {!why && !details && shots.length > 0 ? (
         <Shot sha={shots[0]} count={shots.length} onOpen={onShot} />
       ) : null}
       {code && !details ? <PullCode pull={pull} says={answer === undefined} /> : null}
     </div>
+  );
+  // (closed, the page has the whole screen and does not scroll)
+  return (
+    <At x={0} y={FRAME.safeY} w={1920}>
+      <ScrollArea max={(details ? ev.safe.bottom : FRAME.h) - FRAME.safeY} page idle={!details}>
+        {all}
+      </ScrollArea>
+    </At>
   );
 }
 

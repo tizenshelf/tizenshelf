@@ -16,6 +16,7 @@ import { isRtl, t } from "./i18n";
 import { Icon } from "./icons";
 import { useInSight } from "./in-sight";
 import { At, iconState, Label, Same } from "./kit";
+import { scrolled } from "./scroll";
 import type { LiveJob } from "./state";
 import type { Choice, TestApp } from "./testing-model";
 import { underName } from "./testing-words";
@@ -86,7 +87,12 @@ addCss(
     ".tg-ck svg{flex:none;margin-right:10px}",
     ".tg-ck.w{color:" + ev.attention + "}",
     ".tg-ck.head{transform:translateY(" + px(AT.page) + ")}",
-    ".tg-ck.head.more{transform:translateY(" + px(AT.details - AT.check) + ")}",
+    // (the details have a line of their own in its place, which scrolls with them)
+    ".tg-ck.head.more{opacity:0;transform:translateY(" +
+      px(AT.details - AT.check) +
+      ");transition:" +
+      move("transform", 340) +
+      "}",
     ".tg-fl{display:flex;align-items:center;font-size:24px;line-height:1.35;white-space:nowrap;color:" +
       ev.muted +
       ";" +
@@ -217,6 +223,18 @@ export function TestWords(props: {
   );
 }
 
+/** The check's line: a sign and what it says. */
+export const Verdict = (props: {
+  part: StatusPart | null;
+  class: string;
+  at?: { current: HTMLDivElement | null };
+}): VNode => (
+  <div ref={props.at} class={"tg-ck" + (props.part?.tone === "w" ? " w " : " ") + props.class}>
+    {props.part?.icon ? <Icon name={props.part.icon} size={34} /> : null}
+    <span>{props.part?.text ?? ""}</span>
+  </div>
+);
+
 /** What is to be said of the app, between its words and the choices. */
 export function TestCheck(props: {
   head: StatusPart | null;
@@ -228,20 +246,29 @@ export function TestCheck(props: {
 }): VNode {
   const { head, page, out } = props;
   const gone = out || page === "gone" || !head;
+  const line = useRef<HTMLDivElement>(null);
+  const was = useRef(page);
+  useLayoutEffect(() => {
+    const el = line.current;
+    // the details close: it takes over from their own line, where that one was scrolled to
+    if (el && was.current === "more" && page === "up") {
+      el.style.transition = "none";
+      el.style.transform = "translateY(" + px(AT.details - AT.check - scrolled()) + ")";
+      // (read, so that it moves on from there)
+      if (el.offsetHeight) el.style.transition = el.style.transform = "";
+    }
+    was.current = page;
+  }, [page]);
   return (
     <div>
       <At x={ev.safe.x} y={AT.check} w={1290}>
-        <div
+        <Verdict
+          at={line}
+          part={head}
           class={
-            "tg-ck" +
-            (head?.tone === "w" ? " w" : "") +
-            (page === "up" ? " head" : page === "more" ? " head more" : "") +
-            (gone ? " out" : "")
+            (page === "up" ? "head" : page === "more" ? "head more" : "") + (gone ? " out" : "")
           }
-        >
-          {head?.icon ? <Icon name={head.icon} size={34} /> : null}
-          <span>{head?.text ?? ""}</span>
-        </div>
+        />
       </At>
       {/* (under the line above it, as high as the TV's text size makes that) */}
       <At x={ev.safe.x} y={AT.check} w={1290} style={{ paddingTop: "1.44em" }}>
