@@ -51,6 +51,7 @@ const FILES: Record<string, string> = {
   "overpass.woff2": "font/woff2",
   "overpass-vi.woff2": "font/woff2"
 };
+const PACKED = "phone.js";
 /** The page for an address typed wrong; the TV's own address always has six digits. */
 const WRONG_ADDRESS = "/0/";
 const CSP =
@@ -541,24 +542,37 @@ function openStream(run: PhoneRun, response: http.ServerResponse, phone: Device)
   response.on("finish", release);
 }
 
-/** `name` is one of FILES (the router only sends those). */
-function serveFile(widgetDir: string, response: http.ServerResponse, name: string): void {
+/**
+ * `name` is one of FILES (the router only sends those). The script is packed by the build. A browser
+ * that has the file already (its hash is the ETag) does not get it again.
+ */
+function serveFile(
+  widgetDir: string,
+  request: http.IncomingMessage,
+  response: http.ServerResponse,
+  name: string
+): void {
+  const packed = name === PACKED;
   let data: Buffer;
   try {
-    data = fs.readFileSync(widgetDir + "/phone/" + name);
+    data = fs.readFileSync(widgetDir + "/phone/" + name + (packed ? ".gz" : ""));
   } catch {
-    response.writeHead(404);
-    response.end();
+    notFound(response);
     return;
   }
-  response.writeHead(200, {
+  const tag = '"' + crypto.createHash("sha256").update(data).digest("hex") + '"';
+  const headers: http.OutgoingHttpHeaders = {
     "Content-Type": FILES[name],
     "Cache-Control": "no-cache",
+    ETag: tag,
     "Content-Security-Policy": CSP,
     "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff"
-  });
-  response.end(data);
+  };
+  if (packed) headers["Content-Encoding"] = "gzip";
+  const known = request.headers["if-none-match"] === tag;
+  response.writeHead(known ? 304 : 200, headers);
+  response.end(known ? undefined : data);
 }
 
 function sendIcon(data: Buffer | null, response: http.ServerResponse): void {
@@ -674,7 +688,7 @@ function serveRoute(
   phone: Device | null
 ): void {
   if (request.method === "GET" && (route === "" || has(FILES, route))) {
-    serveFile(run.deps.widgetDir, response, route === "" ? "index.html" : route);
+    serveFile(run.deps.widgetDir, request, response, route === "" ? "index.html" : route);
     return;
   }
   if (request.method === "POST" && route === "pair") {
@@ -811,7 +825,7 @@ export function startPhoneServer(deps: PhoneDeps): PhoneServer | null {
     const file = /^(\/(?:0|[0-9]{6})\/)([a-z0-9.]*)$/.exec(path);
     const isPage = request.method === "GET" && file && (file[2] === "" || has(FILES, file[2]));
     if (isPage && (file[1] === WRONG_ADDRESS || run.pairing.rest(ipOf(request)) > 0)) {
-      serveFile(deps.widgetDir, response, file[2] || "index.html");
+      serveFile(deps.widgetDir, request, response, file[2] || "index.html");
       return;
     }
     const typed = /^\/([0-9]*)\/?$/.exec(path.replace(/%20/g, ""));

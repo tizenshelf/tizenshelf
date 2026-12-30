@@ -5,6 +5,7 @@ import http from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
+import { gunzipSync } from "node:zlib";
 import { buildWidget } from "../scripts/build-widget.mjs";
 import { fakeClock, tempDir } from "./helpers.mjs";
 import { fakeDocument, until } from "./page-fake.mjs";
@@ -53,7 +54,7 @@ test("the phone page builds for modern browsers and is served by the phone serve
   // what moves, moves by transform (and scale) and opacity alone
   for (const [, what] of css.matchAll(/transition:([^;}]*)/g))
     assert.match(what, /^(scale|opacity|none)/);
-  const js = readFileSync(path.join(stage, "phone", "phone.js"), "utf8");
+  const js = gunzipSync(readFileSync(path.join(stage, "phone", "phone.js.gz"))).toString("utf8");
   assert.doesNotMatch(js, /tizenshelf\.local/);
   const { startPhoneServer } = require("../build/service/phone-server.js");
   const phone = startPhoneServer({
@@ -68,16 +69,27 @@ test("the phone page builds for modern browsers and is served by the phone serve
     log: () => {}
   });
   await phone.ready;
+  const get = (name, headers = {}) =>
+    new Promise((resolve) => {
+      const path = new URL(phone.url).pathname + name;
+      http.get({ host: "127.0.0.1", port: phone.port, path, headers }, async (r) => {
+        const parts = [];
+        for await (const part of r) parts.push(part);
+        resolve({ status: r.statusCode, headers: r.headers, body: Buffer.concat(parts) });
+      });
+    });
   for (const name of ["", "phone.js", "phone.css", "overpass.woff2", "overpass-vi.woff2"]) {
-    const url = new URL(phone.url);
-    const status = await new Promise((resolve) =>
-      http.get({ host: "127.0.0.1", port: phone.port, path: url.pathname + name }, (r) => {
-        r.resume();
-        resolve(r.statusCode);
-      })
-    );
-    assert.equal(status, 200, name);
+    const first = await get(name);
+    assert.equal(first.status, 200, name);
+    // the next visit has it already
+    const again = await get(name, { "If-None-Match": first.headers.etag });
+    assert.equal(again.status, 304, name);
+    assert.equal(again.body.length, 0, name);
+    assert.equal((await get(name, { "If-None-Match": '"older"' })).status, 200, name);
   }
+  const script = await get("phone.js");
+  assert.equal(script.headers["content-encoding"], "gzip");
+  assert.ok(gunzipSync(script.body).toString("utf8") === js, "the script, packed");
   phone.close();
 });
 
