@@ -465,6 +465,34 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   assert.match(words(doc.getElementById("f-tg-b-1")), new RegExp(t("testing.try")));
   router.back();
 
+  // from far down the list an app opens over it and closes, and the tiles never move: what moves
+  // up is the page itself, and the tiles under the app's page (whose own words stay put)
+  set([], answer(Array.from({ length: 40 }, (_, i) => row(100 + i))));
+  const shift = (of) =>
+    Number(/-(\d+)px/.exec(root.querySelector(of).style.transform ?? "")?.[1] ?? 0);
+  await until(() => doc.getElementById("f-tg-t-try_101"), "the long list is on screen");
+  const tiles = () => root.querySelectorAll(".hm-card").filter((el) => /^f-tg-t-/.test(el.id));
+  await until(() => tiles().length > 12, "its third row is drawn");
+  const far = tiles()[12].id.slice(2);
+  focus.set(far);
+  await until(() => shift(".tg") > 0, "the page has moved up");
+  const down = shift(".tg");
+  const seen = [];
+  const watch = () => seen.push([shift(".tg"), shift(".tg-ts")]);
+  focus.select();
+  await until(() => watch() && root.querySelector(".tg-pg"), "its page is open");
+  router.back();
+  await until(() => watch() && !root.querySelector(".tg-pg"), "the list is back");
+  watch();
+  assert.equal(focus.current(), far);
+  assert.deepEqual(
+    seen.filter(([page, under]) => page + under !== down),
+    []
+  );
+  assert.ok(seen.some(([page]) => page === 0));
+  assert.equal(shift(".tg"), down);
+  router.back();
+
   // a computer: how to begin, then the question; the way in closes with the place
   set([], answer(rows));
   await until(() => focus.set("tg-c-pc"), "the computer's place is on screen");

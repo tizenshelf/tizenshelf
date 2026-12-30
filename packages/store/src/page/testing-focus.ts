@@ -39,15 +39,20 @@ export function sameStart(now: { id: string }[], next: { id: string }[]): number
   return n;
 }
 
+/** In the second frame from now: what this one changes has then been drawn. */
+export function afterDrawn(f: () => void): void {
+  requestAnimationFrame(() => {
+    requestAnimationFrame(f);
+  });
+}
+
 /** The page's next move, in this frame, is no glide. */
-function jump(): void {
+export function jump(): void {
   const page = document.querySelector<HTMLElement>(".tg");
   if (!page) return;
   page.style.transition = "none";
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      page.style.transition = "";
-    });
+  afterDrawn(() => {
+    page.style.transition = "";
   });
 }
 

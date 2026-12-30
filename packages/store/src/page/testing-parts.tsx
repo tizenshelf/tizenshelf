@@ -18,6 +18,7 @@ import { useInSight } from "./in-sight";
 import { At, iconState, Label, Same } from "./kit";
 import { scrolled } from "./scroll";
 import type { LiveJob } from "./state";
+import { afterDrawn, jump } from "./testing-focus";
 import type { Choice, TestApp } from "./testing-model";
 import { underName } from "./testing-words";
 import { plate, usePlates } from "./plate";
@@ -44,9 +45,12 @@ const fades = "will-change:opacity;transition:" + move("opacity", ev.ms.text, ev
 
 addCss(
   [
-    ".tg{position:absolute;left:0;top:0;width:1920px;height:1080px;transition:" +
+    // (it and the tiles hand each other the shift, useStill: a transform that comes or goes would
+    // have every tile drawn again in that frame, one that changes does not)
+    ".tg{position:absolute;left:0;top:0;width:1920px;height:1080px;will-change:transform;transition:" +
       move("transform", ev.ms.scroll) +
       "}",
+    ".tg-top.jump *{transition:none!important}",
     // the words and the choices are off the frame while the tiles have the screen (as Home's)
     ".tg-top{position:absolute;left:0;top:0;width:1920px;height:640px;will-change:transform}",
     ".tg.down .tg-top{transform:translateX(-1920px)}",
@@ -126,7 +130,9 @@ addCss(
     ".tg-c.f,.tg-c.f b{color:" + ev.ink + "}",
     ".tg-c.f:after{display:none}",
     // the tiles are Home's, each in its own place: only the rows near the focus are drawn
-    ".tg-ts{position:absolute;left:0;top:" + px(AT.tiles) + ";width:1920px;height:0}",
+    ".tg-ts{position:absolute;left:0;top:" +
+      px(AT.tiles) +
+      ";width:1920px;height:0;will-change:transform}",
     ".tg-ts .hm-card{position:absolute;margin:0;transition:" + move("transform", 340) + "}",
     ".tg-dot{flex:none;width:8px;height:8px;margin-right:10px;border-radius:4px;background:" +
       ev.text +
@@ -147,6 +153,11 @@ addCss(
     ".tg-v.some{background:none}.tg-v>b{position:absolute;left:0;right:0;height:100%;background:" +
       ev.ground +
       "}",
+    // the field over the whole frame, as a page opens over a list that is scrolled, or goes
+    // (in the page for that long only: it is a layer as large as the frame)
+    ".tg-u{position:absolute;left:0;top:0;width:1920px;height:1080px;background:" +
+      ev.ground +
+      ";opacity:0}",
     // the page is open: what is under it stays drawn, off the frame once the field has covered it
     ".tg-low.off{transform:translateX(-1920px);transition:transform 0s linear 130ms}",
     ".tg-low{position:absolute;left:0;top:0;width:1920px;height:1080px;will-change:transform}",
@@ -409,6 +420,8 @@ export function Tiles(props: {
   first: string;
   jobs: Record<string, LiveJob>;
   under?: (app: TestApp) => string;
+  /** An app's page is open over them: how far they stay moved up under it. */
+  held: number;
   /** "Remove all 4", at the end. */
   all?: { label: string; onSelect: () => void };
   /** A line under the last row. */
@@ -429,7 +442,12 @@ export function Tiles(props: {
     return row < props.most && row >= near - KEPT && row <= near + KEPT;
   };
   return (
-    <div ref={box} class="tg-ts hm-row" data-pitch={String(pitch)}>
+    <div
+      ref={box}
+      class="tg-ts hm-row"
+      data-pitch={String(pitch)}
+      style={props.held > 0 ? { transform: "translateY(-" + px(props.held) + ")" } : undefined}
+    >
       {apps.map((app, i) => {
         if (!drawn(i)) return null;
         const own = props.under?.(app);
@@ -485,32 +503,82 @@ export function Tiles(props: {
   );
 }
 
+/** One part's own way in or out, over what the stylesheet says of it. */
+function play(
+  el: HTMLElement | null | undefined,
+  frames: Keyframe[],
+  ms: number,
+  delay = 0,
+  ease = ev.fadeEase
+): void {
+  if (typeof el?.animate !== "function") return;
+  el.animate(frames, { duration: ms, delay: delay, easing: ease, fill: "backwards" });
+}
+
+/** The field over the whole frame, `top` px down the page, for as long as its `frames` take. */
+function cover(top: number, frames: Keyframe[], ms: number): void {
+  const words = document.querySelector(".tg-top");
+  const field = document.createElement("i");
+  if (!words?.parentNode || typeof field.animate !== "function") return;
+  field.className = "tg-u";
+  field.style.top = px(top);
+  words.parentNode.insertBefore(field, words);
+  field.animate(frames, { duration: ms, easing: ev.fadeEase }).onfinish = () => {
+    field.remove();
+  };
+}
+
+/**
+ * An app's page opens and closes over the list where the list stands, `shift` px down: the shift
+ * goes from the page to the tiles and back in one frame, so that nothing is seen to move. The words
+ * were off the frame, and come in where they belong.
+ */
+export function useStill(page: boolean, shift: number): void {
+  const was = useRef(page);
+  useLayoutEffect(() => {
+    if (was.current === page) return;
+    was.current = page;
+    if (shift === 0) return;
+    jump();
+    if (!page) {
+      // (from less than all of it: no frame is without the list)
+      cover(shift, [{ opacity: 0.6 }, { opacity: 0 }], 200);
+      return;
+    }
+    const top = document.querySelector<HTMLElement>(".tg-top");
+    if (top) top.className = "tg-top jump";
+    afterDrawn(() => {
+      if (top) top.className = "tg-top";
+    });
+    // (it stays until the tiles have gone, and leaves before the large picture comes)
+    cover(0, [{ opacity: 0 }, { opacity: 1, offset: 0.8 }, { opacity: 1 }], 160);
+    // (so do the buttons: the plate that they come out of would cut through the tiles)
+    play(document.querySelector<HTMLElement>(".tg-up"), [{ opacity: 0 }, { opacity: 0 }], 130);
+    play(document.querySelector<HTMLElement>(".tg-f"), [{ opacity: 1 }, { opacity: 0 }], 120, 130);
+    [".tg-w h2", ".tg-w .tg-m", ".tg-w p", ".tg-ck.head"].forEach((part) => {
+      const words = document.querySelector<HTMLElement>(part);
+      play(words, [{ opacity: 0 }, { opacity: 1 }], 160, 100);
+    });
+  }, [page]);
+}
+
 /**
  * An app that was removed left its place, `at`: the tiles after it in the row come up to close it,
  * one after another, and the words of the app that is there now come in by themselves.
  */
 export function closeRow(apps: TestApp[], at: number): void {
-  const play = (el: HTMLElement | null, from: Keyframe, to: Keyframe, delay: number): void => {
-    if (typeof el?.animate !== "function") return;
-    const ease = "transform" in from ? ev.ease : ev.fadeEase;
-    el.animate([from, to], { duration: 340, delay: delay, easing: ease, fill: "backwards" });
-  };
   const words = document.querySelector<HTMLElement>(".tg-w");
   ["h2", "p", ".tg-m"].forEach((part) => {
     const shown = part === ".tg-m" ? 0 : 1;
-    play(words?.querySelector<HTMLElement>(part) ?? null, { opacity: 0 }, { opacity: shown }, 90);
+    play(words?.querySelector<HTMLElement>(part), [{ opacity: 0 }, { opacity: shown }], 340, 90);
   });
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const row = apps.map((a) => "tg-t-" + a.id).concat("tg-all");
   const end = (Math.floor(at / GRID.cols) + 1) * GRID.cols;
   const step = (isRtl() ? -1 : 1) * (GRID.w + GRID.gap);
+  const moves = [{ transform: "translateX(" + String(step) + "px)" }, { transform: "none" }];
   row.slice(at, end).forEach((id, i) => {
-    play(
-      document.getElementById("f-" + id),
-      { transform: "translateX(" + String(step) + "px)" },
-      { transform: "none" },
-      140 + i * 30
-    );
+    play(document.getElementById("f-" + id), moves, 340, 140 + i * 30, ev.ease);
   });
 }
 

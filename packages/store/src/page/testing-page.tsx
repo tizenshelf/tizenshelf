@@ -33,7 +33,7 @@ import { At, Button, Spoken } from "./kit";
 import { pictureUrl, whenDecoded } from "./picture";
 import { accessFor, type Access } from "./privileges";
 import { ScrollArea } from "./scroll";
-import { Qr } from "./search-qr";
+import { Qr, useQr } from "./search-qr";
 import type { StoreView } from "./state";
 import type { AppView, LogLine, Refusal, TestingState } from "./state-types";
 import { findingsOf, unnamedHosts, type TestApp } from "./testing-model";
@@ -166,11 +166,13 @@ addCss(
 export const pinned = (view: StoreView, id: string): CatalogEntry | null =>
   view.state?.previews?.find((e) => e.id === id) ?? null;
 
-/** The code that opens the pull request on the phone. */
-function PullCode(props: { pull: number; says: boolean }): VNode {
+/** The code that opens the pull request on the phone: its plate and its words come with it. */
+function PullCode(props: { pull: number; says: boolean }): VNode | null {
+  const text = PULLS + String(props.pull);
+  if (!useQr(text)) return null;
   return (
     <At x={1424} y={AT.lower + 4} w={400} class="tg-r tg-qr">
-      <Qr text={PULLS + String(props.pull)} size={248} />
+      <Qr text={text} size={248} />
       {props.says ? <b>{t("testing.phone")}</b> : null}
       <span>{t("testing.pull", { n: props.pull })}</span>
     </At>
