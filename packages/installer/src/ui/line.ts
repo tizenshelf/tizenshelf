@@ -40,7 +40,7 @@ export interface Pen {
 export interface Page {
   pen: Pen;
   size(): { width: number; height: number; density: number };
-  colours(): { line: string; screen: string; muted: string; bar: string; bad: string };
+  colours(): { line: string; screen: string; muted: string; bad: string };
   family: string;
   /** The app icon: its tile, and the ink bag and its handle on it as Path2Ds of 64 x 64 units. */
   mark: { tile: string; ink: string; bag: unknown; handle: unknown };
@@ -267,7 +267,7 @@ export function startLine(page: Page, shelf: Shelf): Line {
     const to = along(starts, face.barTo.at - 1) + along(widths, face.barTo.at - 1);
     pen.beginPath();
     pen.roundRect(from, foot - 64, to - from, 3, 1.5);
-    paint(near.bar === "wrong" ? ink.bad : ink.bar, face.bar.at * strength);
+    paint(near.bar === "wrong" ? ink.bad : ink.line, face.bar.at * strength);
   };
   const drawTv = (tv: Tv, size: number): void => {
     const box = boxOf(tv);

@@ -160,7 +160,7 @@ export const CLIENT_SCRIPT = `(function () {
       if (colours) return colours;
       var style = getComputedStyle(app);
       var read = function (name) { return style.getPropertyValue(name).trim(); };
-      return (colours = { line: read("--t"), screen: read("--o"), muted: read("--m"), bar: read("--a"), bad: read("--bad") });
+      return (colours = { line: read("--t"), screen: read("--o"), muted: read("--m"), bad: read("--bad") });
     },
     percent: function (share) { return share.toLocaleString(undefined, { style: "percent", maximumFractionDigits: 0 }); },
     rtl: function () { return getComputedStyle(canvas).direction === "rtl"; },
