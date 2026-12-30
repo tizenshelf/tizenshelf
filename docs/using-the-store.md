@@ -224,11 +224,11 @@ To install TizenShelf again later, run the installer again.
 1. On the TV, open the page of any app and choose **Open on your phone**.
 2. Scan the first code with your phone's camera.
 3. Enter the four-character code that the TV shows.
-4. Choose an app, then choose **Install on the TV**. You can put the phone away: the TV
+4. Choose an app, then choose **Install**. You can put the phone away: the TV
    goes on by itself.
 
 The TV remembers your phone for 30 days after its last use. To end that on the
-phone, touch the picture of the TV and choose **Disconnect this phone**.
+phone, touch the TV's name at the bottom and choose **Disconnect this phone**.
 
 Undo, remove and settings are not available on the phone page.
 

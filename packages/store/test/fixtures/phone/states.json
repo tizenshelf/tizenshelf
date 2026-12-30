@@ -82,17 +82,20 @@
           "status": "installed",
           "version": "1.2.0"
         }
-      ],
-      "tv": {
-        "page": "home",
-        "app": "nuvio"
-      }
+      ]
     },
     {
-      "name": "list-away",
-      "tv": {
-        "page": "other"
-      }
+      "name": "list-lost",
+      "away": "lost"
+    },
+    {
+      "name": "list-closed",
+      "away": "closed"
+    },
+    {
+      "name": "app-lost",
+      "away": "lost",
+      "click": ["[data-id=\"nuvio\"] button"]
     },
     {
       "name": "list-busy",
@@ -109,23 +112,17 @@
           "kind": "install",
           "state": "queued"
         }
-      ],
-      "tv": {
-        "page": "home",
-        "app": "tizentube"
-      }
+      ]
     },
     {
       "name": "search-one",
       "type": "extended",
-      "tv": {
-        "page": "search",
-        "letters": "extended"
-      }
+      "click": [".fi"]
     },
     {
       "name": "search-none",
-      "type": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+      "type": "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww",
+      "click": [".fi"]
     },
     {
       "name": "app",
@@ -133,7 +130,7 @@
     },
     {
       "name": "app-asks",
-      "click": ["[data-id=\"sample-game\"] button", ".ap1 .wh"]
+      "click": ["[data-id=\"sample-game\"] button", ".pb .w"]
     },
     {
       "name": "app-needs-newer-tv",
@@ -185,7 +182,7 @@
     },
     {
       "name": "your-tv",
-      "click": [".tvb"],
+      "click": [".tabs bdi >> nth=1"],
       "apps": [
         {
           "entryId": "sample-media",
@@ -201,11 +198,7 @@
           "step": "download",
           "percent": 42
         }
-      ],
-      "tv": {
-        "page": "home",
-        "app": "tizentube"
-      }
+      ]
     }
   ]
 }

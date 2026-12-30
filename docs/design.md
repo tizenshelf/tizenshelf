@@ -76,8 +76,9 @@ The focus is the pointer. A person must find it at once, from the sofa.
 
 It has the same look, for a hand
 ([`css.ts`](../packages/store/src/phone/css.ts)). What a person presses is at
-the bottom, at least 44 px high. Text grows to 200 %. The small TV is drawn
-from the store's own state, never from a picture of the screen.
+the bottom, in one bar that floats over the content, at least 44 px high. Text
+grows to 200 %. The list, a search, your TV and an app are layers over each
+other: opening one never draws the list again.
 
 ## What the TV's browser cannot do
 
