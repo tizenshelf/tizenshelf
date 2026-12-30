@@ -3,8 +3,8 @@
 // Settings, with Testing before Search for who turned it on); over a scene of its own (what is
 // new) only the mark, and first run has none. Its focus ids are "rail-*".
 
-import { h, type VNode } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { h, type ComponentChildren, type VNode } from "preact";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { afterMove } from "./art";
 import { dayText } from "./entry-info";
 import { Focusable } from "./focusable";
@@ -14,7 +14,7 @@ import { router, screenFor, type RailItem } from "./router";
 import { At } from "./kit";
 import { Mark } from "./mark";
 import { PhonesHere } from "./phone-in";
-import { plate, usePlates } from "./plate";
+import { focusPlate, usePlates } from "./plate";
 import { addCss } from "./css";
 import { focus, type Dir, type Focus } from "./focus";
 import { colors, ev, move, type } from "./tokens";
@@ -65,16 +65,13 @@ addCss(
     // (Arabic's dots below the line reach to the tab's edge: its words are not set down, and the
     // line goes under the tab, into the track's room)
     "html[dir=rtl] .os-tab>span:not(.os-rail-ic){top:0}html[dir=rtl] .os-tab:before{bottom:-6px}" +
-    ".os-nav.in .os-tab.on:before{opacity:0}" +
+    ".os-nav[data-in='1'] .os-tab.on:before{opacity:0}" +
     ".os-tab.ic{padding:0 22px}" +
     ".os-tab.on{color:" +
     ev.text +
     "}" +
-    ".os-nav.in .os-tab.on:not(.f){color:" +
+    ".os-nav[data-in='1']:not(.os-seg) .os-tab.on{color:" +
     ev.muted +
-    "}" +
-    ".os-tab.f{color:" +
-    ev.ink +
     "}" +
     // an app has an update: a dot in the tab's own room, so the bar keeps its width
     ".os-tab i{position:absolute;right:14px;top:21px;width:8px;height:8px;border-radius:4px;background:" +
@@ -84,10 +81,7 @@ addCss(
     " both}@keyframes os-dot{from{opacity:0;transform:scale(0)}to{opacity:1;transform:none}}" +
     // (after the bar has made room for its tab)
     ".os-tab.dt i{animation-delay:240ms}" +
-    "@media (prefers-reduced-motion:reduce){.os-tab i{animation:none}}" +
-    ".os-tab.f i{background:" +
-    ev.ink +
-    "}"
+    "@media (prefers-reduced-motion:reduce){.os-tab i{animation:none}}"
 );
 
 const TABS: { id: RailItem; key: string; icon?: IconName }[] = [
@@ -134,7 +128,7 @@ function useTestingTab(on: boolean): { current: HTMLDivElement | null } {
     const before = TABS.findIndex((t) => t.id === "testing");
     const side = (isRtl() ? -1 : 1) * (on ? 1 : -1) * (width / 2);
     Array.from(el.children)
-      .slice(1)
+      .filter((part) => part.id !== "")
       .forEach((part, i) => {
         if (part !== own) from(part, "translateX(" + String(i < before ? side : -side) + "px)");
       });
@@ -178,19 +172,25 @@ export function TopBar(props: {
   /** The kinds of the phones that are there. */
   phones?: string[];
 }): VNode {
-  // focus in the bar: the focused tab is the open one, the only mark
-  const [inBar, setInBar] = useState(isBar(focus.current()));
   const nav = useTestingTab(props.testing !== undefined);
   usePlates(nav, TABS.map((tab) => t(tab.key)).join("|") + String(props.testing !== undefined));
   // (listening before the focus lands, as Back or the first screen puts it)
-  useLayoutEffect(
-    () =>
-      focus.onChange((id) => {
-        setInBar(isBar(id));
-        paintBar();
-      }),
-    []
-  );
+  useLayoutEffect(() => focus.onChange(paintBar), []);
+  const tabs = TABS.filter((tab) => tab.id !== "testing" || props.testing);
+  const look = (tab: (typeof TABS)[number]): string =>
+    "os-tab" + (tab.icon ? " ic" : tab.id === "testing" ? " dt" : "");
+  const words = (tab: (typeof TABS)[number]): ComponentChildren => [
+    tab.icon ? (
+      <span aria-label={t(tab.key)} class="os-rail-ic">
+        <Icon name={tab.icon} size={30} />
+      </span>
+    ) : (
+      <span>{t(tab.key)}</span>
+    ),
+    (tab.id === "my-apps" && props.waits) || (tab.id === "testing" && props.testing === "new") ? (
+      <i />
+    ) : null
+  ];
   return (
     <div id="os-bar" class="os-bar" data-layer="1">
       {/* the mark's middle on the pill's (48 + 72 / 2) */}
@@ -209,9 +209,9 @@ export function TopBar(props: {
       {/* centred on the frame, clear of the mark */}
       {props.brandOnly ? null : (
         <At x={480} y={48} w={960} class="os-nav-at">
-          <div ref={nav} class={"os-nav" + (inBar ? " in" : "")}>
-            <div class="os-track">{plate("pl-f", 48, 12)}</div>
-            {TABS.filter((tab) => tab.id !== "testing" || props.testing).map((tab) => (
+          <div ref={nav} class="os-nav">
+            <div class="os-track" />
+            {tabs.map((tab) => (
               <Focusable
                 key={tab.id}
                 id={"rail-" + tab.id}
@@ -225,28 +225,23 @@ export function TopBar(props: {
                 group="rail"
                 remembered={props.selected === tab.id}
                 open={props.selected === tab.id}
-                class={
-                  "os-tab" +
-                  (tab.icon ? " ic" : tab.id === "testing" ? " dt" : "") +
-                  (props.selected === tab.id ? " on" : "")
-                }
+                class={look(tab) + (props.selected === tab.id ? " on" : "")}
                 onSelect={() => {
                   enterTab(focus, tab.id);
                 }}
               >
-                {tab.icon ? (
-                  <span aria-label={t(tab.key)} class="os-rail-ic">
-                    <Icon name={tab.icon} size={30} />
-                  </span>
-                ) : (
-                  <span>{t(tab.key)}</span>
-                )}
-                {(tab.id === "my-apps" && props.waits) ||
-                (tab.id === "testing" && props.testing === "new") ? (
-                  <i />
-                ) : null}
+                {words(tab)}
               </Focusable>
             ))}
+            {focusPlate(
+              48,
+              tabs.map((tab) => (
+                <div key={tab.id} class={look(tab)}>
+                  {words(tab)}
+                </div>
+              )),
+              12
+            )}
           </div>
         </At>
       )}

@@ -438,10 +438,10 @@ test("the certificate row asks to renew only a certificate there is", () => {
   );
 });
 
-test("the plate of a choice comes in its place, and glides only from one option to another", async () => {
+/** A choice of three options, each 100 px wide, side by side, on a page of its own. */
+async function choice(t) {
   const { fakeDocument, until } = await import("./page-fake.mjs");
   const doc = fakeDocument((el) => {
-    // (three options 100 px wide, side by side)
     Object.defineProperties(el, {
       offsetLeft: { get: () => 100 * ["f-p-a", "f-p-b", "f-p-c"].indexOf(el.id) },
       offsetWidth: { value: 100 },
@@ -452,8 +452,14 @@ test("the plate of a choice comes in its place, and glides only from one option 
   const root = doc.createElement("div");
   const { Segmented } = await import("../build/page/components/settings-parts.js");
   const options = ["a", "b", "c"].map((value) => ({ value, label: value }));
+  t.after(() => preactRender(null, root));
   const draw = (value) =>
     preactRender(h(Segmented, { idPrefix: "p-", options, value, onPick: () => undefined }), root);
+  return { root, draw, until };
+}
+
+test("the plate of a choice comes in its place, and glides only from one option to another", async (t) => {
+  const { root, draw, until } = await choice(t);
   const plate = () => root.querySelector(".pl-s").children[0].style;
   draw("b");
   assert.equal(plate().transform, "translateX(100px)");
@@ -463,4 +469,38 @@ test("the plate of a choice comes in its place, and glides only from one option 
   draw("c");
   await until(() => plate().transform === "translateX(200px)", "the plate moves");
   assert.equal(plate().transition, "");
+});
+
+test("the dark words inside the plate stand still while it glides over the light ones", async (t) => {
+  const { focus } = await import("../build/page/focus.js");
+  const { focusComing } = await import("../build/page/focusable.js");
+  const { root, draw, until } = await choice(t);
+  draw("b");
+  const row = root.children[0];
+  const clip = root.querySelector(".pl-w");
+  const boxes = [clip, clip.children[0], clip.children[0].children[0]];
+  const by = () => boxes.map((el) => Number(/\((-?\d+)/.exec(el.style.transform)[1]));
+  assert.equal(clip.getAttribute("aria-hidden"), "true");
+  assert.equal(clip.textContent, "abc");
+  await until(() => focus.set("p-a"), "the options are on screen");
+  assert.equal(clip.style.transition, "none");
+  assert.equal(row.getAttribute("data-in"), "1");
+  const right = boxes[1].style.transform;
+  focus.set("p-c");
+  assert.equal(by()[0], 200);
+  assert.equal(by()[0] + by()[1] + by()[2], 0);
+  // (as wide as the one before: its box still starts anew, in step with the others)
+  assert.notEqual(boxes[1].style.transform, right);
+  // the screen changes under the glide, which ends at the same option: it goes on
+  focusComing("p-c");
+  const middle = root.querySelector(".pl-f").children[2].style;
+  middle.transform = "scaleX(0.52)";
+  focus.clear();
+  assert.equal(middle.transform, "scaleX(0.52)");
+  assert.equal(middle.transition, "");
+  // the focus leaves the row: no plate, and the row can show its line again
+  focusComing(null);
+  focus.repeat();
+  assert.equal(clip.style.opacity, "0");
+  assert.equal(row.getAttribute("data-in"), "0");
 });

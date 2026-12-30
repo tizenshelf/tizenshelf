@@ -202,3 +202,23 @@ test("a line under a tile that does not fit is found", { skip }, async () => {
   assert.match(long.tile.join(), /Aggiornamento disponibile" \d+ px in 248/);
   assert.deepEqual((await lineIn("", "Installata")).tile, []);
 });
+
+test(
+  "letters of the dark copy may be cut at the plate's edge, not inside it",
+  { skip },
+  async () => {
+    const ink = async (top) => {
+      await page.setContent(
+        "<!doctype html><style>*{margin:0}body{font:40px/20px sans-serif;color:#000;background:#fff}" +
+          ".os-frame{position:relative;width:1920px;height:1080px}.row{position:absolute;left:200px;top:200px;width:300px;height:48px}" +
+          ".pl-f i{position:absolute;top:0;left:0;width:48px;height:48px}" +
+          `.pl-w{position:absolute;top:${top}px;left:0;right:0;bottom:0;overflow:hidden}</style>` +
+          '<div class="os-frame"><div class="row"><div class="pl-f"><i></i></div>' +
+          '<div class="pl-w"><div><div><span>Ấ</span></div></div></div></div></div>'
+      );
+      return (await page.evaluate(`(${measure.toString()})(${JSON.stringify(CFG)})`)).ink;
+    };
+    assert.deepEqual(await ink(0), []);
+    assert.match((await ink(6)).join(), /cut by [\d.]+ px at the top of div/);
+  }
+);
