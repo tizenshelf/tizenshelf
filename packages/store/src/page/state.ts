@@ -32,6 +32,7 @@ import { entryById, iconAddresses, installedApp, refusedForKey, versionOf } from
 import { setIconSources } from "./kit";
 import { setArtKeeper, setMade } from "./art";
 import { refusal, refusedBy } from "./install-problem";
+import { shareOf } from "./job-share";
 import { phoneState, phoneTyped, tellShowing, untouched } from "./phone-link";
 import { router } from "./router";
 import { SELF } from "./updater-host";
@@ -46,10 +47,6 @@ export interface LiveJob {
   share: number | null;
 }
 
-/** The download is this much of a job; the file is checked and signed at its end. */
-const DOWNLOAD = 0.6;
-/** It is whole only once the app is there. */
-const NEARLY = 0.99;
 /**
  * A job at the step that the service told. Its share never goes below the one it had `before`; a
  * new job is queued first, and begins at 0.
@@ -60,17 +57,6 @@ export function liveJob(
   before?: LiveJob
 ): LiveJob {
   const { kind, step, asked } = now;
-  // (these install a file that the TV has already)
-  const start = kind === "undo" || kind === "repair" || entryId.startsWith("dev-") ? 0 : DOWNLOAD;
-  const part = (now.percent ?? 0) / 100;
-  const share =
-    step === "queued" || step === "ready"
-      ? 0
-      : step === "download"
-        ? DOWNLOAD * part
-        : step === "install"
-          ? start + (1 - start) * part
-          : start;
   return {
     kind: kind,
     step: step,
@@ -78,7 +64,7 @@ export function liveJob(
     share:
       kind === "remove"
         ? null
-        : Math.min(NEARLY, Math.max(step === "queued" ? 0 : (before?.share ?? 0), share))
+        : Math.max(step === "queued" ? 0 : (before?.share ?? 0), shareOf(entryId, now))
   };
 }
 

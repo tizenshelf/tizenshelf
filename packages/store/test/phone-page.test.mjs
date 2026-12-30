@@ -118,10 +118,19 @@ test("an app stands where the TV's queue, its apps and its last failure say", as
   assert.deepEqual(at({}), { is: "free" });
   assert.deepEqual(at(job({ state: "running", step: "download", percent: 42 })), {
     is: "down",
-    share: 0.42
+    share: 0.252
   });
-  assert.equal(at(job({ state: "running", step: "sign" })).words, "phone.sign");
-  assert.equal(at(job({ state: "running", step: "install" })).words, "phone.installing");
+  // one share for the whole job, as on the TV: the line goes on after the download
+  assert.deepEqual(at(job({ state: "running", step: "sign" })), {
+    is: "down",
+    share: 0.6,
+    words: "phone.sign"
+  });
+  assert.deepEqual(at(job({ state: "running", step: "install", percent: 50 })), {
+    is: "down",
+    share: 0.8,
+    words: "phone.installing"
+  });
   assert.equal(
     at({ queue: [{ ...job().queue[0], kind: "remove", state: "running" }] }).words,
     "phone.remove"
@@ -326,9 +335,9 @@ test("an app's bar offers the one thing to press, and the line under its name sa
   // another phone's or the TV's own download is not this phone's to stop
   assert.doesNotMatch(await bar(down), />Stop</);
   assert.match(await page(down), /You can put the phone away/);
-  const wait = await bar({ is: "wait", words: "phone.sign" }, { mine: true });
-  assert.match(wait, /Signing for this TV/);
-  assert.doesNotMatch(wait, />Stop</);
+  const sign = await bar({ is: "down", share: 0.6, words: "phone.sign" }, { mine: true });
+  assert.match(sign, /Signing for this TV.*60\u00a0%/s);
+  assert.doesNotMatch(sign, />Stop</);
   assert.match(await bar({ is: "on" }), /On your TV.*remote/s);
   const why = { is: "none", why: "It needs a 2020 TV" };
   assert.match(await page(why), /It needs a 2020 TV/);
