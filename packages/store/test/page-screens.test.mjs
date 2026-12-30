@@ -701,6 +701,21 @@ test("Home: the hero follows focus along the shelf once it rests, the icon row l
   await new Promise((resolve) => setTimeout(resolve, 1600));
 });
 
+test("Home: a card of All apps whose icon is on its way has a place until then", async () => {
+  const card = () => doc.getElementById("f-home-all-late");
+  const art = () => card().querySelector(".os-art-w");
+  const late = entry("late", "verified", { icon: { url: "u", sha256: "s" } });
+  const catalog = { entries: [late], fetchedAt: "", expires: "", stale: false };
+  await refresh({ catalog });
+  router.go("home");
+  await until(card, "the card");
+  assert.ok(root.querySelector(".hm-pls"), "its place");
+  assert.ok(!art(), "nothing that would turn into the icon");
+  await refresh({ catalog, icons: { late: "" } });
+  await until(art, "its picture is asked for");
+  assert.ok(root.querySelector(".hm-pls"), "the place stays under it");
+});
+
 test("an app the catalog no longer lists says so and leads Home or to My apps", async () => {
   await go("app", { id: "gone" });
   await has(t("app.goneTitle"));
