@@ -10,9 +10,9 @@
   --sl-color-gray-6: var(--raised);
   --sl-color-black: var(--ground);
   --sl-color-text: var(--text-2);
-  --sl-color-text-accent: var(--link);
-  --sl-color-accent: var(--link);
-  --sl-color-accent-high: var(--link);
+  --sl-color-text-accent: var(--text);
+  --sl-color-accent: var(--text);
+  --sl-color-accent-high: var(--text);
   --sl-color-accent-low: var(--raised);
   --sl-color-hairline: var(--hair);
   --sl-color-hairline-light: var(--hair);
@@ -175,7 +175,7 @@ site-search p {
   color: #a3a2a5;
 }
 .sl-markdown-content pre .token:is(.string, .number) {
-  color: #ffb08a;
+  color: #dfb88a;
 }
 .sl-markdown-content pre .token:is(.function, .builtin, .keyword) {
   color: #f5f5f7;
