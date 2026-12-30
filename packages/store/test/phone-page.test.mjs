@@ -163,6 +163,43 @@ test("a search shows what it finds with what the TV says of it, and all apps whe
   assert.match(nothing, /Demo App.*Other/s);
 });
 
+test("an icon is read once: the next visit has its colours, and asks for no file to read", async (t) => {
+  const doc = fakeDocument();
+  const kept = {};
+  let asked = 0;
+  const env = {
+    document: doc,
+    localStorage: {
+      getItem: (key) => kept[key] ?? null,
+      setItem: (key, value) => (kept[key] = value)
+    },
+    fetch: async () => ({ blob: async () => ((asked += 1), {}) }),
+    createImageBitmap: async () => ({ close: () => undefined })
+  };
+  const before = Object.fromEntries(Object.keys(env).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, env);
+  const dom = require("preact");
+  const root = doc.documentElement;
+  t.after(() => {
+    dom.render(null, root);
+    Object.assign(globalThis, before);
+  });
+  const visit = async () => {
+    delete require.cache[require.resolve("../build/phone/tile.js")];
+    const { Tile } = require("../build/phone/tile.js");
+    dom.render(null, root);
+    dom.render(h(Tile, { entry: entry(), src: "icon/1" }), root);
+    await until(() => root.querySelector('[src="icon/1"]'), "the icon is there");
+  };
+  await visit();
+  assert.equal(asked, 1);
+  await visit();
+  assert.equal(asked, 1);
+  kept.looks = "{broken";
+  await visit();
+  assert.equal(asked, 2, "what cannot be read is read again");
+});
+
 /** Draws the page of apps in a small document; `at` goes to a place. */
 function stage(t, props = {}) {
   const doc = fakeDocument((el) => {

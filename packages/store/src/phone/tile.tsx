@@ -24,9 +24,28 @@ interface Look {
 const SAMPLE = 48;
 /** A logo's longer side, in the tile. */
 const LOGO = 0.7;
-const looks: Record<string, Look | undefined> = {};
+/** Where the phone keeps the looks, by the icon's address (its hash): the next visit reads no icon. */
+const KEPT = "looks";
+const KEPT_MAX = 200;
+const looks = keptLooks();
 const reading: Record<string, Promise<void> | undefined> = {};
 const css = (rgb: number[]): string => "rgb(" + rgb.map(Math.round).join() + ")";
+
+function keptLooks(): Record<string, Look | undefined> {
+  try {
+    return (JSON.parse(localStorage.getItem(KEPT) ?? "{}") ?? {}) as Record<string, Look>;
+  } catch {
+    return {};
+  }
+}
+function keepLooks(): void {
+  try {
+    const newest = Object.entries(looks).slice(-KEPT_MAX);
+    localStorage.setItem(KEPT, JSON.stringify(Object.fromEntries(newest)));
+  } catch {
+    // no storage, or none left: the icons are read again
+  }
+}
 
 /** The colour of the opaque pixels nearest to a corner (`right`, `low`: 0 or 1). */
 function cornerOf(pixels: Uint8ClampedArray, right: number, low: number, field: number[]): string {
@@ -49,12 +68,11 @@ function isTile(pixels: Uint8ClampedArray): boolean {
   return true;
 }
 
-function lookOf(icon: HTMLImageElement, fallback: number[]): Look | undefined {
+function lookOf(icon: ImageBitmap, fallback: number[]): Look | undefined {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SAMPLE;
   const c = canvas.getContext("2d", { willReadFrequently: true });
   if (!c) return undefined;
-  c.imageSmoothingQuality = "high";
   c.drawImage(icon, 0, 0, SAMPLE, SAMPLE);
   const pixels = c.getImageData(0, 0, SAMPLE, SAMPLE).data;
   const { rgb, box } = fieldOf(pixels, SAMPLE, fallback);
@@ -74,11 +92,22 @@ function lookOf(icon: HTMLImageElement, fallback: number[]): Look | undefined {
   };
 }
 
+/** The icons are read one after the other, as they come: a decode of each at once holds the page up. */
+let turn = Promise.resolve();
 async function readIcon(src: string, fallback: number[]): Promise<void> {
-  const icon = new Image();
-  icon.src = src;
-  await icon.decode();
-  looks[src] = lookOf(icon, fallback);
+  const file = await (await fetch(src)).blob();
+  const mine = turn.then(async () => {
+    const icon = await createImageBitmap(file, {
+      resizeWidth: SAMPLE,
+      resizeHeight: SAMPLE,
+      resizeQuality: "high"
+    });
+    looks[src] = lookOf(icon, fallback);
+    icon.close();
+    keepLooks();
+  });
+  turn = mine.catch(() => undefined);
+  await mine;
 }
 const read = (src: string, fallback: number[]): Promise<void> =>
   // (an icon that does not come: its plate stays, and the next visit asks again)
