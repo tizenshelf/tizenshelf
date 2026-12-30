@@ -29,7 +29,8 @@ data class Problem(val code: String, val words: Words)
 /** The box of the TV's dialog under the focus (-1 the switch) and the digits typed into each box. */
 data class Typed(val focus: Int, val parts: List<String>)
 
-data class Progress(val sent: Long, val total: Long)
+/** The bytes sent, and the [share] of all from the sending to the hand-off. */
+data class Progress(val sent: Long, val total: Long, val share: Float)
 
 /** A newer installer than this one: its tag and its release page on github.com (src/app.ts). */
 data class Release(val version: String, val url: String)
@@ -140,7 +141,7 @@ data class EngineState(
                 renewal = identity?.optBoolean("renewal") == true,
                 compare = json.text("compare"),
                 signInUrl = json.text("signInUrl"),
-                progress = progress?.let { Progress(it.optLong("sent"), it.optLong("total")) },
+                progress = progress?.let { Progress(it.optLong("sent"), it.optLong("total"), it.optDouble("share", 0.0).toFloat()) },
                 problem = problem?.let { Problem(it.optString("code"), words(it.optJSONObject("words")) ?: Words("", emptyList())) },
                 store = store?.let { StoreOnTv(it.optString("version"), it.optString("before"), it.optBoolean("old")) },
                 opening = json.text("opening"),

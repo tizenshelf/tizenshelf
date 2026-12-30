@@ -85,7 +85,8 @@ export interface InstallerState {
   identity: { validUntil: string | null; renewal: boolean } | null;
   /** Where the Samsung sign-in starts; set while the sign-in step waits. */
   signInUrl: string | null;
-  progress: { sent: number; total: number } | null;
+  /** The bytes sent, and the share of all from the sending to the hand-off, 0 to 1. */
+  progress: { sent: number; total: number; share: number } | null;
   rows: Row[];
   problem: Problem | null;
   /**
@@ -308,7 +309,7 @@ export interface Deps {
   /** The core's packageCommand, aimed at the TV's address. */
   packageCommand(
     command: string,
-    options: { host: string; timeoutMs: number }
+    options: { host: string; timeoutMs: number; onOutput?: (text: string) => void }
   ): Promise<{ ok: boolean; code: string | null; line: string }>;
   generateKeyPair(): Promise<{ privateKeyPem: string; publicKeyDer: Buffer }>;
   requestIdentity(options: IdentityRequest): Promise<IdentityFile>;

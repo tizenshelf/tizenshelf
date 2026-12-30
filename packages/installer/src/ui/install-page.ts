@@ -132,11 +132,11 @@ function installProgress(state: InstallerState, extras: ViewExtras): string {
   ] as const;
   const words =
     phase < 0 || renewal || state.step === "handoff" ? busy : say(state, phaseKeys[phase]);
-  // Only the sending has a number.
-  const share = progress ? progress.sent / progress.total : null;
-  const spoken = progress
-    ? words + ", " + say(state, "install_sent", size(progress.sent), size(progress.total))
-    : words || say(state, renewal ? "renew_title" : "install_title");
+  const share = progress?.share ?? null;
+  const spoken =
+    progress && phase === 1
+      ? words + ", " + say(state, "install_sent", size(progress.sent), size(progress.total))
+      : words || say(state, renewal ? "renew_title" : "install_title");
   return (
     '<div class="content">' +
     headline(say(state, renewal ? "renew_title" : "install_title")) +
@@ -169,8 +169,8 @@ export function install(state: InstallerState, extras: ViewExtras): Page {
   return {
     thing: {
       on: "install",
-      share: progress && progress.total > 0 ? progress.sent / progress.total : null,
-      whole: installPhase(state) === 2,
+      share: progress && progress.total > 0 ? progress.share : null,
+      whole: installPhase(state) === 2 && !progress,
       failed
     },
     description: say(state, "art_installing_desc"),

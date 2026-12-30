@@ -34,10 +34,19 @@ test("signs, pushes with progress and installs the store, then goes on to the ha
     },
     packageCommand: (command, options) => {
       seen.command = [command, options.host];
+      // the TV's own count, cut as it comes over the network
+      for (const piece of [
+        "app_id[TizenShelf] install start\ninstalling[5",
+        "0]\n",
+        "installing[100]\n"
+      ])
+        options.onOutput(piece);
       return Promise.resolve({ ok: true, code: null, line: "" });
     }
   });
-  engine.subscribe((state) => state.progress && seen.progress.push(state.progress.sent));
+  engine.subscribe(({ progress }) => {
+    if (progress && progress.share !== seen.progress.at(-1)) seen.progress.push(progress.share);
+  });
   await engine.act({ type: "install" });
   // A name nobody can guess, emptied once installed: no app on the TV keeps a signed store to put back later.
   const staged = seen.pushed[0][1];
@@ -47,7 +56,12 @@ test("signs, pushes with progress and installs the store, then goes on to the ha
     ["", staged, TV.ip]
   ]);
   assert.deepEqual(seen.command, ["0 vd_appinstall TizenShelf " + staged, TV.ip]);
-  assert.deepEqual(seen.progress, [3, 10]);
+  // one number, which never goes back: the last tenth is the hand-off
+  assert.deepEqual(
+    seen.progress.map((share) => Math.round(share * 100)),
+    [6, 20, 55, 90]
+  );
+  assert.equal(engine.state().progress, null);
   assert.equal(engine.state().step, "handoff");
   assert.equal(engine.state().busy, null);
 });
