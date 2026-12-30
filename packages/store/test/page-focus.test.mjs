@@ -44,6 +44,19 @@ test("focus moves by overlap first, remembers rows, recovers from a lost item", 
   assert.equal(f.move("down"), null);
 });
 
+test("a lost item gives the focus to the bar last, and then to the tab that is open", () => {
+  const f = createFocus();
+  f.register("rail-home", rect(700, 50), { group: "rail" });
+  f.register("rail-my-apps", rect(900, 50), { group: "rail", remembered: true });
+  f.register("card", rect(700, 200), { group: "row" });
+  f.register("key", rect(700, 900), { group: "keys" });
+  f.set("card");
+  f.unregister("card");
+  assert.equal(f.current(), "key");
+  f.unregister("key");
+  assert.equal(f.current(), "rail-my-apps");
+});
+
 test("Up and Down between card rows keep the column, not the row's remembered card", () => {
   const f = createFocus();
   for (let i = 0; i < 3; i += 1) {
