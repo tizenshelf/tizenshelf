@@ -261,7 +261,7 @@ addCss(
       String(OUT_MS) +
       "ms!important}}",
     ".fr-t{border-radius:35px;box-shadow:0 30px 50px rgba(0,0,0,.5)}",
-    ".fr-qr{display:flex;flex-direction:column;align-items:center;padding:44px 24px 0;text-align:center;background:#1a1817;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}",
+    ".fr-qr{display:flex;flex-direction:column;align-items:center;padding:44px 24px 0;text-align:center;background:#1c1b1a}",
     ".fr-qr b{margin-top:32px;" + small + ";font-weight:600;line-height:1.35}",
     ".fr-as{width:900px;margin-top:41px}",
     ".os-li.fr-a{display:flex;align-items:center;min-height:112px;margin:0 -28px 12px;padding:14px 28px;color:" +
