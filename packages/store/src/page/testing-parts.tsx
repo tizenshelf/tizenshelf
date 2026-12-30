@@ -337,13 +337,11 @@ function Tile(props: {
       style={place(props.i, props.pitch)}
       onSelect={props.onSelect}
     >
-      <div class="hm-lean">
-        <div class="art">
-          <ArtCanvas entry={app.entry} kind="card" />
-          {share !== null && job?.kind !== "remove" ? (
-            <Cover share={share} size={GRID.w} radius={ev.radius.card} ms={ms} />
-          ) : null}
-        </div>
+      <div class="art">
+        <ArtCanvas entry={app.entry} kind="card" />
+        {share !== null && job?.kind !== "remove" ? (
+          <Cover share={share} size={GRID.w} radius={ev.radius.card} ms={ms} />
+        ) : null}
       </div>
       <div class="lab">
         <Label text={app.name} isolate />
@@ -435,11 +433,9 @@ export function Tiles(props: {
           style={place(apps.length, pitch)}
           onSelect={props.all.onSelect}
         >
-          <div class="hm-lean">
-            <div class="art">
-              <div class="tg-all">
-                <Icon name="trash" size={72} />
-              </div>
+          <div class="art">
+            <div class="tg-all">
+              <Icon name="trash" size={72} />
             </div>
           </div>
           <div class="lab">

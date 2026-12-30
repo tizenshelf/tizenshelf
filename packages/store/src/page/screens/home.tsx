@@ -16,7 +16,7 @@ import { communityOf, dayText, installedApp, listed, previewsOf } from "../entry
 import { focus } from "../focus";
 import { layoutRect } from "../focusable";
 import { Hero, heldFeatured, offered } from "../home-hero";
-import { AllApps, GRID, lean, Shelf, shelfOf } from "../home-tiles";
+import { AllApps, GRID, Shelf, shelfOf } from "../home-tiles";
 import { addStrings, t } from "../i18n";
 import { Button, At, iconState, Same } from "../kit";
 import { nextPart } from "../next-part";
@@ -278,14 +278,10 @@ function Home(): VNode | null {
   // (listening before the focus lands on a card, as Back puts it)
   useLayoutEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let was: string | null = null;
     const off = focus.onChange((id) => {
       // (a screen opened over Home: the hero stays as it was left)
       if (router.current().name !== "home" && timer !== undefined) clearTimeout(timer);
       if (id === null || router.current().name !== "home") return;
-      if (was !== null && /^home-(card|all)-/.exec(was)?.[0] === /^home-(card|all)-/.exec(id)?.[0])
-        lean(was, id);
-      was = /^home-(card|all)-/.test(id) ? id : null;
       // All apps takes the screen only when the focused card is not whole in the safe area where
       // it stands: a page that fits does not move
       const el = document.getElementById("f-" + id);

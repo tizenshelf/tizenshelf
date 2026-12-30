@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// A grid of cards that shows only the rows near the focus. Every card is three layers for good, and
+// A grid of cards that shows only the rows near the focus. Every card is two layers for good, and
 // each frame of a move costs the TV time for every layer there is, in sight or not: with 80 apps
 // the frames came late. A hidden card has no layers, and keeps its place and its drawing.
 
