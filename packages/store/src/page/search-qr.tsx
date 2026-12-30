@@ -30,23 +30,28 @@ export function keepQr(text: string, done?: () => void): void {
   );
 }
 
-/**
- * `size` px plate, quiet zone of 4 modules inside it. The modules are worked out after the screen's
- * first frame (tens of milliseconds on a TV), not in it: until then the plate is empty.
- */
-export function Qr(props: { text: string; size: number; radius?: number }): VNode {
-  const q = codes[props.text];
+/** The code of `text`, once the service has worked it out. */
+export function useQr(text: string): { d: string; n: number } | undefined {
   const [, drawn] = useState(0);
   useEffect(() => {
     let live = true;
-    if (codes[props.text]) return;
-    keepQr(props.text, () => {
+    if (codes[text]) return;
+    keepQr(text, () => {
       if (live) drawn((n) => n + 1);
     });
     return () => {
       live = false;
     };
-  }, [props.text]);
+  }, [text]);
+  return codes[text];
+}
+
+/**
+ * `size` px plate, quiet zone of 4 modules inside it. The modules are worked out after the screen's
+ * first frame (tens of milliseconds on a TV), not in it: until then the plate is empty.
+ */
+export function Qr(props: { text: string; size: number; radius?: number }): VNode {
+  const q = useQr(props.text);
   const pad = 4;
   const box = (q ? q.n : 0) + pad * 2;
   return (

@@ -57,6 +57,7 @@ import {
   TestCheck,
   TestWords,
   Tiles,
+  useStill,
   Veil
 } from "../testing-parts";
 import { buildText, refusalOf, verdictOf } from "../testing-words";
@@ -290,10 +291,11 @@ const Command = (props: { host: string; code: string }): VNode => (
 const pitchNow = (): number =>
   Number(document.querySelector<HTMLElement>(".tg-ts")?.getAttribute("data-pitch") ?? GRID.pitch);
 
-const moved = (follow: Follow, down: boolean): Record<string, string> | undefined =>
-  down
-    ? { transform: "translateY(-" + String(shiftFor(follow.row, pitchNow())) + "px)" }
-    : undefined;
+/** How far down the list the row with the focus is. */
+const shiftNow = (follow: Follow): number => shiftFor(follow.row, pitchNow());
+
+const moved = (shift: number, down: boolean): Record<string, string> | undefined =>
+  down ? { transform: "translateY(-" + String(shift) + "px)" } : undefined;
 
 function jobsOf(apps: TestApp[], view: StoreView): Record<string, LiveJob> {
   const jobs: Record<string, LiveJob> = {};
@@ -740,6 +742,7 @@ function Low(props: {
         near={place.follow.near}
         row={place.follow.row}
         most={props.most}
+        held={place.page ? shiftNow(place.follow) : 0}
         first={place.shown?.id ?? ""}
         jobs={jobsOf(apps, view)}
         under={
@@ -819,6 +822,8 @@ function Testing(props: { id?: string }): VNode | null {
   // the frame is about a computer, not an app
   const about = aboutComputer(place);
   const down = !place.page && follow.row > 0 && !asks;
+  const shift = shiftNow(follow);
+  useStill(place.page, shift);
 
   useComputer(!reading && pick === "pc", view);
   useTile({
@@ -838,7 +843,7 @@ function Testing(props: { id?: string }): VNode | null {
   const covered = place.page || question !== null;
   return (
     <div>
-      <div class={"tg" + (down ? " down" : "")} style={moved(follow, down)}>
+      <div class={"tg" + (down ? " down" : "")} style={moved(shift, down)}>
         <Low place={place} view={view} most={most} about={about} host={host} list={answer.list} />
         <Veil
           look={covered || follow.veil !== null ? "on" : asks ? "dim" : ""}
