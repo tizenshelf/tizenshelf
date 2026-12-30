@@ -2441,7 +2441,7 @@ test("a new icon reaches the page with a second catalog event, and is served to 
   }
 });
 
-test("a phone reads what the TV shows, types into its Search, and is forgotten from the TV", async () => {
+test("a phone reads the TV's name, types into its Search, and is forgotten from the TV", async () => {
   const s = await running({ tvName: async () => "Samsung QN90C" });
   try {
     await s.call("POST", "/catalog/refresh");
@@ -2450,33 +2450,31 @@ test("a phone reads what the TV shows, types into its Search, and is forgotten f
     const tv = async () =>
       (await (await fetch(url + "state", { headers: { Cookie: cookie } })).json()).tv;
     const show = async (view) => (await s.call("POST", "/showing", view)).status;
-    assert.equal(await show({ page: "app", app: "demo-app" }), 200);
-    const name = "Samsung QN90C";
-    assert.deepEqual(await tv(), { page: "app", app: "demo-app", letters: "", name });
-    // an app to try is not in the phone's list: the phone does not hear its name
-    assert.equal(await show({ page: "app", app: "try_12" }), 200);
-    assert.deepEqual(await tv(), { page: "app", app: "", letters: "", name });
+    assert.deepEqual(await tv(), { name: "Samsung QN90C" });
+    const type = (text) =>
+      fetch(url + "search", {
+        method: "POST",
+        headers: { Cookie: cookie },
+        body: JSON.stringify({ text })
+      });
     assert.equal(await show({ page: "netflix" }), 400);
-    assert.equal(await show({ page: "app", app: "<b>" }), 400);
-    assert.equal(await show({ page: "search", letters: "t\nw" }), 200);
-    assert.equal((await tv()).letters, "t w");
     const heard = new Promise((resolve) => {
       const request = http.get(
         { host: "127.0.0.1", port: s.store.api.port, path: "/events?token=" + s.token() },
         (response) =>
           response.on("data", (chunk) => {
-            if (!String(chunk).includes("event: phone")) return;
+            if (!String(chunk).includes('"search"')) return;
             request.destroy();
             resolve(String(chunk));
           })
       );
       request.on("error", () => {});
-      request.on("response", () => {
-        void fetch(url + "search", {
-          method: "POST",
-          headers: { Cookie: cookie },
-          body: JSON.stringify({ text: "twitch" })
-        });
+      request.on("response", async () => {
+        // (words that come while an app's page is on the screen go nowhere)
+        assert.equal(await show({ page: "app" }), 200);
+        assert.equal((await type("lost")).status, 200);
+        assert.equal(await show({ page: "search" }), 200);
+        void type("twitch");
       });
     });
     assert.match(await heard, /event: phone\ndata: \{"search":"twitch"\}/);

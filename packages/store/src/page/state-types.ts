@@ -199,11 +199,9 @@ export interface HealthRow {
   args?: Record<string, string>;
   fix?: "renew-certificate" | "refresh-catalog" | "update-store";
 }
-/** What the page has on the screen, for a phone to draw (service/api.ts, Showing). */
+/** What the page has on the screen (service/api.ts, Showing). */
 export interface Showing {
   page: "home" | "search" | "app" | "apps" | "settings" | "other";
-  app: string;
-  letters: string;
 }
 /**
  * Whether the TV takes the store's own connection. `code` names its refusal; `restart`: its address

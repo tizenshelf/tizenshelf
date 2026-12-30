@@ -117,7 +117,7 @@ const place = () =>
     .filter((el) => Number(el.style.opacity) > 0)
     .at(-1)?.className;
 
-test("the page tells what it shows; app and letters only while a phone is there", async () => {
+test("the page tells which screen it shows, once for each", async () => {
   installKeys({ focus, router });
   linkPhones();
   preact.render(h(Shell), root);
@@ -126,13 +126,12 @@ test("the page tells what it shows; app and letters only while a phone is there"
   const told = sent("/showing").length;
   focus.set("home-card-nuvio");
   await new Promise((done) => setTimeout(done, 600)); // longer than a focus must rest to be told
-  assert.equal(sent("/showing").length, told, "no phone: the walk along the row is not told");
+  assert.equal(sent("/showing").length, told, "the walk along the row is not told");
   await now({ phone: { ...LINK, here: ["android"], known: ["android"] } });
-  await until(() => last("/showing").app === "nuvio", "the phone's page gets the app");
   assert.match(root.textContent, /Android phone/);
   router.push("app", { id: "nuvio" });
   await until(() => last("/showing").page === "app", "the app's page is told");
-  assert.deepEqual(last("/showing"), { page: "app", app: "nuvio", letters: "" });
+  assert.deepEqual(last("/showing"), { page: "app" });
   // out of sight right after a key: told at once, without the wait for a quiet moment
   await key(39);
   doc.hidden = true;
@@ -142,7 +141,7 @@ test("the page tells what it shows; app and letters only while a phone is there"
   doc.dispatch("visibilitychange");
   router.go("settings");
   await until(() => last("/showing").page === "settings", "settings is told");
-  assert.deepEqual(last("/showing"), { page: "settings", app: "", letters: "" });
+  assert.deepEqual(last("/showing"), { page: "settings" });
 });
 
 test("a phone's letters open Search and stand there as typed, once the remote rests", async () => {
@@ -166,7 +165,6 @@ test("a phone's letters open Search and stand there as typed, once the remote re
   assert.equal(focus.current(), "kb-g");
   event({ search: "twe" });
   await until(() => router.current().params.q === "twe", "the next letter");
-  await until(() => last("/showing").letters === "twe", "and the phones hear what stands there");
   // somebody else's words: never markup, at most 40 characters
   event({ search: "<b>x</b>" + "y".repeat(90) });
   await until(() => router.current().params.q.startsWith("<b>"), "the words as they are");

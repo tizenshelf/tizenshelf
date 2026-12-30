@@ -18,7 +18,7 @@ import type { Socket } from "net";
 import * as os from "os";
 import { codedError } from "@tizenshelf/core/dist/errors";
 import { READY_PATH, READY_PORT } from "@tizenshelf/core/dist/store-ready";
-import { LETTERS_MAX, type Showing, type StoreEvent } from "./api";
+import { LETTERS_MAX, type StoreEvent } from "./api";
 import type { ComputerRoutes } from "./computer-routes";
 import type { Phones } from "./phones";
 import { REMEMBER_MS, type Device } from "./remembered";
@@ -70,8 +70,9 @@ export interface PhoneDeps {
   phones: Phones;
   /** The store's /state, only with apps for the phone; the phone gets a trimmed copy. */
   state(): unknown;
-  /** The TV's name and what the store shows there. */
   tv(): PhoneTv;
+  /** Whether the store shows Home or Search, where words that are typed on a phone may go. */
+  takesLetters(): boolean;
   subscribe(listener: (event: StoreEvent) => void): () => void;
   emit(event: StoreEvent): void;
   /** Queues an install with reason "phone"; a rejection carries a `code`. */
@@ -87,7 +88,8 @@ export interface PhoneDeps {
   log(event: string, detail?: unknown): void;
 }
 
-export interface PhoneTv extends Showing {
+export interface PhoneTv {
+  /** The TV's name, "" while it has none. */
   name: string;
 }
 
@@ -109,7 +111,7 @@ export interface PhoneServer {
   readonly port: number;
   /** Resolves true once listening, false when the port could not be taken. */
   ready: Promise<boolean>;
-  /** The TV shows something else: the phones hear it. */
+  /** The TV's name is known: the phones hear it. */
   tvChanged(): void;
   /** Ends every phone; the page has a new address at once. */
   forget(): void;
@@ -508,7 +510,7 @@ function phoneView(run: PhoneRun, phone: Device): unknown {
 
 /**
  * What happens on the TV, as Server-Sent Events: "queue" (a job's step), "state" (read it again),
- * "tv" (what the TV shows), "alive", and as the last one "closed" or "forgotten".
+ * "tv" (its name), "alive", and as the last one "closed" or "forgotten".
  */
 function openStream(run: PhoneRun, response: http.ServerResponse, phone: Device): void {
   response.writeHead(200, {
@@ -620,8 +622,7 @@ function search(run: PhoneRun, body: Record<string, unknown>): void {
   });
   if (run.texts.length >= MAX_TEXTS) throw codedError("TOO_FAST", "Too many texts in a second");
   run.texts.push(now);
-  const page = run.deps.tv().page;
-  if (page !== "home" && page !== "search") return;
+  if (!run.deps.takesLetters()) return;
   run.deps.emit({ type: "phone", data: { search: plain(body.text, LETTERS_MAX) } });
 }
 

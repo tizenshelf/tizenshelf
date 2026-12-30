@@ -20,7 +20,7 @@ import { hasPlay, PLAY } from "./keys";
 import { At, iconState, Same, Spoken } from "./kit";
 import { nextPart } from "./next-part";
 import { RunLine } from "./loading";
-import { onPhoneLetters, showingChanged } from "./phone-link";
+import { onPhoneLetters } from "./phone-link";
 import { PhoneIn, useJoined, type Joined } from "./phone-in";
 import { router } from "./router";
 import { setRoom, type Picture } from "./room";
@@ -507,7 +507,6 @@ export function SearchView(props: {
     router.push("app", { id: id });
   };
   const [fromPhone, typedHere] = useLetters(query, setQuery, s.phone === true);
-  useEffect(showingChanged, [query]);
   const type = (key: string): void => {
     typedHere();
     setQuery((q) => applyKey(q, key));
