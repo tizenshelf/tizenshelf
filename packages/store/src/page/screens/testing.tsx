@@ -475,8 +475,12 @@ function usePlace(
       close();
     } else if (question) respond(false);
     // (from far down the list, the choices and Search are one press away)
-    else if (follow.row > 0 && focus.current()?.startsWith("tg-")) focus.set("tg-c-" + pick);
-    else return false;
+    else if (follow.row > 0 && focus.current()?.startsWith("tg-")) {
+      // (Down then starts at the first tile again, which is the one in the frame)
+      follow.stop();
+      setAt("");
+      focus.set("tg-c-" + pick);
+    } else return false;
     return true;
   };
   useLayoutEffect(() => router.pushBack(() => back.current()), []);
@@ -769,7 +773,7 @@ function Testing(props: { id?: string }): VNode | null {
   const [refused, again] = usePinned(place.page ? (shown?.id ?? null) : null, shown, view);
   const most = useRows(reading, pick, Math.floor(apps.length / GRID.cols) + 1, follow.near);
   // (its tab in the bar keeps the focus that opened it, also when the list comes later)
-  const [enters] = useState(() => focusAt() !== "rail-testing" && props.id === undefined);
+  const [enters] = useState(() => !fromBar && props.id === undefined);
   const [searched] = useState(() => memo.searched && enters);
   useEffect(() => {
     if (searched) memo.searched = false;
@@ -789,12 +793,23 @@ function Testing(props: { id?: string }): VNode | null {
   });
   usePrefetch(apps);
   useVisit(view, down);
+/** Opened by its tab in the bar: it starts at the top. Back and its Search come to where one was. */
+function useFromBar(): boolean {
+  const [fromBar] = useState(() => {
+    const bar = focusAt() === "rail-testing";
+    if (bar) memo.app = "";
+    return bar;
+  });
+  return fromBar;
+}
+
   if (!view.state) return null;
   if (reading || answer === null) return <Reading enters={enters} />;
 
   const host = hostOf(view.state);
   const covered = place.page || question !== null;
   return (
+  const fromBar = useFromBar();
     <div>
       <div class={"tg" + (down ? " down" : "")} style={moved(follow, down)}>
         <Low place={place} view={view} most={most} about={about} host={host} list={answer.list} />
