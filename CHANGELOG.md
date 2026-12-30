@@ -14,7 +14,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
 
 ### New
 
-- ✨ A new look for the store, for both installers and for the page on your phone
+- ✨ A new look and a new icon, in the store, in both installers and on the page on your phone
 - 🎁 The store moves as one piece. The icon stands still while you open an app, the light takes its
   colours, and buttons, tabs and lists glide to their new place
 - ⭐ An install fills the app's icon as it downloads. You see the step and the percent, and **Cancel**
