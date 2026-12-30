@@ -25,6 +25,7 @@ import { Icon, type IconName } from "./icons";
 import { languageName } from "./language-names";
 import { accessFor, type Access } from "./privileges";
 import { ev, type as typeScale } from "./tokens";
+import type { AppView } from "./state-types";
 
 addStrings({
   "app.version": "Version",
@@ -215,10 +216,11 @@ export function worksOn(minTizen: string): string {
 }
 
 /** One line of plain facts: its version, size, when it was released and the TVs it runs on. */
-export function Ribbon(props: { entry: CatalogEntry; version?: string }): VNode {
-  const e = props.entry;
-  // "" is an app found on the TV, whose version nobody knows
-  const version = props.version ?? versionOf(e);
+export function Ribbon(props: { entry: CatalogEntry; installed: AppView | null }): VNode {
+  const { entry: e, installed } = props;
+  // "" is an app found on the TV, whose version nobody knows, or one on its way for the first time
+  const comes = !installed || (installed.status === "installing" && !installed.version);
+  const version = comes ? versionOf(e) : installed.version;
   const facts = [sizeText(e.artifact.size), worksOn(e.minTizen)];
   if (e.released) facts.splice(1, 0, t("app.updated") + " " + dayText(e.released + "T12:00:00"));
   if (version) {
