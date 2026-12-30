@@ -11,6 +11,7 @@ import { dayText } from "../../entry-info";
 import { focus } from "../../focus";
 import { addStrings, t } from "../../i18n";
 import { Button } from "../../kit";
+import { RunLine } from "../../loading";
 import { sharedStore, useStore } from "../../state";
 import { useTesting } from "../../testing-data";
 import { removeAllWords } from "../../testing-lines";
@@ -40,7 +41,9 @@ addCss(
     String(typeScale.secondary) +
     "px;font-weight:400;color:" +
     ev.muted +
-    "}.os-hr>.os-btn+.os-btn{margin-left:24px}.os-tog+.os-hr{margin-top:44px}"
+    "}.os-hr>.os-btn+.os-btn{margin-left:24px}.os-tog+.os-hr{margin-top:44px}" +
+    // (as high as the button whose place it takes)
+    ".os-hr-go{display:flex;align-items:center;height:78px}"
 );
 
 export function DeveloperPane(props: { state: StoreState; api?: Api | null }): VNode {
@@ -53,6 +56,9 @@ export function DeveloperPane(props: { state: StoreState; api?: Api | null }): V
   // (one that was approved is the store's own app now)
   const trials = lists.here.filter((a) => a.adopted === undefined);
   const [asks, setAsks] = useState(false);
+  const going = trials.some((a) =>
+    state.queue.some((job) => job.entryId === a.id && job.kind === "remove")
+  );
   const words = removeAllWords(trials);
   const oldest = trials.map((a) => a.app?.installedAt ?? "").sort()[0];
   const computers = answer?.computer.known ?? [];
@@ -74,18 +80,28 @@ export function DeveloperPane(props: { state: StoreState; api?: Api | null }): V
           <span>
             {asks ? words.name : t("settings.dev.trials", { n: trials.length })}
             <small>
-              {asks ? words.summary : t("settings.dev.oldest", { day: dayText(oldest) })}
+              {going
+                ? t("app.step.remove")
+                : asks
+                  ? words.summary
+                  : t("settings.dev.oldest", { day: dayText(oldest) })}
             </small>
           </span>
-          <Button
-            id="set-dev-removeall"
-            group="set-pane"
-            kind="secondary"
-            label={t(asks ? "testing.keepThem" : "testing.removeThem")}
-            onSelect={() => {
-              setAsks(!asks);
-            }}
-          />
+          {going ? (
+            <div class="os-hr-go">
+              <RunLine width={120} />
+            </div>
+          ) : (
+            <Button
+              id="set-dev-removeall"
+              group="set-pane"
+              kind="secondary"
+              label={t(asks ? "testing.keepThem" : "testing.removeThem")}
+              onSelect={() => {
+                setAsks(!asks);
+              }}
+            />
+          )}
           {asks ? (
             <Button
               id="set-dev-removeyes"
