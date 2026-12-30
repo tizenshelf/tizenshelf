@@ -9,7 +9,7 @@ import { h, type VNode } from "preact";
 import { useRef } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { Cover, jobPercent, jobShare, stepWords, usePace } from "./app-progress";
-import { ArtCanvas } from "./art";
+import { ArtCanvas, artNow } from "./art";
 import { addCss, tallLine } from "./css";
 import { Focusable } from "./focusable";
 import { addStrings, isRtl, t } from "./i18n";
@@ -20,7 +20,7 @@ import { iconState, Label, Same } from "./kit";
 import { isPreview } from "./entry-info";
 import { router } from "./router";
 import type { Failure, LiveJob } from "./state";
-import { ev, move, type as typeScale } from "./tokens";
+import { contrast, ev, move, type as typeScale } from "./tokens";
 
 addStrings({
   "home.mixed": "Reviewed, then the newest",
@@ -49,6 +49,29 @@ const SHELF_FILL = 6;
 function under(w: number): string {
   const inset = Math.round(w * 0.05);
   return "0 " + String(30 + inset) + "px 48px -" + String(inset) + "px rgba(0,0,0,.9)";
+}
+const PLACE = contrast[ev.panel];
+/**
+ * The places of All apps' cards that were not drawn yet when they came: the first one's box, with a
+ * copy of it (a shadow) for each other. `at` are their numbers, `pitch` is from row to row.
+ */
+function Places(props: { at: number[]; pitch: number }): VNode | null {
+  if (props.at.length === 0) return null;
+  const x = (i: number): number => (i % GRID.cols) * (CARD.w + GRID.gap) * (isRtl() ? -1 : 1);
+  const y = (i: number): number => Math.floor(i / GRID.cols) * props.pitch;
+  const [first, ...others] = props.at;
+  const px = (i: number): string =>
+    String(x(i) - x(first)) + "px " + String(y(i) - y(first)) + "px ";
+  return (
+    <i
+      class="hm-pls"
+      style={{
+        [isRtl() ? "right" : "left"]: Math.abs(x(first)),
+        top: y(first),
+        boxShadow: others.map((i) => px(i) + PLACE).join(",") || "none"
+      }}
+    />
+  );
 }
 /** At most this many cards on the shelf; every app is in the row under it. */
 export const SHELF_MAX = 6;
@@ -103,6 +126,26 @@ addCss(
     ".hm-row .art .os-art,.hm-row .art:after{border-radius:" +
     String(ev.radius.card) +
     "px}" +
+    // the places of All apps' cards, as the start shows them, until each picture is drawn over its
+    // own: one box and its copies, under every art, so that they are no layer. (A pixel smaller all
+    // round: no edge of it shows past a picture)
+    ".hm-row .hm-grid{position:relative}.hm-pls{position:absolute;margin:1px " +
+    String(ev.safe.x + 1) +
+    "px;width:" +
+    String(CARD.w - 2) +
+    "px;height:" +
+    String(CARD.h - 2) +
+    "px;border-radius:" +
+    String(ev.radius.card - 1) +
+    "px;background:" +
+    PLACE +
+    "}.under .hm-pls,.back .hm-pls{visibility:hidden}" +
+    // (the lifted card's grows with its ring)
+    ".hm-row .bare.f .art{border-radius:" +
+    String(ev.radius.card) +
+    "px;background:" +
+    PLACE +
+    "}.under .bare.f .art{background:none}" +
     // the ring and the shadow are a layer over the art, cast outside it only. They are on the card
     // in the key's own frame, and grow with it
     ".hm-row .art:after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;box-shadow:" +
@@ -222,6 +265,8 @@ interface CardProps {
   up?: string;
   /** The row is entered here until another of its cards has had the focus. */
   first?: boolean;
+  /** Its place stands under it (Places), and is all there is while its icon is on its way. */
+  placed?: boolean;
   /** Installed, or an update ready. */
   owned?: string;
   /** Its job, while it runs: the icon fills with the download and the line says the step. */
@@ -247,7 +292,7 @@ function Card(props: CardProps): VNode {
       remembered={props.first}
       label={[e.name, what ?? kind].concat(percent || [], props.owned ?? []).join(", ")}
       column
-      class={"hm-card" + (props.far ? " far" : "")}
+      class={"hm-card" + (props.far ? " far" : "") + (props.placed ? " bare" : "")}
       onSelect={() => {
         router.push("app", { id: e.id });
       }}
@@ -255,7 +300,7 @@ function Card(props: CardProps): VNode {
       <div class="art">
         {/* always the icon on its field: every card in a row is the same kind of thing (the
           pictures belong to the app page) */}
-        <ArtCanvas entry={e} kind="card" />
+        {props.placed && iconState(e.id) === "wait" ? null : <ArtCanvas entry={e} kind="card" />}
         {share !== null ? (
           <Cover share={share} size={CARD.w} radius={ev.radius.card} ms={ms} />
         ) : null}
@@ -362,11 +407,18 @@ export function AllApps(props: {
     return r < top || r > top + 1;
   };
   const grid = useRef<HTMLDivElement>(null);
+  // (a place stays under its picture: taking it away would draw the others again)
+  const drawn = useRef<Record<string, boolean | undefined>>({}).current;
+  props.entries.forEach((e) => {
+    drawn[e.id] = drawn[e.id] ?? artNow(e, "card") !== null;
+  });
+  const bare = props.entries.map((_, i) => i).filter((i) => !drawn[props.entries[i].id]);
   useInSight(grid, GRID.cols, Math.max(0, props.row));
   return (
     <div class="hm-row">
       <h4>{t("home.all")}</h4>
       <div ref={grid} class="hm-grid">
+        <Places at={bare} pitch={pitch} />
         {props.entries.map((e, i) => (
           <OneCard
             key={e.id}
@@ -377,6 +429,7 @@ export function AllApps(props: {
             owned={props.owned?.[e.id]}
             job={props.jobs?.[e.id]}
             far={far(i)}
+            placed={!drawn[e.id]}
           />
         ))}
         {props.community > 0 ? (
