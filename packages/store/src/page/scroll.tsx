@@ -214,6 +214,15 @@ export function ScrollArea(props: {
         : undefined,
     [props.page, idle]
   );
+  // As the area goes, its items leave one by one and the focus lands on each that is left: it does
+  // not follow the focus any more, or a page on its way out hides the bar and the picture of the next.
+  // (Preact undoes an area before its items)
+  useLayoutEffect(() => {
+    const v = (ref.current as HTMLElement).firstElementChild as HTMLElement;
+    return () => {
+      v.removeAttribute("data-scroll");
+    };
+  }, []);
   const b = props.bleed ?? 0;
   return (
     <div ref={ref} class="os-sa">

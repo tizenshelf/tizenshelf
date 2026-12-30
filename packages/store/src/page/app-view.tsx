@@ -42,7 +42,7 @@ import { addStrings, t } from "./i18n";
 import { At, Button, Label, Spoken, iconState } from "./kit";
 import { checkedPart, LINES, Status, Words, type StatusPart } from "./home-hero";
 import { setBarHidden } from "./rail";
-import { setRoom, type RoomState } from "./room";
+import { scrollRoom, setRoom, type RoomState } from "./room";
 import { router } from "./router";
 import { SELF_ID } from "./board-model";
 import { ScrollArea, scrolled, showFocused } from "./scroll";
@@ -262,8 +262,9 @@ function useViews(first: View): {
     over.current = next !== "shot";
     from.current = focus.current();
     off.current = scrolled();
-    // the page under it may have scrolled the top bar away; the view starts at the top
+    // the page under it may have scrolled the bar and the picture away; the view starts at the top
     setBarHidden(false);
+    scrollRoom(false);
     setView(next);
   };
   /** `to`: the item that gets the focus instead of the one the view was opened from. */

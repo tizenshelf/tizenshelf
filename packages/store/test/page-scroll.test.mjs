@@ -262,6 +262,48 @@ test("a ScrollArea turns long when rows arrive later, and a focused box holding 
   }
 });
 
+test("a page that goes away does not follow the focus: the bar and the picture stay", async (t) => {
+  const { createRequire } = await import("node:module");
+  const require = createRequire(import.meta.url);
+  const { h, render } = require("preact");
+  const { fakeDocument } = await import("./page-fake.mjs");
+  const { ScrollArea } = require("../build/page/scroll.js");
+  const { Focusable, registerDrawn } = require("../build/page/focusable.js");
+  const { focus } = require("../build/page/focus.js");
+  const topOf = { "f-first": 100, "f-last": 900 };
+  const doc = fakeDocument((el) => {
+    const id = () => el.attributes.id ?? "";
+    const height = () => (el.attributes.class === "os-sa-c" ? 1000 : 60);
+    Object.defineProperty(el, "offsetHeight", { get: height });
+    Object.defineProperty(el, "offsetTop", { get: () => topOf[id()] ?? 0 });
+    Object.defineProperty(el, "clientHeight", { get: () => 400 });
+    el.getBoundingClientRect = () => ({ top: topOf[id()] ?? 0, height: 60 });
+  });
+  const env = { document: doc, getComputedStyle: () => ({}) };
+  const before = Object.fromEntries(Object.keys(env).map((key) => [key, globalThis[key]]));
+  Object.assign(globalThis, env);
+  const bar = doc.body.appendChild(doc.createElement("div"));
+  bar.setAttribute("id", "os-bar");
+  const root = doc.body.appendChild(doc.createElement("div"));
+  const stop = followFocus(focus);
+  t.after(() => {
+    stop();
+    render(null, root);
+    focus.clear();
+    Object.assign(globalThis, before);
+  });
+  const item = (id) => h(Focusable, { id, class: "" });
+  render(h(ScrollArea, { max: 400, page: true }, item("first"), item("last")), root);
+  registerDrawn();
+  focus.set("last");
+  assert.equal(bar.className, "os-bar hide", "on the page it follows");
+  focus.set("first");
+  assert.equal(bar.className, "os-bar");
+  // a question takes the page's place: its first item goes, and the focus is on the last for a moment
+  render(null, root);
+  assert.equal(bar.className, "os-bar");
+});
+
 test("a focused item's label that does not fit pans in a loop, and stops when focus leaves", async () => {
   const { createRequire } = await import("node:module");
   const require = createRequire(import.meta.url);
