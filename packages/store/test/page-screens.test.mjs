@@ -701,6 +701,24 @@ test("Home: the hero follows focus along the shelf once it rests, the icon row l
   await new Promise((resolve) => setTimeout(resolve, 1600));
 });
 
+test("Home's first move to All apps draws the rows it shows, the others once the remote rests", async () => {
+  const many = Array.from({ length: 30 }, (_, i) => entry("m" + i, "verified"));
+  const cards = () =>
+    many.filter((e) => doc.getElementById("f-home-all-" + e.id) !== null).map((e) => e.id).length;
+  await refresh({ catalog: { entries: many, fetchedAt: "", expires: "", stale: false } });
+  // (Home comes as after first run, a row in sight; a key ends that)
+  await go("first-run");
+  preact.render(null, root);
+  preact.render(h(Shell), root);
+  router.go("home");
+  await until(() => cards() === 6, "the row in sight");
+  hit(40);
+  assert.ok(focus.set("home-all-m0"));
+  await until(() => cards() > 6, "the rows of the move");
+  assert.equal(cards(), 18);
+  await until(() => cards() === 30, "the others");
+});
+
 test("an app the catalog no longer lists says so and leads Home or to My apps", async () => {
   await go("app", { id: "gone" });
   await has(t("app.goneTitle"));

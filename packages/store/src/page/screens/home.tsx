@@ -10,7 +10,7 @@ import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "../api";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { afterMove, keysFast } from "../art";
+import { afterMove, atRest, keysFast } from "../art";
 import { addCss } from "../css";
 import { jobOf, jobShare, useJobRoom, usePace } from "../app-progress";
 import { communityOf, dayText, installedApp, listed, previewsOf } from "../entry-info";
@@ -178,20 +178,26 @@ function useHeroRoom(
   }, [hero?.id, hero && iconState(hero.id), out, away, onTop, room.light, room.cover]);
 }
 
+/** The rows of All apps the page shows when it first moves to them: two, and the edge of a third. */
+const SEEN = 3;
+
 /**
- * How many rows All apps has: while Home arrives only the one in sight, the others follow one to a
- * frame, or all at once (`allRows`) when the focus comes to them.
+ * How many rows All apps has: while Home arrives only the one in sight, then those of the page's
+ * first move, one to a frame. The others come one by one while the remote rests, or as the focus
+ * gets near them (`need`): drawn all at once, they held up the page's move.
  */
-function useRows(apps: number): { rows: number; whole: boolean; allRows: () => void } {
+function useRows(apps: number): { rows: number; whole: boolean; need: (rows: number) => void } {
   const [rows, setRows] = useState(isArriving() ? 1 : Infinity);
   const whole = rows * GRID.cols >= apps;
   useEffect(() => {
     if (whole) return;
+    const more = (): void => {
+      setRows((n) => n + 1);
+    };
+    if (rows >= SEEN) return atRest(more);
     let cancel: (() => void) | undefined;
     const next = (): void => {
-      cancel = nextPart(() => {
-        setRows((n) => n + 1);
-      });
+      cancel = nextPart(more);
     };
     if (isArriving()) cancel = onArrived(next);
     else next();
@@ -202,8 +208,8 @@ function useRows(apps: number): { rows: number; whole: boolean; allRows: () => v
   return {
     rows: rows,
     whole: whole,
-    allRows: () => {
-      setRows(Infinity);
+    need: (least) => {
+      setRows((n) => Math.max(n, least));
     }
   };
 }
@@ -274,7 +280,7 @@ function Home(): VNode | null {
   const allKey = all.map((e) => e.id).join(",");
   // the rows as drawn (they peek below the shelf), before the page first moves to them
   const [pitch, setPitch] = useState(GRID.pitch);
-  const { rows, whole, allRows } = useRows(all.length);
+  const { rows, whole, need } = useRows(all.length);
   useLayoutEffect(() => {
     setPitch(drawnPitch(allKey.split(",")));
   }, [allKey, rows > 1]);
@@ -292,8 +298,9 @@ function Home(): VNode | null {
       const whole = box !== null && box.h > 0 && box.y + box.h <= FRAME.h - FRAME.safeY;
       setDown((id.startsWith("home-all-") || id === "home-community") && !whole);
       if (id.startsWith("home-all-")) {
-        allRows();
         const at = allKey.split(",").indexOf(id.slice(9));
+        // (with the row under it, which the page shows and the next key goes to)
+        need(Math.max(SEEN, Math.floor(at / GRID.cols) + 2));
         memo.allCol = at;
         setAllCol(at);
       } else if (id === "home-community") {
