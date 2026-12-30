@@ -5,8 +5,9 @@
 // squeezed under four letters by one, every control at least 44 px high. Each state answers GET
 // state with its status (401: not paired, 404: disconnected, 429: too many codes, 500: the TV does
 // not answer) or with the catalog and its apps, queue, failures and TV; "pair" is the answer to POST
-// pair, "path" an address other than the state's own, "hash" a code the QR carried, "type" words typed into the search, "click" the selectors
-// pressed one after the other once the page shows.
+// pair, "path" an address other than the state's own, "hash" a code the QR carried, "click" the
+// selectors pressed one after the other once the page shows, "type" words typed into the search
+// after that, "away" how the TV goes ("lost" or "closed") once the page has its apps.
 // verify-screens.mjs runs it after the TV screens.
 //
 //   node packages/store/scripts/phone-shots.mjs [out-dir] [--locales en,it,ar-sa] [--shots all]
@@ -94,7 +95,7 @@ const server = createServer((req, res) => {
         icons: {},
         screenshots: {},
         mine: current.mine ?? [],
-        tv: { name: "Samsung QN90C", page: "home", app: "", letters: "", ...current.tv },
+        tv: { name: "Samsung QN90C" },
         catalog
       })
     );
@@ -104,7 +105,9 @@ const server = createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "text/event-stream" });
     const beat = setInterval(() => res.write("event: alive\ndata: \n\n"), 1000);
     req.on("close", () => clearInterval(beat));
-    return res.write("event: alive\ndata: \n\n");
+    res.write("event: alive\ndata: \n\n");
+    if (current.away === "closed") res.end("event: closed\ndata: \n\n");
+    return undefined;
   }
   if (name === "phone.js") {
     res.setHeader("Content-Encoding", "gzip");
@@ -133,8 +136,8 @@ const CHECKS = `(() => {
   if (document.documentElement.scrollWidth > innerWidth)
     out.push("wider than the screen: " + document.documentElement.scrollWidth + " px");
   for (const el of document.querySelectorAll("#root *")) {
-    // (the drawn TV and the row of screenshots go past their edges by design)
-    if (el.closest(".tv, .sh, .til, .ln, [inert]")) continue;
+    // (the picture, the bar's fill and the row of screenshots go past their edges by design)
+    if (el.closest(".big, .sh, .til, .ln, .go > i, [inert]")) continue;
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0 || !el.checkVisibility({ opacityProperty: true })) continue;
     if (r.left < -0.5 || r.right > innerWidth + 0.5) out.push("off the screen: " + name(el));
@@ -172,18 +175,21 @@ async function draw(size, locale) {
   );
   for (const [at, state] of fixture.states.entries()) {
     const page = await context.newPage();
+    if (state.away) {
+      let asked = 0;
+      await page.route("**/state", (route) => (asked++ ? route.abort() : route.continue()));
+    }
     await page.goto(
       origin + (state.path ?? "/p/" + at + "/") + (state.hash ? "#" + state.hash : "")
     );
     await page.evaluate(`document.documentElement.style.fontSize = "${16 * size.text}px"`);
     await page.waitForFunction(STILL);
-    if (state.type) await page.fill("input", state.type);
     for (const selector of state.click ?? []) {
       await page.click(selector);
       await page.waitForFunction(STILL);
     }
-    // (a search changes the tiles after 80 ms, "your TV" its words after 200)
-    if (state.type || state.click) await page.waitForTimeout(300);
+    if (state.type) await page.fill("input", state.type);
+    if (state.away) await page.waitForSelector(".aw");
     await page.waitForFunction(STILL);
     const id = state.name + "_" + locale + "_" + size.width;
     const found = await page.evaluate(CHECKS);

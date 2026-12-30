@@ -10,12 +10,9 @@ export interface PhoneJob {
   step?: string;
   percent?: number;
 }
-/** What the store shows on the TV. */
 export interface PhoneTv {
+  /** The TV's name, "" while it has none. */
   name: string;
-  page: string;
-  app: string;
-  letters: string;
 }
 export interface PhoneState {
   apps: { entryId: string; status: "installed" | "installing"; version: string }[];

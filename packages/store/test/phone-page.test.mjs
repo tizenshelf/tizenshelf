@@ -39,7 +39,7 @@ const state = (extra = {}) => ({
   icons: {},
   screenshots: {},
   mine: [],
-  tv: { name: "", page: "home", app: "", letters: "" },
+  tv: { name: "" },
   catalog: { entries: [entry()] },
   ...extra
 });
@@ -142,37 +142,43 @@ test("an app stands where the TV's queue, its apps and its last failure say", as
   assert.equal(at({}, [], { id: "other", code: "NOT_AGREED" }).is, "free");
 });
 
-test("the list has every app with what the TV says of it, and all of them when nothing matches", async () => {
+test("a search shows what it finds with what the TV says of it, and all apps when nothing matches", async () => {
   const other = entry({ id: "other", name: "Other", badge: "community", category: "tools" });
-  const list = (query, standing = { is: "free" }) =>
-    view("Browse", {
+  const found = (query, standing = { is: "free" }) =>
+    view("Results", {
       state: state({ catalog: { entries: [entry(), other] } }),
       query,
       standing: () => standing,
       onOpen: none
     });
-  const all = await list("");
-  assert.match(all, /Choose an app for your TV/);
-  assert.match(all, /Demo App.*>Reviewed<.*Other.*>Not reviewed</s);
-  assert.match(await list("", { is: "on" }), /On your TV/);
-  assert.match(await list("", { is: "down", share: 0.42 }), /Downloading 42 %/);
-  const one = await list("oth");
-  assert.doesNotMatch(one, /Demo App|Choose/);
+  const one = await found("oth");
+  assert.doesNotMatch(one, /Demo App/);
+  assert.match(one, /Other.*>Not reviewed</s);
   assert.match(one, /Does one thing well/, "the only match says what it is");
-  const nothing = await list("<b>kodi");
+  assert.match(await found("demo"), />Reviewed</);
+  assert.match(await found("oth", { is: "on" }), /On your TV/);
+  assert.match(await found("oth", { is: "down", share: 0.42 }), /Downloading 42\u00a0%/);
+  const nothing = await found("<b>kodi");
   assert.match(nothing, /No app matches “&lt;b>kodi”/, "typed words are words, never markup");
   assert.match(nothing, /Demo App.*Other/s);
 });
 
-test("the way back from an app that the address opened shows the list", async (t) => {
+/** Draws the page of apps in a small document; `at` goes to a place. */
+function stage(t, props = {}) {
   const doc = fakeDocument((el) => {
-    el.animate = () => ({ cancel: () => undefined });
-    el.focus = () => undefined;
+    // (no time passes: each move ends at once)
+    el.animate = () => {
+      const move = { cancel: () => undefined };
+      queueMicrotask(() => move.onfinish?.());
+      return move;
+    };
+    el.focus = el.blur = () => undefined;
+    el.getBoundingClientRect = () => ({ left: 0, top: 0, bottom: 76, width: 76, height: 76 });
     Object.defineProperty(el, "dataset", { get: () => ({ id: el.getAttribute("data-id") }) });
-    const one = el.querySelector.bind(el);
-    // (".big .til", the only selector of two parts that is needed here)
-    el.querySelector = (what) => what.split(" ").reduce((at, part) => at && one.call(at, part), el);
+    const all = el.querySelectorAll.bind(el);
+    el.querySelectorAll = (what) => what.split(",").flatMap((one) => all(one));
   });
+  doc.querySelector = () => null;
   const env = {
     document: doc,
     window: globalThis,
@@ -180,8 +186,10 @@ test("the way back from an app that the address opened shows the list", async (t
     innerHeight: 800,
     matchMedia: () => ({ matches: false }),
     getComputedStyle: (el) => el.style,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined
+    IntersectionObserver: class {
+      observe() {}
+      disconnect() {}
+    }
   };
   const before = Object.fromEntries(Object.keys(env).map((key) => [key, globalThis[key]]));
   Object.assign(globalThis, env);
@@ -192,24 +200,45 @@ test("the way back from an app that the address opened shows the list", async (t
     Object.assign(globalThis, before);
   });
   const { Stage } = require("../build/phone/stage.js");
-  const at = (place) =>
+  const at = (place, more = {}) =>
     dom.render(
-      h(Stage, {
-        state: state(),
-        front: null,
-        place,
-        first: { current: false },
-        asked: [],
-        refused: null
-      }),
+      h(Stage, { state: state(), away: null, place, asked: [], refused: null, ...props, ...more }),
       root
     );
+  return { root, at };
+}
+
+test("an app lies over the list, and goes when the phone goes back", async (t) => {
+  const { root, at } = stage(t);
   at({ app: "demo-app" });
-  const list = root.querySelector(".br");
-  assert.equal(list.style.opacity, "0", "the app is in front of it");
-  await new Promise((done) => setTimeout(done, 50));
+  const page = root.querySelector(".pg");
+  assert.equal(page.style.visibility, "visible");
+  assert.match(root.querySelector(".pb").className, / on$/, "the bar is the app's");
+  await until(() => root.querySelector(".br").inert === true, "the list takes no part");
   at({});
-  await until(() => list.style.opacity === "1", "the list is back");
+  assert.equal(root.querySelector(".br").inert, false);
+  await until(() => page.style.visibility === "hidden", "the app is away");
+  assert.match(root.querySelector(".tabs").className, / on$/);
+});
+
+test("the apps stay while the TV is away, and the bar says what to do", async (t) => {
+  const { root, at } = stage(t);
+  at({});
+  assert.match(root.textContent, /Demo App.*Apps.*Your TV/s);
+  assert.doesNotMatch(root.textContent, /does not answer/);
+  at({}, { away: "lost" });
+  assert.match(root.textContent, /Demo App.*The TV does not answerTurn it on and open TizenShelf/s);
+  assert.doesNotMatch(root.querySelector(".tabs").className, / on$/);
+  at({}, { away: "closed" });
+  assert.match(root.textContent, /TizenShelf is closed/);
+  at({}, { away: null });
+  assert.match(root.querySelector(".tabs").className, / on$/);
+});
+
+test("the bar's tab has the TV's name without its maker", async () => {
+  const tabs = (name) => view("Tabs", { name, tv: false });
+  assert.match(await tabs("Samsung QN90C"), /<bdi>QN90C</);
+  assert.match(await tabs("Den"), /<bdi>Den</);
 });
 
 test("a phone locked again as its wait ends waits again", async (t) => {
@@ -239,7 +268,7 @@ test("a phone locked again as its wait ends waits again", async (t) => {
   await until(() => root.textContent.includes("30 seconds"), "the new wait counts");
 });
 
-test("the bottom of an app's page says what is true and offers the one thing to press", async () => {
+test("an app's bar offers the one thing to press, and the line under its name says why", async () => {
   const bar = (standing, extra = {}) =>
     view("AppBar", {
       entry: entry(),
@@ -250,22 +279,27 @@ test("the bottom of an app's page says what is true and offers the one thing to 
       onStop: none,
       ...extra
     });
-  assert.match(await bar({ is: "free" }), /Reviewed.*Install on the TV/s);
-  assert.match(await bar({ is: "free" }, { entry: entry({ badge: "community" }) }), /Not reviewed/);
+  const page = (standing, extra) =>
+    view("AppPage", { entry: entry(extra), state: state(), standing, still: false });
+  assert.match(await bar({ is: "free" }), /Back.*Install</s);
+  assert.match(await page({ is: "free" }), /demo<.*Review<.*>Reviewed</s);
+  assert.match(await page({ is: "free" }, { badge: "community" }), />Not reviewed</);
   const down = { is: "down", share: 0.42 };
-  assert.match(await bar(down, { mine: true }), /Downloading.*42 %.*Stop/s);
+  assert.match(await bar(down, { mine: true }), /Downloading 42\u00a0%.*Stop/s);
   // another phone's or the TV's own download is not this phone's to stop
   assert.doesNotMatch(await bar(down), />Stop</);
-  assert.match(await bar(down), /More apps/);
-  assert.doesNotMatch(await bar({ is: "wait", words: "phone.sign" }, { mine: true }), />Stop</);
-  assert.match(await bar({ is: "on" }), /On your TV.*remote.*More apps/s);
-  const needs = await bar({ is: "none", why: "It needs a 2020 TV" });
-  assert.match(needs, /It needs a 2020 TV.*More apps/s);
-  assert.doesNotMatch(needs, /Install/);
-  assert.match(
-    await bar({ is: "failed", code: "INSTALL_REFUSED_AUTHOR" }),
-    /Not installed.*another certificate.*Try again/s
-  );
+  assert.match(await page(down), /You can put the phone away/);
+  const wait = await bar({ is: "wait", words: "phone.sign" }, { mine: true });
+  assert.match(wait, /Signing for this TV/);
+  assert.doesNotMatch(wait, />Stop</);
+  assert.match(await bar({ is: "on" }), /On your TV.*remote/s);
+  const why = { is: "none", why: "It needs a 2020 TV" };
+  assert.match(await page(why), /It needs a 2020 TV/);
+  assert.match(await bar(why), /More apps/);
+  assert.doesNotMatch(await bar(why), /Install/);
+  const failed = { is: "failed", code: "INSTALL_REFUSED_AUTHOR" };
+  assert.match(await page(failed), /another certificate/);
+  assert.match(await bar(failed), /Try again/);
 });
 
 test("the question says who made it, and what an app that listens opens", async () => {
@@ -287,53 +321,21 @@ test("the question says who made it, and what an app that listens opens", async 
   );
 });
 
-test("the drawn TV shows what the store says of itself, and nothing when it is off", async () => {
-  const tv = (shown, extra = {}) =>
-    view("DrawnTv", {
-      state: shown && state({ tv: { name: "Den", page: "home", app: "", letters: "", ...shown } }),
-      off: false,
-      joined: false,
-      standing: () => ({ is: "free" }),
-      ...extra
-    });
-  assert.match(await tv({ app: "demo-app" }), /class="nm">Demo App</);
-  // the letters, completed by the first app that they find
-  assert.match(await tv({ page: "search", letters: "de" }), /De<s><\/s><u>mo App</);
-  assert.match(await tv({ page: "search" }), /class="qr"/);
-  assert.match(
-    await tv({ page: "search" }, { joined: true }),
-    /class="os-ic ph"|class="[^"]*ph[^"]*"/
-  );
-  assert.match(await tv({ page: "settings" }), />TizenShelf</);
-  assert.doesNotMatch(await tv({ app: "demo-app" }, { off: true }), /Demo App/);
-  assert.match(await tv(null), /class="qr"/, "before the phone is in");
-});
-
-test("beside the TV: Connected only while the store is on its screen", async () => {
-  const head = (tv, queue = []) =>
-    view("Head", {
-      state: state({ tv: { name: "Den", app: "", letters: "", ...tv }, queue }),
-      open: null
-    });
-  assert.match(await head({ page: "home" }), /Den.*Connected/);
-  const elsewhere = await head({ page: "other" });
-  assert.match(elsewhere, /Den.*The TV shows something else/);
-  assert.doesNotMatch(elsewhere, /Connected/);
-  const job = { entryId: "demo-app", kind: "install", state: "running", step: "sign" };
-  assert.match(await head({ page: "other" }, [job]), /Demo App/, "a job is said first");
-});
-
 test("your TV lists what runs, what waits and what is installed", async () => {
   const queue = [{ entryId: "demo-app", state: "running" }];
   const apps = [
     { entryId: "demo-app", status: "installed", version: "v1.2.0" },
     { entryId: "gone", version: "1" }
   ];
-  const out = await view("TvLists", {
+  const out = await view("TvPage", {
     state: state({ queue, apps }),
-    standing: () => ({ is: "down", share: 0.42 })
+    standing: () => ({ is: "down", share: 0.42 }),
+    here: true
   });
-  assert.match(out, /In progress.*Downloading 42 %.*On your TV.*1\.2\.0/s);
+  assert.match(
+    out,
+    /Your TV.*Connected.*In progress.*Downloading 42\u00a0%.*On your TV.*1\.2\.0.*Disconnect this phone/s
+  );
   assert.doesNotMatch(out, /gone/, "an app that the catalog does not name is not shown");
 });
 
@@ -401,24 +403,24 @@ test("a stream that falls silent, ends or forgets the phone says so once", async
     listen({
       job: (job) => heard.push(job.entryId),
       state: () => heard.push("state"),
-      tv: (tv) => heard.push(tv.page),
+      tv: (tv) => heard.push(tv.name),
       end: (how) => heard.push(how)
     });
   try {
     start();
     stream.on.alive({ data: "" });
     stream.on.queue({ data: '{"entryId":"demo-app"}' });
-    stream.on.tv({ data: '{"page":"home"}' });
+    stream.on.tv({ data: '{"name":"Den"}' });
     clock.tick(2000);
     stream.on.alive({ data: "" });
     clock.tick(2400);
     assert.deepEqual(
       heard,
-      ["state", "demo-app", "home"],
+      ["state", "demo-app", "Den"],
       "read again once, at the first sign of life"
     );
     clock.tick(200);
-    assert.deepEqual(heard.splice(0), ["state", "demo-app", "home", "shut", "silent"]);
+    assert.deepEqual(heard.splice(0), ["state", "demo-app", "Den", "shut", "silent"]);
     // while it unpacks and signs an app it has no time for a word: longer for a larger one
     const realFetch = globalThis.fetch;
     globalThis.fetch = async () => ({ ok: true, json: async () => state() });

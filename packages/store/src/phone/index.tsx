@@ -3,7 +3,7 @@
 // TV does. This file holds what is true now; stage.tsx shows it. Each place (an app, its question,
 // the TV's page) is a step of the browser's Back.
 
-import { h, render, type VNode } from "preact";
+import { Fragment, h, render, type VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { isRtl, language, setLanguage } from "../page/i18n";
 import {
@@ -23,6 +23,7 @@ import {
   type Front,
   LockedPage,
   type Refused,
+  Words,
   WrongAddressPage
 } from "./views";
 
@@ -31,22 +32,20 @@ type Shut = Exclude<Refusal, { is: "lost" }> | { is: "left" };
 
 /** The TV is tried again this long after it did not answer. */
 const RETRY_MS = 1000;
+/** A wait shorter than this shows nothing. */
+const SHORT_MS = 300;
 
 /** The page's words while it shows no apps. */
 const Door = (props: { name: string; text: VNode }): VNode => (
-  <div class="f">
-    <div class="v co" key={props.name}>
-      {props.text}
-    </div>
+  <div class="co" key={props.name}>
+    {props.text}
   </div>
 );
 
 function App(): VNode {
   const address = useRef(readAddress(location.hash));
   const [state, setState] = useState<PhoneState | null>(null);
-  const [front, setFront] = useState<Front | null>(
-    address.current.code.length === 4 ? "wait" : null
-  );
+  const [front, setFront] = useState<Front | null>(null);
   const [door, setDoor] = useState<Shut | null>(null);
   const [wrong, setWrong] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,15 +53,14 @@ function App(): VNode {
   const [asked, setAsked] = useState<string[]>([]);
   const [refused, setRefused] = useState<Refused | null>(null);
   const [listening, setListening] = useState(false);
-  const first = useRef(false);
   const now = useRef({ state, front, asks: 0 });
   now.current = { ...now.current, state, front };
 
-  /** What the TV answered. A phone that is let in, or in again, hears "Connected" first. */
-  const take = (answer: PhoneState | Refusal, joined: boolean): void => {
+  const take = (answer: PhoneState | Refusal): void => {
     if (!("is" in answer)) {
-      const { front: before, state: had } = now.current;
+      const had = now.current.state;
       setState(answer);
+      setFront(null);
       setDoor(null);
       setListening(true);
       if (!had) {
@@ -70,8 +68,6 @@ function App(): VNode {
         history.replaceState({}, "");
         if (app && answer.catalog?.entries.some((entry) => entry.id === app)) to({ app });
       }
-      if (joined || before === "lost" || before === "closed") setFront("joined");
-      else if (before === "wait") setFront(null);
       return;
     }
     setListening(false);
@@ -85,22 +81,20 @@ function App(): VNode {
     if (now.current.front !== "closed") setFront("lost");
   };
   /** Reads the state; an answer that a later question overtook is dropped. */
-  const refresh = async (joined = false, patience?: number): Promise<void> => {
+  const refresh = async (patience?: number): Promise<void> => {
     const mine = (now.current.asks += 1);
     const answer = await loadState(patience);
-    if (mine === now.current.asks) take(answer, joined);
+    if (mine === now.current.asks) take(answer);
   };
   const enter = async (code: string): Promise<void> => {
     setBusy(true);
     const answer = await pair(code);
     if (answer === "ok") {
-      first.current = true;
-      setFront("wait");
-      await refresh(true);
+      await refresh();
     } else if (answer === "bad") {
       setWrong(code);
       setDoor({ is: "code" });
-    } else take(answer, false);
+    } else take(answer);
     setBusy(false);
   };
   const to = (next: Place): void => {
@@ -125,10 +119,9 @@ function App(): VNode {
     if (location.hash) history.replaceState(history.state, "", location.pathname);
     if (address.current.code.length === 4) void enter(address.current.code);
     else void refresh();
-    // (a phone that the TV knows sees the apps at once, or after a moment that the TV waits)
     const slow = setTimeout(() => {
       if (!now.current.state) setFront((is) => is ?? "wait");
-    }, 300);
+    }, SHORT_MS);
     return () => {
       clearTimeout(slow);
       removeEventListener("popstate", stepped);
@@ -162,25 +155,14 @@ function App(): VNode {
     });
   }, [listening]);
 
-  // the TV is away: asked again and again. It is back: "Connected", and then the page as it was.
+  // the TV is away: asked again and again. It is back: the page is as it was.
   useEffect(() => {
-    if (front === "joined") {
-      const timer = setTimeout(
-        () => {
-          setFront(null);
-        },
-        first.current ? 1550 : 1300
-      );
-      return () => {
-        clearTimeout(timer);
-      };
-    }
     if (front !== "lost" && front !== "closed") return;
     let here = true;
     const again = async (): Promise<void> => {
       await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
       while (here) {
-        if (!document.hidden) await refresh(false, RETRY_MS);
+        if (!document.hidden) await refresh(RETRY_MS);
         await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
       }
     };
@@ -219,13 +201,12 @@ function App(): VNode {
       );
     return <Door name={door.is} text={text} />;
   }
-  if (!state && !front) return <div class="f" />;
+  if (!state) return front ? <Words is={front} /> : <Fragment />;
   return (
     <Stage
       state={state}
-      front={front ?? (place.tv ? "tv" : null)}
+      away={front === "wait" ? null : front}
       place={place}
-      first={first}
       asked={asked}
       refused={refused}
       onOpen={to}
