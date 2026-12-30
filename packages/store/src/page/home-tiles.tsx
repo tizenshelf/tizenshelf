@@ -54,9 +54,10 @@ function under(w: number): string {
 export const SHELF_MAX = 6;
 
 addCss(
-  // (the heading's line grows with the text size, upwards: its foot stays 32 px over the cards,
-  // clear of a lifted one's ring, and the cards stay where they are)
-  ".hm-row h4{box-sizing:content-box;height:1.125em;margin:-24px 0 32px;padding:calc(52px - 1.125em) " +
+  // (the heading's line grows with the text size, most of it upwards: its foot is 32 px over the
+  // cards, 29 at the largest text, clear of a lifted one's ring and of the hero's status above it.
+  // The cards stay where they are)
+  ".hm-row h4{box-sizing:content-box;height:1.125em;margin:-24px 0 calc(40.4px - .26em);padding:calc(43.6px - .865em) " +
     String(ev.safe.x) +
     "px 0;font-size:32px;line-height:1.125;font-weight:600;letter-spacing:-.01em;color:" +
     ev.text2 +

@@ -87,6 +87,7 @@ import {
   focusWalk,
   labelAt,
   liftCut,
+  lineRoom,
   measure,
   plateRoom,
   scrollRegions,
@@ -1681,6 +1682,15 @@ async function check(page, r) {
   // the focused element lifted as the screen shows it: no box that hides overflow cuts it
   const cut = await page.evaluate(`(${liftCut.toString()})()`);
   record(r.name, "focus lift", cut === "", cut);
+  const under = await page.evaluate(`(${lineRoom.toString()})()`);
+  if (under !== null)
+    record(
+      r.name,
+      "room from the lifted button to the line under it",
+      // (another font's height differs by machine: there it only must not touch)
+      under.own ? under.px >= PLATE_ROOM - 0.5 : under.px > 0,
+      under.px.toFixed(1) + " px"
+    );
   // focus shows on any icon: the focused card or row icon is 10 % larger than at rest, and its
   // white ring stands out by 3:1 from what touches it on both sides (the gap of the ground
   // inside, whatever is outside); in a row, the ring keeps 12 px of the row's plate clear all round

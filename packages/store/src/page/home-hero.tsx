@@ -43,7 +43,7 @@ import {
 const LONG_NAME = 16;
 
 /** Where the words end, the buttons start and the status stands; the room under them is the screen's. */
-export const LINES = { words: 446, buttons: 460, status: 548, below: 628 };
+export const LINES = { words: 442, buttons: 456, status: 547, below: 628 };
 
 addCss(
   // the words grow upwards from their last line, so a long name never meets the buttons. The
@@ -73,13 +73,15 @@ addCss(
     ".os-acts{display:flex}" +
     // (room for a lifted button: 12 px clear of the next one)
     ".os-acts>*+*{margin-left:28px}" +
-    // the status: what is true now, in one line of its own (larger text grows upwards, clear
-    // of the row's heading)
-    ".hm-st{display:flex;align-items:center;min-height:32px;margin-top:calc(26.4px - 1.1em);font-size:24px;line-height:1.1;font-weight:600;white-space:nowrap;color:" +
+    // the status: what is true now, in one line of its own, its ink 12 px clear of the lifted button
+    // over it. (Home has just the room for that over the row's heading; an app's page has more, and
+    // Arabic's marks need it at the largest text)
+    ".hm-st{display:flex;align-items:center;min-height:32px;font-size:24px;line-height:1.1;font-weight:600;white-space:nowrap;color:" +
     ev.mutedLit +
     ";will-change:opacity;transition:" +
     move("opacity", ev.ms.text, ev.fadeEase) +
     "}" +
+    ".ap .hm-st,.tg-pg .hm-st{margin-top:calc(.42em - 10px)}" +
     ".hm-st>span{display:flex;align-items:center;flex:none}" +
     ".hm-st>.x{flex:0 1 auto;min-width:0}.hm-st>.x>bdi{min-width:0;overflow:hidden;text-overflow:ellipsis;" +
     tall() +
