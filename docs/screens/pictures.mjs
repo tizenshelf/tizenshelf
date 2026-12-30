@@ -131,7 +131,7 @@ const social = (w, h) => {
     `<div style="position:absolute;width:1280px;height:640px;left:${(w - 1280 * s) / 2}px;top:${(h - 640 * s) / 2}px;transform:scale(${s});transform-origin:0 0">` +
       lockup(80, 200, 76, 92, 368, 28, 420) +
       tv(store("home-all"), 610, 112, 600, 0.72) +
-      phone(android("done", "1.0"), 1086, 271, 150, 325, 24) +
+      phone(android("done", "1.0"), 1086, 284, 150, 325, 24) +
       `</div>`
   );
 };
@@ -166,7 +166,7 @@ const pictures = {
     html: page(
       1600,
       900,
-      tv(store("home-all"), 290, 96, 1020) + phone(android("done", "1.0"), 1144, 364, 220, 476, 34)
+      tv(store("home-all"), 290, 96, 1020) + phone(android("done", "1.0"), 1144, 388, 220, 476, 34)
     )
   },
   // The phone overlaps only the TV's empty bottom edge, below the row of apps.
