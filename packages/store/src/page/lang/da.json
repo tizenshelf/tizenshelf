@@ -68,7 +68,6 @@
   "app.stage.got": "Hentet og tjekket",
   "app.stage.signed": "Signeret",
   "app.step.download": "Downloader",
-  "app.step.downloadPct": "Henter {n} %",
   "app.step.install": "Installerer",
   "app.step.pack": "Pakker til dette tv",
   "app.step.queued": "Venter i kø",

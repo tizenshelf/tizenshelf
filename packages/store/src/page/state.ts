@@ -9,7 +9,7 @@
 // was ready and has not answered for a minute, until it answers again). `retry()` asks the service
 // again. `state` is the /state
 // snapshot, refreshed on every event but a job's step (debounced 150 ms); `jobs` maps entryId to the
-// live queue step ({ step, percent }) from "queue" events, told to the screens once per frame, so
+// live queue step (liveJob) from "queue" events, told to the screens once per frame, so
 // progress bars move without a refetch; `api` runs
 // actions (install, update, undo...), each followed by a refresh.
 
@@ -40,10 +40,48 @@ export interface LiveJob {
   kind: string;
   /** The service's step, "queued" while other jobs go first, "ready" before the first step. */
   step: string;
-  percent?: number;
   /** Asked for just now, not confirmed by the service yet. */
   asked?: true;
+  /** How much of the whole job is done, 0 to 1; null for a removal, of which nobody knows. */
+  share: number | null;
 }
+
+/** The download is this much of a job; the file is checked and signed at its end. */
+const DOWNLOAD = 0.6;
+/** It is whole only once the app is there. */
+const NEARLY = 0.99;
+/**
+ * A job at the step that the service told. Its share never goes below the one it had `before`; a
+ * new job is queued first, and begins at 0.
+ */
+export function liveJob(
+  entryId: string,
+  now: { kind: string; step: string; percent?: number; asked?: true },
+  before?: LiveJob
+): LiveJob {
+  const { kind, step, asked } = now;
+  // (these install a file that the TV has already)
+  const start = kind === "undo" || kind === "repair" || entryId.startsWith("dev-") ? 0 : DOWNLOAD;
+  const part = (now.percent ?? 0) / 100;
+  const share =
+    step === "queued" || step === "ready"
+      ? 0
+      : step === "download"
+        ? DOWNLOAD * part
+        : step === "install"
+          ? start + (1 - start) * part
+          : start;
+  return {
+    kind: kind,
+    step: step,
+    asked: asked,
+    share:
+      kind === "remove"
+        ? null
+        : Math.min(NEARLY, Math.max(step === "queued" ? 0 : (before?.share ?? 0), share))
+  };
+}
+
 /** The last job of an app, when it failed: what it was ("install", "remove"...) and why. */
 export interface Failure {
   kind: string;
@@ -472,7 +510,7 @@ export function createStore(io: Io): Store {
       const end = data.step === "done" || data.step === "failed" || data.step === "cancelled";
       // (an ended job keeps its last step until the state is read again: no flash of the old button)
       if (!end) {
-        jobs[data.entryId] = { kind: data.kind, step: data.step, percent: data.percent };
+        jobs[data.entryId] = liveJob(data.entryId, data, jobs[data.entryId]);
         delete ended[data.entryId];
       } else if (data.entryId in jobs) ended[data.entryId] = true;
       if (data.step === "failed")

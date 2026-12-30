@@ -68,7 +68,6 @@
   "app.stage.got": "Atsisiųsta ir patikrinta",
   "app.stage.signed": "Pasirašyta",
   "app.step.download": "Atsisiunčiama",
-  "app.step.downloadPct": "Atsisiunčiama {n} %",
   "app.step.install": "Diegiama",
   "app.step.pack": "Pakuojama",
   "app.step.queued": "Laukia eilėje",

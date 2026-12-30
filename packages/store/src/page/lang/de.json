@@ -68,7 +68,6 @@
   "app.stage.got": "Geladen und geprüft",
   "app.stage.signed": "Signiert",
   "app.step.download": "Wird geladen",
-  "app.step.downloadPct": "Wird geladen {n} %",
   "app.step.install": "Wird installiert",
   "app.step.pack": "Wird gepackt",
   "app.step.queued": "Wartet in der Schlange",

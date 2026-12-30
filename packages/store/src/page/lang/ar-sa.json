@@ -68,7 +68,6 @@
   "app.stage.got": "تم التنزيل والفحص",
   "app.stage.signed": "تم التوقيع",
   "app.step.download": "جارٍ التنزيل",
-  "app.step.downloadPct": "جارٍ التنزيل {n} %",
   "app.step.install": "جارٍ التثبيت",
   "app.step.pack": "تجهيز لهذا التلفاز",
   "app.step.queued": "في قائمة الانتظار",

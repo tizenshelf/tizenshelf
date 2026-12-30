@@ -1432,7 +1432,7 @@ test("the app page: a queued app shows its step and stages, an update updates, a
   };
   await refresh({ apps: [], queue: [job], catalog });
   await go("app", { id: "waiting" });
-  await has("40 %");
+  await has("24 %");
   // Cancel asks first, with Keep installing under the focus; the download goes on meanwhile
   const asked = posts().length;
   await press("app-primary");

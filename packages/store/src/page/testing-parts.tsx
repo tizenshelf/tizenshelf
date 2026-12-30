@@ -6,7 +6,7 @@
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Cover, jobShare, stepLabel, usePace } from "./app-progress";
+import { Cover, jobPercent, jobShare, stepWords, usePace } from "./app-progress";
 import { ArtCanvas } from "./art";
 import { addCss, tall } from "./css";
 import { Focusable } from "./focusable";
@@ -328,14 +328,15 @@ function Tile(props: {
   const { app, job, under } = props;
   const share = jobShare(job);
   const ms = usePace(share);
-  const words = job ? stepLabel(job) : under.text;
+  const words = job ? stepWords(job) : under.text;
+  const percent = jobPercent(job);
   return (
     <Focusable
       id={"tg-t-" + app.id}
       group="tg-tiles"
       up={props.i < GRID.cols ? "tg-choices" : undefined}
       remembered={props.first}
-      label={app.name + ", " + words}
+      label={[app.name, words].concat(percent || []).join(", ")}
       column
       class="hm-card"
       style={place(props.i, props.pitch)}
@@ -343,7 +344,7 @@ function Tile(props: {
     >
       <div class="art">
         <ArtCanvas entry={app.entry} kind="card" />
-        {share !== null && job?.kind !== "remove" ? (
+        {share !== null ? (
           <Cover share={share} size={GRID.w} radius={ev.radius.card} ms={ms} />
         ) : null}
       </div>
@@ -356,6 +357,7 @@ function Tile(props: {
             <Icon name="check" size={24} />
           )}
           <Label text={words} />
+          {percent ? <em>{percent}</em> : null}
         </div>
       </div>
     </Focusable>

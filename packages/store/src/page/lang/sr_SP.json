@@ -68,7 +68,6 @@
   "app.stage.got": "Преузето и проверено",
   "app.stage.signed": "Потписано",
   "app.step.download": "Преузимање",
-  "app.step.downloadPct": "Преузимање {n} %",
   "app.step.install": "Инсталирање",
   "app.step.pack": "Паковање за овај ТВ",
   "app.step.queued": "Чека у реду",

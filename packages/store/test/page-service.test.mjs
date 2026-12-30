@@ -37,7 +37,7 @@ test("the store shows starting, then ready; events refresh and reconnect with ba
     type: "queue",
     data: { entryId: "x", kind: "install", step: "download", percent: 40 }
   });
-  assert.equal(store.view().jobs.x.percent, 40);
+  assert.equal(store.view().jobs.x.share, 0.24);
   fake.events().handler({ type: "queue", data: { entryId: "x", kind: "install", step: "done" } });
   // the live step stays until the state is read again after the end
   await until(() => store.view().jobs.x === undefined, "the ended job is dropped");

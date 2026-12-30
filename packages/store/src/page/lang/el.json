@@ -68,7 +68,6 @@
   "app.stage.got": "Λήφθηκε και ελέγχθηκε",
   "app.stage.signed": "Υπογράφηκε",
   "app.step.download": "Λήψη",
-  "app.step.downloadPct": "Λήψη {n} %",
   "app.step.install": "Εγκατάσταση",
   "app.step.pack": "Πακετάρισμα",
   "app.step.queued": "Σε αναμονή",

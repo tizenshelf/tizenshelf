@@ -68,7 +68,6 @@
   "app.stage.got": "Transferida e verificada",
   "app.stage.signed": "Assinada",
   "app.step.download": "A transferir",
-  "app.step.downloadPct": "A transferir {n} %",
   "app.step.install": "A instalar",
   "app.step.pack": "A empacotar",
   "app.step.queued": "Em fila de espera",

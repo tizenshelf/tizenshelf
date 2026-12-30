@@ -68,7 +68,6 @@
   "app.stage.got": "İndirildi ve denetlendi",
   "app.stage.signed": "İmzalandı",
   "app.step.download": "İndiriliyor",
-  "app.step.downloadPct": "İndiriliyor {n} %",
   "app.step.install": "Yükleniyor",
   "app.step.pack": "Paketleniyor",
   "app.step.queued": "Sırada bekliyor",

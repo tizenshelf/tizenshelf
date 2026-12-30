@@ -68,7 +68,6 @@
   "app.stage.got": "已下載並檢查",
   "app.stage.signed": "已簽名",
   "app.step.download": "正在下载",
-  "app.step.downloadPct": "正在下載 {n} %",
   "app.step.install": "正在安裝",
   "app.step.pack": "正在為這台電視打包",
   "app.step.queued": "排隊等候",

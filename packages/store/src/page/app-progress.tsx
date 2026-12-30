@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // An install or update while it runs, on Home and on the app's page alike. Where the wide button
-// was, a plain line says the step, with the download's percent and a thin bar; the button beside it
-// is the same one, still with the focus: Cancel while the file downloads, which asks first, then
-// the way to My apps. The large picture (room.tsx) fills with the same share at the same pace.
+// was, a plain line says the step, with the percent of the whole job and a thin bar; the button
+// beside it is the same one, still with the focus: Cancel while the file downloads, which asks
+// first, then the way to My apps. The large picture (room.tsx) fills with the same share at the same
+// pace, and is whole once the app is there.
 
 import { h, type VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -13,7 +14,7 @@ import { Label } from "./kit";
 import { RunLine } from "./loading";
 import type { RoomState } from "./room";
 import { router } from "./router";
-import type { LiveJob, StoreView } from "./state";
+import { liveJob, type LiveJob, type StoreView } from "./state";
 import { Moves } from "./row-moves";
 import { ev } from "./tokens";
 
@@ -21,7 +22,6 @@ addStrings({
   "app.step.queued": "Waiting in line",
   "app.step.ready": "Getting ready",
   "app.step.download": "Downloading",
-  "app.step.downloadPct": "Downloading {n} %",
   "app.stage.got": "Downloaded and checked",
   "app.step.verify": "Checking the file",
   "app.step.pack": "Packing for this TV",
@@ -46,32 +46,28 @@ export function jobOf(view: StoreView, id: string): LiveJob | undefined {
     // the TV took it, and the service that sent it has started anew since
     const app = view.state?.apps.find((a) => a.entryId === id);
     return app?.status === "installing"
-      ? { kind: app.version ? "update" : "install", step: "install" }
+      ? liveJob(id, { kind: app.version ? "update" : "install", step: "install" })
       : undefined;
   }
   const step = queued.state === "queued" ? "queued" : (queued.step ?? "ready");
-  return { kind: queued.kind, step: step, percent: queued.percent, asked: queued.asked };
+  return liveJob(id, { ...queued, step: step });
 }
 
-/** The button's words for the step a job is on. */
-export function stepLabel(job: LiveJob | undefined): string {
+/** The words for the step a job is on. */
+export function stepWords(job: LiveJob | undefined): string {
   if (!job) return t("app.step.queued");
   if (job.kind === "remove") return t("app.step.remove");
-  if (job.step === "download" && job.percent !== undefined)
-    return t("app.step.downloadPct", { n: String(Math.round(job.percent)) });
   const key = "app.step." + job.step;
   return t(key) === key ? t("app.step.install") : t(key);
 }
 
-/** The step in words without its percent: what Voice Guide hears, once a step (kit Spoken). */
-export function stepWords(job: LiveJob | undefined): string {
-  return stepLabel(job?.step === "download" ? { ...job, percent: undefined } : job);
-}
+/** How much of the whole job is done, 0 to 1; null without one, and for a removal. */
+export const jobShare = (job: LiveJob | undefined): number | null => job?.share ?? null;
 
-/** How far the download is, 0 to 1; null while nobody knows how long the step takes. */
-export function jobShare(job: LiveJob | undefined): number | null {
-  if (job && ["queued", "ready"].includes(job.step)) return 0;
-  return job?.step === "download" && job.percent !== undefined ? job.percent / 100 : null;
+/** The same as the number beside the step's words; "" while the job has not begun. */
+export function jobPercent(job: LiveJob | undefined): string {
+  if (!job || job.share === null || ["queued", "ready"].includes(job.step)) return "";
+  return String(Math.round(job.share * 100)) + " %";
 }
 
 /** The time between two reports, at most: the fill takes as long, so it never stands and jumps. */
@@ -120,15 +116,13 @@ export function useLanded(id: string, busy: boolean, app: { counter: number } | 
 }
 
 /**
- * The large picture and its light while `job` runs: dark, filling from the bottom with the
- * download, whole once the file is there, and in full light when the app is. After a failed
- * install (`failed`) it is dark again.
+ * The large picture and its light while `job` runs: dark, filling from the bottom with the job, and
+ * whole in full light when the app is there. After a failed install (`failed`) it is dark again.
  */
 export function jobRoom(job: LiveJob | undefined, failed: boolean, ms: number): Partial<RoomState> {
   if (failed) return { light: 0.1, cover: 0, ms: 320 };
-  if (!job || job.kind === "remove") return { light: 1 };
-  if (!["queued", "ready", "download"].includes(job.step)) return { light: 0.62, ms: 400 };
-  const share = jobShare(job) ?? 0;
+  const share = jobShare(job);
+  if (share === null) return { light: 1 };
   return { light: 0.22 + 0.4 * share, cover: share, ms: share > 0 ? ms : 240 };
 }
 
@@ -191,7 +185,7 @@ export function useJobControl(
 }
 
 /**
- * The dark over a small icon while its app is on the way: it leaves upwards with the download, as
+ * The dark over a small icon while its app is on the way: it leaves upwards with the job, as
  * the large picture's does (room.tsx). A box slides up while the dark in it slides down as much, so
  * the chip cuts a plain rectangle.
  */
@@ -211,37 +205,57 @@ export function Cover(props: { share: number; size: number; radius: number; ms: 
   );
 }
 
-/** The thin bar; it runs while nobody knows how long the step takes (`share` null). */
+/** A share that stands for so long gets the light that runs. */
+const STANDS_MS = 1000;
+function useStands(share: number | null): boolean {
+  const [stood, setStood] = useState<number | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setStood(share);
+    }, STANDS_MS);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [share]);
+  return share !== null && share < 1 && stood === share;
+}
+
+/**
+ * The thin bar. A light runs along it while nobody knows how long the job takes (`share` null), and
+ * over the part that is filled while the share stands: the TV is still at work.
+ */
 export function Bar(props: { share: number | null; ms: number; width: number }): VNode {
   const { share, width } = props;
-  // (one line for all steps: the fill and the light that runs fade into each other on it)
-  const ran = useRef({ now: false, times: 0 });
+  // (the light fades in and out; `over`: the share it runs over, 0 for the whole empty line)
+  const light = useRef({ now: false, times: 0, over: 0 });
   const last = useRef(0);
-  const runs = share === null;
-  if (runs && !ran.current.now) ran.current.times += 1;
-  ran.current.now = runs;
-  if (!runs) last.current = share;
+  const runs = useStands(share) || share === null;
+  if (runs && !light.current.now)
+    light.current = { now: true, times: light.current.times + 1, over: share ?? 0 };
+  light.current.now = runs;
+  if (share !== null) last.current = share;
   const at = last.current;
+  const { times, over } = light.current;
   return (
     <span class="job-b" style={{ width: width }}>
       {/* (a layer of its own from the first percent on, not from the key that asked) */}
       <i
-        class={(at > 0 && at < 1 ? "go" : "") + (runs ? " no" : "")}
+        class={(at > 0 && at < 1 ? "go" : "") + (share === null ? " no" : "")}
         style={{
           transform: "scaleX(" + String(at) + ")",
           transitionDuration: String(props.ms) + "ms,240ms"
         }}
       />
-      {ran.current.times > 0 ? (
-        <b key={String(ran.current.times)} class={runs ? "" : "no"}>
-          <RunLine width={width} />
+      {times > 0 ? (
+        <b key={String(times)} class={(runs ? "" : "no") + (over > 0 ? " s" : "")}>
+          <RunLine width={over > 0 ? Math.round(over * width) : width} />
         </b>
       ) : null}
     </span>
   );
 }
 
-/** The step in words, the download's percent and the thin bar; `asks`: the question instead. */
+/** The step in words, the job's percent and the thin bar; `asks`: the question instead. */
 export function JobLine(props: {
   job: LiveJob | undefined;
   asks?: boolean;
@@ -251,12 +265,12 @@ export function JobLine(props: {
 }): VNode {
   const share = props.landed ? 1 : jobShare(props.job);
   const words = props.landed ? t("common.installed") : stepWords(props.job);
-  const counts = share !== null && props.job?.step === "download" && !props.asks;
+  const percent = props.landed || props.asks ? "" : jobPercent(props.job);
   return (
     <div class="ap-line" data-own="1">
-      <Moves class="w" drawn={[props.asks ? "ask" : words, String(counts)].join("|")}>
+      <Moves class="w" drawn={[props.asks ? "ask" : words, String(percent !== "")].join("|")}>
         <Label text={props.asks ? t("app.stopAsk") : words} />
-        {counts ? <b data-k="percent">{String(Math.round(share * 100)) + " %"}</b> : null}
+        {percent ? <b data-k="percent">{percent}</b> : null}
       </Moves>
       <Bar share={share} ms={props.ms} width={LINE} />
     </div>
@@ -268,7 +282,7 @@ const LINE = 440;
  * The three stages under the line: getting the file, signing it for this TV, installing. A stage
  * done has a tick, the current one is white, the next ones wait.
  */
-export function Stages(props: { job: LiveJob | undefined }): VNode {
+export function Stages(props: { job: Pick<LiveJob, "kind" | "step"> | undefined }): VNode {
   const step = props.job?.step ?? "queued";
   if (step === "remove" || props.job?.kind === "remove")
     return <div class="ap-stages">{t("app.canLeave")}</div>;
@@ -328,6 +342,8 @@ addCss(
       ev.fadeEase +
       "}",
     ".job-b>.no{opacity:0}.job-b>.no i{animation-play-state:paused}.job-b .os-run{height:100%;border-radius:0;background:none}",
+    // (on the white fill: all of it a little darker but for the light)
+    ".job-b .s i{background:linear-gradient(90deg,rgba(13,12,11,.45) 41%,rgba(13,12,11,0) 48%,rgba(13,12,11,0) 52%,rgba(13,12,11,.45) 59%)}",
     ".job-b>i.go{will-change:transform}",
     "html[dir=rtl] .job-b>i{transform-origin:100% 0}",
     // (less motion: the fill still moves, it is what is told)

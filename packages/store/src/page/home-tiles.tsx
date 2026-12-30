@@ -8,7 +8,7 @@
 import { h, type VNode } from "preact";
 import { useRef } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { Cover, jobShare, stepLabel, usePace } from "./app-progress";
+import { Cover, jobPercent, jobShare, stepWords, usePace } from "./app-progress";
 import { ArtCanvas } from "./art";
 import { addCss, tallLine } from "./css";
 import { Focusable } from "./focusable";
@@ -134,6 +134,7 @@ addCss(
     "}.hm-row .cat.os-mq{" +
     tallLine("1px") +
     "}.hm-row .cat svg{flex:none;margin-right:8px}" +
+    ".hm-row .cat em{flex:none;margin-left:.35em;font-style:normal}" +
     ".hm-row .cat.now{color:" +
     ev.text +
     "}" +
@@ -234,7 +235,8 @@ function Card(props: CardProps): VNode {
   const ms = usePace(share);
   const warn = !job && (props.failed || isPreview(e));
   const kind = t("common." + (unreviewed(e) ? "community" : e.category));
-  const what = job ? stepLabel(job) : (props.failed ?? (isPreview(e) ? t("preview.not") : null));
+  const what = job ? stepWords(job) : (props.failed ?? (isPreview(e) ? t("preview.not") : null));
+  const percent = jobPercent(job);
   const have = what === null && props.owned !== undefined;
   return (
     <Focusable
@@ -242,7 +244,7 @@ function Card(props: CardProps): VNode {
       group={props.group}
       up={props.up}
       remembered={props.first}
-      label={[e.name, what ?? kind].concat(props.owned ?? []).join(", ")}
+      label={[e.name, what ?? kind].concat(percent || [], props.owned ?? []).join(", ")}
       column
       class={"hm-card" + (props.far ? " far" : "")}
       onSelect={() => {
@@ -253,7 +255,7 @@ function Card(props: CardProps): VNode {
         {/* always the icon on its field: every card in a row is the same kind of thing (the
           pictures belong to the app page) */}
         <ArtCanvas entry={e} kind="card" />
-        {share !== null && job?.kind !== "remove" ? (
+        {share !== null ? (
           <Cover share={share} size={CARD.w} radius={ev.radius.card} ms={ms} />
         ) : null}
       </div>
@@ -262,6 +264,7 @@ function Card(props: CardProps): VNode {
         <div class={"cat" + (warn ? " warn" : job ? " now" : "")}>
           {have && props.owned === t("common.installed") ? <Icon name="check" size={24} /> : null}
           <Label text={what ?? props.owned ?? t("common." + e.category)} />
+          {percent ? <em>{percent}</em> : null}
         </div>
       </div>
     </Focusable>

@@ -68,7 +68,6 @@
   "app.stage.got": "Staženo a zkontrolováno",
   "app.stage.signed": "Podepsáno",
   "app.step.download": "Stahování",
-  "app.step.downloadPct": "Stahování {n} %",
   "app.step.install": "Instalace",
   "app.step.pack": "Balení pro tuto televizi",
   "app.step.queued": "Čeká ve frontě",

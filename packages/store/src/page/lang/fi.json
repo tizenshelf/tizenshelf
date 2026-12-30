@@ -68,7 +68,6 @@
   "app.stage.got": "Ladattu ja tarkistettu",
   "app.stage.signed": "Allekirjoitettu",
   "app.step.download": "Ladataan",
-  "app.step.downloadPct": "Ladataan {n} %",
   "app.step.install": "Asennetaan",
   "app.step.pack": "Paketoidaan",
   "app.step.queued": "Odottaa jonossa",
