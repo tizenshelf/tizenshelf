@@ -20,10 +20,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -33,10 +31,12 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -109,18 +109,12 @@ private class Pens(context: Context) {
         textAlign = Paint.Align.LEFT
     }
 
-    /** The app's mark in its 64 x 64 units: the shelf in it, drawn from its left end. */
-    private val mark = Path().apply {
-        moveTo(16f, 30f)
-        lineTo(16f, 40f)
-        arcTo(Rect(16f, 33f, 30f, 47f), 180f, -90f, false)
-        lineTo(41f, 47f)
-        arcTo(Rect(34f, 33f, 48f, 47f), 90f, -90f, false)
-        lineTo(48f, 30f)
-    }
-    private val measure = PathMeasure().apply { setPath(mark, false) }
+    /** The app's mark in its 64 x 64 units: the bag, and its handle from the bag's top edge to its open end. */
+    val bag = PathParser().parsePathString("M19.52 24.2H37.36V28.641A2.05 2.05 0 1 0 39.9 28.641V24.2H44.48Q46.04 24.2 46.23 25.76L47.99 49.16Q48.19 51.89 45.45 51.89H18.55Q15.81 51.89 16.01 49.16L17.77 25.76Q17.96 24.2 19.52 24.2ZM27.42 30.25A2.05 2.05 0 1 0 23.32 30.25A2.05 2.05 0 1 0 27.42 30.25Z").toPath()
+    private val handle = PathParser().parsePathString("M38.63 24.2V19.52A6.63 6.63 0 0 0 25.37 19.52V20.11").toPath()
+    private val measure = PathMeasure().apply { setPath(handle, false) }
 
-    fun mark(share: Float): Path = path.apply {
+    fun handle(share: Float): Path = path.apply {
         rewind()
         measure.getSegment(0f, measure.length * share, this)
     }
@@ -181,7 +175,8 @@ private class Signature {
             }
 }
 
-private val WARM = arrayOf(0f to Color(0xFFFFC58A), 0.55f to Color(0xFFFF8A4C), 1f to Color(0xFFE5532E))
+private val TILE = Color(0xFFECE4D6)
+private val INK = Color(0xFF1D1A17)
 
 /** One frame of [shelf]. Right to left it is mirrored; an address and a number still read left to right. */
 private class Picture(private val scope: DrawScope, private val shelf: Shelf, private val ink: Ink, private val pens: Pens) {
@@ -394,30 +389,35 @@ private class Picture(private val scope: DrawScope, private val shelf: Shelf, pr
         if (rect.height < 0.4f * k) return
         val whole = at(w / 2, 75f)
         val half = 75 * k
-        val warm = Brush.linearGradient(*WARM, start = whole - Offset(half, half), end = whole + Offset(half, half))
         val fill = app.fill.at(now)
         if (fill > 0f) {
             pens.path.rewind()
             pens.path.addRoundRect(rect)
-            scope.clipPath(pens.path) { drawRect(warm, Offset(rect.left, rect.bottom - rect.height * fill), Size(rect.width, rect.height * fill), alpha) }
+            scope.clipPath(pens.path) { drawRect(TILE, Offset(rect.left, rect.bottom - rect.height * fill), Size(rect.width, rect.height * fill), alpha) }
         }
         val corner = Offset(rect.left, rect.top)
         val size = Size(rect.width, rect.height)
-        scope.drawRoundRect(ink.line, corner, size, rect.topLeftCornerRadius, stroke, alpha)
         val rim = app.rim.at(now)
-        if (rim > 0f) scope.drawRoundRect(warm, corner, size, rect.topLeftCornerRadius, alpha * rim, Stroke((STROKE + 0.8f) * k))
+        // Under a whole rim the line would still show as a hair at both its edges.
+        if (rim < 1f) scope.drawRoundRect(ink.line, corner, size, rect.topLeftCornerRadius, stroke, alpha)
+        if (rim > 0f) scope.drawRoundRect(TILE, corner, size, rect.topLeftCornerRadius, Stroke((STROKE + 0.8f) * k), alpha * rim)
         val shown = app.alpha.at(now) * alpha
-        val line = app.line.at(now)
-        if (shown == 0f || line == 0f) return
-        val colour = lerp(ink.line, Color.White, fill)
+        val bag = app.bag.at(now)
+        if (shown == 0f || bag == 0f) return
+        val colour = lerp(ink.line, INK, fill)
         val m = 150 * k / 64
-        scope.drawContext.canvas.save()
+        val canvas = scope.drawContext.canvas
+        canvas.save()
         scope.drawContext.transform.translate(whole.x - half, whole.y - half)
         scope.drawContext.transform.scale(m, m, Offset.Zero)
-        scope.drawPath(pens.mark(line), colour, shown, Stroke(5.5f, cap = StrokeCap.Round))
-        val box = app.box.at(now)
-        if (box > 0f) scope.drawRoundRect(colour, Offset(24.5f, 15f - (1 - box) * 70), Size(15f, 15f), CornerRadius(4f), alpha = shown * unit(box * 5))
-        scope.drawContext.canvas.restore()
+        scope.translate(0f, (bag - 1) * 10) { drawPath(pens.bag, colour, shown * unit(bag * 5)) }
+        val handle = app.handle.at(now)
+        if (handle > 0f) {
+            // It ends flat on the bag's top edge, and round where it is open.
+            canvas.clipRect(0f, 0f, 64f, 24.2f)
+            scope.drawPath(pens.handle(handle), colour, shown, Stroke(2.54f, cap = StrokeCap.Round))
+        }
+        canvas.restore()
     }
 
     private fun number() {

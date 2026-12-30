@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- The Evening mark's shelf and box, white, inside the adaptive icon's safe zone. -->
+<!-- The mark's bag, as large as in the mark: inside the adaptive icon's safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <group android:translateX="18" android:translateY="17.55" android:scaleX="1.125" android:scaleY="1.125">
-        <path android:strokeColor="#ffffff" android:strokeWidth="5.5" android:strokeLineCap="round"
-            android:pathData="M16,30v10a7,7 0,0 0,7 7h18a7,7 0,0 0,7 -7V30"/>
-        <path android:fillColor="#ffffff"
-            android:pathData="M28.5,15h7a4,4 0,0 1,4 4v7a4,4 0,0 1,-4 4h-7a4,4 0,0 1,-4 -4v-7a4,4 0,0 1,4 -4z"/>
+    <group android:translateX="18" android:translateY="18" android:scaleX="1.125" android:scaleY="1.125">
+        <path android:fillColor="#1d1a17"
+            android:pathData="M19.52 24.2H37.36V28.641A2.05 2.05 0 1 0 39.9 28.641V24.2H44.48Q46.04 24.2 46.23 25.76L47.99 49.16Q48.19 51.89 45.45 51.89H18.55Q15.81 51.89 16.01 49.16L17.77 25.76Q17.96 24.2 19.52 24.2ZM27.42 30.25A2.05 2.05 0 1 0 23.32 30.25A2.05 2.05 0 1 0 27.42 30.25ZM37.36 24.2V19.52A5.36 5.36 0 0 0 26.64 19.52V20.11A1.27 1.27 0 0 1 24.1 20.11V19.52A7.9 7.9 0 0 1 39.9 19.52V24.2Z" />
     </group>
 </vector>
