@@ -962,11 +962,11 @@
     },
     {
       "name": "details",
-      "keys": ["ArrowEnd", "ArrowDown", "Enter"],
+      "keys": ["ArrowEnd", "ArrowDown", "ArrowStart", "Enter"],
       "params": {
         "id": "try_271"
       },
-      "focus": "tg-dv"
+      "focus": "tg-details"
     },
     {
       "name": "details-long",
