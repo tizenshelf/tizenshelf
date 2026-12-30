@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -199,7 +200,9 @@ private class Picture(private val scope: DrawScope, private val shelf: Shelf, pr
             pens.signature.trace(pens.path, pen, pull, w, ::at)
             scope.drawPath(pens.path, ink.line, alpha, stroke)
         } else {
-            line()
+            val gone = shelf.gone.at(now)
+            val side = scope.size.width / 2 * gone
+            if (gone < 1f) scope.clipRect(left = side, right = scope.size.width - side) { line() }
         }
         for (search in shelf.searches) for (box in search.boxes(now)) stand(box, 0f)
         val size = modelSize()

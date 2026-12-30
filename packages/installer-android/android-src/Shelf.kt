@@ -227,6 +227,8 @@ class Shelf {
     /** With animations off: how far the new picture has come. */
     val fade = Value(1f)
 
+    /** The app takes the line in from both ends, until none is left under it. */
+    val gone = Value(0f)
     val app = AppIcon()
 
     class AppIcon {
@@ -513,8 +515,8 @@ class Shelf {
             app.alpha.set(1f)
             app.bag.set(0f)
             app.handle.set(0f)
-            drop(from + 620f, 6f)
         }
+        gone.go(1f, 720f, InOut, max(0f, from + 360f))
         app.alpha.go(1f, 130f, Even)
         app.bag.go(1f, 620f, ExpoOut, max(0f, from + 820f))
         app.handle.go(1f, 700f, ExpoOut, max(0f, from + 1070f))
@@ -525,11 +527,13 @@ class Shelf {
             app.grow.set(0f)
             app.fill.set(0f)
             app.rim.set(0f)
+            gone.set(0f)
             return
         }
         app.alpha.go(0f, 130f, Even)
         app.rim.go(0f, 130f, Even)
         app.grow.go(0f, 470f, Fall, 90f)
+        gone.go(0f, 560f, InOut)
         flat = max(flat, now + 560)
     }
 
