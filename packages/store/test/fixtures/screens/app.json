@@ -363,6 +363,7 @@
     },
     {
       "name": "confirm",
+      "still": true,
       "params": {
         "id": "sample-game"
       },
@@ -1458,6 +1459,7 @@
     },
     {
       "name": "effects-confirm",
+      "still": true,
       "params": {
         "id": "hearth"
       },
