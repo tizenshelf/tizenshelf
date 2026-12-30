@@ -346,8 +346,11 @@ export function Stage(props: StageProps): VNode {
       const entry = shown;
       // (an app that the address opened is there at once)
       const quick = was === undefined;
-      box.scrollTop = 0;
+      // these ask the browser where things are: together, before anything moves, it works that out once
       show(box, true);
+      box.scrollTop = 0;
+      box.querySelector("h1")?.focus({ preventScroll: true });
+      const from = quick || lessMotion() ? null : inList();
       const stands = (): void => {
         setStill(open);
         // the picture is under the status bar, until the page is scrolled
@@ -361,7 +364,6 @@ export function Stage(props: StageProps): VNode {
         );
         top.current.observe(big);
       };
-      const from = quick || lessMotion() ? null : inList();
       go(ground, { o: 1 }, 60, { ease: SOFT, from: { o: 0 } });
       go(lid.current, { o: 0 }, 160, { ease: SOFT });
       if (from) go(big, { x: 0, y: 0, s: 1, o: 1 }, 320, { from: { ...from, o: 1 }, end: stands });
@@ -369,7 +371,6 @@ export function Stage(props: StageProps): VNode {
       texts.forEach((one, i) => {
         go(one, { o: 1, y: 0 }, 240, { delay: 70 + i * 25, from: { o: 0, y: 16 } });
       });
-      box.querySelector("h1")?.focus({ preventScroll: true });
       return;
     }
     paintTop(undefined);
