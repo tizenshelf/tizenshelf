@@ -86,14 +86,14 @@ addCss(
     ".tg-f{position:absolute;left:72px;top:450px;width:1330px;height:112px;background:" +
       ev.ground +
       ";opacity:0;will-change:opacity;animation:" +
-      comes("tg-out", 120, 90, ev.fadeEase) +
+      comes("tg-out", 120, 0, ev.fadeEase) +
       "}",
-    ".tg-pg .hm-st,.tg-pg .ap-stages{animation:" + comes("tg-in", 200, 100, ev.fadeEase) + "}",
+    ".tg-pg .hm-st,.tg-pg .ap-stages{animation:" + comes("tg-in", 160, 0, ev.fadeEase) + "}",
     ".tg-pg .hm-st{margin-top:0}",
     ".tg-r{will-change:opacity,transform;animation:" +
-      comes("tg-in", 220, 60, ev.fadeEase) +
+      comes("tg-in", 160, 0, ev.fadeEase) +
       "," +
-      comes("tg-up", 340, 60, ev.ease) +
+      comes("tg-up", 260, 0, ev.ease) +
       "}",
     ".tg-l>span{display:block;margin-top:10px;font-size:24px;line-height:1.35;color:rgba(245,245,247,.92);word-wrap:break-word}",
     ".tg-l>span.m,.tg-l>small{color:" + ev.muted + "}",

@@ -5,6 +5,7 @@
 
 import { h, type VNode } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { afterMove } from "./art";
 import { dayText } from "./entry-info";
 import { Focusable } from "./focusable";
 import { addStrings, isRtl, t } from "./i18n";
@@ -276,8 +277,6 @@ function paintBar(): void {
 }
 
 const isBar = (id: string | null): boolean => id?.startsWith("rail-") === true;
-/** How long focus rests on a tab before its screen opens: a held key passes tabs by. */
-const BAR_REST_MS = 150;
 let lastContent: string | null = null;
 /** The tab a screen change from the bar keeps the focus on (the Shell takes it once). */
 let barKeep: string | null = null;
@@ -300,25 +299,25 @@ export function landing(saved: string | undefined, screen: string): string | und
 /** The tab's own screen is open (not an app's page, which only marks the tab it was opened from). */
 const isOpen = (tab: string): boolean => tab === router.current().name;
 /**
- * Selection follows focus in the bar: a tab that keeps the focus BAR_REST_MS opens its screen,
+ * Selection follows focus in the bar: a tab opens its screen as it gets the focus (a held key passes tabs by),
  * and the focus stays on it. Returns the remover.
  */
 export function followBar(engine: Focus): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let cancel: (() => void) | undefined;
   const off = engine.onChange((id) => {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = undefined;
+    cancel?.();
+    cancel = undefined;
     const tab = id !== null && isBar(id) ? id.slice(5) : null;
     if (tab === null || isOpen(tab)) return;
-    timer = setTimeout(() => {
-      timer = undefined;
+    cancel = afterMove(() => {
+      cancel = undefined;
       if (engine.current() !== "rail-" + tab) return;
       barKeep = "rail-" + tab;
       router.go(tab);
-    }, BAR_REST_MS);
+    });
   });
   return function () {
-    if (timer !== undefined) clearTimeout(timer);
+    cancel?.();
     off();
   };
 }

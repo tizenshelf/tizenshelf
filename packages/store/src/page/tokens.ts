@@ -74,7 +74,7 @@ export const ev = {
     rest: 160,
     focus: 240,
     card: 260,
-    scroll: 420,
+    scroll: 340,
     fade: 520,
     text: 200,
     enter: 360

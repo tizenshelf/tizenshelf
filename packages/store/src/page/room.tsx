@@ -71,7 +71,7 @@ const LIGHT =
     ? { x: 584, y: 0, w: 334, h: 239, k: 4 }
     : { x: 1064, y: 132, w: 372, h: 224, k: 2 };
 
-const MS = { tile: 240, out: 120, light: 240, cover: 240, uncover: 260, back: 200, late: 120 };
+const MS = { tile: 160, out: 120, light: 240, cover: 240, uncover: 260, back: 200, late: 120 };
 /** The mark's own colour (its light on the start screen). */
 const MARK = [255, 122, 60];
 
@@ -363,6 +363,10 @@ const placeOf = (s: RoomState): string =>
 const replaced = (was: RoomState, next: RoomState): boolean =>
   was.out === true && !next.out && placeOf(was) !== placeOf(next);
 
+/** A page that glides back up: the picture comes once the tiles are off its place. */
+const waits = (was: RoomState, next: RoomState): number =>
+  was.away || (was.picture !== null && placeOf(was) === placeOf(next)) ? (next.back ?? 0) : 0;
+
 /** Between two of `warmTiles`: the page's other work, and any key, gets its turn. */
 const WARM_GAP_MS = 100;
 /**
@@ -570,8 +574,9 @@ function painter(
         appear();
         return;
       }
+      // (a code is not read through a picture)
       if (on === 0) fade(slots[0], full(), 0);
-      fade(slots[1], on * full(), MS.tile);
+      fade(slots[1], on * full(), on === 0 && code !== undefined ? 0 : MS.tile);
       until = performance.now() + (lessMotion() ? 160 : MS.tile);
     };
     if (keys[free] === key) {
@@ -649,8 +654,7 @@ function painter(
     }
     // (faded out for another picture: that one comes in the empty place, not over the old one)
     const comes = hidden(was) || replaced(was, next);
-    const same = was.picture !== null && placeOf(was) === placeOf(next);
-    const wait = comes && same ? (next.back ?? 0) : 0;
+    const wait = comes ? waits(was, next) : 0;
     if (comes) {
       coming = wait;
       tile();

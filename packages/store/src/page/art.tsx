@@ -971,10 +971,13 @@ let running = false;
 const QUIET_MS = 600;
 // (by the time since the page opened: the time of day can be set back)
 let lastKey = -Infinity;
+/** How long the last key came after the one before it. */
+let keyGap = Infinity;
 if (typeof document !== "undefined") {
   document.addEventListener(
     "keydown",
     () => {
+      keyGap = performance.now() - lastKey;
       lastKey = performance.now();
     },
     true
@@ -983,6 +986,21 @@ if (typeof document !== "undefined") {
 
 /** How long until the remote has rested long enough for work nobody waits for (0 or less: now). */
 export const keysRest = (): number => lastKey + QUIET_MS - performance.now();
+
+/** Keys follow each other faster than a person reads: held down, or pressed again at once. */
+export const keysFast = (): boolean => keyGap < ev.ms.rest;
+
+/**
+ * Runs `show` for the item a key moved the focus to: in the frame after the focus, or, while keys
+ * follow each other fast, once they stop. Returns its cancel.
+ */
+export function afterMove(show: () => void): () => void {
+  if (!keysFast()) return nextPart(show);
+  const timer = setTimeout(show, ev.ms.rest);
+  return () => {
+    clearTimeout(timer);
+  };
+}
 
 /** Runs `then` once the remote rests; the function returned calls it off. */
 export function atRest(then: () => void): () => void {

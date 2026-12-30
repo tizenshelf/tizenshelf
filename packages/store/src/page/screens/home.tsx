@@ -10,6 +10,7 @@ import { h, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import type { StoreState } from "../api";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { afterMove, keysFast } from "../art";
 import { addCss } from "../css";
 import { jobOf, jobShare, useJobRoom, usePace } from "../app-progress";
 import { communityOf, dayText, installedApp, listed, previewsOf } from "../entry-info";
@@ -169,7 +170,7 @@ function useHeroRoom(
         picture: hero,
         away: away,
         out: out,
-        back: 260,
+        back: 160,
         ...room,
         ...(out ? { light: 0, ms: 120 } : {})
       });
@@ -279,10 +280,10 @@ function Home(): VNode | null {
   }, [allKey, rows > 1]);
   // (listening before the focus lands on a card, as Back puts it)
   useLayoutEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancel: (() => void) | undefined;
     const off = focus.onChange((id) => {
       // (a screen opened over Home: the hero stays as it was left)
-      if (router.current().name !== "home" && timer !== undefined) clearTimeout(timer);
+      if (router.current().name !== "home") cancel?.();
       if (id === null || router.current().name !== "home") return;
       // All apps takes the screen only when the focused card is not whole in the safe area where
       // it stands: a page that fits does not move
@@ -304,27 +305,24 @@ function Home(): VNode | null {
       const at = key.split(",").indexOf(card);
       memo.col = at;
       setCol(at);
-      // the words fade out while focus moves and the new app's come in once it rests
-      if (timer !== undefined) clearTimeout(timer);
-      timer = undefined;
+      // the words are the new app's at once; while keys follow each other fast there are none
+      cancel?.();
       if (card === memo.app) {
         setOut(false);
         return;
       }
-      setOut(true);
+      setOut(keysFast());
       const next = shelf.find((e) => e.id === card);
       if (next) warmTile(next);
-      // the new app once the focus rests: nothing but the move during a move
-      timer = setTimeout(() => {
-        timer = undefined;
+      cancel = afterMove(() => {
         memo.app = card;
         setApp(card);
         setOut(false);
-      }, ev.ms.rest);
+      });
     });
     return () => {
       off();
-      if (timer !== undefined) clearTimeout(timer);
+      cancel?.();
     };
   }, [key, allKey]);
   const hero = shelf.find((e) => e.id === app) ?? lead;
