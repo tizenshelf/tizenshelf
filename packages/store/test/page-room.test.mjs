@@ -37,7 +37,7 @@ const doc = fakeDocument((el) => {
 });
 globalThis.document = doc;
 globalThis.window ??= {};
-const { Room, setRoom, scrollRoom } = require("../build/page/room.js");
+const { Room, setRoom, scrollRoom, useAway } = require("../build/page/room.js");
 const { setIconSources } = require("../build/page/kit.js");
 const { setMade } = require("../build/page/art.js");
 setIconSources({ a: "http://x/a.png", b: "http://x/b.png", c: "http://x/c.png" });
@@ -89,6 +89,25 @@ test("under a scrolled page it goes at once, and comes back late", async () => {
   assert.match(shown()[0].style.transition, / 260ms$/);
   setRoom({ picture: null });
   assert.deepEqual(shown(), []);
+});
+
+test("an app that the focus left leaves at once, and is not seen again beside the next one's words", async () => {
+  setRoom({ picture: entry("a") });
+  await until(() => shown()[0]?.firstChild, "a shows");
+  const first = shown()[0].firstChild;
+  setRoom({ picture: entry("a"), out: true });
+  assert.deepEqual(shown(), [], "it goes with its words");
+  setRoom({ picture: entry("b") });
+  await until(() => shown()[0]?.firstChild, "the next one comes");
+  assert.notEqual(shown()[0].firstChild, first);
+  assert.match(shown()[0].style.transition, / 0ms$/, "without a wait");
+  // back up from further down the list, to another app than the one that stood there
+  let away;
+  const Page = ({ down, out }) => ((away = useAway(down, out)), null);
+  const page = doc.createElement("div");
+  const at = (down, out) => (preact.render(preact.h(Page, { down, out }), page), away);
+  assert.deepEqual([at(true, true), at(false, true), at(false, false)], [true, true, false]);
+  assert.equal(at(false, true), false, "along the first row it fades");
 });
 
 test("a download pushes the dark up by its share; a share that falls does not run back", () => {

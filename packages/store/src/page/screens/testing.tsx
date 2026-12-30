@@ -19,7 +19,7 @@ import { At, iconState } from "../kit";
 import { nextPart } from "../next-part";
 import { RunLine, useShown } from "../loading";
 import { setBarHidden } from "../rail";
-import { setRoom, warmTile } from "../room";
+import { setRoom, useAway, warmTile } from "../room";
 import { registerScreen, router } from "../router";
 import { keepQr } from "../search-qr";
 import { Address, addressOf, phoneOf } from "../search-view";
@@ -116,7 +116,10 @@ function useTile(p: {
   dark: boolean;
   away: boolean;
 }): void {
-  const { app, mark, away } = p;
+  /** The focus went on to another app: this one's picture leaves with its words. */
+  out: boolean;
+  const { app, mark, out } = p;
+  const away = useAway(p.away, out);
   const job = app ? jobOf(p.view, app.id) : undefined;
   const room = useJobRoom(app?.id ?? "", job, p.dark && !job, usePace(jobShare(job)));
   const going = job?.kind === "remove";
@@ -130,9 +133,10 @@ function useTile(p: {
         light: 0,
         away: away,
         back: 260
+        out: out,
       });
     else setRoom({ picture: mark ? "mark" : null, dim: mark, light: 0 });
-  }, [app?.id, app && iconState(app.id), mark, away, room.cover, going]);
+  }, [app?.id, app && iconState(app.id), mark, away, out, room.cover, going]);
 }
 
 function cannot(app: TestApp | null, view: StoreView, refused: Refusal | null): boolean {
@@ -780,7 +784,8 @@ function Testing(props: { id?: string }): VNode | null {
     mark: (reading || shown === null) && !about,
     view: view,
     dark: place.page && cannot(shown, view, refused),
-    away: down
+    away: down,
+    out: follow.out
   });
   usePrefetch(apps);
   useVisit(view, down);

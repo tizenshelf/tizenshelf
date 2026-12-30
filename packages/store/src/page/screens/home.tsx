@@ -24,7 +24,7 @@ import { notInstalled } from "../install-problem";
 import { RunLine, useShown } from "../loading";
 import { setBarHidden } from "../rail";
 import { registerScreen, router } from "../router";
-import { setRoom, warmTile, warmTiles } from "../room";
+import { setRoom, useAway, warmTile, warmTiles } from "../room";
 import { isArriving, onArrived, Stuck } from "../start-frame";
 import { sharedStore, useStore, type LiveJob, type StoreView } from "../state";
 import { ev, FRAME, move } from "../tokens";
@@ -161,18 +161,20 @@ function useHeroRoom(
     notInstalled(store.failed?.[hero.id]) &&
     installedApp(store.state, hero.id) === null;
   const room = useJobRoom(hero?.id ?? "", job, failed, usePace(jobShare(job)));
+  const away = useAway(down, out);
   useLayoutEffect(() => {
     if (!onTop) return;
     if (hero)
       setRoom({
         picture: hero,
-        away: down,
+        away: away,
+        out: out,
         back: 260,
         ...room,
         ...(out ? { light: 0, ms: 120 } : {})
       });
     else setRoom({ picture: "mark", dim: true, light: 0.15 });
-  }, [hero?.id, hero && iconState(hero.id), out, down, onTop, room.light, room.cover]);
+  }, [hero?.id, hero && iconState(hero.id), out, away, onTop, room.light, room.cover]);
 }
 
 /**

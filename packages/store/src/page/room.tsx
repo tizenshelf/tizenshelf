@@ -359,6 +359,10 @@ function codeOf(text: string, then: (el: HTMLElement) => void): void {
 const placeOf = (s: RoomState): string =>
   s.picture === null ? "" : s.code === undefined ? keyOf(s.picture) : "code:" + s.code;
 
+/** The place was empty for a while, and another picture comes into it. */
+const replaced = (was: RoomState, next: RoomState): boolean =>
+  was.out === true && !next.out && placeOf(was) !== placeOf(next);
+
 /** Between two of `warmTiles`: the page's other work, and any key, gets its turn. */
 const WARM_GAP_MS = 100;
 /**
@@ -394,6 +398,15 @@ let paint: ((s: RoomState) => void) | null = null;
 export function setRoom(next: RoomState): void {
   want = next;
   show();
+}
+/**
+ * Whether the picture stays out of sight: the page is scrolled down, or it came back up to another
+ * app (`out`), whose picture is the next to show.
+ */
+export function useAway(down: boolean, out: boolean): boolean {
+  const away = useRef(false);
+  away.current = down || (away.current && out);
+  return away.current;
 }
 /** The app whose picture stands there, "" when it is none. */
 export const roomApp = (): string =>
@@ -634,7 +647,8 @@ function painter(
       tile();
       return;
     }
-    const comes = hidden(was);
+    // (faded out for another picture: that one comes in the empty place, not over the old one)
+    const comes = hidden(was) || replaced(was, next);
     const same = was.picture !== null && placeOf(was) === placeOf(next);
     const wait = comes && same ? (next.back ?? 0) : 0;
     if (comes) {
