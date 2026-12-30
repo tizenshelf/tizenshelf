@@ -2,6 +2,7 @@
 // Step 1: find the TV on the local network and choose one.
 
 import { parseDuid } from "@tizenshelf/core/dist/device";
+import type { Tv } from "@tizenshelf/core/dist/tv-discovery";
 import { privateLan } from "./lan";
 import { toLock } from "./lock";
 import { clearSecrets, isLastTv, moveTv } from "./store";
@@ -119,8 +120,8 @@ const LOOK_AGAIN_MS = 20_000;
  * are no identity. A TV without an id is never followed. Once the TV's duid is known, the new TV must
  * give the same duid over sdb, except on the last step, where its sdbd refuses this device by design.
  */
-export async function followTv(ctx: Context, answered = false): Promise<void> {
-  const { tv, tvs } = ctx.state();
+export function followTv(ctx: Context, answered = false): void {
+  const { tv } = ctx.state();
   if (!tv) return;
   if (answered) {
     ctx.secret.lost = undefined;
@@ -130,7 +131,16 @@ export async function followTv(ctx: Context, answered = false): Promise<void> {
   const lost = (ctx.secret.lost ??= { since: now, looked: 0 });
   if (now - lost.since < LOST_MS || now - lost.looked < LOOK_AGAIN_MS) return;
   lost.looked = now;
-  if (!tv.id) return;
+  if (tv.id) void lookElsewhere(ctx, tv, lost).catch(() => undefined);
+}
+
+/** The whole network takes seconds: the checks of the TV's own address go on meanwhile. */
+async function lookElsewhere(
+  ctx: Context,
+  tv: Tv,
+  lost: NonNullable<Context["secret"]["lost"]>
+): Promise<void> {
+  const { tvs, step } = ctx.state();
   const known = new Set(tvs.map((other) => other.ip).concat(tv.ip));
   const same = (await ctx.deps.discover()).filter(
     (other) =>
@@ -138,15 +148,17 @@ export async function followTv(ctx: Context, answered = false): Promise<void> {
       other.id === tv.id &&
       (!tv.wifiMac || !other.wifiMac || other.wifiMac === tv.wifiMac)
   );
-  if (same.length !== 1 || ctx.state().tv?.ip !== tv.ip) return;
+  // (the TV answered, or the person went on to another TV or step)
+  const over = (): boolean =>
+    ctx.secret.lost !== lost || ctx.state().tv?.ip !== tv.ip || ctx.state().step !== step;
+  if (same.length !== 1 || over()) return;
   const found = same[0];
-  const { step } = ctx.state();
   const duid = ctx.secret.duid ?? ctx.state().duid;
   if (duid && step !== "lock") {
     const said = await ctx.deps
       .sdbShell("0 getduid", { host: found.ip, timeoutMs: 4000, attempts: 1 })
       .catch(() => "");
-    if (parseDuid(said) !== duid) return;
+    if (parseDuid(said) !== duid || over()) return;
   }
   ctx.secret.lost = undefined;
   moveTv(ctx.deps.dir, tv.ip, found.ip);
