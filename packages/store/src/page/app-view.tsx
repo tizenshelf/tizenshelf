@@ -152,9 +152,11 @@ addCss(
     // (without screenshots the sections stand in sight, where the row's cards were: each comes and
     // goes with the page, but not again as a view over the page closes)
     ".ap-sh:empty~.ap-sec,.ap-sh:empty~.ap-two>.ap-sec{will-change:opacity}" +
-    ".ap.new>.ap-sh:empty~.ap-sec,.ap.new>.ap-sh:empty~.ap-two>.ap-sec{animation:os-ld-in 240ms ease-out 120ms backwards}" +
+    ".ap.new>.ap-sh:empty~.ap-sec,.ap.new>.ap-sh:empty~.ap-two>.ap-sec{animation:os-ld-in 160ms ease-out backwards}" +
     // (a picture drawn on this visit is a canvas, a layer by itself: the pictures fade one by one)
-    ".gone .ap .ap-low,.gone .ap-sh:empty~.ap-sec,.gone .ap-sh:empty~.ap-two>.ap-sec,.gone .ap .ap-shot:before,.gone .ap .ap-shot>span,.gone .ap-pic canvas,.gone .ap-pic img,.gone .ap-pic b,.gone .ap-pic s{opacity:0;transition:" +
+    // (its text goes at once: Home's words stand where a scrolled page had it)
+    ".gone .ap .ap-low,.gone .ap-sh:empty~.ap-sec,.gone .ap-sh:empty~.ap-two>.ap-sec{opacity:0;transition:none}" +
+    ".gone .ap .ap-shot:before,.gone .ap .ap-shot>span,.gone .ap-pic canvas,.gone .ap-pic img,.gone .ap-pic b,.gone .ap-pic s{opacity:0;transition:" +
     move("opacity", 120, ev.fadeEase) +
     "}" +
     ".gone .hm-tx .ap-mk,.gone .hm-tx p{opacity:0;transition:" +
@@ -864,7 +866,7 @@ function roomOf(view: View, e: CatalogEntry, room: Partial<RoomState>): RoomStat
   if (!["main", "confirm", "replace", "remove"].includes(view)) return { picture: null };
   // (a question may scroll: it stands on the plain ground, beside the picture; Remove's is short)
   const plain = view === "main" || view === "remove" ? {} : { light: 0, ms: 360 };
-  return { picture: e, back: 260, ...room, ...plain };
+  return { picture: e, back: 160, ...room, ...plain };
 }
 
 /** The TV refused the update for its key while the page is open: the page asks at once. */

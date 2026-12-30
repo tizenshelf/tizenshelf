@@ -20,7 +20,7 @@ import { At, iconState } from "../kit";
 import { nextPart } from "../next-part";
 import { RunLine, useShown } from "../loading";
 import { setBarHidden } from "../rail";
-import { setRoom, useAway, warmTile } from "../room";
+import { setRoom, useAway, warmTiles } from "../room";
 import { registerScreen, router } from "../router";
 import { keepQr } from "../search-qr";
 import { Address, addressOf, phoneOf } from "../search-view";
@@ -70,8 +70,6 @@ addCss(
   ].join("\n")
 );
 
-/** The next app's words come this long after the last ones began to go. */
-const NEXT_MS = 100;
 /** The service opens an entry once the page has come in: its answer draws the page again. */
 const PIN_MS = 450;
 /** The service closes the way for a computer after ten minutes. */
@@ -134,7 +132,7 @@ function useTile(p: {
         light: 0,
         away: away,
         out: out,
-        back: 260
+        back: 160
       });
     else setRoom({ picture: mark ? "mark" : null, dim: mark, light: 0 });
   }, [app?.id, app && iconState(app.id), mark, away, out, room.cover, going]);
@@ -418,15 +416,11 @@ function usePlace(
     closing.current = -1;
   }, [page]);
   const next = page !== null ? (nextOf(apps, page) ?? nextOf(lists.waiting, page)) : null;
+  useEffect(() => (next ? warmTiles([next.entry]) : undefined), [next?.id]);
   const goNext = (): void => {
     if (!next) return;
-    follow.stop();
-    follow.setOut(true);
-    warmTile(next.entry);
-    follow.later(() => {
-      open(next.id);
-      focus.set("tg-b-1");
-    }, NEXT_MS);
+    open(next.id);
+    focus.set("tg-b-1");
   };
   const removing = useRef("");
   const remove = (app: TestApp): void => {

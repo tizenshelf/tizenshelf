@@ -8,7 +8,7 @@ import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { h, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { PhoneLink, StoreState } from "./api";
-import { prefetchArt } from "./art";
+import { afterMove, prefetchArt } from "./art";
 import { addCss, tall } from "./css";
 import { communityNote } from "./community";
 import { communityOf, isPreview, listed, textsOf, unlisted } from "./entry-info";
@@ -400,11 +400,10 @@ function useRowFocus(row: Row, start: string): [string, number, (col: number) =>
   const now = useRef(places);
   now.current = places;
   useLayoutEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancel: (() => void) | undefined;
     let inRow = focusAt()?.startsWith("hit-") ?? false;
     const off = focus.onChange((id) => {
-      if (timer !== undefined) clearTimeout(timer);
-      timer = undefined;
+      cancel?.();
       const m = /^hit-(.+)$/.exec(id ?? "");
       if (!m) {
         inRow = false;
@@ -414,14 +413,14 @@ function useRowFocus(row: Row, start: string): [string, number, (col: number) =>
       setCol(Math.max(0, now.current.indexOf(m[1])));
       if (!inRow) setOver(m[1]);
       else
-        timer = setTimeout(() => {
+        cancel = afterMove(() => {
           setOver(m[1]);
-        }, ev.ms.rest);
+        });
       inRow = true;
     });
     return () => {
       off();
-      if (timer !== undefined) clearTimeout(timer);
+      cancel?.();
     };
   }, []);
   return [over, col, setCol];

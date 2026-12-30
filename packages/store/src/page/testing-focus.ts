@@ -3,15 +3,13 @@
 // its app in the frame, and the rows near the focus are the ones that are drawn.
 
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { afterMove, keysFast } from "./art";
 import { focus } from "./focus";
 import { focusComing, registerDrawn, registerShown } from "./focusable";
 import { GRID } from "./home-tiles";
 import { warmTile } from "./room";
 import type { Choice, TestApp } from "./testing-model";
-import { ev } from "./tokens";
 
-/** How long the focus rests on a choice before its apps show, and how long the field covers. */
-const CHOOSE = { rest: 120, cover: 130 };
 /** The rows near the focus are drawn again once a move has ended. */
 const SETTLE_MS = 460;
 
@@ -28,8 +26,6 @@ export interface Follow {
   enter: () => void;
   /** Puts the page at the tile with this place in the list. */
   toTile: (i: number) => void;
-  /** Runs `f` after `ms`, unless the focus moves on first. */
-  later: (f: () => void, ms: number) => void;
   /** Forgets what waits, and shows things as they are. */
   stop: () => void;
 }
@@ -70,18 +66,20 @@ export function useFollow(now: {
   const [veil, setVeil] = useState<number | null>(null);
   const [row, setRow] = useState(0);
   const [near, setNear] = useState(0);
-  const last = useRef({ ...now, near });
-  last.current = { ...now, near };
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const last = useRef({ ...now, row, near });
+  last.current = { ...now, row, near };
+  const waits = useRef<(() => void) | undefined>(undefined);
   const clear = (): void => {
-    timers.current.forEach(clearTimeout);
-    timers.current = [];
+    waits.current?.();
+    waits.current = undefined;
   };
   // the choice whose apps are to come; `lands`: they are entered as they do
   const coming = useRef<Choice | null>(null);
   const lands = useRef(false);
-  const later = (f: () => void, ms: number): void => {
-    timers.current.push(setTimeout(f, ms));
+  /** Runs `f` for the item the focus came to, unless it moves on first. */
+  const later = (f: () => void): void => {
+    clear();
+    waits.current = afterMove(f);
   };
   const stop = (): void => {
     clear();
@@ -143,14 +141,12 @@ export function useFollow(now: {
       clear();
       coming.current = to;
       // (the words stay where the same app comes first)
-      setOut((appsOf(to)[0] as TestApp | undefined)?.id !== last.current.at);
-      later(() => {
-        setVeil(sameStart(apps, appsOf(to)));
-      }, CHOOSE.rest);
+      setOut(keysFast() && (appsOf(to)[0] as TestApp | undefined)?.id !== last.current.at);
+      if (keysFast()) setVeil(sameStart(apps, appsOf(to)));
       later(() => {
         stop();
         last.current.onPick(to);
-      }, CHOOSE.rest + CHOOSE.cover);
+      });
     };
     const onTile = (id: string): void => {
       const c = last.current;
@@ -170,12 +166,18 @@ export function useFollow(now: {
       }
       clear();
       setVeil(null);
-      setOut(true);
+      // (the page comes back up to the frame with this app in it, not with the one before)
+      if (to !== c.row) {
+        setOut(false);
+        c.onApp(next.id);
+        return;
+      }
+      setOut(keysFast());
       warmTile(next.entry);
       later(() => {
         last.current.onApp(next.id);
         setOut(false);
-      }, ev.ms.rest);
+      });
     };
     const off = focus.onChange((id) => {
       if (id === null || last.current.page) return;
@@ -206,7 +208,7 @@ export function useFollow(now: {
       setRow(rowOf(i));
       setNear(rowOf(i));
     },
-    later: later,
+
     stop: stop
   };
 }
