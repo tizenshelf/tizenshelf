@@ -306,10 +306,12 @@ addCss(
   [
     ".ap-line{flex:none;width:" + String(LINE) + "px;height:78px;margin-right:32px}",
     ".os-acts>.ap-line{margin-right:0}",
-    ".ap-line .w{display:flex;align-items:baseline;height:58px;padding-top:9px;box-sizing:border-box;font-weight:600;color:" +
+    // (larger text grows upwards, and its lowest letters keep their room over the line)
+    ".ap-line .w{display:flex;align-items:baseline;height:calc(10px + 1.5em);margin-top:calc(48px - 1.5em);padding-top:9px;box-sizing:border-box;font-weight:600;color:" +
       ev.text +
       "}",
-    ".ap-line .w>.os-mq{flex:1 1 auto;min-width:0}",
+    // (the label's room for tall letters goes over the line: its words stand on the percent's baseline)
+    ".ap-line .w>.os-mq{flex:1 1 auto;min-width:0;top:0;margin-top:-.4em}",
     ".ap-line b{flex:none;min-width:88px;font-weight:600;text-align:right}",
     ".job-b{position:relative;display:block;height:4px;border-radius:2px;overflow:hidden;background:" +
       ev.sep +

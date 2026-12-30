@@ -12,6 +12,7 @@
 //   tile     the line under a tile's name (what the app is, or how it stands with it) cut at 100 %
 //            in a shipped language (cfg.tile): the language needs a shorter word
 //   heading  the letters of a row's heading less than 8 px over the ring of the focused card
+//   line     the words of a running job less than 4 px over their progress line
 //   overlap  sibling boxes that both carry text overlapping each other, and two pictures (app
 //            icons, images) that do not overlap but stand less than 8 px apart
 //   panel    text or a surface (a box with a fill or a shadow) reaching past the surface it sits on
@@ -39,6 +40,7 @@ export function measure(cfg) {
     ink: [],
     tile: [],
     heading: [],
+    line: [],
     overlap: [],
     panel: [],
     safe: [],
@@ -378,6 +380,18 @@ export function measure(cfg) {
         if (room < 8) out.heading.push(label(over) + " " + room.toFixed(1) + " px over the ring");
       });
   }
+
+  // ---- line ----
+  Array.prototype.forEach.call(frame.querySelectorAll(".ap-line"), function (job) {
+    if (!shown(job)) return;
+    var bar = box(job.querySelector(".job-b").getBoundingClientRect());
+    Array.prototype.forEach.call(job.querySelectorAll(".w *"), function (el) {
+      ownText(el).forEach(function (node) {
+        var room = bar.t - inkOf(node, el).b;
+        if (room < 4) out.line.push(label(el) + " " + room.toFixed(1) + " px over the line");
+      });
+    });
+  });
 
   // ---- text: a card whose picture is in view has its name in view (a name hidden for a row
   // that only peeks at the bottom edge must show once the row is on screen) ----
