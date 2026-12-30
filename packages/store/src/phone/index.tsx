@@ -14,7 +14,9 @@ import {
   readAddress,
   type PhoneJob,
   type PhoneState,
-  type Refusal
+  type Refusal,
+  withStep,
+  ended
 } from "./net";
 import { type Place, Stage } from "./stage";
 import {
@@ -132,16 +134,10 @@ function App(): VNode {
     if (!listening) return;
     return listen({
       job: (job: PhoneJob) => {
-        setState((had) => {
-          const at = had?.queue.find((one) => one.entryId === job.entryId);
-          if (!had || !at) return had;
-          const next: PhoneJob = { ...at, state: "running", step: job.step, percent: job.percent };
-          return { ...had, queue: had.queue.map((one) => (one === at ? next : one)) };
-        });
+        setState((had) => had && withStep(had, job));
         // a step of a job that runs is all there is to know; else something began or ended
         const runs = now.current.state?.queue.some((one) => one.entryId === job.entryId);
-        if (!runs || ["queued", "done", "failed", "cancelled"].includes(String(job.step)))
-          void refresh();
+        if (!runs || ended(job) || job.step === "queued") void refresh();
       },
       state: () => void refresh(),
       tv: (tv) => {

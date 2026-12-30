@@ -151,6 +151,24 @@ test("an app stands where the TV's queue, its apps and its last failure say", as
   assert.equal(at({}, [], { id: "other", code: "NOT_AGREED" }).is, "free");
 });
 
+test("the line never goes back: not before the first step is told, nor as the job ends", async () => {
+  const { standingOf } = await import("../build/phone/views.js");
+  const { withStep } = await import("../build/phone/net.js");
+  const one = { entryId: "demo-app", kind: "install" };
+  let now = state({ queue: [{ ...one, state: "running" }] });
+  const shares = [standingOf(now, "demo-app").share];
+  for (const step of [
+    { step: "download", percent: 50 },
+    { step: "sign" },
+    { step: "install", percent: 100 },
+    { step: "done" }
+  ]) {
+    now = withStep(now, { ...one, ...step });
+    shares.push(standingOf(now, "demo-app").share);
+  }
+  assert.deepEqual(shares, [0, 0.3, 0.6, 0.99, 0.99]);
+});
+
 test("a search shows what it finds with what the TV says of it, and all apps when nothing matches", async () => {
   const other = entry({ id: "other", name: "Other", badge: "community", category: "tools" });
   const found = (query, standing = { is: "free" }) =>

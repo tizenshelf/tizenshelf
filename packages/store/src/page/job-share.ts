@@ -16,7 +16,7 @@ export function shareOf(
   // (these install a file that the TV has already)
   const start = kind === "undo" || kind === "repair" || entryId.startsWith("dev-") ? 0 : DOWNLOAD;
   const part = (job.percent ?? 0) / 100;
-  if (step === "queued" || step === "ready") return 0;
+  if (!step || step === "queued" || step === "ready") return 0;
   if (step === "download") return DOWNLOAD * part;
   if (step === "install") return Math.min(NEARLY, start + (1 - start) * part);
   return start;
