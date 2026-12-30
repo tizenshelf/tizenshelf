@@ -84,6 +84,21 @@ test("a white box is a slab, a thin white line is none", { skip }, async () => {
   assert.equal(await slabs(4), 0);
 });
 
+test("a white box of 400 px is no slab in a scaled frame, one of 402 px is", { skip }, async () => {
+  const slabs = async (width) => {
+    await page.setContent(
+      '<!doctype html><html dir="rtl"><style>*{margin:0}body{background:#000}' +
+        ".os-frame{position:absolute;left:0;top:0;width:1920px;height:1080px;" +
+        "transform-origin:0 0;transform:scale(.6666666667)}" +
+        ".box{position:absolute;left:96px;top:156px;height:400px;background:#fff}</style>" +
+        `<div class="os-frame"><div class="box" style="width:${width}px"></div></div>`
+    );
+    return (await page.evaluate(`(${measure.toString()})(${JSON.stringify(CFG)})`)).white;
+  };
+  assert.deepEqual(await slabs(400), []);
+  assert.equal((await slabs(402)).length, 1);
+});
+
 /** The focused card as the checker reads it, in a frame drawn at `scale`. */
 async function ring(scale) {
   await page.setContent(

@@ -17,7 +17,7 @@
 //            (a box marked data-layer, like a count badge or a notice, may hang over it)
 //   safe     text and icons outside the safe area, the frame outside the window
 //   grid     [data-grid] boxes whose start edge is not on a grid line
-//   white    a white fill wider than 400 px on anything but a button or a tab: a slab, not focus
+//   white    a white fill wider than 400 px (1 px of room) on anything but a button or a tab: a slab, not focus
 //   states   an open item ([data-open]: a pane's row, the open tab, a chosen filter) with a plate,
 //            a sibling at rest with words as white as the open one's (but in high contrast,
 //            cfg.contrast, where every word is white and the open one has its mark),
@@ -192,7 +192,8 @@ export function measure(cfg) {
   all.forEach(function (el) {
     var b = box(el.getBoundingClientRect());
     if (
-      b.r - b.l > 400 &&
+      // (1 px of room: right to left at 1280x720, a box of 400 px reads as 400.00003)
+      b.r - b.l > 401 &&
       // a slab has a height: the line that shows how far a download is has 4 px
       b.b - b.t > 8 &&
       !el.classList.contains("os-btn") &&
