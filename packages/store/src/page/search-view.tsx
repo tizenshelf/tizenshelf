@@ -43,7 +43,7 @@ addStrings({
 });
 
 /** The words end over the keys; the cards stand where the rings of their lift clear the heading. */
-const Y = { textBottom: 308, keys: 332, meta: 554, row: 604, cards: 664, phone: 572 };
+const Y = { textBottom: 308, keys: 332, meta: 546, row: 604, cards: 664, phone: 572 };
 /** Names and queries longer than this many characters are set smaller. */
 const LONG = 20;
 
