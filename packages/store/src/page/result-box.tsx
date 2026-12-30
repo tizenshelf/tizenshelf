@@ -267,7 +267,7 @@ addCss(
       ";white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" +
       tall("2px") +
       "}",
-    ".rb.warn .rb-t span,.rb.warn .rb-g{color:#ffbd6b}",
+    ".rb.warn .rb-t span,.rb.warn .rb-g{color:#dfb88a}",
     // a failure's box holds a sentence: under the top bar, where it has the room
     ".rb.warn{top:128px}.rb.warn .rb-t span{max-width:960px;white-space:normal}",
     "@media (prefers-reduced-motion:reduce){.rb{animation:none}.rb.out{transition:none}}"

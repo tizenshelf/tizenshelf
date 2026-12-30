@@ -48,7 +48,7 @@ const { watchTvSettings } = await import("../build/page/tv-settings.js");
 const { addCss, pageCss } = await import("../build/page/css.js");
 const { ev } = await import("../build/page/tokens.js");
 // a screen's rule, and one written by hand for high contrast
-addCss(".t-hint{color:" + ev.muted + "}html.os-hc .t-hint{color:#ffbd6b}");
+addCss(".t-hint{color:" + ev.muted + "}html.os-hc .t-hint{color:#dfb88a}");
 
 const rect = { x: 0, y: 0, w: 10, h: 10 };
 const a = item("a", clip);
@@ -109,7 +109,7 @@ test("each colour rule has its high-contrast twin, in the same cascade", () => {
     );
   assert.deepEqual(
     hint.map((rule) => rule.slice(rule.indexOf("{") + 1)),
-    ["color:#fff", "color:#ffbd6b"]
+    ["color:#fff", "color:#dfb88a"]
   );
   // a right-to-left rule keeps its attribute on html
   assert.doesNotMatch(css, /html\.os-hc \[dir=rtl\]/);
