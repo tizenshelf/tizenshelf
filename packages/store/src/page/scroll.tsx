@@ -148,6 +148,7 @@ function sync(area: HTMLElement, max: number): void {
  * `page`: the area is a whole Evening screen; it eases when it moves and hides the top bar while
  * scrolled, and an item that fits in its first screenful brings it back to the top.
  * `start`: how far a page was scrolled when it was left; it is drawn there again, with no glide.
+ * `idle`: a page that has nothing to scroll now, and costs nothing as it is drawn.
  * `hint`: a selector of the content that shows there is more (the next section's title at the
  * bottom edge), in place of the "More below" row.
  */
@@ -156,24 +157,36 @@ export function ScrollArea(props: {
   bleed?: number;
   page?: boolean;
   start?: number;
+  idle?: boolean;
   hint?: string;
   children?: ComponentChildren;
 }): VNode {
   const ref = useRef<HTMLDivElement>(null);
   const max = props.max;
+  const most = useRef(max);
+  most.current = max;
   const [start] = useState(props.start ?? 0);
+  const idle = props.idle ?? false;
+  const slept = useRef(idle);
+  // until it first has something to scroll it is bare boxes: a clip round a page's layers costs
+  // time in the frame that opens it
+  const woken = useRef(!idle);
+  woken.current = woken.current || !idle;
+  const bare = !woken.current;
   // A page is measured once it has been drawn: measuring a page just built lays all of it out
   // inside the key press that opened it (the frame's own layout then comes on top).
   useLayoutEffect(() => {
     if (ref.current && (!props.page || start > 0)) sync(ref.current, max);
   });
   useEffect(() => {
-    if (ref.current && props.page) sync(ref.current, max);
+    // (going idle it is measured once more: back to the top)
+    if (ref.current && props.page && !(idle && slept.current)) sync(ref.current, max);
+    slept.current = idle;
   });
   // Content that changes on its own (a pane whose rows arrive later) is measured again, once for
   // all the changes before a frame: each measuring lays the whole area out.
   useEffect(() => {
-    if (typeof MutationObserver === "undefined") return;
+    if (idle || typeof MutationObserver === "undefined") return;
     const area = ref.current as HTMLElement;
     const content = (area.firstElementChild as HTMLElement).firstElementChild as HTMLElement;
     let due = 0;
@@ -182,7 +195,7 @@ export function ScrollArea(props: {
         due ||
         requestAnimationFrame(() => {
           due = 0;
-          sync(area, max);
+          sync(area, most.current);
         });
     });
     watch.observe(content, { childList: true, subtree: true, characterData: true });
@@ -190,35 +203,39 @@ export function ScrollArea(props: {
       watch.disconnect();
       cancelAnimationFrame(due);
     };
-  }, [max]);
+  }, [idle]);
   const [rest, setRest] = useState(false);
   useEffect(
     () =>
-      props.page
+      props.page && !idle
         ? atRest(() => {
             setRest(true);
           })
         : undefined,
-    [props.page]
+    [props.page, idle]
   );
   const b = props.bleed ?? 0;
   return (
     <div ref={ref} class="os-sa">
       <div
-        class={"os-sa-v" + (props.page ? " pg" : "") + (rest ? " rest" : "")}
-        data-scroll="1"
+        class={bare ? undefined : "os-sa-v" + (props.page ? " pg" : "") + (rest ? " rest" : "")}
+        data-scroll={bare ? undefined : "1"}
         data-bleed={String(b)}
-        data-page={props.page ? "1" : undefined}
+        data-page={props.page && !bare ? "1" : undefined}
         data-hint={props.hint}
         // (from here on as `sync` leaves an area with nothing below, which most are: it then
         // changes nothing, and the area is laid out once as it opens, not twice)
         data-off={String(start)}
         data-end="1"
-        style={{
-          margin: "-" + String(b) + "px",
-          padding: String(b) + "px",
-          maxHeight: String(max + 2 * b) + "px"
-        }}
+        style={
+          bare
+            ? undefined
+            : {
+                margin: "-" + String(b) + "px",
+                padding: String(b) + "px",
+                maxHeight: String(max + 2 * b) + "px"
+              }
+        }
       >
         <div
           class="os-sa-c"
@@ -226,9 +243,11 @@ export function ScrollArea(props: {
         >
           {props.children}
         </div>
-        {props.page ? [<i key="t" class="os-sa-e t" />, <i key="b" class="os-sa-e b" />] : null}
+        {props.page && !idle
+          ? [<i key="t" class="os-sa-e t" />, <i key="b" class="os-sa-e b" />]
+          : null}
       </div>
-      {props.hint ? null : (
+      {props.hint || idle ? null : (
         <div class="os-more" data-layer="1" style={{ visibility: "hidden" }}>
           <Icon name="more" size={26} />
           <span>{t("common.moreBelow")}</span>

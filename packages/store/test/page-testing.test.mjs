@@ -482,3 +482,41 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   await posted("/testing/computer", { open: false });
   await posted("/testing/close", undefined);
 });
+
+test("the details of an app say all that is known, however much it is", async (at) => {
+  const { TrialPage } = require("../build/page/testing-page.js");
+  const { PUBLIC_PRIVILEGES } = require("@tizenshelf/core");
+  const kinds =
+    "obfuscation remote-script new-function child-process sdbd server loopback shared-folder background-start binary-data";
+  const said = card({
+    kinds: Object.fromEntries(kinds.split(" ").map((kind) => [kind, 1])),
+    osv: "1 found",
+    yara: "new match",
+    emulatorKinds: { "cpu-hog": 1, crash: 1 },
+    reasons: ["One sentence of the check.", "Another one.", "A third one."]
+  });
+  const findings = model.findingsOf(said).length;
+  assert.ok(findings >= 14);
+  const privileges = PUBLIC_PRIVILEGES.slice(0, 20);
+  const state = { apps: [], settings: {}, queue: [], previews: [] };
+  const app = model.listsOf(state, answer([row(5, { card: said })]), 4, {}, Date.now()).waiting[0];
+  state.previews = [{ ...app.entry, privileges, hosts: ["a.example"] }];
+  const root = doc.createElement("div");
+  at.after(() => {
+    preact.render(null, root);
+  });
+  const none = () => undefined;
+  const page = {
+    ...{ app, view: { state, jobs: {}, api: null }, testing: null, next: null, refused: null },
+    ...{ onNext: none, onRemove: none, onDetails: none, onShot: none, onBack: none, onAgain: none },
+    details: true
+  };
+  preact.render(preact.h(TrialPage, page), root);
+  await until(() => root.querySelector(".tg-dv"), "the details are drawn");
+  const columns = Array.from(root.querySelectorAll(".tg-l"));
+  // (the findings with the check's sentences and the way back; then each list under its title)
+  assert.deepEqual(
+    columns.map((column) => column.childNodes.length),
+    [findings + 3 + 1, 20 + 1, 1 + 1]
+  );
+});
