@@ -97,7 +97,7 @@ Versions: [0.10.1](#0101---2026-12-16) · [0.10.0](#0100---2026-12-16) · [0.9.0
   install that you chose then was lost
 - The installer ends when the store on the TV says that it can install apps. Before, a TV that was only
   in standby counted as restarted, and a TV that did restart was sometimes not seen
-- The store goes on by itself when the TV has restarted, and says when only the restart is missing
+- The store goes on by itself when the TV has restarted
 - Long status lines in the installer show whole, in every language
 - The installer on a computer follows the text size of your system
 - `tizenshelf` keeps the secret of your TV under the TV's own id. Before, another device that got the

@@ -23,11 +23,8 @@ addStrings({
   "tv.step3.off": "Turn Developer mode on and enter 127.0.0.1 as the Host PC IP.",
   "tv.step4":
     "Restart the TV: hold the power button on the remote until the TV turns off and on again, about 5 seconds.",
-  "tv.again": "Still here after the restart? Set the address again, then restart:",
   "tv.not": "The TV does not allow installs",
   "tv.allow": "Allow installs",
-  "health.needs-restart":
-    "The TV has the right address, but it has not restarted since. Or another program, such as TizenBrew, holds the connection.",
   "fail.title": "It did not install",
   // (an update: the app is on the TV as it was)
   "updater.failed": "The update did not finish",
@@ -156,31 +153,19 @@ function withAddress(text: string): ComponentChildren {
   return [text.slice(0, at), <b key="ip">{ADDRESS}</b>, text.slice(at + ADDRESS.length)];
 }
 
-/** The first `count` of the acts that point Developer mode back at the TV, numbered. */
-export function StepList(props: { count: 3 | 4; tv?: TvRefusal | null }): VNode {
+/**
+ * The four acts that point Developer mode back at the TV, always all of them: the TV tells nobody which
+ * address its dialog holds now.
+ */
+export function TvSteps(props: { tv: TvRefusal | null }): VNode {
   // (nothing listens on the TV: Developer mode is off)
   const third = props.tv?.code === "SDB_UNREACHABLE" ? "3.off" : "3";
   return (
     <ol>
-      {["1", "2", third, "4"].slice(0, props.count).map((n) => (
+      {["1", "2", third, "4"].map((n) => (
         <li key={n}>{withAddress(t("tv.step" + n))}</li>
       ))}
     </ol>
-  );
-}
-
-/**
- * The four acts that point Developer mode back at the TV. With `tv.restart` its address is right, so the
- * restart comes first; the others follow for a TV whose dialog was changed after it started.
- */
-export function TvSteps(props: { tv: TvRefusal | null }): VNode {
-  if (!props.tv?.restart) return <StepList count={4} tv={props.tv} />;
-  return (
-    <div>
-      <p class="first">{t("tv.step4")}</p>
-      <p class="again">{t("tv.again")}</p>
-      <StepList count={3} />
-    </div>
   );
 }
 

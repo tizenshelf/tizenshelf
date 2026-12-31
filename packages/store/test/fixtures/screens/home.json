@@ -697,7 +697,7 @@
       "only": ["tizentube"],
       "state": {
         "queue": [],
-        "tv": { "takes": false, "code": "SDB_CLOSED", "restart": false, "address": "10.0.0.50" },
+        "tv": { "takes": false, "code": "SDB_CLOSED", "address": "10.0.0.50" },
         "apps": []
       },
       "shows": ".hm-st .w"
@@ -708,12 +708,12 @@
       "only": ["jellyfin"],
       "state": { "queue": [], "tv": { "takes": true } },
       "later": {
-        "tv": { "takes": false, "code": "SDB_CLOSED", "restart": false, "address": "10.0.0.50" }
+        "tv": { "takes": false, "code": "SDB_CLOSED", "address": "10.0.0.50" }
       },
       "events": [
         {
           "type": "tv",
-          "data": { "takes": false, "code": "SDB_CLOSED", "restart": false, "address": "10.0.0.50" }
+          "data": { "takes": false, "code": "SDB_CLOSED", "address": "10.0.0.50" }
         }
       ],
       "shows": "#f-fr-later"

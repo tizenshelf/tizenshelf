@@ -31,8 +31,6 @@ export interface HealthRow {
 export interface HealthDeps {
   /** Runs one command on the TV's own sdbd (the core's sdbShell). */
   sdbShell(command: string, options: { timeoutMs: number }): Promise<string>;
-  /** Whether the TV says it has its own address in Developer mode (tv-rest.ts). */
-  hasOwnAddress: () => Promise<boolean>;
   /** Free bytes on the TV's app storage (`tizen.systeminfo`, STORAGE). */
   freeSpace(): Promise<number>;
   identity(): IdentityStatus;
@@ -56,12 +54,6 @@ function mb(bytes: number): string {
 function day(iso: string): string {
   return iso.slice(0, 10);
 }
-
-/** The address is right and the TV still refuses: its sdbd runs with the one it started with. */
-const NEEDS_RESTART: HealthRow[] = [
-  { id: "developer-mode", ok: true, code: "dev-on" },
-  { id: "install-service", ok: false, code: "needs-restart" }
-];
 
 /** The rows for a TV that did not let the store in, by the core's error code. */
 function refused(code: unknown): HealthRow[] {
@@ -101,14 +93,8 @@ export function checkHealth(deps: HealthDeps): Promise<HealthRow[]> {
         ];
       });
     })
-    .then(undefined, function (error: unknown): HealthRow[] | Promise<HealthRow[]> {
-      const code = (error as { code?: unknown }).code;
-      // Too slow to answer is not a refusal: a restart would be a guess.
-      return code === "SDB_TIMEOUT"
-        ? refused(code)
-        : deps.hasOwnAddress().then(function (own) {
-            return own ? NEEDS_RESTART : refused(code);
-          });
+    .then(undefined, function (error: unknown): HealthRow[] {
+      return refused((error as { code?: unknown }).code);
     });
   const space = deps.freeSpace().then(
     function (bytes): HealthRow {

@@ -129,7 +129,6 @@ async function running({
       packageCommand: tv.sdb.packageCommand,
       sdbShell: tv.sdbShell
     },
-    hasOwnAddress: async () => false,
     runtime: () => runtimeFiles(path.join(widgetDir, "runtime")),
     stageDir: path.join(dir, "sdk_tools"),
     now: () => NOW,
@@ -407,7 +406,6 @@ test("a TV that refuses the store gets no install: said at once, and gone by its
     await s.until(async () => (await s.call("GET", "/state")).body.tv?.takes === false);
     const { body } = await s.call("GET", "/state");
     assert.equal(body.tv.code, "SDB_CLOSED");
-    assert.equal(body.tv.restart, false);
     assert.equal((await s.call("POST", "/catalog/refresh")).status, 200);
     s.store.queue.onChange((event) => asked.push(event.step));
     const page = new URL(body.phone.url);
@@ -975,7 +973,6 @@ test("another program on the store's port is not taken for a twin, is reported, 
       localNow: () => NOW
     },
     sdb: { packageCommand: async () => ({ ok: true }), sdbShell: async () => "" },
-    hasOwnAddress: async () => false,
     runtime: () => runtime,
     stageDir: path.join(dir, "stage"),
     now: () => NOW,

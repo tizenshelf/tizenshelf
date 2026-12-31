@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// What the TV's own REST port (8001) says of Developer mode and of its name, asked from the TV itself.
+// The name that the TV's own REST port (8001) gives, asked from the TV itself. Its Developer mode is not
+// asked: the TV gives the address it started with, not the one that its dialog holds now.
 
 import { httpFetch } from "@tizenshelf/core/dist/fetch";
 import { lanAddress } from "./phone-server";
@@ -9,8 +10,6 @@ const TIMEOUT_MS = 2000;
 const MAX_BYTES = 64 * 1024;
 
 interface TvDevice {
-  developerMode?: unknown;
-  developerIP?: unknown;
   name?: unknown;
 }
 
@@ -38,21 +37,4 @@ export function tvName(origin = ownPort()): Promise<string> {
       return "";
     }
   );
-}
-
-/**
- * Whether the TV says that Developer mode is on with the TV itself as Host PC IP, in either byte
- * order (as the installer's lock.ts reads it). A TV that says so and still refuses the store has not
- * restarted: after standby this answer has the new address, its sdbd the old one. False when the TV
- * does not say.
- */
-export function hasOwnAddress(origin = ownPort()): Promise<boolean> {
-  return deviceAt(origin)
-    .then(function (device) {
-      const ip = device?.developerIP;
-      return String(device?.developerMode) === "1" && (ip === "127.0.0.1" || ip === "1.0.0.127");
-    })
-    .then(undefined, function () {
-      return false;
-    });
 }

@@ -91,7 +91,6 @@ function words(row: HealthRow): string {
   if (text === key) return "";
   if (row.code === "dev-off" || row.code === "no-answer")
     return text + " " + t("settings.health.restart");
-  if (row.code === "needs-restart") return text + " " + t("tv.step4");
   // why the handoff failed, as the service said it, on a line of its own
   return row.code === "handoff" && args.why ? text + "\n" + args.why : text;
 }

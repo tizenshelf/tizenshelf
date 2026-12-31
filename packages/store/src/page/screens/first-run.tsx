@@ -114,11 +114,10 @@ function TvStep(props: { onEnd: () => void }): VNode {
         </Words>
       </div>
     );
-  const restart = last.current?.restart === true;
   return (
     <div>
       <Words key="tv" y={196}>
-        <PaneHead title={t("tv.title")} lead={restart ? t("health.needs-restart") : undefined} />
+        <PaneHead title={t("tv.title")} />
         <div class="fr-steps">
           <TvSteps tv={last.current} />
         </div>
@@ -296,12 +295,7 @@ addCss(
       "}",
     ".fr-tight .fr-steps{margin:16px 0 28px;" + small + "}",
     ".fr-tight .os-ph{font-size:" + String(typeScale.head) + "px}",
-    // (the code beside them has the steps that only repeat the address)
-    ".fr-tight .again,.fr-tight .again+ol{display:none}",
     ".fr-tight .fr-steps li{padding-top:7px;padding-bottom:7px}",
-    ".fr-tight .fr-steps li:before{top:7px}",
-    ".fr-steps p{margin:0}.fr-steps .first{font-weight:700}.fr-steps .again{margin-top:28px;color:" +
-      ev.text2 +
-      "}"
+    ".fr-tight .fr-steps li:before{top:7px}"
   ].join("\n") + "\n"
 );

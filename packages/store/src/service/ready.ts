@@ -26,8 +26,6 @@ export interface ReadyDeps {
   sdbShell(command: string, options: { timeoutMs: number }): Promise<string>;
   /** Whether a job waits or runs: sdbd serves one session at a time, and the job needs it. */
   busy(): boolean;
-  /** Whether the TV says it has its own address in Developer mode (tv-rest.ts). */
-  hasOwnAddress(): Promise<boolean>;
   /** The TV's address on its network, for the code that a phone scans (tests). */
   address?: () => string | null;
   /** The answer is another one than before. */
@@ -80,15 +78,13 @@ export function createReady(d: ReadyDeps): Ready {
       }
     );
   };
-  const learn = function (code: string | null): Promise<void> | void {
+  const learn = function (code: string | null): void {
     if (code === null) return;
     if (code === "") {
       know({ takes: true });
       return;
     }
-    return d.hasOwnAddress().then(function (own) {
-      know({ takes: false, code: code, restart: own, address: (d.address ?? lanAddress)() });
-    });
+    know({ takes: false, code: code, address: (d.address ?? lanAddress)() });
   };
   const start = function (): Asked {
     const code = probe();
