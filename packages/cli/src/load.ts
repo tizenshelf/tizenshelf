@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Reads a package from a folder, a .wgt or .tgz file, or a TizenBrew module name (npm/ or gh/).
+// Reads a package from a folder, a .wgt, .tpk or .tgz file, or a TizenBrew module name (npm/ or gh/).
 
 import { readFileSync, statSync } from "node:fs";
 import {
@@ -9,7 +9,7 @@ import {
   type FetchBytes,
   type JsonGet
 } from "@tizenshelf/catalog-tools";
-import { parseModuleSpec, readTarGzChecked, zip } from "@tizenshelf/core";
+import { parseModuleSpec, readTarGzChecked, tpk, zip } from "@tizenshelf/core";
 import { CliError } from "./flags.js";
 
 export interface LoadDeps {
@@ -42,7 +42,7 @@ async function fetchFrom<T>(where: string, what: string, call: () => Promise<T>)
   }
 }
 
-/** The files of a package archive: a widget (zip) or a tarball. */
+/** The files of a package archive: a widget or a native app (zip), or a tarball. */
 export async function readArchive(data: Buffer): Promise<Map<string, Buffer>> {
   if (data[0] !== 0x50 || data[1] !== 0x4b) return readTarGzChecked(data);
   await zip.checkArchive(data);
@@ -50,6 +50,8 @@ export async function readArchive(data: Buffer): Promise<Map<string, Buffer>> {
   for (const item of zip.readZip(data)) {
     if (!item.directory) files.set(item.name, zip.inflateEntry(item));
   }
+  // What the store does not install is refused here in the store's words.
+  if (files.has(tpk.TPK_MANIFEST)) await tpk.openTpk(data);
   return files;
 }
 

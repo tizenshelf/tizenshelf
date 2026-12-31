@@ -20,7 +20,7 @@ const USAGE = `Usage: tizenshelf <command> [options]
 
 Run tizenshelf <command> --help for its options.`;
 
-const SOURCE = "APP is a folder, a .wgt or .tgz file, npm/NAME or gh/OWNER/REPO.";
+const SOURCE = "APP is a folder, a .wgt, .tpk or .tgz file, npm/NAME or gh/OWNER/REPO.";
 
 const HELP: Record<string, string> = {
   check: `Usage: tizenshelf check APP [options]
@@ -69,7 +69,7 @@ Forks the catalog with your GITHUB_TOKEN and opens a pull request for the
 app's newest version, with the check report. APP is npm/NAME or
 gh/OWNER/REPO. For a listed app, only the version changes.
 
-  --asset FILE          the release file to list, such as app.wgt
+  --asset FILE          the release file to list, such as app.wgt or app.tpk
   --id ID               the app's id
   --summary TEXT        one sentence about the app
   --description TEXT    a few paragraphs about the app

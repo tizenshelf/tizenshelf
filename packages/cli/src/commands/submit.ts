@@ -168,7 +168,7 @@ const versionOf = (entry: CatalogEntry) =>
  * A listed app's entry for the new version: what people curated stays, as when the update bot
  * bumps it; only the version pins and what describes the old version change.
  */
-function updated(previous: CatalogEntry, next: CatalogEntry): CatalogEntry {
+function updated(previous: CatalogEntry, next: CatalogEntry, drafted: CatalogEntry): CatalogEntry {
   if (versionOf(previous) === versionOf(next)) {
     throw new Error(`The catalog already lists version ${versionOf(next)} of ${previous.id}`);
   }
@@ -178,8 +178,27 @@ function updated(previous: CatalogEntry, next: CatalogEntry): CatalogEntry {
     artifact: next.artifact,
     released: next.released,
     changes: next.changes,
-    urgent: undefined
+    urgent: undefined,
+    ...(drafted.kind === "tpk" ? nativeFacts(previous, drafted) : {})
   });
+}
+
+/** The TV installs a native app only when the entry says what the new manifest says. */
+function nativeFacts(previous: CatalogEntry, drafted: CatalogEntry): Partial<CatalogEntry> {
+  if (drafted.package !== previous.package) {
+    throw new CliError(
+      `The new version has the package id ${String(drafted.package)}, and the catalog lists ${String(previous.package)}.`,
+      "Build it with the same package id: the TV would keep both apps."
+    );
+  }
+  const { privileges, hosts, minTizen, effects = [] } = drafted;
+  const listed = (previous.effects ?? []).filter((effect) => effect !== "machine-code");
+  return {
+    privileges,
+    hosts,
+    minTizen: Number(minTizen) > Number(previous.minTizen) ? minTizen : previous.minTizen,
+    effects: [...new Set([...listed, ...effects])].sort()
+  };
 }
 
 async function iconPin(url: string, fetchBytes: FetchBytes): Promise<ImagePin> {
@@ -242,9 +261,61 @@ function minTizenLine(entry: CatalogEntry, parsed: Parsed, listed: boolean, stat
     : listed
       ? "kept from the catalog's entry"
       : stated
-        ? "from required_version in the package's config.xml"
+        ? entry.kind === "tpk"
+          ? "from api-version in the package's tizen-manifest.xml"
+          : "from required_version in the package's config.xml"
         : "not stated by the package; pass --min-tizen if it needs a newer TV";
   return `minTizen ${entry.minTizen}: ${origin}.`;
+}
+
+const NATIVE_RULE =
+  "https://github.com/tizenshelf/tizenshelf-catalog/blob/main/docs/review.md#native-apps";
+const PROOF_STEP =
+  "Let the workflow that builds the app also upload it to the release, for example with " +
+  'gh release upload "$GITHUB_REF_NAME" App.tpk. ' +
+  NATIVE_RULE;
+/** The account that a workflow's own token uploads as. */
+const ACTIONS_BOT = 41898282;
+
+/**
+ * Whether GitHub shows that a native app comes from a workflow: a signed build, or the upload of
+ * the file into the release. Null when GitHub could not say.
+ */
+async function fromWorkflow(github: Github, { source, artifact }: CatalogEntry) {
+  if (source.type === "npm") return false;
+  const digest = `sha256:${artifact.sha256}`;
+  try {
+    const signed = await github("GET", `/repos/${source.repo}/attestations/${digest}`);
+    const { attestations } = obj(signed.body);
+    if (Array.isArray(attestations) && attestations.length > 0) return true;
+    const release = await github(
+      "GET",
+      `/repos/${source.repo}/releases/tags/${encodeURIComponent(source.tag)}`
+    );
+    const { assets } = obj(release.body);
+    if (release.status !== 200 || !Array.isArray(assets)) return null;
+    const file = (assets as unknown[]).map(obj).find((asset) => asset.digest === digest);
+    return file ? obj(file.uploader).id === ACTIONS_BOT : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Says early what the catalog's check would stop; throws unless it is a dry run. */
+async function proofLines(github: Github, entry: CatalogEntry, dryRun: boolean): Promise<string[]> {
+  if (entry.kind !== "tpk") return [];
+  const proof = await fromWorkflow(github, entry);
+  if (proof) return [];
+  if (proof === null) {
+    return [
+      "Not checked: whether a workflow uploaded this file. The catalog lists a native app only " +
+        `when a workflow of its own public repository built it. ${NATIVE_RULE}`
+    ];
+  }
+  const missing =
+    "No workflow of the repository uploaded this file, so the catalog cannot list it.";
+  if (!dryRun) throw new CliError(missing, PROOF_STEP);
+  return [`${missing} ${PROOF_STEP}`];
 }
 
 interface Listed {
@@ -418,7 +489,7 @@ export async function submitCommand(
 
   // An id that exists under another source is refused before any fork or pull request.
   let listed: Listed;
-  const notChecked: string[] = [];
+  const notes: string[] = [];
   try {
     // Without --id, the id comes from the package's name, which need not be the listed one.
     const source = parsed.flags.has("id") ? undefined : entry.source;
@@ -426,7 +497,7 @@ export async function submitCommand(
   } catch (error) {
     if (!dryRun) throw error;
     listed = { branch: "main" };
-    notChecked.push(
+    notes.push(
       `Not checked: whether the catalog lists ${entry.id} already. ${(error as Error).message}`
     );
   }
@@ -444,9 +515,10 @@ export async function submitCommand(
         `The id "${entry.id}" already belongs to another app in the catalog; pass --id with another one`
       );
     }
-    entry = updated(previous, drafted.next);
+    entry = updated(previous, drafted.next, drafted.entry);
   }
   entry = await described(entry, parsed, deps.fetchBytes ?? httpsFetch);
+  notes.push(...(await proofLines(github, entry, dryRun)));
 
   const result = await runCheck({
     files,
@@ -458,13 +530,15 @@ export async function submitCommand(
   const origin = minTizenLine(
     entry,
     parsed,
-    previous !== undefined,
-    entry.kind === "wgt" ? statedMinTizen(files) : undefined
+    previous?.minTizen === entry.minTizen,
+    entry.kind === "wgt" || entry.kind === "tpk" ? statedMinTizen(files) : undefined
   );
+  const closing = [origin, ...notes];
   if (dryRun) {
     out(content + "\n" + result.report);
-    out(origin);
-    for (const line of notChecked) out(line);
+    closing.forEach((line) => {
+      out(line);
+    });
     out(
       "Next: run it again without --dry-run, with GITHUB_TOKEN set to a classic token with the public_repo scope."
     );
@@ -490,6 +564,8 @@ export async function submitCommand(
   });
   out(address);
   out(`Next: the catalog scans the pull request and answers on it; fix what it asks on ${work}.`);
-  out(origin);
+  closing.forEach((line) => {
+    out(line);
+  });
   return 0;
 }

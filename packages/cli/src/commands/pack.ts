@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { buffers, packModule, readPkcs12, repackWgt, signCheckedWgt, zip } from "@tizenshelf/core";
 import { draftEntry, scanPackage } from "@tizenshelf/catalog-tools";
 import { runtimeFiles } from "@tizenshelf/runtime";
-import { parseArgs, target, UsageError } from "../flags.js";
+import { CliError, parseArgs, target, UsageError } from "../flags.js";
 import { loadPackage, type LoadDeps } from "../load.js";
 
 type SigningIdentity = Parameters<typeof signCheckedWgt>[1];
@@ -38,6 +38,9 @@ export async function packCommand(
   const files = await loadPackage(target(parsed, "pack"), deps);
   // A local build for one's own TV may reach every host its code names, as it did before review.
   const entry = { ...draftEntry(files, parsed.flags.get("id")), hosts: scanPackage(files).hosts };
+  if (entry.kind === "tpk") {
+    throw new CliError("A .tpk is a TV app already: there is nothing to pack.");
+  }
   const input = { entry, files, counter: 1, runtime: runtimeFiles() };
   const packed = entry.kind === "wgt" ? repackWgt(input) : packModule(input);
   let archive = zip.writeZip([...packed].map(([name, data]) => ({ name, data })));

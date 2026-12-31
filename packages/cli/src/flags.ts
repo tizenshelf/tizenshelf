@@ -74,7 +74,7 @@ export function parseArgs(args: string[], names: string[]): Parsed {
 export function target(parsed: Parsed, command: string): string {
   if (parsed.positional.length !== 1) {
     throw new UsageError(
-      `${command} takes one app: a folder, a .wgt or .tgz file, npm/NAME or gh/OWNER/REPO`
+      `${command} takes one app: a folder, a .wgt, .tpk or .tgz file, npm/NAME or gh/OWNER/REPO`
     );
   }
   return parsed.positional[0];
