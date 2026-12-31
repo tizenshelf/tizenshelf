@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "Den taler med enheder på dit netværk, f.eks. en pc eller en medieserver.",
   "app.fx.listens": "Åben for dit hjemmenetværk",
   "app.fx.listensDetail": "Mens den kører, kan enhver telefon eller computer på dit Wi-Fi forbinde til den.",
+  "app.fx.machine-code": "Indeholder maskinkode, som vi kun delvist kan kontrollere",
   "app.fx.service": "Bliver ved med at køre, når du forlader den",
   "app.fx.service-start": "Starter, når tv'et tænder",
   "app.fx.service-startDetail": "Den kører, før du åbner den.",

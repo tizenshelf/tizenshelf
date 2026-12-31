@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "Elle communique avec des appareils de votre réseau, comme un PC ou un serveur multimédia.",
   "app.fx.listens": "Ouverte à votre réseau domestique",
   "app.fx.listensDetail": "Tant qu'elle tourne, n'importe quel téléphone ou ordinateur de votre Wi-Fi peut s'y connecter.",
+  "app.fx.machine-code": "Contient du code machine que nous ne pouvons vérifier qu'en partie",
   "app.fx.service": "Continue de tourner quand vous la quittez",
   "app.fx.service-start": "Démarre à l'allumage du téléviseur",
   "app.fx.service-startDetail": "Elle tourne avant que vous l'ouvriez.",

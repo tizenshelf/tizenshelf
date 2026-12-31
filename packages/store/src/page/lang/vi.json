@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "Nó giao tiếp với các thiết bị trong mạng của bạn, như PC hoặc máy chủ đa phương tiện.",
   "app.fx.listens": "Mở cho mạng gia đình",
   "app.fx.listensDetail": "Khi đang chạy, mọi điện thoại hay máy tính trong Wi-Fi của bạn đều có thể kết nối với nó.",
+  "app.fx.machine-code": "Chứa mã máy mà chúng tôi chỉ kiểm tra được một phần",
   "app.fx.service": "Vẫn chạy sau khi bạn rời đi",
   "app.fx.service-start": "Khởi động khi bật TV",
   "app.fx.service-startDetail": "Nó chạy trước khi bạn mở.",

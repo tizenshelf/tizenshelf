@@ -56,6 +56,7 @@ addStrings({
   "app.fx.comes-forwardDetail": "A part of it in the background can bring it to the front.",
   "app.fx.service-start": "Starts when the TV turns on",
   "app.fx.service-startDetail": "It runs before you open it.",
+  "app.fx.machine-code": "Contains machine code that we can only check in part",
   "app.fx.service": "Keeps running after you leave it",
   "app.fx.serviceDetail": "A part of it stays on in the background until the TV turns off.",
   "app.devtools": "Starts with its debugger open",
@@ -427,8 +428,11 @@ const FX_ICONS: Record<string, IconName> = {
   "home-network": "home",
   "comes-forward": "play",
   "service-start": "power",
-  service: "refresh"
+  service: "refresh",
+  "machine-code": "lock"
 };
+/** The title says it all. */
+const FX_IN_ONE_LINE = ["machine-code"];
 /** What the app does to the TV, from the entry: its effects, and a service that starts with the TV. */
 export function effectsOf(e: CatalogEntry): string[] {
   const all: string[] = (e.effects ?? []).concat();
@@ -447,7 +451,7 @@ export function Effects(props: { entry: CatalogEntry }): VNode | null {
           icon={FX_ICONS[name]}
           tone={name === "listens" ? "w" : undefined}
           title={t("app.fx." + name)}
-          detail={t("app.fx." + name + "Detail")}
+          detail={FX_IN_ONE_LINE.includes(name) ? undefined : t("app.fx." + name + "Detail")}
         />
       ))}
     </Section>

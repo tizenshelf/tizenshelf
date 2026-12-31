@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "Komunikuje se zařízeními ve vaší síti, například s počítačem nebo mediálním serverem.",
   "app.fx.listens": "Otevřená vaší domácí síti",
   "app.fx.listensDetail": "Dokud běží, může se k ní připojit každý telefon nebo počítač ve vaší Wi-Fi.",
+  "app.fx.machine-code": "Obsahuje strojový kód, který umíme zkontrolovat jen zčásti",
   "app.fx.service": "Běží dál, i když ji opustíte",
   "app.fx.service-start": "Spouští se se zapnutím televizoru",
   "app.fx.service-startDetail": "Běží dřív, než ji otevřete.",

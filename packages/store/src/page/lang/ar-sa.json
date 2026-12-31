@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "يتواصل مع أجهزة على شبكتك، مثل حاسوب أو خادم وسائط.",
   "app.fx.listens": "مفتوح لشبكتك المنزلية",
   "app.fx.listensDetail": "أثناء تشغيله، يمكن لأي هاتف أو حاسوب على شبكة Wi-Fi لديك الاتصال به.",
+  "app.fx.machine-code": "يحتوي على شيفرة آلة لا يمكننا فحصها إلا جزئيًا",
   "app.fx.service": "يبقى قيد التشغيل بعد أن تغادره",
   "app.fx.service-start": "يبدأ عند تشغيل التلفاز",
   "app.fx.service-startDetail": "يعمل قبل أن تفتحه.",

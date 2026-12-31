@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "Ağınızdaki cihazlarla, örneğin bir PC veya medya sunucusuyla konuşur.",
   "app.fx.listens": "Ev ağınıza açık",
   "app.fx.listensDetail": "Çalıştığı sürece Wi-Fi'nizdeki her telefon veya bilgisayar ona bağlanabilir.",
+  "app.fx.machine-code": "Yalnızca bir kısmını denetleyebildiğimiz makine kodu içeriyor",
   "app.fx.service": "Çıktıktan sonra da çalışmaya devam eder",
   "app.fx.service-start": "TV açılınca başlar",
   "app.fx.service-startDetail": "Siz açmadan önce çalışır.",

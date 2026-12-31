@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "A hálózatod eszközeivel kommunikál, például egy számítógéppel vagy médiaszerverrel.",
   "app.fx.listens": "Nyitott az otthoni hálózatod felé",
   "app.fx.listensDetail": "Amíg fut, a Wi-Fi-hálózatod bármelyik telefonja vagy számítógépe csatlakozhat hozzá.",
+  "app.fx.machine-code": "Gépi kódot tartalmaz, amelyet csak részben tudunk ellenőrizni",
   "app.fx.service": "Tovább fut, miután kiléptél belőle",
   "app.fx.service-start": "A tévé bekapcsolásakor elindul",
   "app.fx.service-startDetail": "Fut, mielőtt megnyitnád.",

@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "PC やメディアサーバーなど、ネットワーク上の機器と通信します。",
   "app.fx.listens": "ホームネットワークに公開",
   "app.fx.listensDetail": "動作中は、Wi-Fi 上のどのスマートフォンやパソコンからも接続できます。",
+  "app.fx.machine-code": "一部しか確認できない機械語を含みます",
   "app.fx.service": "離れても動き続ける",
   "app.fx.service-start": "テレビの電源を入れると起動",
   "app.fx.service-startDetail": "開く前から動作しています。",

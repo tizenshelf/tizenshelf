@@ -55,6 +55,12 @@ const ICONS: Record<string, IconName> = {
   widgetdata: "lock"
 };
 
+/** What a native app calls it, and the name whose words fit. */
+const NATIVE_NAMES: Record<string, string | undefined> = {
+  "appmanager.launch": "application.launch",
+  "packagemanager.info": "package.info"
+};
+
 const WARNED = [
   "billing",
   "bluetooth",
@@ -152,7 +158,8 @@ addStrings({
 
 /** "http://tizen.org/privilege/internet" becomes the plain-words row, or the bare name when unknown. */
 export function accessFor(privilege: string): Access {
-  const name = privilege.replace(/^.*\/privilege\//, "");
+  const asked = privilege.replace(/^.*\/privilege\//, "");
+  const name = NATIVE_NAMES[asked] ?? asked;
   if (!Object.prototype.hasOwnProperty.call(ICONS, name)) {
     return { icon: "key", title: name, detail: t("priv.unknown.detail") };
   }

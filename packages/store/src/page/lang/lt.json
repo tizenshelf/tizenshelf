@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "Ji bendrauja su jūsų tinklo įrenginiais, pavyzdžiui, kompiuteriu ar medijos serveriu.",
   "app.fx.listens": "Atvira jūsų namų tinklui",
   "app.fx.listensDetail": "Kol ji veikia, bet kuris jūsų Wi-Fi telefonas ar kompiuteris gali prie jos prisijungti.",
+  "app.fx.machine-code": "Turi mašininio kodo, kurį galime patikrinti tik iš dalies",
   "app.fx.service": "Veikia ir jums išėjus",
   "app.fx.service-start": "Pasileidžia įjungus televizorių",
   "app.fx.service-startDetail": "Ji veikia dar prieš jums ją atidarant.",

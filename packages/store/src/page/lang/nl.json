@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "Hij praat met apparaten op je netwerk, zoals een pc of een mediaserver.",
   "app.fx.listens": "Open voor je thuisnetwerk",
   "app.fx.listensDetail": "Zolang hij draait, kan elke telefoon of computer op je wifi ermee verbinden.",
+  "app.fx.machine-code": "Bevat machinecode die we maar deels kunnen controleren",
   "app.fx.service": "Blijft draaien als je hem verlaat",
   "app.fx.service-start": "Start als de tv aangaat",
   "app.fx.service-startDetail": "Hij draait al voordat je hem opent.",

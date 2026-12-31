@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "It talks to devices on your network, such as a PC or a media server.",
   "app.fx.listens": "Open to your home network",
   "app.fx.listensDetail": "While it runs, any phone or computer on your Wi-Fi can connect to it.",
+  "app.fx.machine-code": "Contains machine code that we can only check in part",
   "app.fx.service": "Keeps running after you leave it",
   "app.fx.service-start": "Starts when the TV turns on",
   "app.fx.service-startDetail": "It runs before you open it.",

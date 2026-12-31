@@ -105,9 +105,31 @@ test("every privilege an app can carry has plain words", async () => {
   );
 });
 
+test("a native app: its machine code in one line, and its privileges in words", async () => {
+  const { accessRows, Effects } = await import("../build/page/app-parts.js");
+  const { accessFor } = await import("../build/page/privileges.js");
+  const listed = entry("n", "reviewed", {
+    kind: "tpk",
+    effects: ["machine-code"],
+    hosts: ["*"],
+    privileges: ["internet", "appmanager.launch"].map((n) => "http://tizen.org/privilege/" + n)
+  });
+  const html = render(h(Effects, { entry: listed }));
+  assert.match(html, /Contains machine code that we can only check in part/);
+  assert.doesNotMatch(html, /<small>|app\.fx/);
+  assert.deepEqual(
+    accessRows(listed).map((row) => row.title),
+    ["Any site", "Start other apps"]
+  );
+  assert.equal(
+    accessFor("http://tizen.org/privilege/packagemanager.info").title,
+    "Details of your apps"
+  );
+});
+
 test("only a site mod says what it is; no kind names TizenBrew", async () => {
   const { AppParts } = await import("../build/page/app-view.js");
-  for (const kind of ["wgt", "tizenbrew-app", "tizenbrew-mods", "tizenbrew-service"]) {
+  for (const kind of ["wgt", "tpk", "tizenbrew-app", "tizenbrew-mods", "tizenbrew-service"]) {
     const e = entry("k", "reviewed", { kind });
     const html = render(h(AppParts, { entry: e, state: state([e]), store: view(state([e])) }));
     assert.equal(/Changes a website/.test(html), kind === "tizenbrew-mods", kind);

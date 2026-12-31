@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "Parla amb dispositius de la teva xarxa, com ara un ordinador o un servidor multimèdia.",
   "app.fx.listens": "Oberta a la teva xarxa domèstica",
   "app.fx.listensDetail": "Mentre funciona, qualsevol telèfon o ordinador de la teva Wi-Fi s'hi pot connectar.",
+  "app.fx.machine-code": "Conté codi màquina que només podem comprovar en part",
   "app.fx.service": "Continua funcionant quan la deixes",
   "app.fx.service-start": "S'inicia quan s'encén el televisor",
   "app.fx.service-startDetail": "Funciona abans que l'obris.",

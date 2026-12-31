@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "Sie spricht mit Geräten in deinem Netz, etwa einem PC oder einem Medienserver.",
   "app.fx.listens": "Offen für dein Heimnetz",
   "app.fx.listensDetail": "Solange sie läuft, kann sich jedes Handy und jeder Computer in deinem WLAN mit ihr verbinden.",
+  "app.fx.machine-code": "Enthält Maschinencode, den wir nur teilweise prüfen können",
   "app.fx.service": "Läuft weiter, wenn du sie verlässt",
   "app.fx.service-start": "Startet, wenn der Fernseher angeht",
   "app.fx.service-startDetail": "Sie läuft schon, bevor du sie öffnest.",

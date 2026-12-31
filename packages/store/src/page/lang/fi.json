@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "Se viestii verkkosi laitteiden kanssa, kuten tietokoneen tai mediapalvelimen.",
   "app.fx.listens": "Avoin kotiverkollesi",
   "app.fx.listensDetail": "Kun se on käynnissä, mikä tahansa Wi-Fi-verkkosi puhelin tai tietokone voi yhdistää siihen.",
+  "app.fx.machine-code": "Sisältää konekoodia, jonka voimme tarkistaa vain osittain",
   "app.fx.service": "Jatkaa käyntiä, kun poistut siitä",
   "app.fx.service-start": "Käynnistyy, kun televisio käynnistyy",
   "app.fx.service-startDetail": "Se on käynnissä ennen kuin avaat sen.",

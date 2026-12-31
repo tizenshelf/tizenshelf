@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "Habla con dispositivos de tu red, como un ordenador o un servidor multimedia.",
   "app.fx.listens": "Abierta a tu red doméstica",
   "app.fx.listensDetail": "Mientras funciona, cualquier teléfono u ordenador de tu Wi-Fi puede conectarse a ella.",
+  "app.fx.machine-code": "Contiene código máquina que solo podemos comprobar en parte",
   "app.fx.service": "Sigue funcionando cuando la dejas",
   "app.fx.service-start": "Se inicia al encender la TV",
   "app.fx.service-startDetail": "Funciona antes de que la abras.",

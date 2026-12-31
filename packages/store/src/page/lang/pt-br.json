@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "Ele fala com dispositivos da sua rede, como um PC ou um servidor de mídia.",
   "app.fx.listens": "Aberto para a sua rede doméstica",
   "app.fx.listensDetail": "Enquanto roda, qualquer celular ou computador no seu Wi-Fi pode se conectar a ele.",
+  "app.fx.machine-code": "Contém código de máquina que só conseguimos verificar em parte",
   "app.fx.service": "Continua rodando depois que você sai",
   "app.fx.service-start": "Inicia quando a TV liga",
   "app.fx.service-startDetail": "Ele roda antes de você abri-lo.",

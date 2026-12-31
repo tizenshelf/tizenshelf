@@ -16,6 +16,7 @@
   "app.fx.home-networkDetail": "Razgovara s uređajima na vašoj mreži, kao što su računar ili medijski server.",
   "app.fx.listens": "Otvorena za vašu kućnu mrežu",
   "app.fx.listensDetail": "Dok radi, svaki telefon ili računar na vašem Wi-Fi-ju može da se poveže s njom.",
+  "app.fx.machine-code": "Sadrži mašinski kod koji možemo da proverimo samo delimično",
   "app.fx.service": "Nastavlja da radi nakon što je napustite",
   "app.fx.service-start": "Pokreće se kada se televizor uključi",
   "app.fx.service-startDetail": "Radi pre nego što je otvorite.",
