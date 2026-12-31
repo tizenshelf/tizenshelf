@@ -70,7 +70,7 @@ test("a list longer than a pipe holds still runs every job", () => {
 });
 
 test("text alone runs no job but its own", () => {
-  const out = outputs(["README.md", "docs/a.png", "site/index.html"]);
+  const out = outputs(["README.md", "docs/a.png", "site-docs/src/pages/index.astro"]);
   assert.ok(out.includes("site=true"));
   assert.ok(!out.includes("code=true"));
   // the tests that read it need a build

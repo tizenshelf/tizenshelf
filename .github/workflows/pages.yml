@@ -12,7 +12,6 @@ on:
       - "site-docs/**"
       - "scripts/build-docs.mjs"
       - "scripts/sitemap.mjs"
-      - "scripts/downloads.html"
       - "package-lock.json"
       - ".github/workflows/pages.yml"
   # The pages of the apps are written at build time: a change of the catalog is on the site within

@@ -79,11 +79,8 @@ jobs:
         run: bash scripts/retry.sh npm ci --prefix site-docs --ignore-scripts
       - if: steps.changes.outputs.site == 'true'
         run: npm run docs
-      # The test that reads the site's pages: a change of pages alone starts no other job.
-      - if: steps.changes.outputs.code != 'true'
-        run: node --test scripts/site-seo.test.mjs
       - if: failure()
-        run: echo "::error::Reproduce with npm ci, then npm run format:check, npm run docs and node --test scripts/site-seo.test.mjs"
+        run: echo "::error::Reproduce with npm ci, then npm run format:check and npm run docs"
 
   check:
     name: check
