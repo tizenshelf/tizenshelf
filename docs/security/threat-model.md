@@ -148,6 +148,10 @@ data that we can lose.
   `..` names, tar links, duplicate names, bombs, DOCTYPEs and other entities.
   Fuzz tests cover these readers. The store reads the new `config.xml` back.
   It must list exactly the declared privileges and hosts.
+- **Native apps.** A `.tpk` goes to the TV as its author built it. The store
+  refuses an element of `tizen-manifest.xml` that it does not know, so a new way
+  to start or to ask for more fails closed. Its machine code is outside what the
+  scan can prove: a person approves each version.
 - **Staging.** The TV's installer reads packages from a shared folder. So the
   store writes a package under a random name, with exclusive create. It
   checks the package again right before the install, and deletes it after.
@@ -343,6 +347,12 @@ after it checks the signature.
   security boundary. Code that tries to escape can reach the real `Function`
   through objects that the guard gives it. The scan flags the usual ways to
   do that. The review and the emulator run are the real defence.
+- **A listed app can use the TV's debug bridge.** The store needs Developer
+  Mode on for 127.0.0.1, and `sdbd` then answers any app on the TV. A native app
+  with only the `internet` privilege can remove another app that way, with no
+  question and no notice (seen on the Tizen 10 emulator). The same holds for a
+  `.wgt` with a service. The TV has no check of its own here: the review is what
+  stands between, and an app can hide such code from the scan.
 - **DevTools on the network.** A site modification whose website cannot be in
   a frame, or an app with "DevTools per app", runs with its debugger open. Anyone on your network can then act
   as that app. Use these only on networks that you trust.

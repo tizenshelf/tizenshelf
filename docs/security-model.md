@@ -141,6 +141,12 @@ Before each install the store also checks that:
   public-level privileges. An entry that asks for a partner or platform
   privilege is refused.
 
+The store changes nothing in a native app (`.tpk`). It reads the app's
+`tizen-manifest.xml` and refuses the app when the package id, the privileges, the
+Tizen version or the machine code are not what the entry says, when the app
+starts by itself, or when it is more than one app that a person opens. No rule on
+the TV limits the sites that a native app reaches, so its entry says "any site".
+
 The store signs the app with your TV's own certificate. The certificate
 stays in the store's private data. The Android phone that set up the TV keeps
 a copy, sealed with a key of the Android Keystore that needs the phone's screen
@@ -152,7 +158,7 @@ The store asks the TV which certificate signed an app before it updates it.
 This needs `appmanager.certificate`, the one partner-level privilege of the
 store.
 
-Code: `packages/core/src/sigstore.ts`, `tuf-verify.ts` and `config-xml.ts`,
+Code: `packages/core/src/sigstore.ts`, `tuf-verify.ts`, `config-xml.ts` and `tpk.ts`,
 `packages/store/src/service/catalog-sync.ts` and `installer.ts`, and for the
 phone `packages/installer-android/android-src/KeyLockPlugin.kt`.
 

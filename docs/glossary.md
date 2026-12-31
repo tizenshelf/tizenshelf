@@ -10,7 +10,8 @@ screen.
 | installer           | The program that does the first install, on a computer or an Android phone.                                    | setup tool                         |
 | catalog             | The signed list of apps in [tizenshelf/tizenshelf-catalog](https://github.com/tizenshelf/tizenshelf-catalog).  | catalogue, index, registry         |
 | entry               | The JSON file of one app in the catalog's `apps/` folder.                                                      | manifest, listing                  |
-| package             | The file of one app version: a `.wgt` widget or an npm tarball.                                                | asset, artifact, bundle (for apps) |
+| package             | The file of one app version: a `.wgt` widget, a `.tpk` native app or an npm tarball.                           | asset, artifact, bundle (for apps) |
+| native app          | An app in a `.tpk` file: .NET, C, C++ or Flutter.                                                              | tpk app, TPK                       |
 | module              | A TizenBrew module: an app module, a site modification or a service module.                                    | plugin, add-on                     |
 | packed app          | A TV app that the store made from a module.                                                                    | wrapped app                        |
 | hash                | The SHA-256 hash of a file.                                                                                    | sha256, checksum, digest           |

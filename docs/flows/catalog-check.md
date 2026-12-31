@@ -18,7 +18,9 @@ in [bump.ts](../../packages/catalog-tools/src/bump.ts)).
    `validateEntry` in [catalog.ts](../../packages/core/src/catalog.ts). Then
    `downloadArtifact` and `unpackArtifact` in
    [artifact.ts](../../packages/catalog-tools/src/artifact.ts) download the
-   pinned file, check its size and hash, and unpack it.
+   pinned file, check its size and hash, and unpack it. For a native app,
+   `openTpk` and `checkTpkEntry` in [tpk.ts](../../packages/core/src/tpk.ts)
+   refuse what the store would refuse.
 2. **Pictures.** `checkMedia` in artifact.ts checks the icon, the
    screenshots and the art: size, hash, format and pixels.
 3. **Rebuild.** `rebuild` in
@@ -29,12 +31,17 @@ in [bump.ts](../../packages/catalog-tools/src/bump.ts)).
    [dynamic-run.ts](../../packages/catalog-tools/src/dynamic-run.ts) runs the
    package in the Tizen emulator (`launchTv` in
    [index.ts](../../packages/tizen-emulator/src/index.ts)) at four clock
-   settings. It records each request to the network.
+   settings. It records each request to the network. A native app does not run
+   there, and the report says so.
 5. **Scan and ask.** `reviewCommand` in cli.ts scans the files
    (`scanPackage` in [scan.ts](../../packages/catalog-tools/src/scan.ts)). It
    asks GitHub and npm about the source (`liveResolver` in
    [resolve.ts](../../packages/catalog-tools/src/resolve.ts)). It reads the
-   ClamAV, OSV and YARA results of the workflow.
+   ClamAV, OSV and YARA results of the workflow. For a native app,
+   `readMachineCode` in
+   [machine-code.ts](../../packages/catalog-tools/src/machine-code.ts) lists what
+   the compiled code asks of the TV, with `readelf`, `strings` and PowerShell. It
+   also reads `--origin`, the workflow that the app comes from.
 6. **Decide.** `decideMerge` in
    [merge-rule.ts](../../packages/catalog-tools/src/merge-rule.ts) applies
    each rule in order. Each rule that does not pass gives a reason. With no

@@ -28,7 +28,7 @@ tizenshelf submit npm/your-module --category video \
 Each command takes one target:
 
 - a folder,
-- a `.wgt` widget file or a `.tgz` npm tarball,
+- a `.wgt` widget file, a `.tpk` native app or a `.tgz` npm tarball,
 - `npm/<package>`: the latest version on npm, or `npm/<package>@<version>`,
 - `gh/<owner>/<repo>`: the default branch on GitHub.
 
@@ -45,7 +45,9 @@ would merge alone. `--json` prints the result as JSON.
 
 The command exits with 1 when the scan has findings, and with 0 when it has
 none. ClamAV and OSV-Scanner run only in the catalog's checks, so the report
-shows them as errors. The emulator run is not part of this command yet.
+shows them as errors. The emulator run is not part of this command yet. For a
+`.tpk`, the command says at once what the store would refuse. Only the catalog's
+own checks read the machine code in it.
 
 ### `tizenshelf pack`
 
@@ -152,7 +154,7 @@ node bin/tv-harness.mjs run --app ../tizenshelf/packages/store/out/widget
 ### `tizenshelf submit`
 
 ```text
-tizenshelf submit <npm/name|gh/owner/repo> [--asset FILE.wgt] [--id ID] [--summary TEXT]
+tizenshelf submit <npm/name|gh/owner/repo> [--asset FILE.wgt|FILE.tpk] [--id ID] [--summary TEXT]
   [--category NAME] [--description TEXT] [--icon URL] [--host NAME]... [--author NAME]
   [--min-tizen X.Y] [--catalog OWNER/REPO] [--dry-run]
 ```
@@ -162,7 +164,7 @@ Proposes your app to the catalog:
 1. It finds the newest version on npm or GitHub. It makes the catalog entry,
    with the size and the hash of the package. The lowest Tizen version comes
    from `--min-tizen`, else from `required_version` in the package's
-   `config.xml`, else it is 3.0. The output says which one it used.
+   `config.xml` or `api-version` in its `tizen-manifest.xml`, else it is 3.0. The output says which one it used.
 2. It runs the same check as `tizenshelf check`.
 3. It forks the catalog, adds `apps/<id>.json` on a branch and opens a pull
    request with the check report.
@@ -201,6 +203,35 @@ TizenShelf reads modules as TizenBrew does. [TizenBrew modules](tizenbrew.md)
 lists the fields and explains how the store packs each kind. A module's
 service runs behind a guard. The guard keeps its files to its own folders and
 its network to the hosts that its catalog entry declares.
+
+## Native apps
+
+A native app is a `.tpk` file: .NET, C, C++ or Flutter, with or without ARM
+libraries. The store installs it as you built it, signed with the certificate
+of the TV. The file must be in a GitHub release. Test it on a TV first: neither
+`tizenshelf dev` nor the emulator runs a `.tpk`.
+
+The catalog lists a native app only when GitHub shows that a workflow of the
+app's own public repository built the file. The reason is that nobody can read
+machine code in full, and the TV does not stop a native app from removing other
+apps. Let the workflow that builds the app also upload the `.tpk` to the
+release: [Native apps](https://github.com/tizenshelf/tizenshelf-catalog/blob/main/docs/review.md#native-apps).
+
+The store refuses a `.tpk` that:
+
+- asks for a privilege above the public level, or for one that the store has no
+  words for,
+- starts by itself (`on-boot`, `auto-restart`, prelaunch or preview metadata),
+- has a service, a watch app or a widget app, or more than one application,
+- has code only for another processor than a TV's 32-bit ARM,
+- uses a package id of Samsung or of the store,
+- has another package, a link, or a path that leaves the package.
+
+The package id must stay the same in every version. Give each version a new
+number in `tizen-manifest.xml`: the TV tells versions apart by it.
+
+`readTpkManifest` and `openTpk` in [tpk.ts](../packages/core/src/tpk.ts) are
+the rules in full.
 
 ## Build from source
 

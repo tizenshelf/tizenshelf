@@ -73,7 +73,12 @@ catalog does not publish it, so every app in the catalog today has an entry.
 - **From source to your TV**: the source, the pinned version and the badge.
 
 The store writes each app's `config.xml` with only the access and the sites
-that its catalog entry lists.
+that its catalog entry lists. A native app (`.tpk`) stays as its author built it:
+the store refuses it when it asks for other access than its entry lists. Nothing
+limits the sites that it reaches.
+
+Some native apps contain machine code. We can check only a part of what it does,
+and the page of the app says so.
 
 ## How an app gets into the catalog
 
@@ -88,7 +93,10 @@ that its catalog entry lists.
      VirusTotal when the catalog has a key,
    - runs the app in the TV emulator with the clock set to now, +30, +90 and
      +365 days. Every request to a host that the entry does not declare is a
-     finding,
+     finding. A native app does not run there,
+   - for a native app, lists what its code asks of the TV: starting other
+     programs, loading code, opening a port, folders outside its own. A .NET
+     file under another name is a finding,
    - rebuilds the app from source, if the entry has a build recipe,
    - compares the version with the earlier one,
    - asks GitHub and npm directly about the source. It never takes these facts
@@ -112,6 +120,7 @@ when all of these are true:
 - The app asks for nothing new and talks to no new domain, and the scan has
   no finding of a new kind.
 - The emulator run and the malware scanners are clean.
+- It is not a native app.
 - No `upstream-changed` issue is open for the app.
 
 If one rule fails, a reviewer decides, and the comment says which rule failed.
@@ -190,6 +199,7 @@ cosign verify-blob --bundle bundle.sigstore.json \
 | Every install and update | The file's size and SHA-256 hash, before the store unpacks it.                          |
 | Every install and update | The version is offered to this TV (rollout) and is not revoked.                         |
 | Every install and update | `config.xml` gets only the access and the sites that the entry declares.                |
+| Every install and update | A native app asks for what the entry says and for nothing that the store refuses.       |
 | Every undo               | The catalog is fresh, the old version is not revoked, the kept file still has its hash. |
 | Icons and screenshots    | Each picture is pinned by size and hash like the app file.                              |
 
@@ -209,6 +219,14 @@ so.
   store update. A store that did not update stops refreshing the catalog.
 - **Rekor v1 only.** The store does not accept bundles from the newer Rekor
   v2 log yet. The workflows pin a cosign that writes Rekor v1 entries.
+- **Machine code can hide what it does.** The scan of a native app lists the
+  functions that its code asks for. Code can also load other code while it runs,
+  or ask the TV without a function that has a name.
+- **The TV does not stop a native app from removing other apps.** On the Tizen 10
+  emulator, with Developer Mode on for 127.0.0.1, a native app with only the
+  `internet` privilege connected to the TV's debug bridge and removed another app.
+  The TV asked nothing and showed nothing. A `.wgt` with a service can do the same.
+  What stands between is the review.
 - **A review is not a proof.** A reviewer and the scan can miss bad code. The
   service guard of a packed module is a fence, not a boundary.
 
