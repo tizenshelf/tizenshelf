@@ -622,17 +622,6 @@ function useBusy(
   const landed = useLanded(app.id, job !== undefined, app.app);
   const control = useJobControl(app.id, job, view.api?.cancel);
   const ms = usePace(jobShare(job));
-  // the app opens by itself when nobody left its page: the TV shows it as the job ends
-  const began = useRef("");
-  if (job && job.kind !== "remove") began.current = app.id;
-  useEffect(() => {
-    if (job || landed || began.current === "") return;
-    const mine =
-      began.current === app.id && app.app !== null && !notInstalled(view.failed?.[app.id]);
-    began.current = "";
-    // (a computer's build is opened by the service)
-    if (mine && view.api && app.row) void view.api.open(app.id);
-  }, [job === undefined, landed, app.id]);
   if (!job && !landed) return null;
   const stops = job && ["queued", "ready", "download"].includes(job.step) && job.kind !== "remove";
   const acts: Act[] = control.stop
