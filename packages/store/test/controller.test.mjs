@@ -1009,8 +1009,9 @@ test("a second instance of the service writes nothing, and takes over when the f
       .filter((name) => statSync(path.join(s.dataDir, name)).isFile())
       .sort()
       .map((name) => [name, core.hash.sha256Hex(readFileSync(path.join(s.dataDir, name)))]);
-  // (the last thing a start writes)
-  await s.until(() => existsSync(path.join(s.dataDir, "self-update-helper.json")));
+  // (the last thing a start writes: the helper's key, once it is installed)
+  const helper = path.join(s.dataDir, "self-update-helper.json");
+  await s.until(() => existsSync(helper) && JSON.parse(readFileSync(helper, "utf8")).key);
   const before = files();
   let wanted = true;
   let took;
