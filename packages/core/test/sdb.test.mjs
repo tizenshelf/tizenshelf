@@ -509,3 +509,17 @@ test("without options the TV's own sdbd is used: 127.0.0.1 port 26101", async (t
     { host: "127.0.0.1", port: 26101 }
   ]);
 });
+
+test("the removal of a native app ends with its own words, and its silence is no answer", async () => {
+  const removal = async (...chunks) => {
+    const sdbd = await fakeSdbd({ chunks });
+    const result = await packageCommand("0 appuninstall org.example.quiz", { port: sdbd.port });
+    sdbd.server.close();
+    return result;
+  };
+  assert.equal((await removal("uninstall completed\n")).ok, true);
+  assert.equal((await removal("key[start] val[uninstall]\nkey[end] val[", "ok]\n")).ok, true);
+  const failed = await removal("key[end] val[fail]\n");
+  assert.deepEqual([failed.ok, failed.noResult], [false, undefined]);
+  assert.equal(sdb.uncertain(await removal("key[start] val[uninstall]\n")), true);
+});

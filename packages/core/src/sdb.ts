@@ -330,10 +330,13 @@ const PACKAGE_COMMAND_DONE =
   /spend time|install failed|uninstall failed|download failed|check certificate error|invalid certificate chain/i;
 // The result line in full: sdbd can split it over two WRTE packets, and the
 // code after "install failed" is in its second half.
-const PACKAGE_COMMAND_DONE_LINE = new RegExp(
-  "(?:" + PACKAGE_COMMAND_DONE.source + ")[^\\n]*\\n",
-  "i"
-);
+function lineOf(done: RegExp): RegExp {
+  return new RegExp("(?:" + done.source + ")[^\\n]*\\n", "i");
+}
+// `vd_appuninstall` does not know a native app. `appuninstall` does, and ends in its own words:
+// "uninstall completed" on some TVs, "key[end] val[ok]" on others.
+const NATIVE_REMOVAL = "0 appuninstall ";
+const NATIVE_REMOVAL_DONE = /uninstall completed|uninstall failed|key\[end\] val\[\w+\]/i;
 // Before the TV's package manager sees a package, its installer makes a folder and copies the file,
 // each in a child process, and now and then it misses the end of one ("waitpid() failed" in the log
 // of Tizen 5.0 and 5.5: up to 6 of 25 installs). It then answers one of these, the second as if the
@@ -346,9 +349,12 @@ const NOT_BEGUN =
 // closed, loses most of these steps for about a second: four tries at once were all lost in it.
 const TRY_AGAIN_MS = [0, 250, 500, 1000, 2000, 4000];
 const FAILED_LINE =
-  /install failed|uninstall failed|download failed|check certificate error|invalid certificate chain|error/i;
+  /val\[fail\]|install failed|uninstall failed|download failed|check certificate error|invalid certificate chain|error/i;
 
-export function parsePackageOutput(output: string): PackageResult {
+export function parsePackageOutput(
+  output: string,
+  done: RegExp = PACKAGE_COMMAND_DONE
+): PackageResult {
   const text = output;
   const failedLine = text
     .split(/\r?\n/)
@@ -359,7 +365,7 @@ export function parsePackageOutput(output: string): PackageResult {
       return FAILED_LINE.test(line);
     });
   if (!failedLine) {
-    return PACKAGE_COMMAND_DONE.test(text)
+    return done.test(text)
       ? { ok: true, code: null, line: "", output: text, accepted: true }
       : {
           ok: false,
@@ -431,7 +437,8 @@ export function packageCommand(
   Object.keys(given).forEach(function (key) {
     target[key] = given[key];
   });
-  settings.doneMarker = PACKAGE_COMMAND_DONE_LINE;
+  const done = command.startsWith(NATIVE_REMOVAL) ? NATIVE_REMOVAL_DONE : PACKAGE_COMMAND_DONE;
+  settings.doneMarker = lineOf(done);
   const run = function (tried: number): Promise<PackageResult> {
     return shellSession(command, settings).then(function (result) {
       if (result.error) {
@@ -443,7 +450,7 @@ export function packageCommand(
           accepted: result.accepted
         };
       }
-      const parsed = parsePackageOutput(result.output);
+      const parsed = parsePackageOutput(result.output, done);
       parsed.output = result.output;
       if (parsed.ok || tried === tryAgainMs.length || !NOT_BEGUN.test(parsed.line)) return parsed;
       return new Promise<PackageResult>(function (resolve) {
