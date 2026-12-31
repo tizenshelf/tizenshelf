@@ -13,6 +13,7 @@ import {
   installedPart,
   isRevoked,
   PRESENTATION_FIELDS,
+  entryPackageId,
   readRevocations,
   refreshCatalog,
   validateEntry,
@@ -189,12 +190,18 @@ function readEntryFiles(
     .filter((name) => name.endsWith(".json"))
     .sort();
   const revoked = [...(list?.revoked ?? [])];
+  const packages = new Map<string, string>();
   const files = names.flatMap((name) => {
     const text = readFileSync(join(entriesDir, name));
     const entry = validateEntry(JSON.parse(text.toString("utf8")));
     if (name !== entry.id + ".json") {
       throw new Error(`${name} must be named ${entry.id}.json after its id`);
     }
+    // Two entries with one package id would replace each other on the TV.
+    const packageId = entryPackageId(entry);
+    const holder = packages.get(packageId);
+    if (holder) throw new Error(`${name}: ${holder} has the package id ${packageId} already`);
+    packages.set(packageId, name);
     // An entry names its own revoked versions too: the signed list carries them, for the TVs that
     // have the version when the entry that names it is no longer listed.
     if (entry.revoked) revoked.push({ id: entry.id, ...entry.revoked });

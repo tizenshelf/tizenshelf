@@ -11,6 +11,7 @@ import {
   CATALOG_SIGNERS,
   packModule,
   readRevocations,
+  tpk,
   validateEntry,
   type CatalogEntry,
   type CatalogTrust
@@ -43,7 +44,9 @@ import { dockerRunner, rebuild, type BuildRunner, type RebuildResult } from "./r
 import { renderCard } from "./report.js";
 import { watchEntries } from "./watch.js";
 import { httpJson, liveResolver, type ResolvedFacts, type SourceResolver } from "./resolve.js";
-import { readPackageDir, scanPackage } from "./scan.js";
+import { readMachineCode } from "./machine-code.js";
+import { readOrigin } from "./origin.js";
+import { readPackageDir, scanPackage, withMachineCode, type ScanResult } from "./scan.js";
 import { cosignSigner } from "./signer.js";
 import { isSignedStoreRelease } from "./store-release.js";
 
@@ -61,7 +64,8 @@ const USAGE = `Usage: tizenshelf-catalog <command> [options]
                re-signs the timestamp, and the targets when they run low
 
   fetch-artifact --entry ENTRY.json --out DIR [--keep FILE]
-               downloads the pinned artifact, checks size and hash, unpacks it
+               downloads the pinned artifact, checks size and hash, unpacks it; a native app
+               (.tpk) must also be one the store installs and say what the entry says
   check-media  --entry ENTRY.json
                downloads the icon, screenshots and art, checks size, hash, format and pixel size
   review       --entry ENTRY.json --dir DIR --clamav clean|infected|error --osv clean|vulnerable|error
@@ -69,8 +73,10 @@ const USAGE = `Usage: tizenshelf-catalog <command> [options]
                [--previous ENTRY.json --previous-dir DIR]
                [--revocations FILE --dynamic FILE --rebuild FILE --yara FILE --yara-previous FILE --scanned-sha SHA]
                [--accepted-hosts FILE]   the hosts the owner accepted for every app
+               [--origin FILE]   the workflow a native app comes from, by the catalog's scripts/origin.sh
                asks GitHub and npm about the entry's source, scans, applies the merge
-               rule, writes the Markdown report and
+               rule, writes the Markdown report and the decision; the code of a native app is
+               read with readelf, strings (binutils) and pwsh (PowerShell):
                {"label":"auto-merge|needs-review","wouldMerge":bool,"scannedSha":SHA}
 
   dynamic-run  --entry ENTRY.json --dir DIR --out FILE.json|- [--duration-ms N] [--isolate 1] [--offline 1]
@@ -261,6 +267,7 @@ function stampCommand(flags: Flags, { out }: Run): Promise<number> {
 async function fetchArtifactCommand(flags: Flags, { out }: Run): Promise<number> {
   const entry = readEntry(one(flags, "entry"));
   const data = await downloadArtifact(entry);
+  if (entry.kind === "tpk") tpk.checkTpkEntry(entry, await tpk.openTpk(data));
   if (flags.has("keep")) writeFileSync(one(flags, "keep"), data);
   await unpackArtifact(data, one(flags, "out"));
   out(`unpacked ${entry.id}`);
@@ -314,6 +321,7 @@ function runIsolated(args: string[]): number {
 
 /** The package in DIR as a TV installs it: apps are packed first. */
 async function widgetFilesOf(entry: CatalogEntry, dir: string): Promise<Map<string, Buffer>> {
+  if (entry.kind === "tpk") throw new Error("A native app (.tpk) runs only on a TV, not here");
   const files = readPackageDir(dir);
   return entry.kind === "wgt"
     ? files
@@ -412,14 +420,20 @@ function readYara(flags: Flags): YaraResult | null {
   };
 }
 
+function scanOf(entry: CatalogEntry, dir: string): ScanResult {
+  const files = readPackageDir(dir);
+  const scan = scanPackage(files);
+  return entry.kind === "tpk" ? withMachineCode(scan, readMachineCode(files, dir)) : scan;
+}
+
 async function reviewCommand(flags: Flags, { out, deps }: Run): Promise<number> {
   const entry = readEntry(one(flags, "entry"));
   checkUrgent(entry, flags);
   const previousPath = flags.get("previous")?.[0];
   const previous = previousPath ? readEntry(previousPath) : undefined;
   const previousDir = flags.get("previous-dir")?.[0];
-  const scan = scanPackage(readPackageDir(one(flags, "dir")));
-  const previousScan = previousDir ? scanPackage(readPackageDir(previousDir)) : undefined;
+  const scan = scanOf(entry, one(flags, "dir"));
+  const previousScan = previousDir ? scanOf(entry, previousDir) : undefined;
   const external = {
     clamav: choice(flags, "clamav", ["clean", "infected", "error"]),
     osv: choice(flags, "osv", ["clean", "vulnerable", "error"])
@@ -429,6 +443,7 @@ async function reviewCommand(flags: Flags, { out, deps }: Run): Promise<number> 
   const dynamic = readDynamic(flags, entry);
   const rebuilt = flags.has("rebuild") ? (readJson(flags, "rebuild") as RebuildResult) : null;
   const yara = readYara(flags);
+  const origin = flags.has("origin") ? readOrigin(readJson(flags, "origin")) : undefined;
   const scannedSha = flags.get("scanned-sha")?.[0];
   const revocations = flags.has("revocations")
     ? readRevocations(readFileSync(one(flags, "revocations")))
@@ -444,6 +459,7 @@ async function reviewCommand(flags: Flags, { out, deps }: Run): Promise<number> 
     previousScan,
     external,
     resolved,
+    origin,
     integrity,
     // A listed app was approved by a person only when its badge says someone reviewed it.
     prAuthor: flags.get("pr-author")?.[0],
@@ -464,6 +480,7 @@ async function reviewCommand(flags: Flags, { out, deps }: Run): Promise<number> 
     external,
     decision,
     resolved,
+    origin,
     integrity,
     dynamic,
     yara,

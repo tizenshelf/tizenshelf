@@ -8,6 +8,8 @@ export * from "./merge-rule.js";
 export * from "./report.js";
 export * from "./resolve.js";
 export * from "./scan.js";
+export * from "./machine-code.js";
+export * from "./origin.js";
 export * from "./discover.js";
 export * from "./draft.js";
 export * from "./frames.js";

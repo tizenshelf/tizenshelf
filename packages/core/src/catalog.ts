@@ -475,6 +475,11 @@ function readSource(value: unknown): Source {
 /** The first Tizen whose TVs take a .tpk: those of 2017 (Tizen 3.0) refuse the package type. */
 export const NATIVE_TIZEN = "4.0";
 
+/** Nothing on the TV holds a .tpk to a list of hosts, so an entry must not promise one. */
+export function nativeHosts(privileges: string[]): string[] {
+  return contains(privileges, TIZEN + "internet") ? ["*"] : [];
+}
+
 /** What only a .tpk has, and what it cannot have: the store changes nothing in such an app. */
 function readNative(entry: Obj, result: CatalogEntry): void {
   if (result.kind !== "tpk") {
@@ -493,10 +498,12 @@ function readNative(entry: Obj, result: CatalogEntry): void {
   }
   if (result.debugStart) throw invalid("debugStart", "must be false for a .tpk");
   if (result.background) throw invalid("background", "is not for a .tpk");
-  // Nothing on the TV holds a .tpk to a list of hosts, so the entry must not promise one.
-  const online = contains(result.privileges, TIZEN + "internet");
-  if (result.hosts.join() !== (online ? "*" : "")) {
-    throw invalid("hosts", online ? 'must be ["*"] for a .tpk with internet' : "must be empty");
+  const hosts = nativeHosts(result.privileges);
+  if (result.hosts.join() !== hosts.join()) {
+    throw invalid(
+      "hosts",
+      hosts.length ? 'must be ["*"] for a .tpk with internet' : "must be empty"
+    );
   }
 }
 

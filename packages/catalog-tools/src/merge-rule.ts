@@ -7,6 +7,7 @@
 
 import {
   canonicalJson,
+  isNativePrivilege,
   isPublicPrivilege,
   VERSION_FACTS,
   VERSION_PINS,
@@ -16,6 +17,7 @@ import {
 } from "@tizenshelf/core";
 import { CLOCK_DAYS, homeNetworkOf, unshownHosts, type DynamicResult } from "./dynamic-run.js";
 import { domainOf, isReservedName } from "./hosts.js";
+import type { Origin } from "./origin.js";
 import type { RebuildResult } from "./rebuild.js";
 import type { ResolvedFacts } from "./resolve.js";
 import { entryPrivileges, type Effect, type Finding, type ScanResult } from "./scan.js";
@@ -40,6 +42,8 @@ export interface MergeInput {
   external: ExternalResults;
   /** What GitHub and npm say about the entry's source; null when they could not be asked. */
   resolved: ResolvedFacts | null;
+  /** The workflow a native app comes from; without it nobody checked. */
+  origin?: Origin;
   /** For an npm package: whether the downloaded file matches the registry's integrity string. */
   integrity?: "ok" | "mismatch";
   /** Who opened the pull request, and the update bot's login; only the bot's pull requests can merge alone. */
@@ -69,7 +73,12 @@ export interface MergeDecision {
 }
 
 // A binary file has no code to quote, so its content is the finding: a changed or added one is new.
-const BINARY_RULES: Finding["rule"][] = ["native-binary", "binary-data"];
+const BINARY_RULES: Finding["rule"][] = [
+  "native-binary",
+  "binary-data",
+  "hidden-code",
+  "unreadable-code"
+];
 
 // A minifier renames short names (`Bp`, `qf`) in every build. Where a rule's meaning is the
 // literal it quotes (an address, a script tag, a socket, a server), such names in the code are
@@ -383,7 +392,29 @@ function unknownScannedCommit(input: MergeInput): string[] {
   return reasonIf(!recorded, "The commit that was scanned is not recorded.");
 }
 
+const manifestPrivileges = ({ kind }: CatalogEntry) => kind === "wgt" || kind === "tpk";
+
+function builtFromSource({ entry, origin }: MergeInput): string[] {
+  if (entry.kind !== "tpk" || entry.source.type === "npm") return [];
+  if (!origin) return ["Nobody checked which workflow this native app comes from."];
+  if (origin.status === "unknown")
+    return [`Not provably built from its source: ${q(origin.why)}. It cannot be listed.`];
+  const { repo } = entry.source;
+  return reasonIf(
+    origin.repository.toLowerCase() !== repo.toLowerCase(),
+    `It comes from a workflow of ${q(origin.repository)}, not of ${q(repo)}.`
+  );
+}
+
+function nativeApp({ entry }: MergeInput): string[] {
+  return reasonIf(
+    entry.kind === "tpk",
+    "It is a native app: it was not run here, and a person decides on every version."
+  );
+}
+
 function dynamicRun({ dynamic, entry }: MergeInput): string[] {
+  if (entry.kind === "tpk") return [];
   if (!dynamic) return ["The dynamic run did not happen, so what the package does is unknown."];
   if (dynamic.entryId !== entry.id || dynamic.artifactSha256 !== entry.artifact.sha256) {
     return ["The dynamic result is about another entry or file than this one."];
@@ -437,8 +468,12 @@ export function effectsFound({ scan, dynamic }: Pick<MergeInput, "scan" | "dynam
 
 // The store shows `effects` to people, so the entry says exactly what the scan found.
 function effectsAsFound(input: MergeInput): string[] {
-  const found = effectsFound(input);
   const listed = [...(input.entry.effects ?? [])].sort();
+  // A scan sees little of what a native app does: a person may list more than it found.
+  const more = input.entry.kind === "tpk" ? listed : [];
+  const found = [...new Set([...effectsFound(input), ...more])]
+    .filter((effect) => effect !== "machine-code" || input.scan.effects.includes(effect))
+    .sort();
   return reasonIf(
     found.join() !== listed.join(),
     `The entry's effects (${list(listed) || "none"}) are not what the scan found: set "effects" to ${JSON.stringify(found)}.`
@@ -522,11 +557,11 @@ function revokedByEntry({ entry }: MergeInput): string[] {
   );
 }
 
-// A widget's privileges are its config.xml's (widgetPrivileges), and newPrivileges judges what grew:
-// an entry that lists exactly the widget's own has not changed a field a person set.
+// An app's privileges are its manifest's (declaredPrivileges), and newPrivileges judges what grew:
+// an entry that lists exactly the app's own has not changed a field a person set.
 function changedEntryFields({ entry, scan }: MergeInput, previous: CatalogEntry): string[] {
   const own =
-    entry.kind === "wgt" &&
+    manifestPrivileges(entry) &&
     [...entry.privileges].sort().join() === entryPrivileges(entry.id, scan.privileges).join();
   const fields = changedFields(entry, previous).filter((field) => !(own && field === "privileges"));
   return reasonIf(
@@ -552,9 +587,8 @@ function pinsRevokedBefore({ entry }: MergeInput, previous: CatalogEntry): strin
 // A partner privilege is never granted, so an update that keeps asking for one needs a person too.
 // The store's own one is a note (notesOf), and once a reason of newPrivileges.
 function partnerPrivileges({ entry, scan }: MergeInput): string[] {
-  const partner = entryPrivileges(entry.id, scan.privileges).filter(
-    (name) => !isPublicPrivilege(name)
-  );
+  const given = entry.kind === "tpk" ? isNativePrivilege : isPublicPrivilege;
+  const partner = entryPrivileges(entry.id, scan.privileges).filter((name) => !given(name));
   return reasonIf(
     partner.length > 0,
     `It asks for privileges above the public level: ${privilegeList(partner)}.`
@@ -628,13 +662,13 @@ function otherPeople(input: MergeInput, previous: CatalogEntry): string[] {
     .map((check) => `The ${check.what} is ${q(check.after)}, not ${q(check.before)}.`);
 }
 
-// A widget's declared privileges are what its own config.xml asks for.
-function widgetPrivileges({ entry, scan }: MergeInput): string[] {
+// The declared privileges of a widget and of a native app are what its own manifest asks for.
+function declaredPrivileges({ entry, scan }: MergeInput): string[] {
   const declared = [...entry.privileges].sort();
   const asked = entryPrivileges(entry.id, scan.privileges);
   return reasonIf(
-    entry.kind === "wgt" && asked.join(",") !== declared.join(","),
-    `The entry's privileges are not what the widget asks for (missing: ${privilegeList(removed(declared, asked)) || "none"}; extra: ${privilegeList(added(declared, asked)) || "none"}).`
+    manifestPrivileges(entry) && asked.join(",") !== declared.join(","),
+    `The entry's privileges are not what the ${entry.kind === "wgt" ? "widget" : "app"} asks for (missing: ${privilegeList(removed(declared, asked)) || "none"}; extra: ${privilegeList(added(declared, asked)) || "none"}).`
   );
 }
 
@@ -666,9 +700,11 @@ const STORE_NOTES: Rule[] = [yaraMatches, newHostsRule, newFindingsRule];
 
 /** The rules in the order their reasons are listed. */
 const RULES: Rule[] = [
+  builtFromSource,
   newApp,
   notTheBot,
   unknownScannedCommit,
+  nativeApp,
   dynamicRun,
   unlistedHosts,
   yaraMatches,
@@ -689,7 +725,7 @@ const RULES: Rule[] = [
   newFindingsRule,
   onUpdate(changedManifest),
   onUpdate(otherPeople),
-  widgetPrivileges,
+  declaredPrivileges,
   clamav,
   osv
 ];

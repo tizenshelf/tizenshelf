@@ -66,7 +66,8 @@ export interface RebuildResult extends Comparison {
   authorConfirmed: boolean;
 }
 
-const kindOf = (entry: CatalogEntry): ArtifactKind => (entry.kind === "wgt" ? "zip" : "tar");
+const kindOf = (entry: CatalogEntry): ArtifactKind =>
+  entry.kind === "wgt" || entry.kind === "tpk" ? "zip" : "tar";
 
 /** Rebuilds the entry and compares the result with `published`; "none" for an entry with no recipe. */
 export async function rebuild(

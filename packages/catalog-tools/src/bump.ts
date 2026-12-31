@@ -10,6 +10,8 @@ import { createHash } from "node:crypto";
 import {
   isRevoked,
   MAX_CHANGES,
+  nativeHosts,
+  tpk,
   validateEntry,
   type CatalogEntry,
   type RevocationList
@@ -79,7 +81,7 @@ export function plainChanges(notes: string): string | undefined {
  * (publish stamps it later), except `released`, `changes` and `urgent`, which describe the old
  * version: the first two come from the new release when GitHub gives them, and are left out otherwise.
  * With `refresh`, the new version also gets the fields the tools make (refreshEntry) and, for a
- * widget, the privileges its config.xml asks for. Throws when
+ * widget or a native app, the privileges and the Tizen version its manifest asks for. Throws when
  * the download does not match the digest or integrity upstream lists.
  */
 export async function bumpEntry(
@@ -124,6 +126,15 @@ export async function bumpEntry(
     const { privileges } = scanPackage(await refresh.unpack(data));
     bumped.privileges = entryPrivileges(bumped.id, privileges);
   }
+  if (bumped.kind === "tpk") {
+    const facts = await tpk.openTpk(data);
+    if (facts.packageId !== bumped.package)
+      throw new Error(`${entry.id}: the new version has another package id: ${facts.packageId}`);
+    bumped.privileges = facts.privileges;
+    bumped.hosts = nativeHosts(facts.privileges);
+    // (a person may have asked for a newer TV than the manifest does)
+    if (Number(facts.minTizen) > Number(bumped.minTizen)) bumped.minTizen = facts.minTizen;
+  }
   return refreshEntry(bumped, refresh, data);
 }
 
@@ -160,11 +171,14 @@ export async function refreshEntry(
   if (createHash("sha256").update(data).digest("hex") !== entry.artifact.sha256)
     throw new Error(`${entry.id}: the package does not match its pin`);
   const files = await deps.unpack(data);
-  // The scan cannot see the home network the dynamic run reached: that one stays when listed.
+  // The scan cannot see the home network the dynamic run reached, nor most of what a native app
+  // does: those stay when listed.
   const effects = [
     ...new Set([
       ...scanPackage(files).effects,
-      ...(entry.effects ?? []).filter((effect) => effect === "home-network")
+      ...(entry.effects ?? []).filter(
+        (effect) => effect === "home-network" || (entry.kind === "tpk" && effect !== "machine-code")
+      )
     ])
   ].sort();
   let next: CatalogEntry = { ...entry, effects };

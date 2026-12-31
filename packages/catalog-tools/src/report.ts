@@ -14,9 +14,10 @@ import {
   type YaraResult
 } from "./merge-rule.js";
 import { observedHostsOf, type DynamicResult } from "./dynamic-run.js";
+import type { Origin } from "./origin.js";
 import type { RebuildResult } from "./rebuild.js";
 import type { ResolvedFacts } from "./resolve.js";
-import type { Finding, ScanResult } from "./scan.js";
+import type { Finding, Rule, ScanResult } from "./scan.js";
 
 export interface ReportInput {
   entry: CatalogEntry;
@@ -26,6 +27,7 @@ export interface ReportInput {
   external: ExternalResults;
   decision: MergeDecision;
   resolved: ResolvedFacts | null;
+  origin?: Origin;
   integrity?: "ok" | "mismatch";
   dynamic?: DynamicResult | null;
   yara?: YaraResult | null;
@@ -56,7 +58,8 @@ function checkLines(input: ReportInput): string[] {
       `- YARA: ${yara.hits.length ? `${String(yara.hits.length)} match(es), ${String(fresh.length)} new` : "clean"}`
     );
   }
-  if (!dynamic) lines.push("- Dynamic run: did not happen");
+  if (input.entry.kind === "tpk") lines.push("- Dynamic run: not possible for a native app");
+  else if (!dynamic) lines.push("- Dynamic run: did not happen");
   else {
     lines.push(`- Dynamic run: ${dynamic.clean ? "clean" : "**findings**"}`);
     for (const clock of dynamic.perClock) {
@@ -129,7 +132,7 @@ function glance(input: ReportInput): string {
     `ClamAV ${external.clamav}`,
     `OSV ${external.osv}`,
     `YARA ${!yara ? "did not run" : yara.hits.some((hit) => !yara.previousHits.includes(hit)) ? "**new match**" : "no new match"}`,
-    `dynamic ${!dynamic ? "did not run" : dynamic.clean ? "clean" : "**findings**"}`,
+    `dynamic ${input.entry.kind === "tpk" ? "not possible" : !dynamic ? "did not run" : dynamic.clean ? "clean" : "**findings**"}`,
     `rebuild ${rebuild && rebuild.status !== "none" ? rebuild.status : "no recipe"}`
   ];
   return parts.join(" · ");
@@ -159,13 +162,50 @@ export function entryHints(entry: CatalogEntry, resolved?: ResolvedFacts | null)
   return hints;
 }
 
+const CODE_WORDS: [Rule, string][] = [
+  ["hidden-code", "Hides a .NET or Windows program under another name"],
+  ["starts-programs", "Can start other programs"],
+  ["loads-code", "Can load code while it runs"],
+  ["opens-port", "Can open a port"],
+  ["outside-folder", "Names folders outside its own"],
+  ["unreadable-code", "Could not be read"]
+];
+const CODE_EXAMPLES = 6;
+
+/** What the code of a native app can do, in words; for an update only what is new. */
+function codeLines({ entry, scan, previousScan }: ReportInput): string[] {
+  if (entry.kind !== "tpk") return [];
+  const fresh = newFindings(scan, previousScan);
+  const lines = CODE_WORDS.flatMap(([rule, words]) => {
+    const found = fresh.filter((finding) => finding.rule === rule);
+    const names = found.map(({ file, excerpt }) => (rule === "unreadable-code" ? file : excerpt));
+    const all = [...new Set(names)];
+    if (!all.length) return [];
+    const more =
+      all.length > CODE_EXAMPLES ? ` and ${String(all.length - CODE_EXAMPLES)} more` : "";
+    return [`- ${words}: ${items(all.slice(0, CODE_EXAMPLES))}${more}`];
+  });
+  const since = previousScan ? "New in its code since the approved version" : "Its code";
+  return [
+    `${since}, read from its files and not proof that it is safe:`,
+    "",
+    ...(lines.length ? lines : ["- Nothing of what the scan looks for."]),
+    ""
+  ];
+}
+
 /** The decision and its reasons in a few lines, each reason one sentence. */
 function top(input: ReportInput): string[] {
-  const { entry, previous, decision } = input;
+  const { entry, previous, decision, origin } = input;
   const version = previous
     ? `${q(versionOf(previous.source))} → ${q(versionOf(entry.source))}`
     : `new app at ${q(versionOf(entry.source))}`;
   const lines = [`**${q(entry.name)}** ${q(entry.id)} ${version}`, ""];
+  if (origin?.status === "workflow") {
+    const run = link("the run", origin.run).map((address) => ` (${address})`);
+    const made = origin.proof === "attestation" ? "Built" : "Uploaded to the release";
+    lines.push(`${made} by ${q(origin.workflow)} at ${q(origin.ref)}${run.join("")}.`, "");
+  }
   if (decision.auto) return [...lines, "**Merges on its own.** Every check is clean.", ""];
   const { reasons } = decision;
   const shown = reasons.length > TOP_REASONS ? reasons.slice(0, TOP_REASONS - 1) : reasons;
@@ -182,7 +222,7 @@ function top(input: ReportInput): string[] {
  */
 export function renderCard(input: ReportInput): string {
   const { entry, previous } = input;
-  const lines = [...top(input), "<details><summary>Details</summary>", ""];
+  const lines = [...top(input), ...codeLines(input), "<details><summary>Details</summary>", ""];
   if (entry.icon && SAFE_URL.test(entry.icon.url)) {
     lines.push(`<img src="${entry.icon.url}" width="64" height="64" align="right" alt="">`, "");
   }

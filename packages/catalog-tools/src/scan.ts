@@ -8,7 +8,14 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { attributeOf, isPublicPrivilege, parseXml, type CatalogEntry } from "@tizenshelf/core";
+import {
+  attributeOf,
+  isPublicPrivilege,
+  nativeHosts,
+  parseXml,
+  tpk,
+  type CatalogEntry
+} from "@tizenshelf/core";
 import { isHomeNetwork, isLoopback } from "./hosts.js";
 
 /** One of an entry's `effects`. */
@@ -31,7 +38,15 @@ export type Rule =
   | "native-binary"
   | "binary-data"
   | "unreadable-config"
-  | "background-start";
+  | "background-start"
+  // What the code of a native app can do (machine-code.ts).
+  | "hidden-code"
+  | "starts-programs"
+  | "loads-code"
+  | "opens-port"
+  | "outside-folder"
+  | "native-import"
+  | "unreadable-code";
 
 export interface Finding {
   rule: Rule;
@@ -53,7 +68,7 @@ export interface ScanResult {
   linkHosts: string[];
   /** Addresses and names of the home network the files name (a private address, `.local`). */
   homeNetwork: string[];
-  /** The hosts the package itself declares: its config.xml's access origins. */
+  /** The hosts the package itself declares: config.xml's access origins, or "*" for a native app. */
   declaredHosts: string[];
   findings: Finding[];
   /** The behaviour-relevant fields of the root package.json, as text, when there is one. */
@@ -190,7 +205,7 @@ function excerptAt(line: string, index: number): string {
   return line.slice(start, index + EXCERPT_AFTER).trim();
 }
 
-function hostOf(url: string): string | undefined {
+export function hostOf(url: string): string | undefined {
   const match = /^(?:(?:https?|wss?):)?\/\/(?:[^/@\s]*@)?([A-Za-z0-9.-]+)/i.exec(url);
   const host = match?.[1].toLowerCase();
   // A real host is dotted (or localhost); "http://." and "http://a" in a comment are not.
@@ -265,6 +280,22 @@ function manifestFacts(text: string): Record<string, string> | undefined {
   }
 }
 
+const internet = (host: string) => host === "*" || (!isLoopback(host) && !isHomeNetwork(host));
+
+/** The scan of a native app with what its code names and can do (readMachineCode). */
+export function withMachineCode(
+  scan: ScanResult,
+  code: Pick<ScanResult, "hosts" | "findings">
+): ScanResult {
+  const hosts = code.hosts.filter((host) => !NAMESPACE_HOSTS.includes(host));
+  return {
+    ...scan,
+    hosts: sortedUnique([...scan.hosts, ...hosts.filter(internet)]),
+    homeNetwork: sortedUnique([...scan.homeNetwork, ...hosts.filter(isHomeNetwork)]),
+    findings: [...scan.findings, ...code.findings]
+  };
+}
+
 /** Scans a package given as file name to bytes (names relative to the package root). */
 export function scanPackage(files: Map<string, Buffer>): ScanResult {
   const privileges: string[] = [];
@@ -306,6 +337,16 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
       }
       continue;
     }
+    if (name === tpk.TPK_MANIFEST) {
+      try {
+        const asked = tpk.readTpkManifest(data.toString("utf8")).privileges;
+        privileges.push(...asked);
+        declaredHosts.push(...nativeHosts(asked));
+      } catch (error) {
+        found("unreadable-config", (error as Error).message.slice(0, 200));
+      }
+      continue;
+    }
     const text = decode(data);
     if (text === null) {
       if (!isMedia(name, data)) found("binary-data", "not text and not a known media type");
@@ -339,7 +380,6 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
       }
     });
   }
-  const internet = (host: string) => host === "*" || (!isLoopback(host) && !isHomeNetwork(host));
   return {
     privileges: sortedUnique(privileges),
     hosts: sortedUnique(hosts.filter(internet)),
@@ -389,6 +429,8 @@ function effectsOf(
     LAUNCH.test(decode(files.get(path) ?? Buffer.alloc(0)) ?? "")
   );
   if (comesForward) effects.push("comes-forward");
+  if (files.has(tpk.TPK_MANIFEST) && [...files.values()].some((data) => tpk.machineCodeOf(data)))
+    effects.push("machine-code");
   if (services.length > 0 || manifest?.packageType === '"service"') effects.push("service");
   return effects.sort();
 }
