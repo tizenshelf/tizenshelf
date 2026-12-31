@@ -20,6 +20,12 @@ Versions: [0.11.0](#0110---2026-12-31) · [0.10.1](#0101---2026-12-16) · [0.10.
 - A native app can come in several files, each for some Tizen versions. TizenShelf installs the one
   for your TV, and says when there is none
 
+### Fixed
+
+- A TV that is nearly full says so before the download of a large app, not after it
+- The question before a new install says only that the app has another certificate. It said that an
+  earlier TizenShelf had installed it, also when another tool had
+
 ## [0.11.0] - 2026-12-31
 
 ### New
