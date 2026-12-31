@@ -169,10 +169,15 @@ export function createTizenFacade(api: TizenApi | undefined): TizenFacade {
             const internal = units.filter(function (unit) {
               return unit.type === "INTERNAL";
             });
-            const best = (internal.length ? internal : units).reduce(function (most, unit) {
-              return Math.max(most, unit.availableCapacity ?? 0);
-            }, 0);
-            resolve(best);
+            const sizes = (internal.length ? internal : units)
+              .map(function (unit) {
+                return unit.availableCapacity;
+              })
+              .filter(function (size): size is number {
+                return size !== undefined;
+              });
+            if (sizes.length) resolve(Math.max(...sizes));
+            else reject(new Error("The TV lists no storage"));
           },
           reject
         );

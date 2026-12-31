@@ -696,21 +696,24 @@ function appClosed(d: InstallerDeps, appId: string, counter: number): Promise<nu
   });
 }
 
+/** Tizen reports 0 free bytes for anything below about this, and still installs a small app there. */
+const LEAST_REPORTED = 100 * 1024 * 1024;
+
 /**
  * Fails before the download when the TV has too little room for the package, its staged copy
  * and the kept one, also without the copies kept for an undo, which go first. A TV that cannot
- * say (no answer, or 0 for no storage listed) goes on: staging still fails on a full disk, with
- * the same sentence.
+ * say goes on: staging still fails on a full disk, with the same sentence.
  */
 function roomFor(d: InstallerDeps, size: number): Promise<void> {
   if (!d.freeSpace) return Promise.resolve();
   return d
     .freeSpace()
     .then(undefined, function () {
-      return 0;
+      return Infinity;
     })
-    .then(function (free) {
-      if (free === 0 || free >= 3 * size) return undefined;
+    .then(function (reported) {
+      const free = reported === 0 ? LEAST_REPORTED : reported;
+      if (free >= 3 * size) return undefined;
       if (dropKept(d, 3 * size - free)) return roomFor(d, size);
       throw codedError("INSTALL_STAGING_FAILED", "The TV has too little free space");
     });

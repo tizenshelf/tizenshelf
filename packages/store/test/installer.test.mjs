@@ -60,8 +60,9 @@ const widgetVersion = (signed) =>
 
 test("too little free space fails before the download; a TV that cannot say installs as before", async () => {
   const size = moduleArtifact("demo-app", "1.0.0").entry.artifact.size;
-  const run = async (freeSpace) => {
+  const run = async (freeSpace, listed = size) => {
     const s = setup({ deps: { freeSpace } });
+    s.catalog.entry("demo-app").artifact.size = listed;
     let fetched = 0;
     const artifact = s.catalog.artifact;
     s.catalog.artifact = (...args) => {
@@ -75,9 +76,11 @@ test("too little free space fails before the download; a TV that cannot say inst
   assert.equal(low.result.code, "INSTALL_STAGING_FAILED");
   assert.equal(low.fetched, 0, "nothing downloaded");
   assert.equal((await run(async () => 3 * size)).result.ok, true);
-  assert.equal((await run(async () => Promise.reject(new Error("no systeminfo")))).result.ok, true);
-  // no storage unit listed reads as 0: unknown, not full
+  // Tizen says 0 below about 100 MB: too little for a large app, and a small one still fits
+  const large = await run(async () => 0, 40 * 1024 * 1024);
+  assert.deepEqual([large.result.code, large.fetched], ["INSTALL_STAGING_FAILED", 0]);
   assert.equal((await run(async () => 0)).result.ok, true);
+  assert.equal((await run(async () => Promise.reject(new Error("no systeminfo")))).result.ok, true);
 });
 
 test("the oldest copies kept for an undo make room for an install, and only when that is enough", async () => {

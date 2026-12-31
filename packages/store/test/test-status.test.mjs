@@ -186,7 +186,15 @@ test("the tizen facade launches apps, and copes with odd answers from the TV", a
     ...api,
     systeminfo: { getPropertyValue: (name, ok) => ok({}) }
   });
-  assert.equal(await noUnits.freeSpace(), 0);
+  await assert.rejects(noUnits.freeSpace(), /no storage/);
+  // Tizen says 0 for a storage with less than about 100 MB.
+  const full = createTizenFacade({
+    ...api,
+    systeminfo: {
+      getPropertyValue: (name, ok) => ok({ units: [{ type: "INTERNAL", availableCapacity: 0 }] })
+    }
+  });
+  assert.equal(await full.freeSpace(), 0);
   // A folder Tizen names without an absolute path, a refusal or a throw: no folder.
   assert.equal(await facade.privateDir(), null);
   const refusing = createTizenFacade({
