@@ -63,8 +63,8 @@ Its addresses (`192.0.2.*`) are documentation addresses.
 
 ## Film
 
-`../film/tizenshelf.mp4` is the website's film, and `readme.webp` its first nine
-seconds for the README. They show the real pages of the store and the installer
+`../film/tizenshelf.mp4` is the website's film, and `readme.webp` a small
+copy of it for the README. They show the real pages of the store and the installer
 with example data.
 
 ## App icons
