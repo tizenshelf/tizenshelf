@@ -35,6 +35,8 @@ export interface TpkManifest {
   /** The file in bin/ that it starts, and whether that is a .NET one. */
   exec: string;
   dotnet: boolean;
+  /** Whether it asks the TV to let it run on after the person leaves it. */
+  keepsRunning: boolean;
 }
 
 export interface TpkFacts extends TpkManifest {
@@ -68,10 +70,21 @@ const KNOWN: Record<string, string[] | undefined> = {
     "dependencies",
     "provides-appdefined-privileges"
   ],
-  "ui-application": ["label", "icon", "metadata", "splash-screens"],
+  "ui-application": ["label", "icon", "metadata", "splash-screens", "background-category"],
   "splash-screens": ["splash-screen"],
   privileges: ["privilege"]
 };
+/** The values of background-category that any app may use. */
+const BACKGROUND_CATEGORIES = [
+  "media",
+  "download",
+  "background-network",
+  "location",
+  "sensor",
+  "iot-communication"
+];
+/** Samsung's own word for the same on a TV. */
+const RUNS_ON_METADATA = /background\.execution/i;
 /** Metadata that starts an app before anyone opens it (packer.ts takes it out of a widget). */
 const BACKGROUND_METADATA = /prelaunch|preview/i;
 const SAMSUNGS = /^(org\.tizen|com\.tizen|com\.samsung|samsung)(\.|$)/i;
@@ -142,6 +155,21 @@ function applicationOf(elements: XmlElement[]): XmlElement {
     }
   });
   return application;
+}
+
+function runsOn(elements: XmlElement[]): boolean {
+  return elements.some(function (element) {
+    if (element.local === "metadata") {
+      return (
+        RUNS_ON_METADATA.test(attributeOf(element, "key") ?? "") &&
+        attributeOf(element, "value") !== "false"
+      );
+    }
+    if (element.local !== "background-category") return false;
+    const category = needed(element, "value");
+    if (contains(BACKGROUND_CATEGORIES, category)) return true;
+    throw refused("its background-category is not known: " + category.slice(0, 40));
+  });
 }
 
 function typeOf(application: XmlElement): string {
@@ -216,7 +244,8 @@ export function readTpkManifest(xml: string): TpkManifest {
     minTizen: minTizenOf(manifest, application),
     privileges: privilegesOf(elements),
     exec: needed(application, "exec"),
-    dotnet: typeOf(application) === "dotnet"
+    dotnet: typeOf(application) === "dotnet",
+    keepsRunning: runsOn(elements)
   };
 }
 
@@ -325,6 +354,7 @@ export function signedTpk(signed: Buffer): TpkManifest | undefined {
 }
 
 const MACHINE_CODE: Effect = "machine-code";
+const KEEPS_RUNNING: Effect = "service";
 
 /** Throws PACK_INVALID unless the entry says of the app what the app says of itself. */
 export function checkTpkEntry(
@@ -343,5 +373,8 @@ export function checkTpkEntry(
   }
   if (!contains(entry.effects ?? [], MACHINE_CODE) && facts.machineCode.length > 0) {
     throw refused("it has machine code, and the entry does not say so: " + facts.machineCode[0]);
+  }
+  if (!contains(entry.effects ?? [], KEEPS_RUNNING) && facts.keepsRunning) {
+    throw refused('it keeps running after the person leaves it: the entry needs "service"');
   }
 }

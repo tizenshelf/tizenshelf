@@ -46,6 +46,7 @@ test("a .NET app says what it is", async () => {
     ],
     exec: "Quiz.dll",
     dotnet: true,
+    keepsRunning: false,
     machineCode: []
   });
 });
@@ -124,7 +125,7 @@ test("what starts by itself, or is more than one app, is refused", async () => {
 test("a manifest that asks for something else is refused", async () => {
   for (const inApp of [
     '<app-control><operation name="x"/></app-control>',
-    "<background-category/>"
+    "<app-defined-privilege/>"
   ]) {
     await refuses({ inApp }, {}, /its ui-application has an element/);
   }
@@ -137,6 +138,29 @@ test("a manifest that asks for something else is refused", async () => {
   await refuses({ attributes: 'type="webapp"' }, {}, /type is not known/);
   await refuses({ label: '<label xml:lang="en">Quiz</label>' }, {}, /no label/);
   await refuses({ label: "<label>Quiz</b>" }, {}, /manifest is not read/);
+});
+
+test("an app that keeps running after the person leaves it says so, and its entry must", async () => {
+  const facts = (inApp) => tpk.openTpk(makeTpk({ inApp }));
+  const metadata = (value) =>
+    `<metadata key="http://samsung.com/tv/metadata/background.execution.support" value="${value}"/>`;
+  const category = (value) => `<background-category value="${value}"/>`;
+  for (const [inApp, runs] of [
+    [category("background-network"), true],
+    [category("media"), true],
+    [metadata("true"), true],
+    [metadata("false"), false],
+    ["", false]
+  ]) {
+    assert.equal((await facts(inApp)).keepsRunning, runs, inApp);
+  }
+  await refuses({ inApp: category("system") }, {}, /background-category is not known/);
+  await refuses({ inApp: "<background-category/>" }, {}, /has no value/);
+
+  const app = await facts(category("media"));
+  const entry = { package: app.packageId, privileges: app.privileges, minTizen: app.minTizen };
+  assert.throws(() => tpk.checkTpkEntry(entry, app), /keeps running .* needs "service"/);
+  tpk.checkTpkEntry({ ...entry, effects: ["service"] }, app);
 });
 
 test("a privilege that is not public is refused", async () => {
