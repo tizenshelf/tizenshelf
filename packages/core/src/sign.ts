@@ -147,20 +147,20 @@ export function signWgt(zipBuffer: Buffer, identity: SigningIdentity): Buffer {
   const kept = zip.readZip(zipBuffer).filter(function (entry: zip.ZipEntry) {
     return !isSignatureFile(entry.name);
   });
-  const files: NamedData[] = kept
+  // (one file unpacked at a time: a TV cannot hold a large app whole)
+  const digests = kept
     .filter(function (entry: zip.ZipEntry) {
       return !entry.directory;
     })
     .map(function (entry: zip.ZipEntry) {
-      return { name: entry.name, data: zip.inflateEntry(entry) };
+      return digestOf({ name: entry.name, data: zip.inflateEntry(entry) });
     });
-  return zip.writeZip(signatures(files, identity).concat(kept));
+  return zip.writeZip(signatures(digests, identity).concat(kept));
 }
 
 // The two signature files, distributor first, as they lead the archive. Each file is hashed once:
 // the distributor signature lists the same digests as the author's, plus the author signature's.
-function signatures(files: NamedData[], identity: SigningIdentity): zip.ZipInput[] {
-  const digests = files.map(digestOf);
+function signatures(digests: Digested[], identity: SigningIdentity): zip.ZipInput[] {
   const author = buffers.fromString(signatureXml("AuthorSignature", digests, identity.author));
   const distributor = buffers.fromString(
     signatureXml(
@@ -188,7 +188,7 @@ export function signFiles(files: Map<string, Buffer>, identity: SigningIdentity)
   const digested = all.filter(function (file) {
     return !file.name.endsWith("/");
   });
-  return zip.writeZip(signatures(digested, identity).concat(all));
+  return zip.writeZip(signatures(digested.map(digestOf), identity).concat(all));
 }
 
 /** `zip.checkArchive` (rejects bombs and damaged entries), then `signWgt`. */
