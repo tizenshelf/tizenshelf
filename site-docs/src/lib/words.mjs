@@ -24,9 +24,16 @@ const EFFECTS = {
   "machine-code": { icon: "lock", title: "Contains machine code that we can only check in part" }
 };
 
-/** What an app can do on the TV, as rows; what needs attention is first and has `warn`. */
+/** What an app can do on any TV, as rows; what needs attention is first and has `warn`. */
 export function accessOf(app) {
-  const rows = (app.effects ?? []).map((name) => EFFECTS[name]).filter(Boolean);
+  // (a native app can have another file for newer TVs)
+  const all = [app, ...(app.files ?? [])];
+  const effects = new Set(all.flatMap((file) => file.effects ?? []));
+  const privileges = new Set(all.flatMap((file) => file.privileges));
+  const anySite =
+    app.hosts.includes("*") ||
+    all.slice(1).some((file) => file.privileges.some((name) => name.endsWith("/internet")));
+  const rows = [...effects].map((name) => EFFECTS[name]).filter(Boolean);
   if (app.debugStart)
     rows.push({
       icon: "warn",
@@ -38,11 +45,11 @@ export function accessOf(app) {
   const sites = app.hosts.length + (app.siteHosts?.length ?? 0);
   rows.push({
     icon: "globe",
-    title: app.hosts.includes("*")
+    title: anySite
       ? "Connects to any site"
       : `Connects to ${String(sites)} sites that the list names`
   });
-  for (const privilege of app.privileges) {
+  for (const privilege of privileges) {
     const row = accessFor(privilege);
     // (a native app can ask for one thing under two names)
     if (!privilege.endsWith("/internet") && !rows.some((other) => other.title === row.title))
