@@ -16,6 +16,7 @@ export * from "./frames.js";
 export * from "./listing.js";
 export * from "./roster.js";
 export * from "./triage.js";
+export * from "./tv-files.js";
 export * from "./dynamic-run.js";
 export * from "./rebuild.js";
 export * from "./watch.js";

@@ -47,6 +47,7 @@ import { httpJson, liveResolver, type ResolvedFacts, type SourceResolver } from 
 import { readMachineCode } from "./machine-code.js";
 import { readOrigin } from "./origin.js";
 import { readPackageDir, scanPackage, withMachineCode, type ScanResult } from "./scan.js";
+import { asOne, fileFolder, joinScans, perFile, type FileFacts } from "./tv-files.js";
 import { cosignSigner } from "./signer.js";
 import { isSignedStoreRelease } from "./store-release.js";
 
@@ -65,7 +66,9 @@ const USAGE = `Usage: tizenshelf-catalog <command> [options]
 
   fetch-artifact --entry ENTRY.json --out DIR [--keep FILE]
                downloads the pinned artifact, checks size and hash, unpacks it; a native app
-               (.tpk) must also be one the store installs and say what the entry says
+               (.tpk) must also be one the store installs and say what the entry says; of an
+               entry with several files each goes to its own folder, DIR/tizen-X.Y;
+               --keep writes the first to FILE and each other one to FILE.tizen-X.Y
   check-media  --entry ENTRY.json
                downloads the icon, screenshots and art, checks size, hash, format and pixel size
   review       --entry ENTRY.json --dir DIR --clamav clean|infected|error --osv clean|vulnerable|error
@@ -266,10 +269,14 @@ function stampCommand(flags: Flags, { out }: Run): Promise<number> {
 
 async function fetchArtifactCommand(flags: Flags, { out }: Run): Promise<number> {
   const entry = readEntry(one(flags, "entry"));
-  const data = await downloadArtifact(entry);
-  if (entry.kind === "tpk") tpk.checkTpkEntry(entry, await tpk.openTpk(data));
-  if (flags.has("keep")) writeFileSync(one(flags, "keep"), data);
-  await unpackArtifact(data, one(flags, "out"));
+  const dir = one(flags, "out");
+  for (const [index, file] of perFile(entry).entries()) {
+    const data = await downloadArtifact(file);
+    if (file.kind === "tpk") tpk.checkTpkEntry(file, await tpk.openTpk(data));
+    if (flags.has("keep"))
+      writeFileSync(one(flags, "keep") + (index === 0 ? "" : "." + fileFolder(file)), data);
+    await unpackArtifact(data, entry.files ? join(dir, fileFolder(file)) : dir);
+  }
   out(`unpacked ${entry.id}`);
   return 0;
 }
@@ -421,24 +428,38 @@ function readYara(flags: Flags): YaraResult | null {
 }
 
 function scanOf(entry: CatalogEntry, dir: string): ScanResult {
+  if (entry.files) {
+    return joinScans(
+      perFile(entry).map((file) => {
+        const folder = fileFolder(file);
+        return { folder, scan: scanOf(file, join(dir, folder)) };
+      })
+    );
+  }
   const files = readPackageDir(dir);
   const scan = scanPackage(files);
   return entry.kind === "tpk" ? withMachineCode(scan, readMachineCode(files, dir)) : scan;
 }
 
 async function reviewCommand(flags: Flags, { out, deps }: Run): Promise<number> {
-  const entry = readEntry(one(flags, "entry"));
+  const listed = readEntry(one(flags, "entry"));
+  const entry = asOne(listed);
   checkUrgent(entry, flags);
   const previousPath = flags.get("previous")?.[0];
-  const previous = previousPath ? readEntry(previousPath) : undefined;
+  const before = previousPath ? readEntry(previousPath) : undefined;
+  const previous = before && asOne(before);
   const previousDir = flags.get("previous-dir")?.[0];
-  const scan = scanOf(entry, one(flags, "dir"));
-  const previousScan = previousDir ? scanOf(entry, previousDir) : undefined;
+  const scan = scanOf(listed, one(flags, "dir"));
+  const previousScan = previousDir ? scanOf(before ?? listed, previousDir) : undefined;
   const external = {
     clamav: choice(flags, "clamav", ["clean", "infected", "error"]),
     osv: choice(flags, "osv", ["clean", "vulnerable", "error"])
   };
   const resolved = await resolveSource(entry, deps);
+  const fileFacts: FileFacts[] = [];
+  for (const file of perFile(listed).slice(1)) {
+    fileFacts.push({ entry: file, resolved: await resolveSource(file, deps) });
+  }
   const integrity = integrityOf(flags, resolved);
   const dynamic = readDynamic(flags, entry);
   const rebuilt = flags.has("rebuild") ? (readJson(flags, "rebuild") as RebuildResult) : null;
@@ -460,6 +481,7 @@ async function reviewCommand(flags: Flags, { out, deps }: Run): Promise<number> 
     external,
     resolved,
     origin,
+    fileFacts,
     integrity,
     // A listed app was approved by a person only when its badge says someone reviewed it.
     prAuthor: flags.get("pr-author")?.[0],

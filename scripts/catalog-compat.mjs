@@ -116,7 +116,20 @@ export function fixture() {
       package: "org.example.native",
       source: { ...entry(NATIVE).source, asset: "a.tpk" },
       effects: ["machine-code"],
-      minTizen: "4.0"
+      minTizen: "4.0",
+      maxTizen: "9.0",
+      files: [
+        {
+          asset: "b.tpk",
+          artifact: {
+            url: "https://example.invalid/b.tpk",
+            sha256: "b".repeat(64),
+            size: 1024
+          },
+          minTizen: "10.0",
+          privileges: []
+        }
+      ]
     })
   );
   // An auto-merged update a day old, over the version every TV has: listed by every store.

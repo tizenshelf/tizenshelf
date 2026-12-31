@@ -11,16 +11,19 @@ import {
   isRevoked,
   MAX_CHANGES,
   nativeHosts,
+  tizenBelow,
   tpk,
   validateEntry,
+  withFile,
   type CatalogEntry,
-  type RevocationList
+  type RevocationList,
+  type TvFile
 } from "@tizenshelf/core";
 import { httpsFetch, integrityMatches } from "./artifact.js";
 import { pictures, type PictureDeps } from "./listing.js";
 import type { SourceResolver } from "./resolve.js";
 import { factsDescription, openLicense } from "./roster.js";
-import { entryPrivileges, scanPackage } from "./scan.js";
+import { entryPrivileges, scanPackage, type Effect } from "./scan.js";
 
 const MAX_ARTIFACT_BYTES = 200 * 1024 * 1024;
 
@@ -104,20 +107,17 @@ export async function bumpEntry(
     );
   }
   const data = await download(latest.artifactUrl, MAX_ARTIFACT_BYTES);
-  const sha256 = createHash("sha256").update(data).digest("hex");
-  if (latest.sha256 !== undefined && latest.sha256 !== sha256) {
-    throw new Error(`${entry.id}: the download does not match the digest GitHub lists`);
-  }
+  next.artifact = pinned(entry.id, latest, data);
   if (latest.integrity !== undefined && !integrityMatches(data, latest.integrity)) {
     throw new Error(`${entry.id}: the download does not match npm's integrity string`);
   }
-  next.artifact = { url: latest.artifactUrl, sha256, size: data.length };
   delete next.released;
   delete next.changes;
   delete next.urgent;
   if (latest.released) next.released = latest.released;
   const changes = latest.notes === undefined ? undefined : plainChanges(latest.notes);
   if (changes) next.changes = changes;
+  if (entry.files) next.files = await newFiles(entry, latest, resolver, download);
   const bumped = validateEntry(next);
   if (!refresh) return bumped;
   // A widget's privileges are what its own config.xml asks for. The review compares them with the
@@ -127,15 +127,67 @@ export async function bumpEntry(
     bumped.privileges = entryPrivileges(bumped.id, privileges);
   }
   if (bumped.kind === "tpk") {
-    const facts = await tpk.openTpk(data);
-    if (facts.packageId !== bumped.package)
-      throw new Error(`${entry.id}: the new version has another package id: ${facts.packageId}`);
-    bumped.privileges = facts.privileges;
-    bumped.hosts = nativeHosts(facts.privileges);
-    // (a person may have asked for a newer TV than the manifest does)
-    if (Number(facts.minTizen) > Number(bumped.minTizen)) bumped.minTizen = facts.minTizen;
+    const { privileges, minTizen } = await nativeFacts(bumped, data);
+    Object.assign(bumped, { privileges, minTizen });
+    bumped.hosts = nativeHosts(privileges);
   }
   return refreshEntry(bumped, refresh, data);
+}
+
+type Latest = Awaited<ReturnType<SourceResolver["latest"]>>;
+
+function pinned(id: string, latest: Latest, data: Buffer): CatalogEntry["artifact"] {
+  const sha256 = createHash("sha256").update(data).digest("hex");
+  if (latest.sha256 !== undefined && latest.sha256 !== sha256) {
+    throw new Error(`${id}: the download does not match the digest GitHub lists`);
+  }
+  return { url: latest.artifactUrl, sha256, size: data.length };
+}
+
+/** What the manifest of a new version says that the entry must say too. */
+async function nativeFacts(entry: CatalogEntry, data: Buffer) {
+  const facts = await tpk.openTpk(data);
+  if (facts.packageId !== entry.package)
+    throw new Error(`${entry.id}: the new version has another package id: ${facts.packageId}`);
+  return {
+    privileges: facts.privileges,
+    // (a person may have asked for a newer TV than the manifest does)
+    minTizen: tizenBelow(entry.minTizen, facts.minTizen) ? facts.minTizen : entry.minTizen,
+    machineCode: facts.machineCode.length > 0
+  };
+}
+
+/** The further files of a native app in its new version, each beside the same TVs as before. */
+async function newFiles(
+  entry: CatalogEntry,
+  latest: Latest,
+  resolver: SourceResolver,
+  download: Download
+): Promise<TvFile[]> {
+  const taken = new Set([latest.artifactUrl]);
+  const files: TvFile[] = [];
+  for (const old of entry.files ?? []) {
+    const one = withFile(entry, old);
+    const found = await resolver.latest(one);
+    const { source } = found;
+    // The resolver falls back to any .tpk of the release: one for other TVs must not pass for this.
+    if (source.type !== "github-release" || taken.has(found.artifactUrl))
+      throw new Error(`${entry.id}: the new release has no file for Tizen ${old.minTizen}`);
+    taken.add(found.artifactUrl);
+    const data = await download(found.artifactUrl, MAX_ARTIFACT_BYTES);
+    const { privileges, minTizen, machineCode } = await nativeFacts(one, data);
+    const effects: Effect[] = (old.effects ?? []).filter((effect) => effect !== "machine-code");
+    if (machineCode) effects.push("machine-code");
+    files.push({
+      asset: source.asset,
+      artifact: pinned(entry.id, found, data),
+      minTizen,
+      ...(old.maxTizen ? { maxTizen: old.maxTizen } : {}),
+      privileges,
+      ...(effects.length ? { effects: effects.sort() } : {})
+    });
+  }
+  return files;
 }
 
 /** The notes of the release an entry lists, when GitHub has a release for its tag. */

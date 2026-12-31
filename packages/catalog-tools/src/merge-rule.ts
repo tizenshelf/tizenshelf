@@ -20,6 +20,7 @@ import { domainOf, isReservedName } from "./hosts.js";
 import type { Origin } from "./origin.js";
 import type { RebuildResult } from "./rebuild.js";
 import type { ResolvedFacts } from "./resolve.js";
+import type { FileFacts } from "./tv-files.js";
 import { entryPrivileges, type Effect, type Finding, type ScanResult } from "./scan.js";
 
 export interface ExternalResults {
@@ -44,6 +45,8 @@ export interface MergeInput {
   resolved: ResolvedFacts | null;
   /** The workflow a native app comes from; without it nobody checked. */
   origin?: Origin;
+  /** The same for the further files of a native app. */
+  fileFacts?: FileFacts[];
   /** For an npm package: whether the downloaded file matches the registry's integrity string. */
   integrity?: "ok" | "mismatch";
   /** Who opened the pull request, and the update bot's login; only the bot's pull requests can merge alone. */
@@ -536,6 +539,15 @@ function unresolvedSource(input: MergeInput): string[] {
   );
 }
 
+function otherFiles({ fileFacts = [] }: MergeInput): string[] {
+  return fileFacts.flatMap(({ entry, resolved }) =>
+    reasonIf(
+      resolved?.assetUrl !== entry.artifact.url || resolved.assetSha256 !== entry.artifact.sha256,
+      `GitHub does not confirm the address and the digest of the file for Tizen ${entry.minTizen}.`
+    )
+  );
+}
+
 function urgent({ entry }: MergeInput): string[] {
   return reasonIf(!!entry.urgent, "Only a person may call a version urgent.");
 }
@@ -710,6 +722,7 @@ const RULES: Rule[] = [
   yaraMatches,
   rebuildFromSource,
   unresolvedSource,
+  otherFiles,
   urgent,
   revokedByList,
   revokedByEntry,

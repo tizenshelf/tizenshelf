@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import test from "node:test";
@@ -271,4 +271,143 @@ test("publish refuses two entries with one package id", async () => {
     }),
     /quiz-two\.json: quiz-app\.json has the package id org\.example\.quiz already/
   );
+});
+
+const NEW_TV = "https://example.invalid/tizen10.tpk";
+/** An entry whose second file, for Tizen 10, has machine code and asks for another privilege. */
+function twoFiles() {
+  const old = makeTpk({});
+  const own = makeTpk({ api: "10.0", privileges: [LAUNCH] }, library);
+  const file = {
+    asset: "quiz-1.1.0-tizen10.tpk",
+    artifact: { url: NEW_TV, sha256: sha256(own), size: own.length },
+    minTizen: "10.0",
+    privileges: [LAUNCH],
+    effects: ["machine-code"]
+  };
+  return { old, own, entry: listed(old, { maxTizen: "9.0", files: [file] }) };
+}
+
+test("every file of an app is checked against its own part of the entry", async () => {
+  const { old, own, entry: app } = twoFiles();
+  const fetchAll = async (listing) => {
+    const dir = tempDir();
+    const file = path.join(dir, "e.json");
+    writeFileSync(file, JSON.stringify(listing));
+    const real = globalThis.fetch;
+    const { error } = console;
+    const errors = [];
+    console.error = (line) => errors.push(line);
+    globalThis.fetch = async (url) => new Response(String(url) === NEW_TV ? own : old);
+    try {
+      const out = path.join(dir, "out");
+      mkdirSync(out);
+      const keep = path.join(out, "artifact");
+      const args = ["fetch-artifact", "--entry", file, "--out", out, "--keep", keep];
+      if ((await main(args, () => {})) !== 0) return errors.join();
+      assert.deepEqual([readFileSync(keep), readFileSync(keep + ".tizen-10.0")], [old, own]);
+      return readdirSync(out).sort();
+    } finally {
+      globalThis.fetch = real;
+      console.error = error;
+    }
+  };
+  // (origin.sh asks GitHub about every file, by these names)
+  assert.deepEqual(await fetchAll(app), [
+    "artifact",
+    "artifact.tizen-10.0",
+    "tizen-10.0",
+    "tizen-7.0"
+  ]);
+  const quiet = { ...app, files: [{ ...app.files[0], effects: undefined }] };
+  assert.match(await fetchAll(quiet), /it has machine code, and the entry does not say so/);
+  const asksLess = { ...app, files: [{ ...app.files[0], privileges: [] }] };
+  assert.match(await fetchAll(asksLess), /its privileges are not the entry's/);
+});
+
+test("a person sees what all files ask for and do, and a file that GitHub does not confirm", () => {
+  const { old, own, entry: app } = twoFiles();
+  const scans = [
+    { folder: "tizen-7.0", scan: tools.scanPackage(filesOf(old)) },
+    {
+      folder: "tizen-10.0",
+      scan: tools.withMachineCode(tools.scanPackage(filesOf(own)), {
+        hosts: [],
+        findings: [finding("starts-programs", "execlp")]
+      })
+    }
+  ];
+  const together = tools.asOne(app);
+  assert.deepEqual(together.privileges, [LAUNCH, INTERNET]);
+  assert.deepEqual(together.effects, ["machine-code"]);
+  const facts = (assetSha256) => [
+    { entry: tools.perFile(app)[1], resolved: { ownerId: 1234, assetUrl: NEW_TV, assetSha256 } }
+  ];
+  const checked = (assetSha256) =>
+    review({
+      entry: together,
+      previous: together,
+      scan: tools.joinScans(scans),
+      previousScan: tools.joinScans(scans),
+      resolved: { ownerId: 1234, assetUrl: app.artifact.url, assetSha256: sha256(old) },
+      fileFacts: facts(assetSha256),
+      origin: { ...origin, ref: "refs/tags/" + app.source.tag }
+    });
+  assert.equal(checked(sha256(own)).reasons.length, 1);
+  assert.match(checked("f".repeat(64)).reasons.join(), /does not confirm.*file for Tizen 10\.0/);
+  assert.equal(tools.joinScans(scans).findings.at(-1).file, "tizen-10.0/lib/libcore.so");
+});
+
+test("the bot brings every file of the new release, or none", async () => {
+  const { entry: app } = twoFiles();
+  const fresh = {
+    "quiz-2.tpk": makeTpk({ version: "2.0.0" }),
+    "quiz-2-tizen10.tpk": makeTpk({ version: "2.0.0", api: "10.0" })
+  };
+  const run = (nameFor) =>
+    tools.bumpEntry(
+      app,
+      {
+        resolve: async () => ({}),
+        latest: async (one) => {
+          const asset = nameFor(one);
+          return {
+            source: { ...one.source, tag: "v2.0.0", asset },
+            artifactUrl: "https://example.invalid/" + asset
+          };
+        }
+      },
+      async (url) => fresh[url.split("/").pop()]
+    );
+  const next = await run((one) => (one.minTizen === "10.0" ? "quiz-2-tizen10.tpk" : "quiz-2.tpk"));
+  assert.equal(next.artifact.sha256, sha256(fresh["quiz-2.tpk"]));
+  assert.deepEqual(next.files, [
+    {
+      asset: "quiz-2-tizen10.tpk",
+      artifact: {
+        url: "https://example.invalid/quiz-2-tizen10.tpk",
+        sha256: sha256(fresh["quiz-2-tizen10.tpk"]),
+        size: fresh["quiz-2-tizen10.tpk"].length
+      },
+      minTizen: "10.0",
+      privileges: [INTERNET]
+    }
+  ]);
+  await assert.rejects(
+    run(() => "quiz-2.tpk"),
+    /the new release has no file for Tizen 10\.0/
+  );
+});
+
+test("the watch reports a further file that was replaced", async () => {
+  const { entry: app } = twoFiles();
+  const report = await tools.watchEntries([app], {
+    resolve: async (one) => ({
+      ownerId: 1234,
+      assetUrl: one.artifact.url,
+      assetSha256: one.minTizen === "10.0" ? "f".repeat(64) : one.artifact.sha256
+    })
+  });
+  assert.equal(report.changed.length, 1);
+  assert.match(report.changed[0].changes.join(), /release file digest/);
 });

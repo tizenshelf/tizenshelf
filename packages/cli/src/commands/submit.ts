@@ -185,6 +185,12 @@ function updated(previous: CatalogEntry, next: CatalogEntry, drafted: CatalogEnt
 
 /** The TV installs a native app only when the entry says what the new manifest says. */
 function nativeFacts(previous: CatalogEntry, drafted: CatalogEntry): Partial<CatalogEntry> {
+  if (previous.files) {
+    throw new CliError(
+      "The catalog lists several files of this app, one for each kind of TV.",
+      "The catalog's update bot proposes the new version with all of them."
+    );
+  }
   if (drafted.package !== previous.package) {
     throw new CliError(
       `The new version has the package id ${String(drafted.package)}, and the catalog lists ${String(previous.package)}.`,

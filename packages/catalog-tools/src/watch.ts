@@ -9,6 +9,7 @@
 
 import type { CatalogEntry } from "@tizenshelf/core";
 import type { ResolvedFacts, SourceResolver } from "./resolve.js";
+import { perFile } from "./tv-files.js";
 
 export interface WatchReport {
   /** Entries whose upstream no longer matches what they pin, each with plain-English changes. */
@@ -54,15 +55,18 @@ export async function watchEntries(
 ): Promise<WatchReport> {
   const report: WatchReport = { changed: [], unreachable: [] };
   for (const entry of entries) {
-    let facts: ResolvedFacts;
+    const changes = new Set<string>();
     try {
-      facts = await resolver.resolve(entry);
+      for (const file of perFile(entry)) {
+        for (const change of upstreamChanges(file, await resolver.resolve(file))) {
+          changes.add(change);
+        }
+      }
     } catch {
       report.unreachable.push(entry.id);
       continue;
     }
-    const changes = upstreamChanges(entry, facts);
-    if (changes.length) report.changed.push({ id: entry.id, changes });
+    if (changes.size) report.changed.push({ id: entry.id, changes: [...changes] });
   }
   return report;
 }
