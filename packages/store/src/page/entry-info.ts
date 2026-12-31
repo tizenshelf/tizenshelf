@@ -2,7 +2,7 @@
 // Small read helpers over catalog entries and the store snapshot, shared by Home and the app page.
 
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { tvYear, versionParts } from "@tizenshelf/core/dist/labels";
+import { tvYear, versionParts, type TvYears } from "@tizenshelf/core/dist/labels";
 import type { AppView, CommunityView, Preview, StoreState } from "./api";
 import type { ListedEntry } from "./state-types";
 import { lines } from "./tokens";
@@ -16,6 +16,9 @@ export function two(n: number): string {
 /* eslint-disable @typescript-eslint/restrict-plus-operands -- numbers join into display text */
 
 addStrings({
+  "app.tvYear": "{year} TVs and newer",
+  "app.tvYears": "{from} to {to} TVs",
+  "app.tvYearOnly": "{year} TVs",
   "app.hostsDeclared": "Sites it may reach",
   "app.hostsDetail": "Every other site is blocked by the app's own rules.",
   "app.hostsAny": "Any site",
@@ -253,4 +256,9 @@ export function versionWords(version: string): string {
 export function timeText(iso: string): string {
   const d = new Date(iso);
   return two(d.getHours()) + ":" + two(d.getMinutes());
+}
+
+export function yearsText({ from, to }: TvYears): string {
+  if (to === null) return t("app.tvYear", { year: from });
+  return from === to ? t("app.tvYearOnly", { year: to }) : t("app.tvYears", { from, to });
 }

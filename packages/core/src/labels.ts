@@ -64,3 +64,29 @@ export function tvYear(minTizen: string): number | null {
   }
   return null;
 }
+
+/** Model years of TVs: the first, and the last, or null for all newer ones. */
+export interface TvYears {
+  from: number;
+  to: number | null;
+}
+
+/** The TVs that an app has a file for; null when the first of them is past the table's end. */
+export function tvYears(
+  app: Pick<CatalogEntry, "minTizen" | "maxTizen" | "files">
+): TvYears | null {
+  const from = tvYear(app.minTizen);
+  if (from === null) return null;
+  const ends = [app, ...(app.files ?? [])].map(function (file) {
+    return file.maxTizen ? tizenNumber(file.maxTizen) : Infinity;
+  });
+  const end = Math.max(...ends);
+  const last = TIZEN_TV_YEARS[TIZEN_TV_YEARS.length - 1];
+  if (end > tizenNumber(last[0])) return { from: from, to: null };
+  const years = TIZEN_TV_YEARS.filter(function (row) {
+    return tizenNumber(row[0]) <= end;
+  }).map(function (row) {
+    return row[1];
+  });
+  return { from: from, to: Math.max(from, ...years) };
+}

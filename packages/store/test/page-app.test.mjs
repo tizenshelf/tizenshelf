@@ -144,8 +144,10 @@ test("the ribbon says when it was released and which TVs it works on", async () 
   const html = render(h(Ribbon, { entry: entry("r", "verified", { released: "2026-12-04" }) }));
   assert.match(html, /<bdi>Updated Dec 4<\/bdi>/);
   assert.match(html, /2017 TVs and newer/);
-  assert.equal(worksOn("5.5"), "2020 TVs and newer");
-  assert.equal(worksOn("12.0"), "Tizen 12.0+");
+  assert.equal(worksOn({ minTizen: "5.5" }), "2020 TVs and newer");
+  assert.equal(worksOn({ minTizen: "4.0", maxTizen: "5.5" }), "2018 to 2020 TVs");
+  assert.equal(worksOn({ minTizen: "5.5", maxTizen: "5.5" }), "2020 TVs");
+  assert.equal(worksOn({ minTizen: "12.0" }), "Tizen 12.0+");
   assert.doesNotMatch(render(h(Ribbon, { entry: entry("o", "verified") })), /Updated/);
   // an app found on the TV: no version is claimed for it
   assert.match(html, /Version/);

@@ -5,7 +5,7 @@
 
 import { h, type ComponentChildren, type VNode } from "preact";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { tvYear, versionParts } from "@tizenshelf/core/dist/labels";
+import { tvYears, versionParts } from "@tizenshelf/core/dist/labels";
 import { listedPrivileges } from "@tizenshelf/core/dist/privileges";
 import {
   dayText,
@@ -16,7 +16,8 @@ import {
   directionOf,
   textsOf,
   versionOf,
-  versionWords
+  versionWords,
+  yearsText
 } from "./entry-info";
 import { addCss, tall } from "./css";
 import { Focusable } from "./focusable";
@@ -32,7 +33,6 @@ addStrings({
   "app.updated": "Updated",
   "app.size": "Size",
   "app.worksOn": "Works on",
-  "app.tvYear": "{year} TVs and newer",
   "app.tizenUp": "Tizen {v}+",
   "app.route": "How it was checked",
   "app.pinned": "One exact file",
@@ -208,12 +208,10 @@ function Facts(props: { facts: Fact[]; small?: boolean }): VNode {
   );
 }
 
-/** The model years an app runs on, from the Tizen version it needs. */
-export function worksOn(minTizen: string): string {
-  const year = tvYear(minTizen);
-  return year === null
-    ? t("app.tizenUp", { v: minTizen })
-    : t("app.tvYear", { year: String(year) });
+/** The model years an app runs on, from the Tizen versions its files are for. */
+export function worksOn(app: Parameters<typeof tvYears>[0]): string {
+  const years = tvYears(app);
+  return years ? yearsText(years) : t("app.tizenUp", { v: app.minTizen });
 }
 
 /** One line of plain facts: its version, size, when it was released and the TVs it runs on. */
@@ -222,7 +220,7 @@ export function Ribbon(props: { entry: CatalogEntry; installed: AppView | null }
   // "" is an app found on the TV, whose version nobody knows, or one on its way for the first time
   const comes = !installed || (installed.status === "installing" && !installed.version);
   const version = comes ? versionOf(e) : installed.version;
-  const facts = [sizeText(e.artifact.size), worksOn(e.minTizen)];
+  const facts = [sizeText(e.artifact.size), worksOn(e)];
   if (e.released) facts.splice(1, 0, t("app.updated") + " " + dayText(e.released + "T12:00:00"));
   if (version) {
     const words = versionWords(version);

@@ -5,14 +5,15 @@
 import { Fragment, h, type ComponentChildren, type VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { tvYear } from "@tizenshelf/core/dist/labels";
+import { tvYears } from "@tizenshelf/core/dist/labels";
 import {
   directionOf,
   refusedText,
   sizeText,
   textsOf,
   versionOf,
-  versionText
+  versionText,
+  yearsText
 } from "../page/entry-info";
 import { addStrings, isRtl, language, t } from "../page/i18n";
 import { Icon, type IconName } from "../page/icons";
@@ -66,7 +67,6 @@ addStrings({
   "phone.size": "Size",
   "phone.needs": "You need",
   "phone.runsOn": "Runs on",
-  "phone.tvYear": "{year} TVs and newer",
   "phone.need.own-server": "Your own media server",
   "phone.need.gaming-pc": "A gaming PC at home",
   "phone.need.account": "An account with the service",
@@ -333,7 +333,7 @@ export function AppPage(props: {
   still: boolean;
 }): VNode {
   const { entry, state, standing } = props;
-  const year = tvYear(entry.minTizen);
+  const years = tvYears(entry);
   const facts: [string, string][] = [
     ["phone.review", t(entry.badge === "community" ? "common.community" : "common.reviewed")],
     ["phone.version", versionText(versionOf(entry))],
@@ -341,7 +341,7 @@ export function AppPage(props: {
   ];
   if (entry.requires?.length)
     facts.push(["phone.needs", entry.requires.map((need) => t("phone.need." + need)).join(", ")]);
-  if (year) facts.push(["phone.runsOn", t("phone.tvYear", { year })]);
+  if (years) facts.push(["phone.runsOn", yearsText(years)]);
   const author = standing.is === "on" || standing.is === "free";
   const shots = (state.screenshots as Record<string, string[] | undefined>)[entry.id] ?? [];
   return (

@@ -14,6 +14,7 @@ const {
   installedPart,
   PRESENTATION_FIELDS,
   tvYear,
+  tvYears,
   versionLabel,
   versionParts
 } = { ...require("../dist/index.js"), ...require("../dist/catalog.js") };
@@ -521,6 +522,21 @@ test("a minimum Tizen version reads as a TV model year", () => {
   assert.equal(tvYear("6.1"), 2022);
   assert.equal(tvYear("9.0"), 2025);
   assert.equal(tvYear("10.0"), null);
+});
+
+test("an app whose files are all for older TVs names the last model year too", () => {
+  const years = (minTizen, maxTizen, files) => tvYears({ minTizen, maxTizen, files });
+  assert.deepEqual(years("4.0"), { from: 2018, to: null });
+  assert.deepEqual(years("4.0", "5.5"), { from: 2018, to: 2020 });
+  assert.deepEqual(years("5.5", "5.5"), { from: 2020, to: 2020 });
+  // (the TVs of Tizen 6.0 are the last ones below 6.4)
+  assert.deepEqual(years("6.0", "6.4"), { from: 2021, to: 2021 });
+  assert.deepEqual(years("4.0", "10.0"), { from: 2018, to: null });
+  assert.equal(years("10.0", "10.0"), null);
+  // the whole app, on the website
+  const newer = (maxTizen) => [{ minTizen: "6.0", maxTizen }];
+  assert.deepEqual(years("4.0", "5.5", newer()), { from: 2018, to: null });
+  assert.deepEqual(years("4.0", "5.5", newer("8.0")), { from: 2018, to: 2024 });
 });
 
 test("the public-level privileges beyond the first list pass", () => {

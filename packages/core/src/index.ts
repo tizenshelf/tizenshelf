@@ -62,7 +62,7 @@ export {
   validateEntry,
   withFile
 } from "./catalog";
-export { TIZEN_TV_YEARS, tvYear, versionLabel, versionParts } from "./labels";
+export { TIZEN_TV_YEARS, tvYear, tvYears, versionLabel, versionParts } from "./labels";
 export type { VersionParts } from "./labels";
 export {
   BOOKKEEPING_FIELDS,

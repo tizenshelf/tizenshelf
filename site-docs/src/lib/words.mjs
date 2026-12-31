@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The catalog's values in the website's words.
-import { tvYear, versionLabel, versionParts } from "../../../packages/core/src/labels.ts";
+import { tvYears, versionLabel, versionParts } from "../../../packages/core/src/labels.ts";
 import { accessFor } from "../../../packages/store/src/page/privileges.ts";
 
 export const CATEGORY = {
@@ -72,6 +72,9 @@ export const sizeText = (bytes) =>
     : `${String(Math.max(1, Math.round(bytes / 1024)))} KB`;
 
 export function tvsText(app) {
-  const year = tvYear(app.minTizen);
-  return year ? `${String(year)} TVs and newer` : `Tizen ${app.minTizen} and newer`;
+  const years = tvYears(app);
+  if (!years) return `Tizen ${app.minTizen} and newer`;
+  const { from, to } = years;
+  if (!to) return `${String(from)} TVs and newer`;
+  return from === to ? `${String(from)} TVs` : `${String(from)} to ${String(to)} TVs`;
 }

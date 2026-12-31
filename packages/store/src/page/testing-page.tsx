@@ -556,7 +556,7 @@ function nowOf(p: PageProps): Now {
     acts: row ? [installAct(p, t("testing.try"))].concat(next) : next.concat(back),
     status: [{ text: t("testing.notYet") } as StatusPart].concat(
       since,
-      facts ? [{ text: sizeText(facts.size) }, { text: worksOn(facts.minTizen) }] : []
+      facts ? [{ text: sizeText(facts.size) }, { text: worksOn(facts) }] : []
     ),
     why: null
   };
