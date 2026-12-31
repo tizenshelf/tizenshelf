@@ -232,7 +232,9 @@ export function isPublicPrivilege(name: string): boolean {
  * Public-level too, under the names that only a native app has for them
  * (security-privileges.md in https://github.com/Samsung/tizen-docs).
  */
-const NATIVE_PRIVILEGES = ["appmanager.launch", "packagemanager.info"].map((name) => TIZEN + name);
+const NATIVE_PRIVILEGES = ["appmanager.launch", "packagemanager.info", "systeminfo"].map(
+  (name) => TIZEN + name
+);
 
 /** Whether a .tpk may ask for this privilege. */
 export function isNativePrivilege(name: string): boolean {

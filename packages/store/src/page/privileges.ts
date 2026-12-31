@@ -58,7 +58,8 @@ const ICONS: Record<string, IconName> = {
 /** What a native app calls it, and the name whose words fit. */
 const NATIVE_NAMES: Record<string, string | undefined> = {
   "appmanager.launch": "application.launch",
-  "packagemanager.info": "package.info"
+  "packagemanager.info": "package.info",
+  systeminfo: "system"
 };
 
 const WARNED = [

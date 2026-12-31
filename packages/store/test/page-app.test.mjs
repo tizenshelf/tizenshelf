@@ -112,14 +112,16 @@ test("a native app: its machine code in one line, and its privileges in words", 
     kind: "tpk",
     effects: ["machine-code"],
     hosts: ["*"],
-    privileges: ["internet", "appmanager.launch"].map((n) => "http://tizen.org/privilege/" + n)
+    privileges: ["internet", "appmanager.launch", "system", "systeminfo"].map(
+      (n) => "http://tizen.org/privilege/" + n
+    )
   });
   const html = render(h(Effects, { entry: listed }));
   assert.match(html, /Contains machine code that we can only check in part/);
   assert.doesNotMatch(html, /<small>|app\.fx/);
   assert.deepEqual(
     accessRows(listed).map((row) => row.title),
-    ["Any site", "Start other apps"]
+    ["Any site", "Start other apps", "TV details"]
   );
   assert.equal(
     accessFor("http://tizen.org/privilege/packagemanager.info").title,

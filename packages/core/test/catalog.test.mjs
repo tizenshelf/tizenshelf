@@ -539,7 +539,11 @@ const native = {
   package: "org.example.quiz",
   minTizen: "4.0",
   source: { ...base.source, asset: "quiz.tpk" },
-  privileges: [...base.privileges, "http://tizen.org/privilege/appmanager.launch"],
+  privileges: [
+    ...base.privileges,
+    "http://tizen.org/privilege/appmanager.launch",
+    "http://tizen.org/privilege/systeminfo"
+  ],
   hosts: ["*"],
   effects: ["machine-code"]
 };

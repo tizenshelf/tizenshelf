@@ -418,6 +418,8 @@ export function accessRows(e: CatalogEntry): AccessRow[] {
   });
   listedPrivileges(e).forEach((p) => {
     const row = accessFor(p);
+    // (a native app can ask for one thing under two names)
+    if (rows.some((other) => other.title === row.title)) return;
     if (!(groups.length > 0 && row.icon === "globe" && p.includes("internet"))) rows.push(row);
   });
   return rows;
