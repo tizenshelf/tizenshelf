@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import assert from "node:assert/strict";
 import test from "node:test";
-import { comesFrom, glides } from "../build/page/row-moves.js";
+import { comesFrom, glides, pairs } from "../build/page/row-moves.js";
 import { sameStart } from "../build/page/testing-focus.js";
 
 const at = (x, w, off = 0) => ({ x, w, off });
@@ -31,6 +31,17 @@ test("nothing glides over another part: the one that changed fades, or the headi
   const next = way(510, 277, 40);
   const other = way(550, 326, 144);
   assert.deepEqual(glides([goes, next, other]), [next, other]);
+});
+
+test("a button that moves up a place stays itself; the new one before it comes on its own", () => {
+  const button = (name, words) => ({ name, words, button: true });
+  const line = { name: "line", words: "Removing", button: false };
+  const next = button("b-1", "Next: App 7");
+  const ends = [button("b-1", "Try"), button("b-2", "Next: App 7")];
+  assert.deepEqual(pairs([line, next], ends), [undefined, next]);
+  // one whose words change in its place is still that button
+  const cancel = button("b-1", "Cancel");
+  assert.deepEqual(pairs([line, cancel], [line, next]), [line, cancel]);
 });
 
 test("the tiles that both lists begin with stay in sight", () => {
