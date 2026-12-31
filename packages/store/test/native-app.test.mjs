@@ -20,7 +20,7 @@ const { createAppsStore } = require("../build/service/apps.js");
 const { createAppFinder } = require("../build/service/found-apps.js");
 const { createInstaller } = require("../build/service/installer.js");
 const { createQueue } = require("../build/service/queue.js");
-const { repackDue } = require("../build/service/scheduler.js");
+const { offeredUpdate, repackDue } = require("../build/service/scheduler.js");
 const { stagedSha256, stageFile, sweepStaged } = require("../build/service/stage.js");
 const { createUndo } = require("../build/service/undo.js");
 const { strangersEntry } = require("../build/service/waiting-list.js");
@@ -261,15 +261,42 @@ test("after a new set-up the app is found, and only under its own package", asyn
   assert.deepEqual([...s.tv.installed.keys()], ["org.example.quiz.more"]);
 });
 
+test("an older version that is found gets the catalog's, and an undone one is not offered again", async () => {
+  const s = setup(nativeArtifact("quiz", "1.1.0"));
+  const offered = () => offeredUpdate(s.record(), s.catalog)?.source.tag;
+  s.tv.installed.set(PKG, { version: "1.0.0", packageId: PKG });
+  await s.finder.find(s.catalog.entry("quiz"));
+  assert.equal(offered(), "v1.1.0");
+  assert.equal((await s.run("update")).ok, true);
+  assert.equal(offered(), undefined);
+  s.catalog.publish(nativeArtifact("quiz", "1.2.0"));
+  assert.equal((await s.run("update")).ok, true);
+  assert.equal((await s.run("undo")).ok, true);
+  await s.finder.find(s.catalog.entry("quiz"));
+  assert.deepEqual([s.record().version, offered()], ["v1.1.0", undefined]);
+});
+
+test("a manifest that lags behind its release costs one update after a new set-up", async () => {
+  const s = setup(
+    nativeArtifact("quiz", "1.0.0", {
+      listed: { source: { ...nativeArtifact("quiz").entry.source, tag: "v1.0.1" } }
+    })
+  );
+  s.tv.installed.set(PKG, { version: "1.0.0", packageId: PKG });
+  await s.finder.find(s.catalog.entry("quiz"));
+  assert.equal((await s.run("update")).ok, true);
+  assert.equal(s.record().version, "v1.0.1");
+  assert.equal(offeredUpdate(s.record(), s.catalog), null);
+});
+
 test("an id with a dash is read whole from the TV's list", async () => {
   const s = setup(nativeArtifact("quiz", "1.0.0", { app: { pkg: "org.my-app" } }));
   s.tv.installed.set("org.my-app", { version: "0.9.0", packageId: "org.my-app" });
   assert.match(appList("org.my-app"), /=org\.my-app-------------/);
   await s.finder.find(s.catalog.entry("quiz"));
-  // (another version than the catalog's: nobody knows which)
   assert.deepEqual(
     [s.record().appId, s.record().version, s.record().tpk],
-    ["org.my-app", "", "0.9.0"]
+    ["org.my-app", "0.9.0", "0.9.0"]
   );
 });
 

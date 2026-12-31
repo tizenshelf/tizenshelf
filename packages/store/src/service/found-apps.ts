@@ -15,7 +15,7 @@ import type { StoreEvent } from "./api";
 import type { AppRecord, AppsStore } from "./apps";
 import { sameVersion } from "./catalog-sync";
 import type { Sdb } from "./jobs";
-import type { TizenFacade, TvApp } from "./tizen-facade";
+import type { TizenFacade } from "./tizen-facade";
 import type { Queue } from "./queue";
 import { STORE_ENTRY_ID } from "./self-update";
 import type { SettingsStore } from "./settings";
@@ -64,10 +64,9 @@ function appOf(ids: string[], packageId: string): string | undefined {
   });
 }
 
-/** The version written into an app, when the catalog could name it so: any app can carry the name. */
-function versionIn(info: TvApp | null): string {
-  const packed = info?.packed ?? "";
-  return packed.length <= VERSION_MAX && isVersionName(packed) ? packed : "";
+/** The version that an app carries, when the catalog could name it so: any app can carry the name. */
+function versionIn(carried = ""): string {
+  return carried.length <= VERSION_MAX && isVersionName(carried) ? carried : "";
 }
 
 function recordIfNative(
@@ -86,12 +85,14 @@ function recordIfNative(
       return d.tizen.appInfo(id).then(function (info) {
         if (info?.packageId !== packageId || info.version === undefined) return;
         if (holderOf(d, packageId) || d.apps.get(entry.id) || busy(entry.id)) return;
-        const known = !d.otherKey(id) && sameVersion(info.version, entryVersion(entry));
+        const listed = entryVersion(entry);
+        const own = sameVersion(info.version, listed) ? listed : versionIn(info.version);
         keep(d, id, {
           entryId: entry.id,
           packageId: packageId,
           appId: id,
-          version: known ? entryVersion(entry) : "",
+          // (another tool's app may be another file under the same version)
+          version: d.otherKey(id) ? "" : own,
           counter: 1,
           tpk: info.version,
           status: "installed",
@@ -128,7 +129,7 @@ function recordIfFound(
       packageId: packageId,
       appId: own,
       // (a tried app may be another file under the same version)
-      version: low === null ? versionIn(info) : "",
+      version: low === null ? versionIn(info?.packed) : "",
       counter: counter,
       status: "installed",
       policy: low !== null || entry.badge === "community" ? "ask" : d.settings.get().defaultPolicy,
