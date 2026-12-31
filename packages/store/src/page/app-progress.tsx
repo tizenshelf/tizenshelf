@@ -321,7 +321,7 @@ addCss(
     ".ap-line{flex:none;width:" + String(LINE) + "px;height:78px;margin-right:32px}",
     ".os-acts>.ap-line{margin-right:0}",
     // (larger text grows upwards, and its lowest letters keep their room over the line)
-    ".ap-line .w{display:flex;align-items:baseline;height:calc(10px + 1.5em);margin-top:calc(48px - 1.5em);padding-top:9px;box-sizing:border-box;font-weight:600;color:" +
+    ".ap-line .w{display:flex;align-items:baseline;height:calc(10px + 1.5em);margin-top:calc(48px - 1.5em);padding-top:8px;box-sizing:border-box;font-weight:600;color:" +
       ev.text +
       "}",
     // (the label's room for tall letters goes over the line: its words stand on the percent's baseline)
