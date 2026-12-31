@@ -49,6 +49,9 @@ test("a drafted entry says what the manifest says", () => {
   const offline = tools.draftEntry(filesOf(makeTpk({ privileges: [] })));
   assert.deepEqual(offline.hosts, []);
   assert.equal(offline.effects, undefined);
+  const inApp = '<background-category value="background-network"/>';
+  const stays = tools.draftEntry(filesOf(makeTpk({ inApp }, library)));
+  assert.deepEqual(stays.effects, ["machine-code", "service"]);
 });
 
 test("a manifest that the store refuses is a finding in the scan", () => {

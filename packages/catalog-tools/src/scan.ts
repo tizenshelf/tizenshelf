@@ -305,6 +305,7 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
   const findings: Finding[] = [];
   const services: string[] = [];
   let manifest: Record<string, string> | undefined;
+  let keepsRunning = false;
   for (const [name, data] of [...files].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const fileHash = createHash("sha256").update(data).digest("hex").slice(0, 16);
     const found = (rule: Rule, excerpt: string, line?: number) => {
@@ -339,9 +340,10 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
     }
     if (name === tpk.TPK_MANIFEST) {
       try {
-        const asked = tpk.readTpkManifest(data.toString("utf8")).privileges;
-        privileges.push(...asked);
-        declaredHosts.push(...nativeHosts(asked));
+        const native = tpk.readTpkManifest(data.toString("utf8"));
+        privileges.push(...native.privileges);
+        declaredHosts.push(...nativeHosts(native.privileges));
+        keepsRunning = native.keepsRunning;
       } catch (error) {
         found("unreadable-config", (error as Error).message.slice(0, 200));
       }
@@ -380,6 +382,7 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
       }
     });
   }
+  const effects = effectsOf(files, findings, hosts.filter(isHomeNetwork), services, manifest);
   return {
     privileges: sortedUnique(privileges),
     hosts: sortedUnique(hosts.filter(internet)),
@@ -388,7 +391,8 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
     declaredHosts: sortedUnique(declaredHosts),
     findings,
     ...(manifest ? { manifest } : {}),
-    effects: effectsOf(files, findings, hosts.filter(isHomeNetwork), services, manifest)
+    // (a native app names no service: its manifest says that the app itself runs on)
+    effects: keepsRunning ? [...effects, "service"] : effects
   };
 }
 

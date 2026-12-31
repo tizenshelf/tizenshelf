@@ -222,10 +222,18 @@ The store refuses a `.tpk` that:
 - asks for a privilege above the public level, or for one that the store has no
   words for,
 - starts by itself (`on-boot`, `auto-restart`, prelaunch or preview metadata),
+- has an `<app-control>`, which opens it in place of another app: the store
+  takes these out of a `.wgt`, and it changes nothing in a `.tpk`,
 - has a service, a watch app or a widget app, or more than one application,
 - has code only for another processor than a TV's 32-bit ARM,
 - uses a package id of Samsung or of the store,
 - has another package, a link, or a path that leaves the package.
+
+TVs from 2018 (Tizen 4.0) take a `.tpk`. Those of 2017 refuse every one, also
+when its `api-version` is 3.0.
+
+An app with a `<background-category>` keeps running after the person leaves it.
+The store says so on its page.
 
 The package id must stay the same in every version. Give each version a new
 number in `tizen-manifest.xml`: the TV tells versions apart by it.
