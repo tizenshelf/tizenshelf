@@ -56,13 +56,13 @@ model and software, the store version, the code, the step and the app
 (`failureReportUrl` in
 [report-failure.tsx](../../packages/store/src/page/report-failure.tsx)).
 
-| Code                     | Step | Cause                                                                                              |
-| ------------------------ | ---- | -------------------------------------------------------------------------------------------------- |
-| `UNKNOWN_ENTRY`          | 3    | The catalog does not have the app.                                                                 |
-| `CATALOG_EXPIRED`        | 4    | The catalog is out of date.                                                                        |
-| `CATALOG_LATE`           | 4    | The catalog site serves a late list.                                                               |
-| `NO_IDENTITY`            | 4    | The TV has no certificate yet.                                                                     |
-| `INSTALL_STAGING_FAILED` | 4, 6 | The TV has too little free space.                                                                  |
-| `HASH_MISMATCH`          | 5    | The download is not the pinned file.                                                               |
-| `INSTALL_REFUSED_AUTHOR` | 4    | An earlier TizenShelf installed the app with another key. The app page asks before it replaces it. |
-| `SDB_UNREACHABLE`        | 6    | The TV refuses the store's connection.                                                             |
+| Code                     | Step | Cause                                                                            |
+| ------------------------ | ---- | -------------------------------------------------------------------------------- |
+| `UNKNOWN_ENTRY`          | 3    | The catalog does not have the app.                                               |
+| `CATALOG_EXPIRED`        | 4    | The catalog is out of date.                                                      |
+| `CATALOG_LATE`           | 4    | The catalog site serves a late list.                                             |
+| `NO_IDENTITY`            | 4    | The TV has no certificate yet.                                                   |
+| `INSTALL_STAGING_FAILED` | 4, 6 | The TV has too little free space.                                                |
+| `HASH_MISMATCH`          | 5    | The download is not the pinned file.                                             |
+| `INSTALL_REFUSED_AUTHOR` | 4    | The app was installed with another key. The app page asks before it replaces it. |
+| `SDB_UNREACHABLE`        | 6    | The TV refuses the store's connection.                                           |

@@ -411,11 +411,13 @@ test("an app of an unknown version is told as installed, and its page can instal
     assert.ok(!/Update/.test(text().replace("Updates", "")), text());
   }
   await go("app", { id: "old" });
-  await has("An earlier TizenShelf installed it. Its updates need a new install.");
+  await has("It has another certificate. Its updates need a new install.");
   await focused("app-primary");
   const before = posts().length;
   await press("app-again");
-  await has("The TV takes a new copy only once that one is removed.");
+  await has(
+    "It was installed with another certificate. The TV takes a new copy only once that one is removed."
+  );
   await press("app-replace-yes");
   await posted(["/update", { entryId: "old", replace: true }]);
   // signed with the store's own key: nothing to ask
