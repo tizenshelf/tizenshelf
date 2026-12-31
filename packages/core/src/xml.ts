@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// A small, strict XML reader for widget config files: elements, attributes and text.
+// A small, strict XML reader for the manifests of apps (config.xml, tizen-manifest.xml): elements, attributes and text.
 
 // Every reader of a config.xml (the store's readConfigXml, the packer that
 // rewrites a catalog widget and the catalog's scanner) goes through parseXml,
@@ -49,7 +49,7 @@ const FORBIDDEN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/;
 const PREDEFINED: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
 function bad(message: string): Error {
-  return codedError("CONFIG_INVALID", "The config.xml is not read: " + message);
+  return codedError("CONFIG_INVALID", "The manifest is not read: " + message);
 }
 
 function isSpace(char: string): boolean {

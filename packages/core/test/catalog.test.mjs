@@ -532,3 +532,37 @@ test("the public-level privileges beyond the first list pass", () => {
   ];
   assert.deepEqual(validateEntry({ ...base, privileges }).privileges, privileges);
 });
+
+const native = {
+  ...base,
+  kind: "tpk",
+  package: "org.example.quiz",
+  source: { ...base.source, asset: "quiz.tpk" },
+  privileges: [...base.privileges, "http://tizen.org/privilege/appmanager.launch"],
+  hosts: ["*"],
+  effects: ["machine-code"]
+};
+
+test("a native app names its own package, and only such an app does", () => {
+  assert.equal(validateEntry(native).package, "org.example.quiz");
+  for (const [entry, field] of [
+    [{ ...native, package: undefined }, /^package/],
+    [{ ...native, package: "org.example-" }, /^package/],
+    [{ ...base, package: "org.example.quiz" }, /^package/],
+    [{ ...base, effects: ["machine-code"] }, /^effects/],
+    [{ ...base, privileges: native.privileges }, /^privileges/],
+    [{ ...native, debugStart: true }, /^debugStart/],
+    [{ ...native, background: ["service-start"] }, /^background/],
+    [{ ...native, source: variants["tizenbrew-app"].source }, /^source\.type/],
+    [{ ...native, staged: { ...native, package: "org.example.b" } }, /^staged\.package/]
+  ]) {
+    assert.throws(() => validateEntry(entry), { code: "ENTRY_INVALID", message: field });
+  }
+});
+
+test("the entry of a native app does not promise a list of hosts that no TV holds it to", () => {
+  assert.throws(() => validateEntry({ ...native, hosts: ["example.invalid"] }), /^Error: hosts/);
+  const offline = { ...native, privileges: [] };
+  assert.throws(() => validateEntry(offline), /^Error: hosts/);
+  validateEntry({ ...offline, hosts: [] });
+});

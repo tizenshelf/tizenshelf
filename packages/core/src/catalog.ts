@@ -5,7 +5,7 @@ import { codedError } from "./errors";
 import { NPM_NAME, NPM_VERSION } from "./module-source";
 
 export type Category = "video" | "audio" | "photos" | "tools" | "games" | "developers";
-export type Kind = "wgt" | "tizenbrew-app" | "tizenbrew-mods" | "tizenbrew-service";
+export type Kind = "wgt" | "tpk" | "tizenbrew-app" | "tizenbrew-mods" | "tizenbrew-service";
 export type Badge = "verified" | "reviewed" | "community";
 
 export type Source =
@@ -56,6 +56,8 @@ export interface CatalogEntry {
   summary: string;
   category: Category;
   kind: Kind;
+  /** The package id in the manifest of a .tpk, which keeps its own; the store names every other. */
+  package?: string;
   source: Source;
   artifact: { url: string; sha256: string; size: number };
   /**
@@ -138,10 +140,16 @@ export const BACKGROUND_FEATURES: BackgroundFeature[] = [
 /**
  * What an app does to the TV that its privileges do not say, as the catalog's scan found it: it
  * listens for other devices on the home network, reaches devices there, comes back to the front
- * when another app closes, or keeps a service running.
+ * when another app closes, keeps a service running, or has machine code (a .tpk only).
  */
-export type Effect = "listens" | "home-network" | "comes-forward" | "service";
-export const EFFECTS: Effect[] = ["listens", "home-network", "comes-forward", "service"];
+export type Effect = "listens" | "home-network" | "comes-forward" | "service" | "machine-code";
+export const EFFECTS: Effect[] = [
+  "listens",
+  "home-network",
+  "comes-forward",
+  "service",
+  "machine-code"
+];
 
 export const ICON_MAX_BYTES = 256 * 1024;
 export const SCREENSHOT_MAX_BYTES = 1024 * 1024;
@@ -161,8 +169,11 @@ const HOST = /^(?:\*|localhost|(?:[a-z0-9-]+\.)+[a-z0-9-]+)$/;
 // A git tag name the tools can pass to git: never one that starts with "-" and reads as an option.
 const TAG = /^[A-Za-z0-9_][A-Za-z0-9._+\/-]*$/;
 
+/** The package id of a .tpk. It ends without "-", which the TV's list of apps writes after an id. */
+export const TPK_PACKAGE = /^(?=.{2,49}[A-Za-z0-9_]$)[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*$/;
+
 const CATEGORIES = ["video", "audio", "photos", "tools", "games", "developers"];
-const KINDS = ["wgt", "tizenbrew-app", "tizenbrew-mods", "tizenbrew-service"];
+const KINDS = ["wgt", "tpk", "tizenbrew-app", "tizenbrew-mods", "tizenbrew-service"];
 const BADGES = ["verified", "reviewed", "community"];
 const SCREENSHOT_BY = ["project", "tizenshelf"];
 
@@ -216,6 +227,18 @@ export const PUBLIC_PRIVILEGES: string[] = [
 export function isPublicPrivilege(name: string): boolean {
   return contains(PUBLIC_PRIVILEGES, name);
 }
+
+/**
+ * Public-level too, under the names that only a native app has for them
+ * (security-privileges.md in https://github.com/Samsung/tizen-docs).
+ */
+const NATIVE_PRIVILEGES = ["appmanager.launch", "packagemanager.info"].map((name) => TIZEN + name);
+
+/** Whether a .tpk may ask for this privilege. */
+export function isNativePrivilege(name: string): boolean {
+  return isPublicPrivilege(name) || contains(NATIVE_PRIVILEGES, name);
+}
+
 const HOURS = 3600 * 1000;
 const EARLY_GROUP_HOURS = 24;
 /** Hours after its merge an auto-merged version reaches every TV. */
@@ -253,7 +276,7 @@ function bool(value: unknown, path: string): boolean {
 }
 
 // Array#includes is missing on Node 4.
-function contains(list: string[], value: string): boolean {
+export function contains(list: string[], value: string): boolean {
   return list.some(function (item) {
     return item === value;
   });
@@ -276,10 +299,10 @@ function namesOf(value: unknown, field: string, allowed: string[]): string[] {
   return list;
 }
 
-function publicPrivileges(value: unknown): string[] {
+function publicPrivileges(value: unknown, kind: unknown): string[] {
   const list = strings(value, "privileges");
   list.forEach(function (name, index) {
-    if (!isPublicPrivilege(name)) {
+    if (!(kind === "tpk" ? isNativePrivilege : isPublicPrivilege)(name)) {
       throw invalid("privileges[" + String(index) + "]", "is not a public-level privilege");
     }
   });
@@ -447,6 +470,28 @@ function readSource(value: unknown): Source {
   };
 }
 
+/** What only a .tpk has, and what it cannot have: the store changes nothing in such an app. */
+function readNative(entry: Obj, result: CatalogEntry): void {
+  if (result.kind !== "tpk") {
+    if (entry.package !== undefined) throw invalid("package", "only a .tpk has its own");
+    if (contains(result.effects ?? [], "machine-code")) {
+      throw invalid("effects", "only a .tpk may have machine-code");
+    }
+    return;
+  }
+  result.package = text(entry.package, "package", TPK_PACKAGE);
+  if (result.source.type !== "github-release") {
+    throw invalid("source.type", "must be github-release for a .tpk");
+  }
+  if (result.debugStart) throw invalid("debugStart", "must be false for a .tpk");
+  if (result.background) throw invalid("background", "is not for a .tpk");
+  // Nothing on the TV holds a .tpk to a list of hosts, so the entry must not promise one.
+  const online = contains(result.privileges, TIZEN + "internet");
+  if (result.hosts.join() !== (online ? "*" : "")) {
+    throw invalid("hosts", online ? 'must be ["*"] for a .tpk with internet' : "must be empty");
+  }
+}
+
 /**
  * Returns the entry if it is well formed; otherwise throws `ENTRY_INVALID` naming the field.
  * `artifactUrl` is the rule for `artifact.url`: https only, except in a store test build.
@@ -473,7 +518,7 @@ export function validateEntry(value: unknown, artifactUrl: RegExp = HTTPS_URL): 
       confirmed: bool(author.confirmed, "author.confirmed")
     },
     badge: oneOf(entry.badge, "badge", BADGES) as Badge,
-    privileges: publicPrivileges(entry.privileges),
+    privileges: publicPrivileges(entry.privileges, entry.kind),
     hosts: strings(entry.hosts, "hosts"),
     minTizen: text(entry.minTizen, "minTizen", /^\d+\.\d+$/),
     debugStart: bool(entry.debugStart, "debugStart"),
@@ -532,9 +577,13 @@ export function validateEntry(value: unknown, artifactUrl: RegExp = HTTPS_URL): 
     };
   }
   readDescription(entry, result);
+  readNative(entry, result);
   if (entry.staged !== undefined) {
     const staged = validateEntry(entry.staged);
     if (staged.id !== result.id) throw invalid("staged.id", "is not the entry's id");
+    if (staged.package !== result.package) {
+      throw invalid("staged.package", "is not the entry's package");
+    }
     if (staged.staged !== undefined) throw invalid("staged.staged", "is not allowed");
     result.staged = staged;
   }

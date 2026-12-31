@@ -26,6 +26,7 @@ const DOS_TIME_EPOCH = 0;
 // unpacked data.
 const MAX_ENTRY_BYTES = 64 * 1024 * 1024;
 export const MAX_TOTAL_BYTES = 200 * 1024 * 1024;
+const HEAD_BYTES = 64;
 
 export interface ZipEntry {
   name: string;
@@ -254,8 +255,12 @@ export function inflateEntry(entry: ZipEntry): Buffer {
 // unless each entry unpacks to exactly its declared size and CRC. A package
 // that unpacks to more than it declares (a ZIP bomb) is refused without
 // holding its output, also on Node 4, so the synchronous inflateEntry() calls
-// afterwards (verify, sign) stay within MAX_TOTAL_BYTES.
-export function checkArchive(buffer: Buffer): Promise<void> {
+// afterwards (verify, sign) stay within MAX_TOTAL_BYTES. onFile gets each file's
+// first bytes (HEAD_BYTES, or the whole of a shorter one) and must not throw.
+export function checkArchive(
+  buffer: Buffer,
+  onFile?: (entry: ZipEntry, head: Buffer) => void
+): Promise<void> {
   return new Promise<void>(function (resolve, reject) {
     let entries: ZipEntry[];
     try {
@@ -276,6 +281,7 @@ export function checkArchive(buffer: Buffer): Promise<void> {
           reject(damaged());
           return;
         }
+        onFile?.(stored, stored.raw.slice(0, HEAD_BYTES));
       }
       if (index >= entries.length) {
         resolve();
@@ -286,11 +292,13 @@ export function checkArchive(buffer: Buffer): Promise<void> {
       const inflater = zlib.createInflateRaw();
       let size = 0;
       let crc = 0;
+      let head = buffers.alloc(0);
       let done = false;
       function finish(error: Error | null): void {
         if (done) return;
         done = true;
         if (!error) {
+          onFile?.(entry, head);
           next();
           return;
         }
@@ -315,6 +323,9 @@ export function checkArchive(buffer: Buffer): Promise<void> {
           return;
         }
         crc = crc32(chunk, crc);
+        if (head.length < HEAD_BYTES) {
+          head = Buffer.concat([head, chunk.slice(0, HEAD_BYTES - head.length)]);
+        }
       });
       inflater.on("error", function () {
         finish(damaged());

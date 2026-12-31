@@ -29,6 +29,11 @@ export function packageIdFor(entryId: string): string {
   return "Ts" + text;
 }
 
+/** The package id that an entry's app has on the TV: a .tpk keeps its own. */
+export function entryPackageId(entry: { id: string; package?: string }): string {
+  return entry.package ?? packageIdFor(entry.id);
+}
+
 /**
  * The package id of an app that is only tried, when it may not have the name of `packageIdFor`:
  * "TsTry" and five characters of the key's hash. The lower-case letters keep it apart from every

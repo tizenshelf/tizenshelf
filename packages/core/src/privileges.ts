@@ -18,8 +18,9 @@ export const RUNTIME_PRIVILEGES = [
 /** A repacked widget gets only what its page and the notice service need to talk to each other. */
 export const REPACK_PRIVILEGES = ["http://tizen.org/privilege/application.launch"];
 
-/** The privileges an app's page lists: its entry's, and what the packer adds for its kind. */
+/** The privileges an app's page lists: its entry's, and what the packer adds to its kind (a .tpk: nothing). */
 export function listedPrivileges(entry: { kind: string; privileges: string[] }): string[] {
+  if (entry.kind === "tpk") return entry.privileges;
   const added = entry.kind === "wgt" ? REPACK_PRIVILEGES : RUNTIME_PRIVILEGES;
   return entry.privileges.concat(
     added.filter(function (name) {

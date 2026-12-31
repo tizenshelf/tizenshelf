@@ -387,6 +387,7 @@ export function guessCategory(text: string): Category {
 
 const KIND_WORDS: Record<CatalogEntry["kind"], string> = {
   wgt: "a Tizen web app",
+  tpk: "a native Tizen app",
   "tizenbrew-app": "a TizenBrew app module",
   "tizenbrew-mods": "a TizenBrew module that changes a website",
   "tizenbrew-service": "a TizenBrew service module"

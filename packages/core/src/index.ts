@@ -19,6 +19,7 @@ import * as sdbSync from "./sdb-sync";
 import * as sign from "./sign";
 import * as sigstore from "./sigstore";
 import * as tar from "./tar";
+import * as tpk from "./tpk";
 import * as tufVerify from "./tuf-verify";
 import * as websocket from "./websocket";
 import * as x509 from "./x509";
@@ -70,7 +71,13 @@ export { checkImage, imageInfo, imageType } from "./image";
 export { readPng, startColours, titleContrast } from "./start-colours";
 export { packModule, repackWgt } from "./packer";
 export type { PackInput, RuntimeFiles } from "./packer";
-export { counterOf, packageIdFor, trialPackageIdFor, widgetVersionFor } from "./package-id";
+export {
+  counterOf,
+  entryPackageId,
+  packageIdFor,
+  trialPackageIdFor,
+  widgetVersionFor
+} from "./package-id";
 export { moduleFileUrl, parseModuleSpec, readModuleManifest } from "./module-source";
 export type { ModuleManifest, ModuleSpec } from "./module-source";
 export { sdbPull, sdbPush } from "./sdb-sync";
@@ -110,6 +117,7 @@ export {
   sign,
   sigstore,
   tar,
+  tpk,
   tufVerify,
   websocket,
   x509,
