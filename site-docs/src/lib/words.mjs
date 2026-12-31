@@ -43,7 +43,10 @@ export function accessOf(app) {
       : `Connects to ${String(sites)} sites that the list names`
   });
   for (const privilege of app.privileges) {
-    if (!privilege.endsWith("/internet")) rows.push(accessFor(privilege));
+    const row = accessFor(privilege);
+    // (a native app can ask for one thing under two names)
+    if (!privilege.endsWith("/internet") && !rows.some((other) => other.title === row.title))
+      rows.push(row);
   }
   return rows.sort((a, b) => Number(b.warn ?? false) - Number(a.warn ?? false));
 }
