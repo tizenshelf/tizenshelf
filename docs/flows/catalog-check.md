@@ -20,7 +20,8 @@ in [bump.ts](../../packages/catalog-tools/src/bump.ts)).
    [artifact.ts](../../packages/catalog-tools/src/artifact.ts) download the
    pinned file, check its size and hash, and unpack it. For a native app,
    `openTpk` and `checkTpkEntry` in [tpk.ts](../../packages/core/src/tpk.ts)
-   refuse what the store would refuse.
+   refuse what the store would refuse. An entry can list several files of such
+   an app; each step from here on reads all of them.
 2. **Pictures.** `checkMedia` in artifact.ts checks the icon, the
    screenshots and the art: size, hash, format and pixels.
 3. **Rebuild.** `rebuild` in

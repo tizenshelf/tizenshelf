@@ -308,6 +308,9 @@ work on this TV.
 **"It needs a newer TV than this one."** The app's maker built it for a newer
 TV. The app does not work on this TV.
 
+**"It has no version for this TV."** The app's maker built it for some Tizen
+versions, and the version of this TV is not one of them.
+
 ### TV clock
 
 **"The TV's clock is wrong."** Set the date and time in the TV's settings,

@@ -17,6 +17,8 @@ Versions: [0.11.0](#0110---2026-12-31) · [0.10.1](#0101---2026-12-16) · [0.10.
 - Native apps: TizenShelf installs, opens, updates, undoes and removes apps that come as a `.tpk`
   file. The page of an app says when it contains machine code, which we can only check in
   part. A person looks at every version of such an app before it reaches your TV
+- A native app can come in several files, each for some Tizen versions. TizenShelf installs the one
+  for your TV, and says when there is none
 
 ## [0.11.0] - 2026-12-31
 

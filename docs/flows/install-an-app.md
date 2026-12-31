@@ -34,7 +34,9 @@ paired phone can also start an install. Then the flow starts at step 3.
    hash. `packModule` in [packer.ts](../../packages/core/src/packer.ts) makes
    a widget with the runtime. Then `build` signs the widget with the
    certificate of the TV. For a native app, `buildNative` compares its manifest
-   with the entry and signs it without a change.
+   with the entry and signs it without a change. When the entry has several
+   files, `forTv` in [catalog.ts](../../packages/core/src/catalog.ts) already
+   chose the one for the Tizen version of this TV.
 6. **Install on the TV.** `installSigned` in installer.ts stages the signed
    package, checks its hash again and sends `vd_appinstall` to the sdb daemon
    of the TV. `commit` writes the record of the app.

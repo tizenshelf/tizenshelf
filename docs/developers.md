@@ -238,6 +238,30 @@ The store says so on its page.
 The package id must stay the same in every version. Give each version a new
 number in `tizen-manifest.xml`: the TV tells versions apart by it.
 
+When one file does not run on every TV, put one file for each range of Tizen
+versions in the same release. The entry's `artifact` is one of them, with
+`minTizen` and `maxTizen`. The others stand in `files`:
+
+```json
+"minTizen": "6.0",
+"maxTizen": "9.0",
+"files": [
+  {
+    "asset": "quiz-tizen10.tpk",
+    "artifact": { "url": "https://…", "sha256": "…", "size": 1234 },
+    "minTizen": "10.0",
+    "privileges": ["http://tizen.org/privilege/internet"],
+    "effects": ["machine-code"]
+  }
+]
+```
+
+A TV installs the file for its Tizen version, and shows the privileges and the
+effects of that file. Two files for one Tizen version are refused. The file
+of the entry's own `artifact` is the one for the oldest TVs. All files have the
+same package id. Without `maxTizen`, a file is also for every newer
+Tizen version. A list has at most eight `files`.
+
 `readTpkManifest` and `openTpk` in [tpk.ts](../packages/core/src/tpk.ts) are
 the rules in full.
 
