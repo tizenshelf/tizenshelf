@@ -9,7 +9,7 @@
 <a href="https://tizenshelf.github.io/tizenshelf/"><b>Website</b></a>
 </p>
 
-<p align="center"><a href="https://tizenshelf.github.io/tizenshelf/assets/film/tizenshelf.mp4"><img src="site/assets/film/readme.webp" alt="The TizenShelf store starts on a TV. The focus goes along a row of apps: Nuvio, TizenTube, Jellyfin."></a></p>
+<p align="center"><a href="https://tizenshelf.github.io/tizenshelf/assets/film/tizenshelf.mp4"><img src="site/assets/film/readme.webp" alt="The TizenShelf store starts on a TV. The focus goes along a row of apps, one is installed with the remote, and a phone sets up the TV."></a></p>
 
 <p align="center"><a href="https://tizenshelf.github.io/tizenshelf/assets/film/tizenshelf.mp4">Watch the film</a> (45 seconds)</p>
 
