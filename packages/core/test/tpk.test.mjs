@@ -196,6 +196,9 @@ test("the file that it starts is there, and is what its type says", async () => 
 
 test("no manifest, two manifests, another package or a link in it: refused", async () => {
   await refuses({}, { "tizen-manifest.xml": null }, /has no tizen-manifest\.xml/);
+  const other = Buffer.from('<widget package="org.example.quiz"/>');
+  await refuses({}, { "tizen-manifest.xml": other }, /another root element/);
+  await refuses({ exec: "" }, {}, /ui-application has no exec/);
   await refuses({}, { "config.xml": Buffer.from("<widget/>") }, /manifest of a widget too/);
   await refuses({}, { "res/more.TPK": Buffer.from("PK") }, /another package in it/);
   const link = packed("lib/a.so", Buffer.from("/etc/passwd"), 0o120777);
