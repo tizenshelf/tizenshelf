@@ -337,8 +337,20 @@ test("Testing on screen: off, on, a page, a stranger's words, a refusal, a compu
   await until(() => !root.querySelector(".tg-dv"), "the buttons bring the page back");
   await press("tg-b-1");
   await posted("/install", { entryId: "try_8" });
+  // installed, it does not open by itself: Open has the focus
+  const job = (step) =>
+    fake.events().handler({ type: "queue", data: { entryId: "try_8", kind: "install", step } });
+  job("install");
+  await sees(t("app.step.install"));
+  const tried = { id: "app-8", pull: 8, author: "Maker", sha256: "b" };
+  set([onTv("try_8", { name: "App 8", trial: tried })], answer(rows));
+  job("done");
+  await sees("OpenNext:");
+  assert.equal(focus.current(), "tg-b-1");
+  set([], answer(rows));
   await press("tg-b-2");
   await sees("What app 7 does");
+  assert.equal(fake.log.requests.filter((r) => r[1] === "/open").length, 0);
 
   // the service cannot open that one: the reason, and a new try
   refusals["/testing/open"] = { code: "PULL_NOT_SCANNED", message: "" };
