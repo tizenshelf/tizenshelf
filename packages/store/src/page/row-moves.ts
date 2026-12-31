@@ -23,7 +23,8 @@ const fades = (name: string, ms: number, fill: string): string =>
 addCss(
   "@keyframes mv-in{from{opacity:0}}@keyframes mv-out{to{opacity:0}}" +
     // (a button's words and its plate, each on its own: the box holds layers; "one" is words alone)
-    ".mv-in>*,.mv-in:after" +
+    // (marks are attributes: the page writes a button's class again as the focus comes or goes)
+    "[data-mv-in]>*,[data-mv-in]:after" +
     fades("mv-in", IN_MS, String(WAIT_MS) + "ms backwards") +
     ".mv-out.one,.mv-out:not(.one)>*,.mv-out:not(.one):before,.mv-out:not(.one):after" +
     fades("mv-out", OUT_MS, String(START_MS) + "ms forwards") +
@@ -32,14 +33,19 @@ addCss(
     // the plate on its way stands for the button's own
     ".mv-plate{position:absolute;z-index:-1;margin:0!important;border-radius:" +
     String(ev.radius.button) +
-    "px}.os-btn.mv-sized:before{opacity:0}.os-btn.mv-sized:after{visibility:hidden}" +
-    "@media (prefers-reduced-motion:reduce){.mv-in>*,.mv-in:after{animation:none!important}}"
+    "px}.os-btn[data-mv-sized]:before{opacity:0}.os-btn[data-mv-sized]:after{visibility:hidden}.os-btn[data-mv-same]:before,.os-btn[data-mv-same]:after{transition:none}" +
+    "@media (prefers-reduced-motion:reduce){[data-mv-in]>*,[data-mv-in]:after{animation:none!important}}"
 );
 
 interface Box {
   x: number;
   y: number;
   w: number;
+}
+interface Named {
+  name: string;
+  words: string | null;
+  button: boolean;
 }
 interface Copy extends Box {
   el: HTMLElement;
@@ -49,7 +55,7 @@ interface Copy extends Box {
   opacity: string;
   copy: HTMLElement;
 }
-interface Stood extends Copy {
+interface Stood extends Copy, Named {
   /** Its words' places are measured from it, not from the row. */
   holds: boolean;
   /** How far it still was from its place. */
@@ -65,6 +71,12 @@ const parts = (box: HTMLElement): HTMLElement[] =>
     (el) => !/\bmv-(out|plate)\b/.test(el.className)
   );
 const isButton = (el: HTMLElement): boolean => /\bos-btn\b/.test(el.className);
+
+const named = (el: HTMLElement): Named => ({
+  name: nameOf(el),
+  words: el.textContent,
+  button: isButton(el)
+});
 
 const copied = (el: HTMLElement, { color, opacity }: CSSStyleDeclaration): Copy => ({
   el: el,
@@ -86,6 +98,7 @@ function stood(el: HTMLElement, whole = false): Stood {
   const moved = (/matrix\(([^)]+)\)/.exec(css)?.[1] ?? "").split(",").map(Number);
   return {
     ...copied(el, style),
+    ...named(el),
     holds: position !== "static",
     off: moved[4] || 0,
     down: moved[5] || 0,
@@ -121,6 +134,20 @@ export function glides(all: Way[]): Way[] {
   return alike.filter((one) => !alike.some((other) => other.h > one.h && over(one, other)));
 }
 
+/**
+ * Where each part stood before. A button is the one that said the same, wherever it is in the row now;
+ * any other part, or a button that says something new, is the one of its name, if that is still free.
+ */
+export function pairs<Was extends Named>(before: Was[], now: Named[]): (Was | undefined)[] {
+  const same = now.map(
+    (part) => part.button && before.find((was) => was.button && was.words === part.words)
+  );
+  return now.map(
+    (part, i) =>
+      same[i] || before.find((was) => was.name === part.name && !same.includes(was)) || undefined
+  );
+}
+
 /** Leaves in `box` the copy of what stood there, which fades. */
 function fadeOut(box: HTMLElement, old: Copy, off = 0, down = 0): void {
   const { copy } = old;
@@ -134,8 +161,8 @@ function fadeOut(box: HTMLElement, old: Copy, off = 0, down = 0): void {
   });
   copy.setAttribute("aria-hidden", "true");
   const words = copy.children.length === 0 || copy.classList.contains("os-mq");
-  ["mv-in", "mv-sized"].forEach((name) => {
-    copy.classList.remove(name);
+  ["data-mv-in", "data-mv-sized"].forEach((name) => {
+    copy.removeAttribute(name);
   });
   copy.classList.add("mv-out");
   if (words) {
@@ -154,6 +181,13 @@ function fadeOut(box: HTMLElement, old: Copy, off = 0, down = 0): void {
   }, START_MS + OUT_MS);
 }
 
+function mark(part: HTMLElement, name: string, ms: number): void {
+  part.setAttribute(name, "");
+  setTimeout(() => {
+    part.removeAttribute(name);
+  }, ms);
+}
+
 function fadeIn(part: HTMLElement, words = part.children.length === 0): void {
   // (words can change again before they are in: each change starts its own)
   if (words) {
@@ -165,10 +199,7 @@ function fadeIn(part: HTMLElement, words = part.children.length === 0): void {
     });
     return;
   }
-  part.classList.add("mv-in");
-  setTimeout(() => {
-    part.classList.remove("mv-in");
-  }, IN_MS + WAIT_MS);
+  mark(part, "data-mv-in", IN_MS + WAIT_MS);
 }
 
 /** The words in `part` that changed: the old ones fade out as the new ones fade in. */
@@ -204,7 +235,7 @@ function resize(part: HTMLElement, was: Stood, w: number, h: number, rtl: boolea
   plate.style.height = String(h * lift) + "px";
   plate.style.transformOrigin = rtl ? "100% 0" : "0 0";
   part.appendChild(plate);
-  part.className += " mv-sized";
+  part.setAttribute("data-mv-sized", "");
   plate.animate(
     [
       {
@@ -230,14 +261,13 @@ function resize(part: HTMLElement, was: Stood, w: number, h: number, rtl: boolea
   });
   setTimeout(() => {
     if (plate.parentNode) plate.parentNode.removeChild(plate);
-    if (!part.querySelector(".mv-plate"))
-      part.className = part.className.replace(/ mv-sized\b/g, "");
+    if (!part.querySelector(".mv-plate")) part.removeAttribute("data-mv-sized");
   }, START_MS + GLIDE_MS);
 }
 
 /**
  * A row that moves its parts as `drawn` changes, which names what it shows. Parts are known by
- * their id or `data-k`. `of`: what the row is about; the row of another thing is there at once.
+ * their id or `data-k`, buttons by their words first. `of`: what the row is about; the row of another thing is there at once.
  * `whole`: a list, whose parts go to their places and show at once what they say now.
  */
 export function Moves(props: {
@@ -262,17 +292,16 @@ export function Moves(props: {
     if (!before || !el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const rtl = isRtl();
     // (every place is read before anything is written)
-    const now = parts(el).map((part) => {
-      const was = before.find((b) => nameOf(b.el) === nameOf(part));
-      return {
-        part: part,
-        was: was,
-        x: part.offsetLeft,
-        y: part.offsetTop,
-        w: part.offsetWidth,
-        h: part.offsetHeight
-      };
-    });
+    const shown = parts(el);
+    const stoodAt = pairs(before, shown.map(named));
+    const now = shown.map((part, i) => ({
+      part: part,
+      was: stoodAt[i],
+      x: part.offsetLeft,
+      y: part.offsetTop,
+      w: part.offsetWidth,
+      h: part.offsetHeight
+    }));
     const ways: (Way | null)[] = now.map(({ part, was, y, h: tall }) =>
       was ? { from: was.y, to: y, h: tall, changed: was.words !== part.textContent } : null
     );
@@ -300,6 +329,8 @@ export function Moves(props: {
           { duration: GLIDE_MS, delay: START_MS, easing: ev.ease, fill: "backwards" }
         );
       writes.push(() => {
+        // (drawn anew in another place of the row: it does not lift again)
+        if (part !== was.el && isButton(part)) mark(part, "data-mv-same", START_MS);
         if (way.changed && !props.whole && !part.hasAttribute("data-own"))
           change(part, was, rtl ? w - was.w : 0);
         if (isButton(part) && Math.abs(was.w - w) > 2) resize(part, was, w, tall, rtl);
