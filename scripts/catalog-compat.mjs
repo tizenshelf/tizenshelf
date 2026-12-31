@@ -19,6 +19,7 @@ const require = createRequire(import.meta.url);
 const tools = require(path.join(repo, "packages/catalog-tools/dist/index.js"));
 const NOW = new Date("2026-12-05T12:00:00Z");
 const MIRRORS = ["https://m.example/", "https://m.example/"];
+const NATIVE = "native-app";
 const HUMAN = { approvedBy: "human", mergedAt: "2026-11-01T00:00:00Z" };
 
 function entry(id, extra = {}) {
@@ -108,6 +109,16 @@ export function fixture() {
       revoked: { versions: ["v0.9.0"], reason: "broken" }
     })
   );
+  // A store from before native apps leaves this one out and reads the rest.
+  add(
+    entry(NATIVE, {
+      kind: "tpk",
+      package: "org.example.native",
+      source: { ...entry(NATIVE).source, asset: "a.tpk" },
+      effects: ["machine-code"],
+      minTizen: "4.0"
+    })
+  );
   // An auto-merged update a day old, over the version every TV has: listed by every store.
   const settled = entry("staged-app");
   add(entry("staged-app", { source: { ...settled.source, tag: "v2.0.0" } }), {
@@ -167,6 +178,16 @@ async function listed(dist, site) {
       catalog,
       path: name
     });
+    if (name === NATIVE + ".json" && !cat.isNativePrivilege) {
+      try {
+        cat.validateEntry(JSON.parse(data.toString("utf8")));
+        problems.push(name + " is offered by a store that cannot install it");
+      } catch (error) {
+        if (error.code === "ENTRY_INVALID") ids.push(NATIVE);
+        else problems.push(name + ": " + error.message);
+      }
+      continue;
+    }
     try {
       // The list of revoked versions: a store that cannot read it refuses the whole catalog.
       if (name === "revocations.json") {
