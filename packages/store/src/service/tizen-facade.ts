@@ -11,6 +11,7 @@ const START_MS = 20000;
 
 /** What the TV says of an installed app. */
 export interface TvApp {
+  packageId?: string;
   version?: string;
   name?: string;
   /** The catalog's version that the packer wrote into the app; not in one that an older store packed. */
@@ -95,6 +96,7 @@ export function createTizenFacade(api: TizenApi | undefined): TizenFacade {
           return;
         }
         resolve({
+          ...(info.packageId === undefined ? {} : { packageId: info.packageId }),
           ...(info.version === undefined ? {} : { version: info.version }),
           ...(info.name === undefined ? {} : { name: info.name }),
           ...packedInto(tizen, appId)

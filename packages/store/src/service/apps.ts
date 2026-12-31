@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // apps.json: what the store has installed, kept in the private data folder.
 
+import { widgetVersionFor } from "@tizenshelf/core/dist/package-id";
 import type { Policy } from "./api";
 import { readJson, writeJsonAtomic } from "./state";
 import type { TrialFacts } from "./trials";
@@ -37,6 +38,8 @@ export interface AppRecord {
   version: string;
   /** The install counter of the widget on the TV (0 while a first install runs). */
   counter: number;
+  /** Only for a native app (.tpk): the version in its manifest, which is the one the TV reports. */
+  tpk?: string;
   status: "installed" | "installing";
   policy: Policy;
   /** When the store installed it; "" for an app of the catalog that was found on the TV. */
@@ -48,7 +51,7 @@ export interface AppRecord {
   /** sha256 of current/<packageId>.wgt, the signed package that is installed. */
   sha256?: string;
   /** Set while an install runs: the version and counter being installed. */
-  next?: { version: string; counter: number; low?: true };
+  next?: { version: string; counter: number; low?: true; tpk?: string };
   previous?: PreviousVersion;
   /**
    * An install over the app was cut off, or the app was removed for its replacement and that one did
@@ -95,6 +98,11 @@ export interface AppsStore {
 /** The id the TV knows the app by: the one recorded at install, else the store's usual one. */
 export function appIdOf(record: Pick<AppRecord, "packageId" | "appId">): string {
   return record.appId ?? record.packageId + ".App";
+}
+
+/** The version that the TV reports of an app: a native one keeps its author's. */
+export function tvVersionOf(app: Pick<AppRecord, "counter" | "low" | "tpk">): string {
+  return app.tpk ?? widgetVersionFor(app.counter, app.low);
 }
 
 /** The app with that package id was opened; nothing for one that the store does not know. */

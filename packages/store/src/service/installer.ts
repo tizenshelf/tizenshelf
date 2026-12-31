@@ -13,16 +13,17 @@ import {
   type RuntimeFiles
 } from "@tizenshelf/core/dist/packer";
 import { validUntil } from "./identity-store";
-import { counterOf, packageIdFor, widgetVersionFor } from "@tizenshelf/core/dist/package-id";
+import { counterOf, entryPackageId, widgetVersionFor } from "@tizenshelf/core/dist/package-id";
 import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { uncertain, type PackageResult, type SdbOptions } from "@tizenshelf/core/dist/sdb";
-import { signCheckedWgt, signFiles } from "@tizenshelf/core/dist/sign";
+import { signCheckedWgt, signFiles, signWgt } from "@tizenshelf/core/dist/sign";
 import { readTarGzChecked } from "@tizenshelf/core/dist/tar";
+import { checkTpkEntry, openTpk, signedTpk } from "@tizenshelf/core/dist/tpk";
 import { checkArchive, inflateEntry, readZip, writeZip } from "@tizenshelf/core/dist/zip";
 import { makeFolders } from "@tizenshelf/runtime/build/service/files";
 import { flushStaged, stageFile, unstage } from "./stage";
-import { appIdOf, type AppRecord, type AppsStore, type PreviousVersion } from "./apps";
-import { readConfigXml, type ReadConfig } from "@tizenshelf/core/dist/config-xml";
+import { appIdOf, tvVersionOf, type AppRecord, type AppsStore, type PreviousVersion } from "./apps";
+import { readConfigXml } from "@tizenshelf/core/dist/config-xml";
 import { entryVersion, outOfDate, sameVersion, type CatalogSync } from "./catalog-sync";
 import { withPackageKind } from "./community";
 import {
@@ -192,8 +193,12 @@ function toArchive(files: Map<string, Buffer>): Buffer {
   return writeZip(inputs);
 }
 
-/** The widget archive with its config.xml version replaced (the signatures are made again afterwards). */
+/**
+ * The widget archive with its config.xml version replaced (the signatures are made again
+ * afterwards). A native app keeps its author's version.
+ */
 export function withVersion(archive: Buffer, version: string): Promise<Buffer> {
+  if (signedTpk(archive)) return Promise.resolve(archive);
   return unzipWidget(archive).then(function (files) {
     const config = files.get("config.xml");
     if (!config) throw codedError("HASH_MISMATCH", "The package has no config.xml");
@@ -220,8 +225,17 @@ function packedAppId(entry: CatalogEntry, packageId: string, files: Map<string, 
   return packageId + name;
 }
 
-/** What a signed package's config.xml says it is; undefined without one. */
-function configIn(signed: Buffer): ReadConfig | undefined {
+interface SignedApp {
+  packageId: string;
+  appId?: string;
+  /** The version of a native app. */
+  tpk?: string;
+}
+
+/** What a signed package's manifest says it is; undefined without one. */
+function appIn(signed: Buffer): SignedApp | undefined {
+  const native = signedTpk(signed);
+  if (native) return { packageId: native.packageId, appId: native.appId, tpk: native.version };
   // the package was read whole when it was signed: it reads again
   const config = readZip(signed).find(function (entry) {
     return entry.name === "config.xml";
@@ -314,20 +328,26 @@ function installingRecord(d: InstallerDeps, input: SignedInstall, before: AppRec
     installedAt: before ? before.installedAt : d.now().toISOString(),
     next: { version: input.version, counter: input.counter }
   };
-  const appId = configIn(input.signed)?.appId ?? before?.appId;
+  const app = appIn(input.signed);
+  const appId = app?.appId ?? before?.appId;
   if (appId !== undefined) record.appId = appId;
   if (record.next && input.dev?.trial) record.next.low = true;
+  if (record.next && app?.tpk !== undefined) record.next.tpk = app.tpk;
   markDev(record, before?.dev ? { name: before.name ?? "", trial: before.trial } : input.dev);
-  if (before) {
-    if (before.low) record.low = true;
-    if (before.sha256 !== undefined) record.sha256 = before.sha256;
-    if (before.previous) record.previous = before.previous;
-    if (before.otherKey) record.otherKey = true;
-    if (before.cut) record.cut = before.cut;
-    if (before.broken) record.broken = true;
-    if (before.upkeep) record.upkeep = before.upkeep;
-  }
+  if (before) keepFacts(record, before);
   return record;
+}
+
+/** What stays true of the installed app while another version of it is on its way. */
+function keepFacts(record: AppRecord, before: AppRecord): void {
+  if (before.low) record.low = true;
+  if (before.tpk !== undefined) record.tpk = before.tpk;
+  if (before.sha256 !== undefined) record.sha256 = before.sha256;
+  if (before.previous) record.previous = before.previous;
+  if (before.otherKey) record.otherKey = true;
+  if (before.cut) record.cut = before.cut;
+  if (before.broken) record.broken = true;
+  if (before.upkeep) record.upkeep = before.upkeep;
 }
 
 function markDev(record: AppRecord, dev: SignedInstall["dev"]): void {
@@ -354,7 +374,7 @@ function checkHolder(d: InstallerDeps, entryId: string, packageId: string): void
  * name, so the name is read from the signed package itself, and a tried app's is decided again.
  */
 function checkName(d: InstallerDeps, input: SignedInstall, before: AppRecord | null) {
-  if (configIn(input.signed)?.packageId !== input.packageId) {
+  if (appIn(input.signed)?.packageId !== input.packageId) {
     throw codedError("PACKAGE_NAME_TAKEN", "The package has another name than the store gave it");
   }
   checkHolder(d, input.entryId, input.packageId);
@@ -387,8 +407,7 @@ const UNCLEAR_REFUSAL = /install failed\s*\[\s*118(?:012)?\s*\]/i;
 function confirmInstall(
   d: InstallerDeps,
   result: PackageResult,
-  started: AppRecord,
-  version: string
+  started: AppRecord
 ): Promise<void> {
   if (result.ok) return Promise.resolve();
   if (!uncertain(result)) {
@@ -396,9 +415,15 @@ function confirmInstall(
       codedError(result.code ?? "INSTALL_FAILED", result.line || "The TV refused the install")
     );
   }
+  const next = started.next;
+  // (a native app that comes with the version of the one before it never shows that it is in)
+  const tells = next !== undefined && (next.tpk === undefined || next.tpk !== started.tpk);
   // The TV took the package and went quiet: it may still be installing. Keep the record
   // and the staged file, and wait for the version to show up before anything else runs.
-  return waitUntilLanded(d, appIdOf(started), version, d.settleTries ?? 120).then(function (done) {
+  const landed = tells
+    ? waitUntilLanded(d, appIdOf(started), tvVersionOf(next), d.settleTries ?? 120)
+    : Promise.resolve(false);
+  return landed.then(function (done) {
     // Its own code, not the connection's: SDB_CLOSED alone means the TV refused the
     // store's connection (the Host PC IP), and this TV took the package.
     if (!done) {
@@ -452,12 +477,7 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
         onOutput: installProgress(report)
       })
       .then(function (result) {
-        return confirmInstall(
-          d,
-          result,
-          started,
-          widgetVersionFor(input.counter, input.dev?.trial !== undefined)
-        );
+        return confirmInstall(d, result, started);
       });
   };
   const fail = function (error: unknown): Promise<never> {
@@ -480,7 +500,7 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
     .then(function () {
       // The staging folder is writable by other apps: random name, exclusive create, and one
       // more check of the content right before the install.
-      staged = stageFile(d.stageDir, input.signed);
+      staged = stageFile(d.stageDir, input.signed, started.next?.tpk === undefined ? "wgt" : "tpk");
       verifySha256(fs.readFileSync(staged), digest);
       return checkName(d, input, before);
     })
@@ -527,7 +547,7 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
         throw codedError("INSTALL_REFUSED_CERT", "The store's certificate has run out");
       }
       report({ step: "remove" });
-      return uninstall(d, input.packageId)
+      return uninstall(d, started)
         .then(function () {
           // Until the new one is in, the app is not on the TV: told at the next start too.
           const gone: AppRecord = { ...cutRecord(started), cut: "update" };
@@ -541,7 +561,7 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
       // an uninstall deletes them, and it needs an installed app. It deletes the app's data too:
       // never where the app may have been on the TV before.
       if (!onlyLeftovers) return undefined;
-      return uninstall(d, input.packageId).then(put);
+      return uninstall(d, started).then(put);
     })
     .then(function () {
       unstageAny();
@@ -613,8 +633,10 @@ function commit(
     installedAt: d.now().toISOString(),
     sha256: digest
   };
-  const appId = configIn(input.signed)?.appId ?? before?.appId;
+  const app = appIn(input.signed);
+  const appId = app?.appId ?? before?.appId;
   if (appId !== undefined) record.appId = appId;
+  if (app?.tpk !== undefined) record.tpk = app.tpk;
   markDev(record, input.dev);
   if (input.dev?.trial) record.low = true;
   if (input.runtime !== undefined) record.runtime = input.runtime;
@@ -642,7 +664,12 @@ function commit(
  * before the store was reinstalled: the package must count on from that one. A TV that cannot be
  * asked decides by itself.
  */
-function firstCounter(d: InstallerDeps, appId: string, trial: boolean): Promise<number> {
+function firstCounter(
+  d: InstallerDeps,
+  appId: string,
+  trial: boolean,
+  native = false
+): Promise<number> {
   return d
     .appInfo(appId)
     .then(undefined, function () {
@@ -650,15 +677,21 @@ function firstCounter(d: InstallerDeps, appId: string, trial: boolean): Promise<
     })
     .then(function (info) {
       if (!info) return 1;
+      // (a native app has its author's version: the TV compares the certificates)
+      if (native) return appClosed(d, appId, 1);
       const there = counterOf(info.version ?? "", trial);
       if (there === null) {
         throw codedError("INSTALL_REFUSED_AUTHOR", "The TV has this app from somewhere else");
       }
-      return d.isRunning(appId).then(function (open) {
-        if (open) throw codedError("BUSY_APP_RUNNING", "Close the app first");
-        return there + 1;
-      });
+      return appClosed(d, appId, there + 1);
     });
+}
+
+function appClosed(d: InstallerDeps, appId: string, counter: number): Promise<number> {
+  return d.isRunning(appId).then(function (open) {
+    if (open) throw codedError("BUSY_APP_RUNNING", "Close the app first");
+    return counter;
+  });
 }
 
 /**
@@ -709,6 +742,33 @@ function pack(
   });
 }
 
+interface Built {
+  signed: Buffer;
+  counter: number;
+  runtime?: string;
+}
+
+/** Signs a native app as its author made it, once it is what the signed entry says. */
+function buildNative(
+  d: InstallerDeps,
+  entry: CatalogEntry,
+  data: Buffer,
+  before: AppRecord | null,
+  identity: SigningIdentity,
+  report: Report
+): Promise<Built> {
+  return openTpk(data).then(function (facts) {
+    checkTpkEntry(entry, facts);
+    const counted = before?.counter
+      ? Promise.resolve(before.counter + 1)
+      : firstCounter(d, facts.appId, false, true);
+    return counted.then(function (counter) {
+      report({ step: "sign" });
+      return { signed: signWgt(data, identity), counter: counter };
+    });
+  });
+}
+
 /** Download, verify, pack and sign: the package to install, and its install counter. */
 function build(
   d: InstallerDeps,
@@ -718,15 +778,14 @@ function build(
   identity: SigningIdentity,
   report: Report,
   cancel?: Promise<unknown>
-): Promise<{ signed: Buffer; counter: number; runtime: string }> {
-  return download(d.catalog, entry, report, cancel)
-    .then(function (data) {
-      report({ step: "verify" });
-      verifySha256(data, entry.artifact.sha256);
-      report({ step: "pack" });
-      return entry.kind === "wgt" ? unzipWidget(data) : readTarGzChecked(data);
-    })
-    .then(function (files) {
+): Promise<Built> {
+  return download(d.catalog, entry, report, cancel).then(function (data): Promise<Built> {
+    report({ step: "verify" });
+    verifySha256(data, entry.artifact.sha256);
+    if (entry.kind === "tpk") return buildNative(d, entry, data, before, identity, report);
+    report({ step: "pack" });
+    const unpacked = entry.kind === "wgt" ? unzipWidget(data) : readTarGzChecked(data);
+    return unpacked.then(function (files) {
       const counted = before?.counter
         ? Promise.resolve(before.counter + 1)
         : firstCounter(d, packedAppId(entry, packageId, files), trialOf(entry) !== undefined);
@@ -743,6 +802,7 @@ function build(
         });
       });
     });
+  });
 }
 
 /**
@@ -784,7 +844,12 @@ function checkInstall(
   if (needs && !(before && sameVersion(entryVersion(entry), before.version))) {
     throw codedError("NEEDS_TIZEN", "The app needs a TV with Tizen " + needs.tizen + " or newer");
   }
-  if (!trialOf(entry)) checkHolder(d, entry.id, packageIdFor(entry.id));
+  if (!trialOf(entry)) checkHolder(d, entry.id, entryPackageId(entry));
+  // A native app that comes under another name would stand beside the old one, which nobody removes.
+  const native = entry.kind === "tpk" || before?.tpk !== undefined;
+  if (native && before?.counter && before.packageId !== entryPackageId(entry)) {
+    throw codedError("PACKAGE_NAME_TAKEN", "The app has another name now: remove it first");
+  }
   // A repack packs the version installed: the author's newer one waits for the person's rule. (Of an
   // app found on the TV nobody knows the version: repackDue asked for its rule.)
   const packed = before?.version ?? "";
@@ -823,7 +888,7 @@ function install(
       : Promise.resolve();
     const trial = trialOf(entry);
     const named = running.then(function () {
-      return trial ? d.trialName(trial, before) : packageIdFor(entry.id);
+      return trial ? d.trialName(trial, before) : entryPackageId(entry);
     });
     return named.then(function (packageId) {
       const other = before !== null && signedByOther(d, before);
@@ -864,14 +929,32 @@ function install(
   });
 }
 
-function uninstall(d: InstallerDeps, packageId: string): Promise<void> {
+const NATIVE_REMOVAL_TIMEOUT_MS = 30000;
+const NATIVE_REMOVAL_LOOKS = 6;
+
+function uninstall(d: InstallerDeps, record: AppRecord): Promise<void> {
+  const native = (record.next ?? record).tpk !== undefined;
+  const command = native ? "0 appuninstall " : "0 vd_appuninstall ";
   return d.sdb
-    .packageCommand("0 vd_appuninstall " + packageId, { timeoutMs: PACKAGE_TIMEOUT_MS })
+    .packageCommand(command + record.packageId, {
+      timeoutMs: native ? NATIVE_REMOVAL_TIMEOUT_MS : PACKAGE_TIMEOUT_MS
+    })
     .then(function (result) {
-      if (!result.ok) {
-        throw codedError(result.code ?? "UNINSTALL_FAILED", result.line || "The TV refused");
-      }
+      if (result.ok) return undefined;
+      // Tizen 10 now and then removes a native app and says nothing.
+      if (native && uncertain(result)) return waitUntilGone(d, record, NATIVE_REMOVAL_LOOKS);
+      throw codedError(result.code ?? "UNINSTALL_FAILED", result.line || "The TV refused");
     });
+}
+
+function waitUntilGone(d: InstallerDeps, record: AppRecord, looks: number): Promise<void> {
+  return d.appInfo(appIdOf(record)).then(function (info) {
+    if (info === null) return undefined;
+    if (looks <= 1) throw codedError("UNINSTALL_FAILED", "The TV still has the app");
+    return (d.sleep ?? sleepFor)(d.settleMs ?? 5000).then(function () {
+      return waitUntilGone(d, record, looks - 1);
+    });
+  });
 }
 
 function remove(d: InstallerDeps, job: Job): Promise<void> {
@@ -883,7 +966,7 @@ function remove(d: InstallerDeps, job: Job): Promise<void> {
     })
     .then(function (info) {
       // Already uninstalled from the TV's own menu: nothing to uninstall, only the record to drop.
-      return info === null ? undefined : uninstall(d, before.packageId);
+      return info === null ? undefined : uninstall(d, before);
     })
     .then(function () {
       forget(d, before);

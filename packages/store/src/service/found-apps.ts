@@ -6,11 +6,14 @@
 // store's own, and its approved version is only offered. For any other the TV has nothing but the
 // tile's name and a mark of where it is from: it stands with the tried apps, to open and to remove,
 // until the person tries the same app again.
+// A native app (.tpk) keeps its own id and version on every TV: one that another tool installed is
+// found too, signed with another key.
 
-import { isVersionName, type CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import { entryVersion, isVersionName, type CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { counterOf, packageIdFor } from "@tizenshelf/core/dist/package-id";
 import type { StoreEvent } from "./api";
 import type { AppRecord, AppsStore } from "./apps";
+import { sameVersion } from "./catalog-sync";
 import type { Sdb } from "./jobs";
 import type { TizenFacade, TvApp } from "./tizen-facade";
 import type { Queue } from "./queue";
@@ -49,7 +52,7 @@ const STORE_APP = /^(Ts(?:[A-Z2-7]{8}|Try[A-Z2-7]{5}))\.(?!(?:Svc|TsNotice)2?$)/
  */
 function appIds(d: FoundAppsDeps): Promise<string[]> {
   return d.sdb.sdbShell("0 vd_applist", { timeoutMs: LIST_TIMEOUT_MS }).then(function (output) {
-    return (output.match(/app_tizen_id\s*=\s*[\w.]+/g) ?? []).map(function (line) {
+    return (output.match(/app_tizen_id\s*=\s*[\w.]+(?:-+[\w.]+)*/g) ?? []).map(function (line) {
       return line.replace(/^.*=\s*/, "");
     });
   });
@@ -67,12 +70,46 @@ function versionIn(info: TvApp | null): string {
   return packed.length <= VERSION_MAX && isVersionName(packed) ? packed : "";
 }
 
+function recordIfNative(
+  d: FoundAppsDeps,
+  entry: CatalogEntry,
+  packageId: string,
+  ids: string[],
+  busy: (entryId: string) => unknown
+): Promise<unknown> {
+  // (the app of another package can have a name that begins so: the TV says whose it is)
+  const candidates = ids.filter(function (id) {
+    return id === packageId || id.startsWith(packageId + ".");
+  });
+  return Promise.all(
+    candidates.map(function (id) {
+      return d.tizen.appInfo(id).then(function (info) {
+        if (info?.packageId !== packageId || info.version === undefined) return;
+        if (holderOf(d, packageId) || d.apps.get(entry.id) || busy(entry.id)) return;
+        const known = !d.otherKey(id) && sameVersion(info.version, entryVersion(entry));
+        keep(d, id, {
+          entryId: entry.id,
+          packageId: packageId,
+          appId: id,
+          version: known ? entryVersion(entry) : "",
+          counter: 1,
+          tpk: info.version,
+          status: "installed",
+          policy: entry.badge === "community" ? "ask" : d.settings.get().defaultPolicy,
+          installedAt: ""
+        });
+      });
+    })
+  );
+}
+
 function recordIfFound(
   d: FoundAppsDeps,
   entry: CatalogEntry,
   ids: string[],
   busy: (entryId: string) => unknown
-): Promise<void> {
+): Promise<unknown> {
+  if (entry.package !== undefined) return recordIfNative(d, entry, entry.package, ids, busy);
   const packageId = packageIdFor(entry.id);
   // (a tried app can have the name until the catalog lists it: trials.ts)
   const held = holderOf(d, packageId);

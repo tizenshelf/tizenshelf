@@ -130,6 +130,8 @@ export function repackDue(
     return null;
   }
   if (record.otherKey) return null;
+  // Nothing of the store's is packed into a native app: the same version again is no news.
+  if (record.tpk !== undefined && record.version !== "") return null;
   const entry = catalog.entry(record.entryId);
   if (!entry || record.runtime === runtime) return null;
   if (record.version === "") {

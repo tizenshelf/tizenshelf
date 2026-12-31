@@ -114,6 +114,8 @@ function readCard(value: unknown): WaitingCard | null {
 export function strangersEntry(value: unknown): CatalogEntry {
   if (JSON.stringify(value).length > MAX_ENTRY) throw new Error("The entry is too large");
   const entry = validateEntry(value);
+  // It would run with its own name and code, as nobody has looked at it yet.
+  if (entry.kind === "tpk") throw new Error("A native app cannot be tried");
   if (!DOWNLOADS.test(entry.artifact.url)) throw new Error("The download is on an unknown site");
   const cut: CatalogEntry = {
     ...entry,

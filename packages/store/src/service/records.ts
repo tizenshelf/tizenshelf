@@ -4,8 +4,7 @@
 
 import * as fs from "fs";
 import { sha256Hex } from "@tizenshelf/core/dist/hash";
-import { widgetVersionFor } from "@tizenshelf/core/dist/package-id";
-import { appIdOf, type AppRecord, type AppsStore } from "./apps";
+import { appIdOf, tvVersionOf, type AppRecord, type AppsStore } from "./apps";
 import { sameVersion } from "./catalog-sync";
 import { readUntrusted, writeFileAtomic } from "./state";
 
@@ -102,6 +101,16 @@ function keepStaged(d: RecordsDeps, record: AppRecord): boolean {
 }
 
 /**
+ * Whether the TV's version says that the install landed. It cannot say so of a native app that came
+ * with the version of the one before it: that counts as not landed, and the store offers it again.
+ */
+function hasLanded(record: AppRecord, found: string | undefined): boolean {
+  const next = record.next;
+  if (!next || found !== tvVersionOf(next)) return false;
+  return next.tpk === undefined || record.counter === 0 || next.tpk !== record.tpk;
+}
+
+/**
  * The state of one app after an install that may or may not have happened. It looks at the
  * record again when the TV has answered, and leaves it alone when something else changed it
  * meanwhile (a job finished, the app was removed). A TV answer that is an error, not "no such
@@ -112,7 +121,7 @@ export function reconcileOne(d: RecordsDeps, snapshot: AppRecord, cut = false): 
     const record = d.apps.get(snapshot.entryId);
     const next = record?.next;
     if (record?.status !== "installing" || next?.counter !== snapshot.next?.counter) return;
-    const landed = next !== undefined && info?.version === widgetVersionFor(next.counter, next.low);
+    const landed = hasLanded(record, info?.version);
     // What the TV has after a first install that did not land is not what the store sent.
     if (!info || (record.counter === 0 && !landed)) {
       unlinkQuietly(currentFile(d, record.packageId));
@@ -128,6 +137,7 @@ export function reconcileOne(d: RecordsDeps, snapshot: AppRecord, cut = false): 
       settled.counter = next.counter;
       if (next.low) settled.low = true;
       else delete settled.low;
+      if (next.tpk !== undefined) settled.tpk = next.tpk;
       // The install ended without the store seeing it: the files it keeps no longer match.
       delete settled.sha256;
       delete settled.previous;
@@ -171,7 +181,7 @@ function missing(d: RecordsDeps, records: AppRecord[], found: Tampered[]): Promi
         })
         .then(
           function (info) {
-            const expected = widgetVersionFor(record.counter, record.low);
+            const expected = tvVersionOf(record);
             if (info === null) gone.push(record);
             else if (record.broken || lowerOrUnknown(info.version ?? "", expected)) {
               const version = info.version ?? "";

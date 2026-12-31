@@ -25,10 +25,13 @@ export function ensureRealDir(dir: string): void {
     throw codedError("STAGE_FAILED", "The staging folder is not a real folder");
 }
 
-/** Writes `data` to `<dir>/<32 random hex>.wgt`, never over anything that exists; returns the path. */
-export function stageFile(dir: string, data: Buffer): string {
+/**
+ * Writes `data` to `<dir>/<32 random hex>.<kind>`, never over anything that exists; returns the path.
+ * The TV goes by the end of the name.
+ */
+export function stageFile(dir: string, data: Buffer, kind: "wgt" | "tpk" = "wgt"): string {
   ensureRealDir(dir);
-  const file = dir + "/" + crypto.randomBytes(16).toString("hex") + ".wgt";
+  const file = dir + "/" + crypto.randomBytes(16).toString("hex") + "." + kind;
   let fd: number;
   try {
     fd = fs.openSync(file, "wx", MODE_644);
@@ -80,7 +83,7 @@ export function unstage(file: string): void {
   }
 }
 
-const STAGED_NAME = /^[0-9a-f]{32}\.wgt$/;
+const STAGED_NAME = /^[0-9a-f]{32}\.(wgt|tpk)$/;
 
 /**
  * Deletes staged packages older than `maxAgeMs`: an install cut short by the TV going off, or the

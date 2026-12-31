@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { entry } from "../../catalog-tools/test/helpers.mjs";
 import { file, tarGz } from "../../core/test/tar-helper.mjs";
+import { makeTpk } from "../../core/test/tpk-helper.mjs";
 import { tempDir as madeDir } from "../../core/test/temp-dir.mjs";
 
 const require = createRequire(import.meta.url);
@@ -130,6 +131,37 @@ export function moduleArtifact(id, version = "1.0.0") {
   return { entry: listed, data };
 }
 
+/** A catalog entry for a native app and the .tpk its artifact is; `app` and `files` as in makeTpk. */
+export function nativeArtifact(id, version = "1.0.0", { app = {}, files = {}, listed = {} } = {}) {
+  const pkg = app.pkg ?? "org.example." + id;
+  const data = makeTpk({ pkg, version, ...app }, files);
+  const { entry: base } = moduleArtifact(id, version);
+  return {
+    data,
+    entry: core.validateEntry({
+      ...base,
+      kind: "tpk",
+      package: pkg,
+      source: {
+        type: "github-release",
+        repo: "example/" + id,
+        ownerId: 1,
+        tag: "v" + version,
+        asset: id + ".tpk"
+      },
+      artifact: {
+        url: "https://example.invalid/" + id + ".tpk",
+        sha256: crypto.createHash("sha256").update(data).digest("hex"),
+        size: data.length
+      },
+      privileges: ["http://tizen.org/privilege/internet"],
+      hosts: ["*"],
+      minTizen: "7.0",
+      ...listed
+    })
+  };
+}
+
 /** A catalog with the given artifacts; entries can be swapped to publish an "update". */
 export function fakeCatalog(...artifacts) {
   const byId = new Map(artifacts.map((item) => [item.entry.id, item]));
@@ -181,6 +213,8 @@ export function fakeTv() {
     cutShort: false,
     closeBeforeResult: false,
     timeoutAfterInstall: false,
+    /** `appuninstall` ends without a word, as Tizen 10 does now and then. */
+    silentRemoval: false,
     stagedPaths: [],
     staged: [],
     sdb: {
@@ -204,7 +238,9 @@ export function fakeTv() {
           const own = testIdentity().author.chain[0];
           const other = [...tv.certs].some(
             ([id, cert]) =>
-              id.startsWith(packageId + ".") && tv.installed.has(id) && !cert.equals(own)
+              (id === packageId || id.startsWith(packageId + ".")) &&
+              tv.installed.has(id) &&
+              !cert.equals(own)
           );
           if (other) {
             return {
@@ -214,6 +250,15 @@ export function fakeTv() {
               output: "",
               accepted: true
             };
+          }
+          const native = core.tpk.signedTpk(readFileSync(staged));
+          if (native) {
+            if (tv.cutShort)
+              return { ok: false, code: "SDB_CLOSED", line: "cut", output: "", accepted: true };
+            tv.installed.set(native.appId, { version: native.version, packageId });
+            return tv.timeoutAfterInstall
+              ? { ok: false, code: "SDB_TIMEOUT", line: "slow", output: "", accepted: true }
+              : { ok: true, code: null, line: "", output: "", accepted: true };
           }
           const config = core.zip
             .readZip(readFileSync(staged))
@@ -243,6 +288,22 @@ export function fakeTv() {
         } else if (verb === "vd_appuninstall") {
           tv.installed.delete(packageId + ".App");
           tv.certs.delete(packageId + ".App");
+        } else if (verb === "appuninstall") {
+          for (const [id, info] of tv.installed) {
+            if (info.packageId !== packageId) continue;
+            tv.installed.delete(id);
+            tv.certs.delete(id);
+          }
+          if (tv.silentRemoval) {
+            return {
+              ok: false,
+              code: "INSTALL_FAILED",
+              line: "no result from the TV",
+              output: "",
+              accepted: true,
+              noResult: true
+            };
+          }
         }
         return { ok: true, code: null, line: "", output: "", accepted: true };
       }
