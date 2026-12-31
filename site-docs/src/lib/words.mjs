@@ -20,7 +20,8 @@ const EFFECTS = {
   },
   "home-network": { icon: "home", title: "Connects to devices in your home" },
   "comes-forward": { icon: "undo", title: "Comes back when you close another app" },
-  service: { icon: "refresh", title: "Keeps running after you leave it" }
+  service: { icon: "refresh", title: "Keeps running after you leave it" },
+  "machine-code": { icon: "lock", title: "Contains machine code that we can only check in part" }
 };
 
 /** What an app can do on the TV, as rows; what needs attention is first and has `warn`. */
