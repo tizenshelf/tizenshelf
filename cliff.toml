@@ -19,6 +19,8 @@ trim = true
 conventional_commits = true
 filter_unconventional = true
 commit_parsers = [
+  # The website publishes itself: a change of it alone makes no release.
+  { message = "^[a-z]+\\((site|docs)\\)", skip = true },
   { message = "^feat", group = "<!-- 0 -->Features" },
   { message = "^fix", group = "<!-- 1 -->Fixes" },
   { message = "^perf", group = "<!-- 2 -->Performance" },
