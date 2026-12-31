@@ -470,6 +470,9 @@ function readSource(value: unknown): Source {
   };
 }
 
+/** The first Tizen whose TVs take a .tpk: those of 2017 (Tizen 3.0) refuse the package type. */
+export const NATIVE_TIZEN = "4.0";
+
 /** What only a .tpk has, and what it cannot have: the store changes nothing in such an app. */
 function readNative(entry: Obj, result: CatalogEntry): void {
   if (result.kind !== "tpk") {
@@ -482,6 +485,9 @@ function readNative(entry: Obj, result: CatalogEntry): void {
   result.package = text(entry.package, "package", TPK_PACKAGE);
   if (result.source.type !== "github-release") {
     throw invalid("source.type", "must be github-release for a .tpk");
+  }
+  if (Number(result.minTizen) < Number(NATIVE_TIZEN)) {
+    throw invalid("minTizen", "must be " + NATIVE_TIZEN + " or newer for a .tpk");
   }
   if (result.debugStart) throw invalid("debugStart", "must be false for a .tpk");
   if (result.background) throw invalid("background", "is not for a .tpk");

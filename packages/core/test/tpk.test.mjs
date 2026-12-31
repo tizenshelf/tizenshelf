@@ -166,6 +166,12 @@ test("the oldest TV is the newer of the package's version and its app's", async 
   await refuses({ api: "12" }, {}, /no Tizen version/);
 });
 
+test("a manifest for the TVs of 2017, which take no native app, counts as one for 2018", async () => {
+  for (const api of ["3", "3.0", "4"]) {
+    assert.equal((await tpk.openTpk(makeTpk({ api }))).minTizen, "4.0");
+  }
+});
+
 test("code for another processor is refused, unless the TV's own stands beside it", async () => {
   const x86 = elf({ machine: 3 });
   for (const other of [x86, elf({ machine: 62, bits: 64 }), elf({ machine: 183, bits: 64 })]) {

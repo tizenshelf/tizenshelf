@@ -7,6 +7,7 @@
 import {
   contains,
   isNativePrivilege,
+  NATIVE_TIZEN,
   TPK_PACKAGE,
   type CatalogEntry,
   type Effect
@@ -27,7 +28,7 @@ export interface TpkManifest {
   version: string;
   /** The label without a language. */
   appName: string;
-  /** The oldest Tizen the app says it runs on, such as "7.0". */
+  /** The oldest Tizen that the app runs on, such as "7.0": never below NATIVE_TIZEN. */
   minTizen: string;
   /** Full URIs, sorted. */
   privileges: string[];
@@ -117,11 +118,15 @@ function tizenVersion(stated: string): string {
   return version;
 }
 
-/** The package's version, or the newer one that its app asks for. */
+function newerOf(a: string, b: string): string {
+  return versionNumber(a) > versionNumber(b) ? a : b;
+}
+
+/** The package's version, or the newer one that its app asks for; "3.0" is read as 4.0. */
 function minTizenOf(manifest: XmlElement, application: XmlElement): string {
   const all = tizenVersion(needed(manifest, "api-version"));
   const own = tizenVersion(attributeOf(application, "api-version") ?? all);
-  return versionNumber(own) > versionNumber(all) ? own : all;
+  return newerOf(newerOf(own, all), NATIVE_TIZEN);
 }
 
 function applicationOf(elements: XmlElement[]): XmlElement {

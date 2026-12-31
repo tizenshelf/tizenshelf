@@ -537,6 +537,7 @@ const native = {
   ...base,
   kind: "tpk",
   package: "org.example.quiz",
+  minTizen: "4.0",
   source: { ...base.source, asset: "quiz.tpk" },
   privileges: [...base.privileges, "http://tizen.org/privilege/appmanager.launch"],
   hosts: ["*"],
@@ -551,6 +552,8 @@ test("a native app names its own package, and only such an app does", () => {
     [{ ...base, package: "org.example.quiz" }, /^package/],
     [{ ...base, effects: ["machine-code"] }, /^effects/],
     [{ ...base, privileges: native.privileges }, /^privileges/],
+    // (the TVs of 2017 take no .tpk)
+    [{ ...native, minTizen: "3.0" }, /^minTizen/],
     [{ ...native, debugStart: true }, /^debugStart/],
     [{ ...native, background: ["service-start"] }, /^background/],
     [{ ...native, source: variants["tizenbrew-app"].source }, /^source\.type/],
