@@ -60,7 +60,7 @@ import {
   type JobControl
 } from "./app-progress";
 import {
-  StepList,
+  TvSteps,
   failText,
   failTitle,
   notInstalled,
@@ -567,7 +567,6 @@ function Reason(props: {
  * the screen, so they are stops on the way down the page; OK on one asks the TV again (`onAgain`).
  */
 function Refused(props: { tv: TvRefusal | null; onAgain: () => void }): VNode {
-  const restart = props.tv?.restart === true;
   // (the TV takes the store now: the steps go, and the focus with them to the main button)
   useLayoutEffect(
     () => () => {
@@ -579,18 +578,8 @@ function Refused(props: { tv: TvRefusal | null; onAgain: () => void }): VNode {
     <div class="ap-why tv" role={liveRegions ? "alert" : undefined}>
       <Focusable id="app-tv" group="app-tv" class="ap-tv" onSelect={props.onAgain}>
         <h3>{t("tv.title")}</h3>
-        {restart ? (
-          [<p key="w">{t("health.needs-restart")}</p>, <p key="r">{t("tv.step4")}</p>]
-        ) : (
-          <StepList count={4} tv={props.tv} />
-        )}
+        <TvSteps tv={props.tv} />
       </Focusable>
-      {restart ? (
-        <Focusable id="app-tv-again" group="app-tv-again" class="ap-tv" onSelect={props.onAgain}>
-          <h3>{t("tv.again")}</h3>
-          <StepList count={3} />
-        </Focusable>
-      ) : null}
       <HelpCode url={tvHelp(props.tv)} size={200} />
     </div>
   );

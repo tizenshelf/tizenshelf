@@ -204,13 +204,12 @@ export interface Showing {
   page: "home" | "search" | "app" | "apps" | "settings" | "other";
 }
 /**
- * Whether the TV takes the store's own connection. `code` names its refusal; `restart`: its address
- * is right, only the restart is missing; `address`: the TV's own on its network, for a phone's code.
+ * Whether the TV takes the store's own connection. `code` names its refusal;
+ * `address`: the TV's own on its network, for a phone's code.
  */
 export interface TvRefusal {
   takes: false;
   code: string;
-  restart: boolean;
   address: string | null;
 }
 export type TvAnswer = { takes: true } | TvRefusal;

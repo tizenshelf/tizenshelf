@@ -66,7 +66,7 @@ test("first run asks when apps may update, tells the service, then opens Home", 
   }
 });
 
-const no = { takes: false, code: "SDB_CLOSED", restart: false, address: null };
+const no = { takes: false, code: "SDB_CLOSED", address: null };
 
 test("first run asks about Developer mode next while the TV refuses the store", async (context) => {
   const { fakeDocument, fakeIo } = await import("./page-fake.mjs");
@@ -116,11 +116,8 @@ test("first run asks about Developer mode next while the TV refuses the store", 
     await sees(tv, new RegExp(t("tv.title")));
     assert.match(tv.textContent, /127\.0\.0\.1/);
     assert.ok(!done(), "not done while the TV refuses");
-    // Its address right, the TV still refuses: the restart comes first.
-    fake.state.tv = { ...no, restart: true };
-    fake.events().handler({ type: "tv", data: fake.state.tv });
-    await sees(tv, new RegExp(t("tv.again").replace("?", "\\?")));
-    assert.ok(tv.textContent.indexOf(t("tv.step4")) < tv.textContent.indexOf(t("tv.step1")));
+    // All the steps, the restart last: nobody tells the store which address the dialog holds.
+    assert.ok(tv.textContent.indexOf(t("tv.step3")) < tv.textContent.indexOf(t("tv.step4")));
     clock.tick(5000); // no answer: the step stays
     await settle();
     await sees(tv, new RegExp(t("tv.title")));

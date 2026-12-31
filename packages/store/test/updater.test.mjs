@@ -627,7 +627,7 @@ test(
 
 test("a TV that begins to refuse installs: the card gives way to the step", { skip }, async (t) => {
   const { page } = await asks(t, [app("nuvio")]);
-  const no = { takes: false, code: "SDB_CLOSED", restart: false, address: null };
+  const no = { takes: false, code: "SDB_CLOSED", address: null };
   service.state.tv = no;
   t.after(() => delete service.state.tv);
   await page.evaluate((tv) => window.tell("tv", tv), no);

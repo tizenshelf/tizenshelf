@@ -928,7 +928,6 @@ test("however many ask, the TV is tried once at a time and once in a while", asy
   let answer;
   let probes = 0;
   let busy = false;
-  let own = false;
   const told = [];
   const live = createReady({
     sdbShell: () => {
@@ -938,7 +937,6 @@ test("however many ask, the TV is tried once at a time and once in a while", asy
       });
     },
     busy: () => busy,
-    hasOwnAddress: async () => own,
     address: () => "10.0.0.9",
     changed: (now) => told.push(now),
     log() {},
@@ -967,14 +965,13 @@ test("however many ask, the TV is tried once at a time and once in a while", asy
   assert.equal(await ready(), null);
   assert.equal(probes, 4);
   // Each change is told once; no answer changes nothing, and a doubt forgets what was known.
-  const no = (code, restart) => ({ takes: false, code, restart, address: "10.0.0.9" });
-  assert.deepEqual(told, [{ takes: true }, no("SDB_CLOSED", false), no("SDB_UNREACHABLE", false)]);
-  assert.deepEqual(await live.look(), no("SDB_UNREACHABLE", false));
+  const no = (code) => ({ takes: false, code, address: "10.0.0.9" });
+  assert.deepEqual(told, [{ takes: true }, no("SDB_CLOSED"), no("SDB_UNREACHABLE")]);
+  assert.deepEqual(await live.look(), no("SDB_UNREACHABLE"));
   busy = false;
-  own = true;
   const looked = live.look();
   answer(Object.assign(new Error("no"), { code: "SDB_CLOSED" }));
-  assert.deepEqual(await looked, no("SDB_CLOSED", true));
+  assert.deepEqual(await looked, no("SDB_CLOSED"));
   live.failed("INSTALL_FAILED");
   assert.notEqual(live.answer(), null);
   live.failed("SDB_CLOSED");

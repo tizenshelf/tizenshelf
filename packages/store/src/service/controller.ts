@@ -73,8 +73,6 @@ export interface StoreDeps {
   wanted?: () => boolean;
   /** Called with the store when it only started after a retry. */
   onLate?: (store: RunningStore) => void;
-  /** Whether the TV says it has its own address in Developer mode (tv-rest.ts). */
-  hasOwnAddress: () => Promise<boolean>;
   /** Test seam: replaces the handoff's network calls, window and address rule. */
   handoffDeps?: Partial<HandoffDeps>;
   /** 0 turns the timers off (tests). */
@@ -350,7 +348,6 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   const ready = createReady({
     ...deps.sdb,
     busy: () => jobs.usesTv(),
-    hasOwnAddress: deps.hasOwnAddress,
     changed: (answer) => {
       emit({ type: "tv", data: answer });
       // (its rows say the same of the TV; before the first check there are none)
@@ -404,7 +401,6 @@ export function startStore(deps: StoreDeps): Promise<RunningStore | null> {
   const health = createStoreHealth({
     tv: {
       sdbShell: deps.sdb.sdbShell,
-      hasOwnAddress: deps.hasOwnAddress,
       freeSpace: deps.tizen.freeSpace,
       identity: identity.status,
       now: now

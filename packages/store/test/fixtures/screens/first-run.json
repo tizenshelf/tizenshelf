@@ -14,7 +14,6 @@
         "tv": {
           "takes": false,
           "code": "SDB_CLOSED",
-          "restart": false,
           "address": "10.0.0.50"
         }
       },
@@ -35,41 +34,11 @@
       "focus": "fr-later"
     },
     {
-      "name": "tv-restart",
-      "state": {
-        "health": {
-          "ok": false,
-          "problems": 1
-        },
-        "tv": {
-          "takes": false,
-          "code": "SDB_CLOSED",
-          "restart": true,
-          "address": "10.0.0.50"
-        }
-      },
-      "keys": ["Enter"],
-      "health": [
-        {
-          "id": "developer-mode",
-          "ok": true,
-          "code": "dev-on"
-        },
-        {
-          "id": "install-service",
-          "ok": false,
-          "code": "needs-restart"
-        }
-      ],
-      "shows": "#f-fr-later",
-      "focus": "fr-later"
-    },
-    {
       "name": "tv-step",
       "route": "tv",
       "langs": ["en"],
       "state": {
-        "tv": { "takes": false, "code": "SDB_CLOSED", "restart": false, "address": "10.0.0.50" }
+        "tv": { "takes": false, "code": "SDB_CLOSED", "address": "10.0.0.50" }
       },
       "focus": "fr-later"
     },

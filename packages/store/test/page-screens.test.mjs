@@ -790,7 +790,7 @@ test("a failed action shows the generic notice when the page has no words for it
 });
 
 test("a TV that refuses the store: said at once, back and open again too, and gone by itself", async () => {
-  const no = { takes: false, code: "SDB_CLOSED", restart: false, address: null };
+  const no = { takes: false, code: "SDB_CLOSED", address: null };
   const catalog = {
     entries: [entry("plain", "reviewed")],
     fetchedAt: "",
