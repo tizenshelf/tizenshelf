@@ -146,6 +146,7 @@
   "fail.INSTALL_UNCONFIRMED": "Televisio otti sovelluksen vastaan mutta ei vahvistanut sitä. Tarkista Apps televisiosta tai yritä uudelleen.",
   "fail.JOB_RUNNING": "Televisio käsittelee vielä tätä sovellusta. Yritä uudelleen, kun se on valmis.",
   "fail.NEEDS_TIZEN": "Se vaatii uudemman television kuin tämä.",
+  "fail.NO_FILE_FOR_TV": "Siitä ei ole versiota tälle televisiolle.",
   "fail.NO_IDENTITY": "TizenShelfillä ei vielä ole varmennetta tässä televisiossa. Suorita puhelimesi asennusohjelma uudelleen.",
   "fail.PACKAGE_NAME_TAKEN": "Toisella sovelluksella tässä televisiossa on sama nimi, joten mitään ei asennettu.",
   "fail.PREVIEW_INVALID": "Sen tiedoissa on virhe. Tekijän on ensin korjattava pull request.",

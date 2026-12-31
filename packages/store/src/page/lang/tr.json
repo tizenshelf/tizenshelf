@@ -146,6 +146,7 @@
   "fail.INSTALL_UNCONFIRMED": "TV uygulamayı aldı ama kurulumu onaylamadı. TV'de Apps'e bakın veya yeniden deneyin.",
   "fail.JOB_RUNNING": "Televizör hâlâ bu uygulamayla meşgul. İşi bitince yeniden deneyin.",
   "fail.NEEDS_TIZEN": "Bu televizörden daha yenisi gerekiyor.",
+  "fail.NO_FILE_FOR_TV": "Bu TV için bir sürümü yok.",
   "fail.NO_IDENTITY": "TizenShelf'in bu televizörde henüz sertifikası yok. Telefonunuzdaki yükleyiciyi yeniden çalıştırın.",
   "fail.PACKAGE_NAME_TAKEN": "Bu TV'deki başka bir uygulama aynı ada sahip, bu yüzden hiçbir şey yüklenmedi.",
   "fail.PREVIEW_INVALID": "Kaydında bir hata var. Önce yapımcısı pull request'i düzeltmeli.",

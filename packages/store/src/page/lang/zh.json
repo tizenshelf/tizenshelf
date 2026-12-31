@@ -146,6 +146,7 @@
   "fail.INSTALL_UNCONFIRMED": "電視已收到該應用程式，但沒有確認安裝。請在電視的 Apps 中查看，或重試。",
   "fail.JOB_RUNNING": "電視仍在處理這個 App。請等處理完成後再試一次。",
   "fail.NEEDS_TIZEN": "需要比這台更新的電視。",
+  "fail.NO_FILE_FOR_TV": "沒有適用於這台電視的版本。",
   "fail.NO_IDENTITY": "TizenShelf 在這台電視上還沒有憑證。請在手機上再次執行安裝程式。",
   "fail.PACKAGE_NAME_TAKEN": "這台電視上有另一個應用程式使用相同名稱，因此未安裝任何內容。",
   "fail.PREVIEW_INVALID": "它的資料有錯誤。作者必須先修正拉取請求。",

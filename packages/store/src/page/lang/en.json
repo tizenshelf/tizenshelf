@@ -146,6 +146,7 @@
   "fail.INSTALL_UNCONFIRMED": "The TV took the app but did not confirm it. Check Apps on the TV, or try again.",
   "fail.JOB_RUNNING": "The TV is still busy with this app. Try again when it is done.",
   "fail.NEEDS_TIZEN": "It needs a newer TV than this one.",
+  "fail.NO_FILE_FOR_TV": "It has no version for this TV.",
   "fail.NO_IDENTITY": "TizenShelf has no certificate on this TV yet. Run the installer on your phone again.",
   "fail.PACKAGE_NAME_TAKEN": "Another app on this TV has its name, so nothing was installed.",
   "fail.PREVIEW_INVALID": "Its entry has a mistake. Its maker must correct it first.",

@@ -146,6 +146,7 @@
   "fail.INSTALL_UNCONFIRMED": "Tv'et modtog appen, men bekræftede den ikke. Tjek Apps på tv'et, eller prøv igen.",
   "fail.JOB_RUNNING": "Tv'et er stadig i gang med denne app. Prøv igen, når det er færdigt.",
   "fail.NEEDS_TIZEN": "Den kræver et nyere tv end dette.",
+  "fail.NO_FILE_FOR_TV": "Den har ingen version til dette tv.",
   "fail.NO_IDENTITY": "TizenShelf har endnu ikke et certifikat på dette tv. Kør installationsprogrammet på din telefon igen.",
   "fail.PACKAGE_NAME_TAKEN": "En anden app på dette tv har samme navn, så intet blev installeret.",
   "fail.PREVIEW_INVALID": "Dens opslag har en fejl. Udvikleren skal rette dens pull request først.",

@@ -165,8 +165,11 @@ export function neededTv(tizen: string): string {
   return year === null ? t("refuse.tizen") : t("refuse.tizenYear", { year: String(year) });
 }
 /** Why this TV cannot run the entry; null when it can, or when that is not known. */
-export const refusedText = (entry: ListedEntry | null): string | null =>
-  entry?.refuse ? neededTv(entry.refuse.tizen) : null;
+export const refusedText = (entry: ListedEntry | null): string | null => {
+  if (!entry?.refuse) return null;
+  const needs = entry.refuse.tizen;
+  return needs === null ? t("fail.NO_FILE_FOR_TV") : neededTv(needs);
+};
 
 /** "none": this TV cannot run the app. (One that is on it already still opens.) */
 export type Action = "install" | "update" | "open" | "busy" | "none";

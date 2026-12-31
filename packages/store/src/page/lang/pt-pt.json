@@ -146,6 +146,7 @@
   "fail.INSTALL_UNCONFIRMED": "A TV recebeu a app, mas não confirmou a instalação. Verifique Apps na TV ou tente novamente.",
   "fail.JOB_RUNNING": "A TV ainda está ocupada com esta app. Tente novamente quando terminar.",
   "fail.NEEDS_TIZEN": "Precisa de uma TV mais recente do que esta.",
+  "fail.NO_FILE_FOR_TV": "Não há versão para esta TV.",
   "fail.NO_IDENTITY": "O TizenShelf ainda não tem um certificado nesta TV. Execute novamente o instalador no telemóvel.",
   "fail.PACKAGE_NAME_TAKEN": "Outra app nesta TV tem o mesmo nome, por isso nada foi instalado.",
   "fail.PREVIEW_INVALID": "A ficha dela tem um erro. O autor tem de corrigir primeiro o pull request.",

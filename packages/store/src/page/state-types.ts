@@ -151,9 +151,12 @@ export interface TestingState {
   };
   log: LogLine[];
 }
-/** An entry of the catalog. `refuse`: this TV's Tizen is older than `tizen`, which the app needs. */
+/**
+ * An entry of the catalog. `refuse`: this TV's Tizen is older than `tizen`, which the app needs, or
+ * the app has no file for this TV (null).
+ */
 export interface ListedEntry extends CatalogEntry {
-  refuse?: { tizen: string } | null;
+  refuse?: { tizen: string | null } | null;
 }
 /** A community row: a catalog entry nobody reviewed, with what the last scan of its file found. */
 export interface CommunityView extends CatalogEntry {

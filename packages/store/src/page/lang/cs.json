@@ -146,6 +146,7 @@
   "fail.INSTALL_UNCONFIRMED": "Televize aplikaci přijala, ale instalaci nepotvrdila. Zkontrolujte Apps v televizi nebo to zkuste znovu.",
   "fail.JOB_RUNNING": "Televizor s touto aplikací ještě pracuje. Zkuste to znovu, až skončí.",
   "fail.NEEDS_TIZEN": "Potřebuje novější televizor, než je tento.",
+  "fail.NO_FILE_FOR_TV": "Nemá verzi pro tuto televizi.",
   "fail.NO_IDENTITY": "TizenShelf zatím nemá v tomto televizoru certifikát. Spusťte znovu instalátor v telefonu.",
   "fail.PACKAGE_NAME_TAKEN": "Jiná aplikace v této televizi má její název, takže se nic nenainstalovalo.",
   "fail.PREVIEW_INVALID": "Její záznam má chybu. Autor musí nejdřív opravit pull request.",

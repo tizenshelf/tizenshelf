@@ -5,6 +5,8 @@ import test from "node:test";
 const require = createRequire(import.meta.url);
 const {
   currentVersion,
+  forTv,
+  tvRefusal,
   validateEntry,
   isRolledOut,
   isRevoked,
@@ -14,7 +16,7 @@ const {
   tvYear,
   versionLabel,
   versionParts
-} = require("../dist/index.js");
+} = { ...require("../dist/index.js"), ...require("../dist/catalog.js") };
 
 const base = {
   id: "demo-app",
@@ -572,4 +574,79 @@ test("the entry of a native app does not promise a list of hosts that no TV hold
   const offline = { ...native, privileges: [] };
   assert.throws(() => validateEntry(offline), /^Error: hosts/);
   validateEntry({ ...offline, hosts: [] });
+});
+
+const file = (minTizen, extra = {}) => ({
+  asset: "quiz-" + minTizen + ".tpk",
+  artifact: { url: "https://example.invalid/" + minTizen, sha256: "b".repeat(64), size: 9 },
+  minTizen,
+  privileges: [],
+  ...extra
+});
+const many = {
+  ...native,
+  minTizen: "6.0",
+  maxTizen: "6.5",
+  files: [file("10.0"), file("8.0", { maxTizen: "9.0", effects: ["machine-code"] })]
+};
+
+test("a TV gets the file for its Tizen version, with what that file asks for", () => {
+  const entry = validateEntry(many);
+  const assetFor = (tizen) => forTv(entry, tizen).source.asset;
+  for (const [tizen, asset] of [
+    ["6.0", "quiz.tpk"],
+    ["6.5", "quiz.tpk"],
+    ["8.0", "quiz-8.0.tpk"],
+    ["9.0", "quiz-8.0.tpk"],
+    ["10.0", "quiz-10.0.tpk"],
+    ["11.0", "quiz-10.0.tpk"],
+    [null, "quiz.tpk"]
+  ]) {
+    assert.equal(assetFor(tizen), asset, String(tizen));
+  }
+  const newest = forTv(entry, "10.0");
+  assert.equal(newest.artifact.url, "https://example.invalid/10.0");
+  assert.deepEqual([newest.privileges, newest.hosts], [[], []]);
+  assert.deepEqual(
+    [newest.minTizen, newest.maxTizen, newest.effects],
+    ["10.0", undefined, undefined]
+  );
+  assert.equal(newest.files, undefined);
+  assert.equal(newest.package, entry.package);
+  assert.equal(tvRefusal(newest, "10.0"), null);
+});
+
+test("a TV without a file is told the Tizen it needs, or that there is none for it", () => {
+  const entry = validateEntry(many);
+  assert.deepEqual(tvRefusal(entry, "5.5"), { tizen: "6.0" });
+  assert.deepEqual(tvRefusal(entry, "7.0"), { tizen: "8.0" });
+  assert.equal(tvRefusal(entry, "9.0"), null);
+  assert.deepEqual(tvRefusal(validateEntry({ ...native, maxTizen: "8.0" }), "9.0"), {
+    tizen: null
+  });
+});
+
+test("files for the same TV, too many of them or outside a native app are refused", () => {
+  for (const [entry, message] of [
+    [{ ...many, files: [file("6.5")] }, /two files for Tizen 6\.5/],
+    [{ ...many, files: [file("8.0"), file("9.0")] }, /two files for Tizen 9\.0/],
+    [{ ...many, maxTizen: undefined }, /two files/],
+    [{ ...many, files: [file("4.0", { maxTizen: "5.5" })] }, /older TVs than the entry's own/],
+    [{ ...many, maxTizen: "5.5" }, /^maxTizen/],
+    [{ ...many, maxTizen: "ten" }, /^maxTizen/],
+    [{ ...many, files: [file("8.0", { maxTizen: "7.0" })] }, /^maxTizen/],
+    [{ ...many, files: [] }, /^files/],
+    [{ ...many, files: Array.from({ length: 9 }, (_, n) => file(n + 10 + ".0")) }, /^files/],
+    [{ ...many, files: [file("8.0", { asset: undefined })] }, /^files\[0\]\.asset/],
+    [{ ...many, files: [file("8.0", { artifact: { url: "http://x" } })] }, /^files\[0\]\.artifact/],
+    [
+      { ...many, files: [file("8.0", { privileges: ["http://tizen.org/privilege/reboot"] })] },
+      /^privileges/
+    ],
+    [{ ...many, files: [file("8.0", { effects: ["other"] })] }, /^files\[0\]\.effects/],
+    [{ ...base, files: many.files }, /^files/],
+    [{ ...base, maxTizen: "9.0" }, /^maxTizen/]
+  ]) {
+    assert.throws(() => validateEntry(entry), { code: "ENTRY_INVALID", message });
+  }
 });

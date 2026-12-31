@@ -37,6 +37,7 @@ export type {
   Category,
   ImagePin,
   ScreenshotPin,
+  TvFile,
   ScreenshotBy,
   Kind,
   Requirement,
@@ -57,7 +58,9 @@ export {
   PUBLIC_PRIVILEGES,
   readRevocations,
   REQUIREMENTS,
-  validateEntry
+  tizenBelow,
+  validateEntry,
+  withFile
 } from "./catalog";
 export { TIZEN_TV_YEARS, tvYear, versionLabel, versionParts } from "./labels";
 export type { VersionParts } from "./labels";

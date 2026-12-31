@@ -146,6 +146,7 @@
   "fail.INSTALL_UNCONFIRMED": "A tévé átvette az alkalmazást, de nem erősítette meg. Nézd meg az Apps menüt a tévén, vagy próbáld újra.",
   "fail.JOB_RUNNING": "A tévé még ezzel az alkalmazással foglalkozik. Próbáld újra, ha elkészült.",
   "fail.NEEDS_TIZEN": "Ennél újabb tévé kell hozzá.",
+  "fail.NO_FILE_FOR_TV": "Ehhez a tévéhez nincs belőle verzió.",
   "fail.NO_IDENTITY": "A TizenShelfnek még nincs tanúsítványa ezen a tévén. Futtasd újra a telepítőt a telefonodon.",
   "fail.PACKAGE_NAME_TAKEN": "A tévén egy másik alkalmazásnak ez a neve, ezért semmi sem települt.",
   "fail.PREVIEW_INVALID": "Hibás a bejegyzése. Előbb a készítőjének kell javítania a pull requestet.",

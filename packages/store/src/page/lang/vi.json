@@ -146,6 +146,7 @@
   "fail.INSTALL_UNCONFIRMED": "TV đã nhận ứng dụng nhưng không xác nhận cài đặt. Hãy kiểm tra Apps trên TV hoặc thử lại.",
   "fail.JOB_RUNNING": "TV vẫn đang bận với ứng dụng này. Hãy thử lại khi xong.",
   "fail.NEEDS_TIZEN": "Cần TV mới hơn TV này.",
+  "fail.NO_FILE_FOR_TV": "Không có phiên bản cho TV này.",
   "fail.NO_IDENTITY": "TizenShelf chưa có chứng chỉ trên TV này. Hãy chạy lại trình cài đặt trên điện thoại.",
   "fail.PACKAGE_NAME_TAKEN": "Ứng dụng khác trên TV này có cùng tên nên chưa cài gì cả.",
   "fail.PREVIEW_INVALID": "Mục của nó có lỗi. Tác giả phải sửa pull request trước.",

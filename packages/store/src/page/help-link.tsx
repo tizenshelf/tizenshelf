@@ -41,6 +41,7 @@ export const FAIL_HELP: Record<string, string | undefined> = {
   INSTALL_REFUSED_PLATFORM: "tv-software",
   INSTALL_STAGING_FAILED: "free-space",
   NEEDS_TIZEN: "tv-software",
+  NO_FILE_FOR_TV: "tv-software",
   CLOCK_WRONG: "tv-clock",
   NO_IDENTITY: "no-certificate",
   CATALOG_EXPIRED: "catalog",

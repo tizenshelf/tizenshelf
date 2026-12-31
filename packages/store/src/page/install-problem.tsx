@@ -46,6 +46,7 @@ addStrings({
   "fail.INSTALL_REFUSED_PLATFORM":
     "This TV's software does not accept the app. It needs a newer TV.",
   "fail.NEEDS_TIZEN": "It needs a newer TV than this one.",
+  "fail.NO_FILE_FOR_TV": "It has no version for this TV.",
   "fail.CLOCK_WRONG":
     "The TV's clock is wrong. Set the date and time in the TV's settings, then try again.",
   "fail.INSTALL_STAGING_FAILED":

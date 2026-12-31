@@ -114,6 +114,14 @@ test("the oldest copies kept for an undo make room for an install, and only when
   assert.deepEqual(await run(1), { code: "INSTALL_STAGING_FAILED", left: [3], undo: [3] });
 });
 
+test("an app without a file for this TV is refused before anything is downloaded", async () => {
+  const s = setup();
+  s.catalog.refuses = () => ({ tizen: null });
+  assert.equal((await s.queue.enqueue(job("install"))).code, "NO_FILE_FOR_TV");
+  assert.equal(s.apps.get("demo-app"), null);
+  assert.deepEqual(s.tv.staged, []);
+});
+
 test("a repack packs the installed version again with the store's new runtime", async () => {
   let shim = runtime.pageShim;
   const s = setup({ deps: { runtime: () => ({ ...runtime, pageShim: shim }) } });

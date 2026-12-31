@@ -728,3 +728,50 @@ test("an auto-merged update stays staged: the app keeps its listed version until
     "staged-app v2.0.0"
   ]);
 });
+
+test("a native app with several files is the one for this tv, also after its software update", async () => {
+  const file = (n) => ({
+    url: `https://example.invalid/${n}.tpk`,
+    sha256: String(n).repeat(64),
+    size: n
+  });
+  const site = await catalogSite({
+    "quiz-app": {
+      kind: "tpk",
+      package: "org.example.quiz",
+      source: { ...entry("quiz-app").source, asset: "1.tpk" },
+      artifact: file(1),
+      privileges: ["http://tizen.org/privilege/internet"],
+      hosts: ["*"],
+      minTizen: "6.0",
+      maxTizen: "9.0",
+      files: [
+        {
+          asset: "2.tpk",
+          artifact: file(2),
+          minTizen: "10.0",
+          maxTizen: "10.0",
+          privileges: [],
+          effects: ["machine-code"]
+        }
+      ]
+    }
+  });
+  let tizen = "9.0";
+  const catalog = sync(site, path.join(tempDir(), "catalog"), { platformVersion: () => tizen });
+  await catalog.refresh();
+  const seen = () => {
+    const one = catalog.installable("quiz-app");
+    assert.deepEqual(catalog.current().entries, [one]);
+    return [one.source.asset, one.artifact.size, one.hosts, one.effects, catalog.refuses(one)];
+  };
+  assert.deepEqual(seen(), ["1.tpk", 1, ["*"], undefined, null]);
+  tizen = "10.0";
+  assert.deepEqual(seen(), ["2.tpk", 2, [], ["machine-code"], null]);
+  tizen = "11.0";
+  assert.deepEqual(seen()[4], { tizen: null });
+  tizen = "5.5";
+  assert.deepEqual(seen()[4], { tizen: "6.0" });
+  tizen = null;
+  assert.deepEqual(seen(), ["1.tpk", 1, ["*"], undefined, null]);
+});

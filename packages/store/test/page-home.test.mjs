@@ -92,6 +92,7 @@ test("the TV an app needs is named by its year, and not when no TV of that year 
   const needs = (tizen) => refusedText(entry("a", "reviewed", { refuse: { tizen } }));
   assert.equal(needs("5.5"), "It needs a 2020 TV");
   assert.equal(needs("99.0"), "It needs a newer TV");
+  assert.equal(needs(null), "It has no version for this TV.");
   assert.equal(refusedText(entry("a", "reviewed")), null);
 });
 

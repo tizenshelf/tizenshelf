@@ -8,6 +8,7 @@ import {
   contains,
   isNativePrivilege,
   NATIVE_TIZEN,
+  tizenBelow,
   TPK_PACKAGE,
   type CatalogEntry,
   type Effect
@@ -117,12 +118,6 @@ function checkElements(elements: XmlElement[]): void {
   });
 }
 
-/** Tizen versions in their order: 6.5 is below 10.0. */
-function versionNumber(version: string): number {
-  const parts = version.split(".");
-  return Number(parts[0]) * 100 + Number(parts[1]);
-}
-
 function tizenVersion(stated: string): string {
   const version = /^\d+$/.test(stated) ? stated + ".0" : stated;
   if (!contains(TIZEN, version)) {
@@ -132,7 +127,7 @@ function tizenVersion(stated: string): string {
 }
 
 function newerOf(a: string, b: string): string {
-  return versionNumber(a) > versionNumber(b) ? a : b;
+  return tizenBelow(a, b) ? b : a;
 }
 
 /** The package's version, or the newer one that its app asks for; "3.0" is read as 4.0. */
@@ -368,7 +363,7 @@ export function checkTpkEntry(
     throw refused("its privileges are not the entry's");
   }
   // (a person may ask for a newer TV than the manifest does, never for an older one)
-  if (versionNumber(entry.minTizen) < versionNumber(facts.minTizen)) {
+  if (tizenBelow(entry.minTizen, facts.minTizen)) {
     throw refused("it needs Tizen " + facts.minTizen + ", and the entry says " + entry.minTizen);
   }
   if (!contains(entry.effects ?? [], MACHINE_CODE) && facts.machineCode.length > 0) {

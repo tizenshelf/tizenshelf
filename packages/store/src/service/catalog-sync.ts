@@ -5,10 +5,12 @@ import type { IncomingHttpHeaders } from "http";
 import {
   currentVersion,
   entryVersion,
+  forTv,
   isRevoked,
   isRolledOut,
   revocationReason,
   readRevocations,
+  tvRefusal,
   validateEntry,
   type CatalogEntry,
   type RevocationList
@@ -98,8 +100,11 @@ export interface CatalogSync {
    * by the signed revocation list), or null: the person is told when the version they run is.
    */
   withdrawn(entryId: string, version: string): string | null;
-  /** The Tizen an entry needs when this TV's is older; null when it runs, or the TV does not say. */
-  refuses: (entry: CatalogEntry) => { tizen: string } | null;
+  /**
+   * Why this TV cannot have an entry: the Tizen it needs, or null for that when none of its files
+   * is for this TV. Null when it runs, or the TV does not say what it is.
+   */
+  refuses: (entry: CatalogEntry) => { tizen: string | null } | null;
   /** The signed metadata has not run out and verified within two days: installs, updates and undo need this. */
   usable(): boolean;
   /** The last successful refresh is less than a day old: undo needs this (revocations must be recent). */
@@ -183,13 +188,6 @@ export function outOfDate(catalog: CatalogSync, message: string): Error {
 /** Whether two version names are the same release: a tag's "v" and the widget's bare number are. */
 export function sameVersion(a: string, b: string): boolean {
   return a.replace(/^v/, "") === b.replace(/^v/, "");
-}
-
-/** Whether Tizen `have` is older than `needs`. */
-export function versionBelow(have: string, needs: string): boolean {
-  const a = have.split(".").map(Number);
-  const b = needs.split(".").map(Number);
-  return a[0] !== b[0] ? a[0] < b[0] : (a[1] || 0) < (b[1] || 0);
 }
 
 function versionNumbers(text: string): number[] {
@@ -333,9 +331,13 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
     function (): Date {
       return deps.now();
     };
-  // An entry as this TV sees it: its staged version once that has reached the TV, else the top one.
+  const tizen = function (): string | null {
+    return deps.platformVersion ? deps.platformVersion() : null;
+  };
+  // An entry as this TV sees it: its staged version once that has reached the TV, else the top one,
+  // and of that the file for this TV.
   const resolved = function (entry: CatalogEntry): CatalogEntry {
-    return currentVersion(entry, storeNow(), deps.earlyGroup(), revoked);
+    return forTv(currentVersion(entry, storeNow(), deps.earlyGroup(), revoked), tizen());
   };
   const known = function (id: string): CatalogEntry | null {
     const found = (saved ? saved.entries : []).filter(function (entry) {
@@ -598,8 +600,8 @@ export function createCatalogSync(deps: CatalogSyncDeps): CatalogSync {
       return revocationReason(listed(entryId) ?? { id: entryId }, version, saved.revocations);
     },
     refuses: function (entry) {
-      const have = deps.platformVersion ? deps.platformVersion() : null;
-      return have !== null && versionBelow(have, entry.minTizen) ? { tizen: entry.minTizen } : null;
+      const have = tizen();
+      return have === null ? null : tvRefusal(entry, have);
     },
     artifact: function (entry, onBytes, cancel) {
       const url = entry.artifact.url;

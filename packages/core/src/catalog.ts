@@ -49,6 +49,17 @@ export const REQUIREMENTS: Requirement[] = [
   "keyboard"
 ];
 
+/** One file of an app for the TVs from `minTizen` to `maxTizen`, or to the newest without it. */
+export interface TvFile {
+  /** The name of the file in the release that the entry names. */
+  asset: string;
+  artifact: CatalogEntry["artifact"];
+  minTizen: string;
+  maxTizen?: string;
+  privileges: string[];
+  effects?: Effect[];
+}
+
 export interface CatalogEntry {
   /** Lowercase slug, 3 to 40 characters, unique in the catalog. */
   id: string;
@@ -72,6 +83,10 @@ export interface CatalogEntry {
   siteHosts?: string[];
   /** The lowest Tizen version it runs on, such as "3.0". */
   minTizen: string;
+  /** The newest Tizen version that the .tpk of `artifact` is for; without it, every newer one. */
+  maxTizen?: string;
+  /** Files of the same .tpk for other TVs than `artifact`; a TV installs the one for it (forTv). */
+  files?: TvFile[];
   /** Site mods that need the DevTools relaunch. */
   debugStart: boolean;
   rollout: { approvedBy: "human" | "auto"; mergedAt: string };
@@ -475,15 +490,132 @@ function readSource(value: unknown): Source {
 /** The first Tizen whose TVs take a .tpk: those of 2017 (Tizen 3.0) refuse the package type. */
 export const NATIVE_TIZEN = "4.0";
 
+const TIZEN_VERSION = /^\d+\.\d+$/;
+const MAX_FILES = 8;
+
+/** Whether Tizen `have` is older than `needs`. */
+export function tizenBelow(have: string, needs: string): boolean {
+  const a = have.split(".").map(Number);
+  const b = needs.split(".").map(Number);
+  return a[0] !== b[0] ? a[0] < b[0] : (a[1] || 0) < (b[1] || 0);
+}
+
+type TvRange = Pick<TvFile, "minTizen" | "maxTizen">;
+
+function isFor(range: TvRange, tizen: string): boolean {
+  return (
+    !tizenBelow(tizen, range.minTizen) && !(range.maxTizen && tizenBelow(range.maxTizen, tizen))
+  );
+}
+
 /** Nothing on the TV holds a .tpk to a list of hosts, so an entry must not promise one. */
 export function nativeHosts(privileges: string[]): string[] {
   return contains(privileges, TIZEN + "internet") ? ["*"] : [];
 }
 
+function readFiles(value: unknown, artifactUrl: RegExp): TvFile[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_FILES) {
+    throw invalid("files", "must be a list of 1 to " + String(MAX_FILES));
+  }
+  return (value as unknown[]).map(function (item, index) {
+    const path = "files[" + String(index) + "]";
+    const file = object(item, path);
+    const read: TvFile = {
+      asset: text(file.asset, path + ".asset"),
+      artifact: readArtifact(file.artifact, path + ".artifact", artifactUrl),
+      minTizen: text(file.minTizen, path + ".minTizen", TIZEN_VERSION),
+      privileges: publicPrivileges(file.privileges, "tpk")
+    };
+    if (file.maxTizen !== undefined) {
+      read.maxTizen = text(file.maxTizen, path + ".maxTizen", TIZEN_VERSION);
+    }
+    if (file.effects !== undefined) {
+      read.effects = namesOf(file.effects, path + ".effects", EFFECTS) as Effect[];
+    }
+    return read;
+  });
+}
+
+/**
+ * Two files for one TV would leave the choice to their order. The first file is for the oldest TVs:
+ * what reads only the entry's own `minTizen` then says the right thing of the whole app.
+ */
+function checkRanges(ranges: TvRange[]): void {
+  ranges.forEach(function (range, index) {
+    if (tizenBelow(range.minTizen, ranges[0].minTizen)) {
+      throw invalid("files", "has a file for older TVs than the entry's own");
+    }
+    if (range.maxTizen && tizenBelow(range.maxTizen, range.minTizen)) {
+      throw invalid("maxTizen", "is below minTizen " + range.minTizen);
+    }
+    ranges.slice(index + 1).forEach(function (other) {
+      if (isFor(range, other.minTizen) || isFor(other, range.minTizen)) {
+        throw invalid("files", "has two files for Tizen " + other.minTizen);
+      }
+    });
+  });
+}
+
+/**
+ * The entry with the file for a TV of this Tizen version, and with what that file asks for: the
+ * TV sees no other. One with no file for it stays as it is, for the store to refuse (tvRefusal).
+ */
+export function forTv(entry: CatalogEntry, tizen: string | null): CatalogEntry {
+  if (!entry.files || tizen === null || isFor(entry, tizen)) return entry;
+  const file = entry.files.find(function (one) {
+    return isFor(one, tizen);
+  });
+  return file ? withFile(entry, file) : entry;
+}
+
+/** The entry as it would be with this file alone. */
+export function withFile(entry: CatalogEntry, file: TvFile): CatalogEntry {
+  const only: CatalogEntry = {
+    ...entry,
+    source: { ...entry.source, asset: file.asset } as Source,
+    artifact: file.artifact,
+    privileges: file.privileges,
+    hosts: nativeHosts(file.privileges),
+    minTizen: file.minTizen,
+    maxTizen: file.maxTizen,
+    effects: file.effects
+  };
+  delete only.files;
+  return only;
+}
+
+/**
+ * Why a TV of this Tizen version cannot have the app: `tizen` is the version it needs, or null when
+ * the TV is not too old and there is no file for it all the same.
+ */
+export function tvRefusal(entry: CatalogEntry, tizen: string): { tizen: string | null } | null {
+  const ranges: TvRange[] = [entry, ...(entry.files ?? [])];
+  if (
+    ranges.some(function (range) {
+      return isFor(range, tizen);
+    })
+  ) {
+    return null;
+  }
+  const newer = ranges
+    .map(function (range) {
+      return range.minTizen;
+    })
+    .filter(function (needs) {
+      return tizenBelow(tizen, needs);
+    })
+    .sort(function (a, b) {
+      return tizenBelow(a, b) ? -1 : 1;
+    });
+  return { tizen: newer.length ? newer[0] : null };
+}
+
 /** What only a .tpk has, and what it cannot have: the store changes nothing in such an app. */
-function readNative(entry: Obj, result: CatalogEntry): void {
+function readNative(entry: Obj, result: CatalogEntry, artifactUrl: RegExp): void {
   if (result.kind !== "tpk") {
-    if (entry.package !== undefined) throw invalid("package", "only a .tpk has its own");
+    ["package", "maxTizen", "files"].forEach(function (field) {
+      if (entry[field] !== undefined) throw invalid(field, "only a .tpk has it");
+    });
     if (contains(result.effects ?? [], "machine-code")) {
       throw invalid("effects", "only a .tpk may have machine-code");
     }
@@ -493,7 +625,7 @@ function readNative(entry: Obj, result: CatalogEntry): void {
   if (result.source.type !== "github-release") {
     throw invalid("source.type", "must be github-release for a .tpk");
   }
-  if (Number(result.minTizen) < Number(NATIVE_TIZEN)) {
+  if (tizenBelow(result.minTizen, NATIVE_TIZEN)) {
     throw invalid("minTizen", "must be " + NATIVE_TIZEN + " or newer for a .tpk");
   }
   if (result.debugStart) throw invalid("debugStart", "must be false for a .tpk");
@@ -505,6 +637,20 @@ function readNative(entry: Obj, result: CatalogEntry): void {
       hosts.length ? 'must be ["*"] for a .tpk with internet' : "must be empty"
     );
   }
+  if (entry.maxTizen !== undefined) {
+    result.maxTizen = text(entry.maxTizen, "maxTizen", TIZEN_VERSION);
+  }
+  if (entry.files !== undefined) result.files = readFiles(entry.files, artifactUrl);
+  checkRanges([result, ...(result.files ?? [])]);
+}
+
+function readArtifact(value: unknown, path: string, url: RegExp): CatalogEntry["artifact"] {
+  const artifact = object(value, path);
+  return {
+    url: text(artifact.url, path + ".url", url),
+    sha256: text(artifact.sha256, path + ".sha256", /^[0-9a-f]{64}$/),
+    size: integer(artifact.size, path + ".size")
+  };
 }
 
 /**
@@ -513,7 +659,6 @@ function readNative(entry: Obj, result: CatalogEntry): void {
  */
 export function validateEntry(value: unknown, artifactUrl: RegExp = HTTPS_URL): CatalogEntry {
   const entry = object(value, "entry");
-  const artifact = object(entry.artifact, "artifact");
   const author = object(entry.author, "author");
   const rollout = object(entry.rollout, "rollout");
   const result: CatalogEntry = {
@@ -523,11 +668,7 @@ export function validateEntry(value: unknown, artifactUrl: RegExp = HTTPS_URL): 
     category: oneOf(entry.category, "category", CATEGORIES) as Category,
     kind: oneOf(entry.kind, "kind", KINDS) as Kind,
     source: readSource(entry.source),
-    artifact: {
-      url: text(artifact.url, "artifact.url", artifactUrl),
-      sha256: text(artifact.sha256, "artifact.sha256", /^[0-9a-f]{64}$/),
-      size: integer(artifact.size, "artifact.size")
-    },
+    artifact: readArtifact(entry.artifact, "artifact", artifactUrl),
     author: {
       name: text(author.name, "author.name"),
       confirmed: bool(author.confirmed, "author.confirmed")
@@ -535,7 +676,7 @@ export function validateEntry(value: unknown, artifactUrl: RegExp = HTTPS_URL): 
     badge: oneOf(entry.badge, "badge", BADGES) as Badge,
     privileges: publicPrivileges(entry.privileges, entry.kind),
     hosts: strings(entry.hosts, "hosts"),
-    minTizen: text(entry.minTizen, "minTizen", /^\d+\.\d+$/),
+    minTizen: text(entry.minTizen, "minTizen", TIZEN_VERSION),
     debugStart: bool(entry.debugStart, "debugStart"),
     rollout: {
       approvedBy: oneOf(rollout.approvedBy, "rollout.approvedBy", ["human", "auto"]) as
@@ -592,7 +733,7 @@ export function validateEntry(value: unknown, artifactUrl: RegExp = HTTPS_URL): 
     };
   }
   readDescription(entry, result);
-  readNative(entry, result);
+  readNative(entry, result, artifactUrl);
   if (entry.staged !== undefined) {
     const staged = validateEntry(entry.staged);
     if (staged.id !== result.id) throw invalid("staged.id", "is not the entry's id");

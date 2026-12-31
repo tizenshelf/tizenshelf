@@ -146,6 +146,7 @@
   "fail.INSTALL_UNCONFIRMED": "De tv heeft de app ontvangen maar niet bevestigd. Kijk bij Apps op de tv, of probeer het opnieuw.",
   "fail.JOB_RUNNING": "De tv is nog bezig met deze app. Probeer het opnieuw als dat klaar is.",
   "fail.NEEDS_TIZEN": "Hij heeft een nieuwere tv nodig dan deze.",
+  "fail.NO_FILE_FOR_TV": "Er is geen versie voor deze tv.",
   "fail.NO_IDENTITY": "TizenShelf heeft nog geen certificaat op deze tv. Voer het installatieprogramma op je telefoon opnieuw uit.",
   "fail.PACKAGE_NAME_TAKEN": "Een andere app op deze tv heeft deze naam, dus er is niets geïnstalleerd.",
   "fail.PREVIEW_INVALID": "De vermelding heeft een fout. De maker moet eerst de pull request herstellen.",

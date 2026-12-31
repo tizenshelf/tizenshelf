@@ -2,7 +2,7 @@
 // Puts the store service together: state files, catalog, queue, scheduler, certificate, health and the local API.
 
 import * as fs from "fs";
-import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import { tizenBelow, type CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { runtimeHash, type RuntimeFiles } from "@tizenshelf/core/dist/packer";
 import type { Fetch } from "@tizenshelf/core/dist/tuf-verify";
 import { parseCertificate } from "@tizenshelf/core/dist/x509";
@@ -12,7 +12,7 @@ import { startApi, API_PORT, type RunningApi, type StoreEvent } from "./api";
 import { createAppsStore, noteOpened, type AppsStore } from "./apps";
 import { createAsks } from "./asks";
 import { createCatalogRefresh, REFRESH_MS, REFRESH_RETRY_MS } from "./catalog-refresh";
-import { createCatalogSync, MIRRORS, versionBelow, type CatalogSync } from "./catalog-sync";
+import { createCatalogSync, MIRRORS, type CatalogSync } from "./catalog-sync";
 import { createClock } from "./clock";
 import { createAppFinder, type AppFinder } from "./found-apps";
 import { createCompared, createHandoffWatch, watchPointer, type HandoffDeps } from "./handoff";
@@ -149,7 +149,7 @@ function otherKeyCheck(
     // (after a renewal it is not the one that the store's own package was signed with)
     const ours = identity.loadIdentity()?.author.chain[0] ?? storeCert;
     const version = tizen.platformVersion();
-    if (there && ours && version !== null && versionBelow(version, "4.0")) {
+    if (there && ours && version !== null && tizenBelow(version, "4.0")) {
       return !there.equals(ours);
     }
     const key = keyOf(there);

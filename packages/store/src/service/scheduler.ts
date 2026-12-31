@@ -111,7 +111,7 @@ export function undoneUpdate(record: AppRecord, catalog: CatalogSync): string | 
 /** Whether the catalog has a later version of the app that needs a newer TV than this one. */
 export function needsNewerTv(record: AppRecord, catalog: CatalogSync): boolean {
   const entry = laterEntry(record, catalog);
-  return entry !== null && catalog.refuses(entry) !== null;
+  return entry !== null && !!catalog.refuses(entry)?.tizen;
 }
 
 /**

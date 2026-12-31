@@ -146,6 +146,7 @@
   "fail.INSTALL_UNCONFIRMED": "Televizorius priėmė programėlę, bet jos nepatvirtino. Patikrinkite Apps televizoriuje arba bandykite dar kartą.",
   "fail.JOB_RUNNING": "Televizorius dar užimtas šia programėle. Bandykite dar kartą, kai jis baigs.",
   "fail.NEEDS_TIZEN": "Reikia naujesnio televizoriaus nei šis.",
+  "fail.NO_FILE_FOR_TV": "Šiam televizoriui versijos nėra.",
   "fail.NO_IDENTITY": "TizenShelf šiame televizoriuje dar neturi sertifikato. Dar kartą paleiskite diegimo programą telefone.",
   "fail.PACKAGE_NAME_TAKEN": "Kita šio televizoriaus programa turi tokį pavadinimą, todėl nieko neįdiegta.",
   "fail.PREVIEW_INVALID": "Jos įraše yra klaida. Pirma kūrėjas turi pataisyti pull request.",

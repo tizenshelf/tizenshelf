@@ -146,6 +146,7 @@
   "fail.INSTALL_UNCONFIRMED": "Televizor je primio aplikaciju, ali je nije potvrdio. Provjerite Apps na televizoru ili pokušajte ponovno.",
   "fail.JOB_RUNNING": "Televizor je još zauzet ovom aplikacijom. Pokušajte ponovno kada završi.",
   "fail.NEEDS_TIZEN": "Treba noviji televizor od ovog.",
+  "fail.NO_FILE_FOR_TV": "Nema verziju za ovaj televizor.",
   "fail.NO_IDENTITY": "TizenShelf još nema certifikat na ovom televizoru. Ponovno pokrenite instalacijski program na telefonu.",
   "fail.PACKAGE_NAME_TAKEN": "Druga aplikacija na ovom televizoru ima njezin naziv pa ništa nije instalirano.",
   "fail.PREVIEW_INVALID": "Njezin unos ima pogrešku. Autor prvo mora ispraviti pull request.",

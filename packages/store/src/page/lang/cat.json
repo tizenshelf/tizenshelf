@@ -146,6 +146,7 @@
   "fail.INSTALL_UNCONFIRMED": "El televisor ha rebut l'app però no l'ha confirmada. Comprova Apps al televisor o torna-ho a provar.",
   "fail.JOB_RUNNING": "El televisor encara està ocupat amb aquesta app. Torna-ho a provar quan hagi acabat.",
   "fail.NEEDS_TIZEN": "Necessita un televisor més nou que aquest.",
+  "fail.NO_FILE_FOR_TV": "No té cap versió per a aquest televisor.",
   "fail.NO_IDENTITY": "TizenShelf encara no té cap certificat en aquest televisor. Torna a executar l'instal·lador al telèfon.",
   "fail.PACKAGE_NAME_TAKEN": "Una altra app d'aquest televisor té aquest nom, així que no s'ha instal·lat res.",
   "fail.PREVIEW_INVALID": "La seva fitxa té un error. L'autor ha de corregir primer la pull request.",

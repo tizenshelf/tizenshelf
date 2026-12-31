@@ -9,13 +9,13 @@
 //   3. without any list, the names that GitHub's API gives.
 // A computer and the apps already on the TV need none of them.
 
-import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
+import { tizenBelow, type CatalogEntry } from "@tizenshelf/core/dist/catalog";
 import { codedError } from "@tizenshelf/core/dist/errors";
 import type { Fetch } from "@tizenshelf/core/dist/tuf-verify";
 import type { Refusal, TestingState, WaitingRow } from "../page/state-types";
 import type { StoreEvent } from "./api";
 import type { AppsStore } from "./apps";
-import { entryVersion, versionBelow, type CatalogSync } from "./catalog-sync";
+import { entryVersion, type CatalogSync } from "./catalog-sync";
 import { createComputers, type Computers } from "./computers";
 import { createGithubPulls } from "./github-pulls";
 import { apartFrom, trialEntry, type TrialEntry, type Trials } from "./trials";
@@ -117,7 +117,7 @@ export function createTesting(d: TestingDeps): Testing {
       return { code: "TRIAL_VIRUS" };
     }
     const have = d.platformVersion();
-    if (have !== null && versionBelow(have, entry.minTizen)) {
+    if (have !== null && tizenBelow(have, entry.minTizen)) {
       return { code: "TRIAL_NEEDS_TIZEN", args: { needs: entry.minTizen, has: have } };
     }
     if (d.catalog.revoked(entry, entryVersion(entry))) return { code: "TRIAL_WITHDRAWN" };

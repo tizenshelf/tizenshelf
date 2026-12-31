@@ -847,7 +847,9 @@ function checkInstall(
   // The version that is on the TV may be packed again: it is there already.
   const needs = d.catalog.refuses(entry);
   if (needs && !(before && sameVersion(entryVersion(entry), before.version))) {
-    throw codedError("NEEDS_TIZEN", "The app needs a TV with Tizen " + needs.tizen + " or newer");
+    throw needs.tizen === null
+      ? codedError("NO_FILE_FOR_TV", "The app has no file for this TV's Tizen version")
+      : codedError("NEEDS_TIZEN", "The app needs a TV with Tizen " + needs.tizen + " or newer");
   }
   if (!trialOf(entry)) checkHolder(d, entry.id, entryPackageId(entry));
   // A native app that comes under another name would stand beside the old one, which nobody removes.
