@@ -2183,18 +2183,28 @@ async function measureStarts(checkout) {
   return measured;
 }
 
-/** Each state's start against the pinned page's, in turn. */
+/**
+ * Each state's start against the pinned page's, in turn. A state over its budget is started twice
+ * as often again before it fails, and all its starts count: on GitHub's machines three starts of
+ * one page differ by 57 ms from run to run, so three alone failed a page that is 200 ms under it.
+ */
 async function judgeStarts(slow, performance) {
   const pinnedState = todo.find((r) => r.fx.id === PINNED.state);
   let good = true;
   for (const r of todo.filter((x) => x.fx.perf && picked(x.fx))) {
     const pinned = [];
     const mine = [];
-    for (let i = 0; i < starts; i += 1) {
-      pinned.push(Math.round((await timedStart(slow, performance, "against", pinnedState)).usable));
-      mine.push(Math.round((await timedStart(slow, performance, "this", r)).usable));
-    }
-    const judged = Math.round((median(mine) * PINNED.startMs) / median(pinned));
+    const start = async (times) => {
+      for (let i = 0; i < times; i += 1) {
+        pinned.push(
+          Math.round((await timedStart(slow, performance, "against", pinnedState)).usable)
+        );
+        mine.push(Math.round((await timedStart(slow, performance, "this", r)).usable));
+      }
+      return Math.round((median(mine) * PINNED.startMs) / median(pinned));
+    };
+    let judged = await start(starts);
+    if (judged >= BUDGET.startMs) judged = await start(2 * starts);
     const ok = judged < BUDGET.startMs;
     good = good && ok;
     console.log(

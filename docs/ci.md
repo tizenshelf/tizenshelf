@@ -110,6 +110,7 @@ no limit.
 The start of each screen has a limit in `verify-screens.mjs`. `smooth
 starts` checks it against the start of release v0.10.1 on the same
 machine, because the same page starts up to twice as fast on another one.
+A screen over its limit is started six more times, and all nine starts count.
 
 The nightly run of `ci` changes nothing. It builds every installer and
 audits the development dependencies too, so a broken registry, runner or
