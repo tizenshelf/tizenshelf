@@ -21,7 +21,7 @@ import { readTarGzChecked } from "@tizenshelf/core/dist/tar";
 import { checkTpkEntry, openTpk, signedTpk } from "@tizenshelf/core/dist/tpk";
 import { checkArchive, inflateEntry, readZip, writeZip } from "@tizenshelf/core/dist/zip";
 import { makeFolders } from "@tizenshelf/runtime/build/service/files";
-import { flushStaged, stageFile, unstage } from "./stage";
+import { flushStaged, stagedSha256, stageFile, unstage } from "./stage";
 import { appIdOf, tvVersionOf, type AppRecord, type AppsStore, type PreviousVersion } from "./apps";
 import { readConfigXml } from "@tizenshelf/core/dist/config-xml";
 import { entryVersion, outOfDate, sameVersion, type CatalogSync } from "./catalog-sync";
@@ -501,7 +501,9 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
       // The staging folder is writable by other apps: random name, exclusive create, and one
       // more check of the content right before the install.
       staged = stageFile(d.stageDir, input.signed, started.next?.tpk === undefined ? "wgt" : "tpk");
-      verifySha256(fs.readFileSync(staged), digest);
+      if (stagedSha256(staged) !== digest) {
+        throw codedError("HASH_MISMATCH", "The staged package was changed on disk");
+      }
       return checkName(d, input, before);
     })
     .then(function () {

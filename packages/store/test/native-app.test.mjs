@@ -21,7 +21,7 @@ const { createAppFinder } = require("../build/service/found-apps.js");
 const { createInstaller } = require("../build/service/installer.js");
 const { createQueue } = require("../build/service/queue.js");
 const { repackDue } = require("../build/service/scheduler.js");
-const { sweepStaged, stageFile } = require("../build/service/stage.js");
+const { stagedSha256, stageFile, sweepStaged } = require("../build/service/stage.js");
 const { createUndo } = require("../build/service/undo.js");
 const { strangersEntry } = require("../build/service/waiting-list.js");
 
@@ -303,4 +303,12 @@ test("a staged .tpk that a power cut left is swept like a widget", () => {
   writeFileSync(dir + "/stage/mine.tpk", "x");
   sweepStaged(dir + "/stage", Date.now() + 10000, 5000);
   assert.deepEqual([existsSync(left), readdirSync(dir + "/stage")], [false, ["mine.tpk"]]);
+});
+
+test("a staged file is hashed whole, whatever its size", () => {
+  const { dir } = installerDeps();
+  for (const size of [0, 1, 256 * 1024, 256 * 1024 + 7]) {
+    const data = Buffer.alloc(size, "tpk");
+    assert.equal(stagedSha256(stageFile(dir + "/stage", data)), core.hash.sha256Hex(data));
+  }
 });

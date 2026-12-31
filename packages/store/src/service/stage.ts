@@ -7,6 +7,7 @@
 
 import * as crypto from "crypto";
 import * as fs from "fs";
+import { alloc } from "@tizenshelf/core/dist/buffers";
 import { codedError } from "@tizenshelf/core/dist/errors";
 import { makeFolders } from "@tizenshelf/runtime/build/service/files";
 
@@ -55,6 +56,24 @@ export function stageFile(dir: string, data: Buffer, kind: "wgt" | "tpk" = "wgt"
   }
   fs.closeSync(fd);
   return file;
+}
+
+const PIECE_BYTES = 256 * 1024;
+
+/** The SHA-256 of a staged file, read in pieces: the service holds the whole package already. */
+export function stagedSha256(file: string): string {
+  const hash = crypto.createHash("sha256");
+  const piece = alloc(PIECE_BYTES);
+  const fd = fs.openSync(file, "r");
+  try {
+    for (;;) {
+      const read = fs.readSync(fd, piece, 0, PIECE_BYTES, null);
+      if (read === 0) return hash.digest("hex");
+      hash.update(piece.slice(0, read));
+    }
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 /** Resolves once the staged file would outlast a power cut, or the TV cannot say so. */
