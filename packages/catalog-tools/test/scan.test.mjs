@@ -462,6 +462,31 @@ test("a package directory is read into the same map", () => {
   );
 });
 
+test("webassembly is named as code, also where it reads as text or is compressed", () => {
+  const magic = Buffer.from([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
+  const found = (files) =>
+    scanPackage(pkg(files)).findings.map((f) => `${f.rule}:${f.file}:${f.excerpt}`);
+  assert.deepEqual(
+    found({
+      "core.dat": Buffer.concat([magic, Buffer.alloc(64)]),
+      "core.wasm.br": Buffer.from([0, 1, 2, 3]),
+      "core.wasm.js": "var a = 1;",
+      "other.dat": Buffer.from([0, 1, 2, 3])
+    }),
+    [
+      "binary-data:core.dat:WebAssembly code",
+      "binary-data:core.wasm.br:WebAssembly code",
+      "binary-data:other.dat:not text and not a known media type"
+    ]
+  );
+  // Few zero bytes: it decodes as text, and the rest of it is still read.
+  const page = Buffer.concat([magic, Buffer.from(" ".repeat(200) + "eval(x)")]);
+  assert.deepEqual(
+    found({ "x.html": page }).map((line) => line.split(":")[0]),
+    ["binary-data", "eval"]
+  );
+});
+
 test("a host in a link or a document is text; one in code is a host the app talks to", () => {
   // OpenIPTV 2.1.2's privacy page (privacy.html, line 124), cut short.
   const privacy =
