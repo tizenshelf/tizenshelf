@@ -16,7 +16,7 @@ import * as net from "net";
 import * as path from "path";
 import { fromString } from "@tizenshelf/core/dist/buffers";
 import type { CatalogEntry } from "@tizenshelf/core/dist/catalog";
-import { readConfigXml } from "@tizenshelf/core/dist/config-xml";
+import { checkOnlyManifest, readConfigXml } from "@tizenshelf/core/dist/config-xml";
 import { codedError } from "@tizenshelf/core/dist/errors";
 import { sha256Hex, verifySha256 } from "@tizenshelf/core/dist/hash";
 import { widgetVersionFor } from "@tizenshelf/core/dist/package-id";
@@ -454,10 +454,16 @@ function createHelper(deps: SelfUpdateDeps): Helper {
 
 /** The store's version in a downloaded package; throws when it is not the store's package. */
 function storeVersionIn(data: Buffer): string {
-  const config = readZip(data).filter(function (item) {
+  const entries = readZip(data);
+  const config = entries.filter(function (item) {
     return item.name === "config.xml";
   });
   if (!config.length) throw codedError("SELF_UPDATE_INVALID", "The update has no config.xml");
+  checkOnlyManifest(
+    entries.map(function (item) {
+      return item.name;
+    })
+  );
   const read = readConfigXml(inflateEntry(config[0]).toString("utf8"));
   if (read.packageId !== STORE_PACKAGE_ID) {
     throw codedError("SELF_UPDATE_INVALID", "The update is not for the store");

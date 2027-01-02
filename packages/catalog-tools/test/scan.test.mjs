@@ -376,6 +376,18 @@ test("a config.xml the store would not read is a finding", () => {
   }
 });
 
+test("a manifest beside config.xml is a finding, and the config is still read", () => {
+  const privilege = "http://tizen.org/privilege/internet";
+  const result = scanPackage(
+    pkg({ "config.xml": config([privilege]), "res/wgt/config.xml": "<widget/>" })
+  );
+  assert.deepEqual(
+    result.findings.map(({ rule, excerpt }) => [rule, excerpt]),
+    [["unreadable-config", "The widget has a second manifest: res/wgt/config.xml"]]
+  );
+  assert.deepEqual(result.privileges, [privilege]);
+});
+
 test("an access origin of * is a host, and one that is not an address is kept as written", () => {
   assert.deepEqual(scanPackage(pkg({ "config.xml": config([], "*") })).hosts, ["*"]);
   assert.deepEqual(scanPackage(pkg({ "config.xml": config([], "app://x") })).hosts, ["app://x"]);

@@ -139,7 +139,10 @@ Before each install the store also checks that:
 - the version is not revoked, and its rollout reached this TV;
 - `config.xml` lists only the privileges and hosts of the entry, and only
   public-level privileges. An entry that asks for a partner or platform
-  privilege is refused.
+  privilege is refused;
+- `config.xml` is the widget's only manifest. A widget that also has a
+  `tizen-manifest.xml`, a `res/wgt/config.xml` or a `delta_info.xml` is
+  refused. The catalog's scan reports it as a finding.
 
 The store signs the app with your TV's own certificate. The certificate
 stays in the store's private data. The Android phone that set up the TV keeps

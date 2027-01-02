@@ -12,7 +12,14 @@ import * as crypto from "crypto";
 import { entryVersion, isPublicPrivilege, type CatalogEntry } from "./catalog";
 import { fromString } from "./buffers";
 import { REPACK_PRIVILEGES, RUNTIME_PRIVILEGES } from "./privileges";
-import { buildConfigXml, readConfigXml, storeMetadata, TRIAL_KEY, VERSION_KEY } from "./config-xml";
+import {
+  buildConfigXml,
+  checkOnlyManifest,
+  readConfigXml,
+  storeMetadata,
+  TRIAL_KEY,
+  VERSION_KEY
+} from "./config-xml";
 import { codedError } from "./errors";
 import { readModuleManifest, type ModuleManifest } from "./module-source";
 import { packageIdFor, widgetVersionFor } from "./package-id";
@@ -608,6 +615,7 @@ export function repackWgt(input: PackInput): Map<string, Buffer> {
   const { entry, files, runtime } = input;
   const configBytes = files.get("config.xml");
   if (!configBytes) throw invalid("The widget has no config.xml");
+  checkOnlyManifest(Array.from(files.keys()));
   const packageId = input.packageId ?? packageIdFor(entry.id);
   const version = widgetVersionFor(input.counter, input.trial !== undefined);
   const configText = configBytes.toString("utf8");

@@ -4,7 +4,7 @@ import test from "node:test";
 
 const require = createRequire(import.meta.url);
 const { configXml } = require("../dist/index.js");
-const { buildConfigXml, readConfigXml } = configXml;
+const { buildConfigXml, checkOnlyManifest, readConfigXml } = configXml;
 
 const base = {
   packageId: "TsCoreTst1",
@@ -204,6 +204,24 @@ test("a config without a package, a version or a name is refused", () => {
       () => readConfigXml(changed),
       (error) =>
         error.code === "CONFIG_INVALID" && /no package, version or name/.test(error.message)
+    );
+  }
+});
+
+test("a widget with a manifest besides its config.xml is refused", () => {
+  checkOnlyManifest(["config.xml", "helper/config.xml", "res/a.xml", "www/manifest.json"]);
+  for (const name of [
+    "tizen-manifest.xml",
+    "Tizen-Manifest.XML",
+    "tizen-manifest.xml/a",
+    "res/wgt/config.xml",
+    "RES/wgt/Config.xml/",
+    "delta_info.xml"
+  ]) {
+    assert.throws(
+      () => checkOnlyManifest(["config.xml", name]),
+      { code: "PACK_INVALID", message: /second manifest/ },
+      name
     );
   }
 });

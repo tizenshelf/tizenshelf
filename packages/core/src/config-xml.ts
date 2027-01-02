@@ -178,6 +178,24 @@ export function buildConfigXml(config: WidgetConfig): string {
   return lines.join("\n");
 }
 
+// The files from which a TV installs a package of another kind, or a change to an installed one.
+const OTHER_MANIFESTS = ["tizen-manifest.xml", "res/wgt/config.xml", "delta_info.xml"];
+
+/**
+ * Throws when a widget has a manifest besides the config.xml at its root, given the names of its
+ * files: the TV may install by that one, and people are shown config.xml. Letter case does not
+ * count, and neither may such a name be a folder.
+ */
+export function checkOnlyManifest(names: string[]): void {
+  names.forEach(function (name) {
+    const path = name.toLowerCase() + "/";
+    const other = OTHER_MANIFESTS.find(function (manifest) {
+      return path.startsWith(manifest + "/");
+    });
+    if (other) throw codedError("PACK_INVALID", "The widget has a second manifest: " + other);
+  });
+}
+
 export function readConfigXml(xml: string): ReadConfig {
   const elements = parseXml(xml);
   const root = elements[0];

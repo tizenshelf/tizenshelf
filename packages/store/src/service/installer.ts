@@ -22,7 +22,11 @@ import { checkArchive, inflateEntry, readZip, writeZip } from "@tizenshelf/core/
 import { makeFolders } from "@tizenshelf/runtime/build/service/files";
 import { flushStaged, stageFile, unstage } from "./stage";
 import { appIdOf, type AppRecord, type AppsStore, type PreviousVersion } from "./apps";
-import { readConfigXml, type ReadConfig } from "@tizenshelf/core/dist/config-xml";
+import {
+  checkOnlyManifest,
+  readConfigXml,
+  type ReadConfig
+} from "@tizenshelf/core/dist/config-xml";
 import { entryVersion, outOfDate, sameVersion, type CatalogSync } from "./catalog-sync";
 import { withPackageKind } from "./community";
 import {
@@ -197,6 +201,7 @@ export function withVersion(archive: Buffer, version: string): Promise<Buffer> {
   return unzipWidget(archive).then(function (files) {
     const config = files.get("config.xml");
     if (!config) throw codedError("HASH_MISMATCH", "The package has no config.xml");
+    checkOnlyManifest(Array.from(files.keys()));
     const text = config.toString("utf8");
     const pattern = /(<widget\b[^>]*\sversion=")[^"]*(")/;
     if (!pattern.test(text)) throw codedError("HASH_MISMATCH", "The package has no widget version");

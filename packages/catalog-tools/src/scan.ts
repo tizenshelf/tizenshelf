@@ -8,7 +8,13 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { attributeOf, isPublicPrivilege, parseXml, type CatalogEntry } from "@tizenshelf/core";
+import {
+  attributeOf,
+  configXml,
+  isPublicPrivilege,
+  parseXml,
+  type CatalogEntry
+} from "@tizenshelf/core";
 import { isHomeNetwork, isLoopback } from "./hosts.js";
 
 /** One of an entry's `effects`. */
@@ -301,6 +307,7 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
         services.push(...facts.services);
         hosts.push(...facts.hosts);
         declaredHosts.push(...facts.hosts);
+        configXml.checkOnlyManifest([...files.keys()]);
       } catch (error) {
         found("unreadable-config", (error as Error).message.slice(0, EXCERPT_AFTER));
       }

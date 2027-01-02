@@ -1096,7 +1096,7 @@ test("an app whose own id is not .App is recorded by the id the tv knows, and ke
   );
 });
 
-test("a package without config.xml, or without a widget version, cannot be re-versioned", async () => {
+test("a package without config.xml or a widget version, or with a second manifest, cannot be re-versioned", async () => {
   const zip = (files) =>
     core.zip.writeZip(files.map(([name, text]) => ({ name, data: Buffer.from(text) })));
   await assert.rejects(withVersion(zip([["index.html", "x"]]), "1.0.1"), {
@@ -1106,6 +1106,14 @@ test("a package without config.xml, or without a widget version, cannot be re-ve
   await assert.rejects(withVersion(zip([["config.xml", "<widget id='x'/>"]]), "1.0.1"), {
     code: "HASH_MISMATCH",
     message: /no widget version/
+  });
+  const second = [
+    ["config.xml", '<widget version="1.0.0"/>'],
+    ["tizen-manifest.xml", "<manifest/>"]
+  ];
+  await assert.rejects(withVersion(zip(second), "1.0.1"), {
+    code: "PACK_INVALID",
+    message: /second manifest/
   });
 });
 

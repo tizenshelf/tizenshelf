@@ -716,6 +716,12 @@ test("a site modification without debugStart is refused, and an app path is enco
 
 test("a widget without a usable start page or config is refused", () => {
   const entry = entryFor("demo-wgt", "wgt");
+  const second = wgtFiles();
+  second.set("tizen-manifest.xml", Buffer.from("<manifest/>"));
+  assert.throws(() => repackWgt({ entry, files: second, counter: 1, runtime }), {
+    code: "PACK_INVALID",
+    message: /second manifest/
+  });
   const noPage = wgtFiles();
   noPage.delete("web/index.html");
   assert.throws(() => repackWgt({ entry, files: noPage, counter: 1, runtime }), {
