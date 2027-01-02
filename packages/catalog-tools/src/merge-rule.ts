@@ -18,7 +18,13 @@ import { CLOCK_DAYS, homeNetworkOf, unshownHosts, type DynamicResult } from "./d
 import { domainOf, isReservedName } from "./hosts.js";
 import type { RebuildResult } from "./rebuild.js";
 import type { ResolvedFacts } from "./resolve.js";
-import { entryPrivileges, type Effect, type Finding, type ScanResult } from "./scan.js";
+import {
+  entryPrivileges,
+  WEBASSEMBLY,
+  type Effect,
+  type Finding,
+  type ScanResult
+} from "./scan.js";
 
 export interface ExternalResults {
   clamav: "clean" | "infected" | "error";
@@ -616,13 +622,27 @@ function newHosts(input: MergeInput, previous: CatalogEntry): string[] {
   ];
 }
 
+const isMachineCode = (finding: Finding) =>
+  finding.rule === "native-binary" || finding.excerpt === WEBASSEMBLY;
+
+// The scan cannot read machine code, so that the approved version had some says nothing about it.
+function machineCode({ scan, previousScan }: MergeInput): string[] {
+  const files = newFindings(scan, previousScan)
+    .filter(isMachineCode)
+    .map((finding) => finding.file);
+  return reasonIf(
+    files.length > 0,
+    `It has new or changed machine code, which the owner looks at: ${few(files)}.`
+  );
+}
+
 // A rule that fired in the approved version was seen by a person there: a rebuilt bundle quotes
 // its code anew every release, so a new finding of that rule is a note. A rule that never fired
 // in the app is something it did not do before, and waits.
 function newFindingsBy(input: MergeInput, ruleFiredBefore: boolean): string[] {
   const before = new Set((input.previousScan?.findings ?? []).map((finding) => finding.rule));
   const findings = newFindings(input.scan, input.previousScan).filter(
-    (finding) => before.has(finding.rule) === ruleFiredBefore
+    (finding) => !isMachineCode(finding) && before.has(finding.rule) === ruleFiredBefore
   );
   const rules = [...new Set(findings.map((finding) => finding.rule))];
   const which = ruleFiredBefore
@@ -692,6 +712,7 @@ const RULES: Rule[] = [
   newApp,
   notTheBot,
   unknownScannedCommit,
+  onUpdate(machineCode),
   dynamicRun,
   unlistedHosts,
   yaraMatches,
@@ -723,7 +744,8 @@ const RULES: Rule[] = [
  * badge), the pull request is the update bot's, GitHub and
  * npm confirm the source facts the entry states, every field but the version
  * pins is unchanged, nothing it asks for or talks to grew, no scan finding is
- * of a rule the approved version did not have, no scanner objects, and the
+ * of a rule the approved version did not have, no machine code is new or
+ * changed, no scanner objects, and the
  * entry's revocations only grew. Each
  * failed condition adds one reason, in plain English.
  */

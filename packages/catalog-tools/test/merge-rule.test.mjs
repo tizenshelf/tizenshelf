@@ -583,27 +583,37 @@ test("a finding is its quote: a renamed chunk is not new, a changed binary is a 
     findings: [chunk("www/user-settings.172b3e74c6af7443b00c.chunk.js", "38d5bd4567d1a08d")]
   };
   assert.equal(decideMerge(input({ previousScan: before, scan: after })).auto, true);
+});
+
+test("new or changed machine code always waits, and its reason names the files", () => {
+  const binary = (rule, excerpt) => (file, fileHash) => ({ rule, file, fileHash, excerpt });
+  const wasm = binary("binary-data", "WebAssembly code");
+  const data = binary("binary-data", "not text and not a known media type");
+  const native = binary("native-binary", "native executable code");
+  const update = (before, after) =>
+    input({ previousScan: { ...scan, findings: before }, scan: { ...scan, findings: after } });
   // Nuvio 1.5.6 to 1.5.7: one wasm module the same, one rebuilt.
-  const wasm = (file, fileHash) => ({
-    rule: "binary-data",
-    file,
-    fileHash,
-    excerpt: "not text and not a known media type"
-  });
   const same = wasm("assets/libs/quickjs-mvp.wasm", "78feb781f833aca3");
-  noted(
-    input({
-      previousScan: {
-        ...scan,
-        findings: [same, wasm("services/tizen/runtime/dts/ffmpeg-core.wasm", "a329ccec61ae77b8")]
-      },
-      scan: {
-        ...scan,
-        findings: [same, wasm("services/tizen/runtime/dts/ffmpeg-core.wasm", "3b1924ddd70511e0")]
-      }
-    }),
-    /1 new finding\(s\): `binary-data`/
+  const core = "services/tizen/runtime/dts/ffmpeg-core.wasm";
+  const rebuilt = decideMerge(
+    update([same, wasm(core, "a329ccec61ae77b8")], [same, wasm(core, "3b1924ddd70511e0")])
   );
+  assert.deepEqual(rebuilt.reasons, [
+    `It has new or changed machine code, which the owner looks at: \`${core}\`.`
+  ]);
+  assert.deepEqual(rebuilt.notes, []);
+  assert.deepEqual(decideMerge(update([native("a.so", "1")], [native("a.so", "2")])).reasons, [
+    "It has new or changed machine code, which the owner looks at: `a.so`."
+  ]);
+  // The first of its kind in the app has this one reason too, and a long list ends in a count.
+  const many = ["a", "b", "c", "d", "e", "f", "g"].map((name) => native(`${name}.so`, name));
+  assert.deepEqual(decideMerge(update([], many)).reasons, [
+    "It has new or changed machine code, which the owner looks at: " +
+      "`a.so`, `b.so`, `c.so`, `d.so`, `e.so` and 2 more."
+  ]);
+  // The same bytes under a new name are the code that the approved version had.
+  assert.equal(decideMerge(update([native("a.so", "1")], [native("b.so", "1")])).auto, true);
+  noted(update([data("x.mem", "1")], [data("x.mem", "2")]), /1 new finding\(s\): `binary-data`/);
 });
 
 test("a new finding waits only when its rule never fired in the approved version", () => {
@@ -870,12 +880,12 @@ test("a finding in an unchanged file stays known; a changed file's findings are 
   );
   const swapped = scanPackage(new Map([["lib/x.node", Buffer.from("other binary")]]));
   const original = scanPackage(new Map([["lib/x.node", Buffer.from("first binary")]]));
-  noted(
+  one(
     input({
       scan: { ...scan, findings: swapped.findings },
       previousScan: { ...scan, findings: original.findings }
     }),
-    /`native-binary`/
+    /new or changed machine code, which the owner looks at: `lib\/x\.node`/
   );
 });
 
