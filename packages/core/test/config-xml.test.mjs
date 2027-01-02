@@ -3,8 +3,8 @@ import { createRequire } from "node:module";
 import test from "node:test";
 
 const require = createRequire(import.meta.url);
-const { configXml } = require("../dist/index.js");
-const { buildConfigXml, checkOnlyManifest, readConfigXml } = configXml;
+const { configXml, xml: xmlReader } = require("../dist/index.js");
+const { buildConfigXml, checkOnlyManifest, readConfigXml, unknownParts } = configXml;
 
 const base = {
   packageId: "TsCoreTst1",
@@ -224,4 +224,47 @@ test("a widget with a manifest besides its config.xml is refused", () => {
       name
     );
   }
+});
+
+test("parts of a config.xml are known by namespace and name; the rest is listed", () => {
+  const unknown = (inner, root = "") =>
+    unknownParts(
+      xmlReader.parseXml(
+        `<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"${root}>${inner}</widget>`
+      )
+    ).map((part) => part.what);
+  const resume = "http://samsung.com/appcontrol/operation/eden_resume";
+  assert.deepEqual(unknownParts(xmlReader.parseXml(buildConfigXml(base))), []);
+  assert.deepEqual(
+    unknown(
+      `<z:setting xmlns:z="http://tizen.org/ns/widgets" context-menu="enable"/>
+       <tizen:app-control><tizen:src name="a.html" reload="disable"/><tizen:operation name="${resume}"/></tizen:app-control>
+       <description xml:lang="it">x</description><access origin="*" x=">"/>`
+    ),
+    []
+  );
+  const cases = [
+    // the same name in another namespace, or in none
+    ["<setting/>", "setting"],
+    ["<tizen:content src='a.html'/>", "tizen:content"],
+    ["<tizen:setting xmlns:tizen='urn:x'/>", "tizen:setting"],
+    ["<y:setting/>", "y:setting"],
+    // what an unknown part holds is not listed again
+    ["<tizen:ime uuid='1'><tizen:language>en</tizen:language></tizen:ime>", "tizen:ime"],
+    ["<content src='a.html'/><content src='b.html'/>", "content"],
+    ["<tizen:setting nodisplay='true'/>", "nodisplay of tizen:setting"],
+    ["<tizen:setting tizen:encryption='enable'/>", "tizen:encryption of tizen:setting"],
+    ["<tizen:metadata key='other' value='1'/>", "tizen:metadata other"],
+    ["<feature name='http://tizen.org/feature/other'/>", "feature http://tizen.org/feature/other"],
+    [
+      "<tizen:service id='A.b'><tizen:category name='other'/></tizen:service>",
+      "tizen:category other"
+    ],
+    [
+      `<tizen:app-control><tizen:operation name="${resume}"/><tizen:operation name="other"/></tizen:app-control>`,
+      "tizen:app-control"
+    ]
+  ];
+  for (const [inner, what] of cases) assert.deepEqual(unknown(inner), [what], inner);
+  assert.deepEqual(unknown("", ' defaultlocale="it"'), ["defaultlocale of widget"]);
 });

@@ -6,7 +6,7 @@
 // see the same application, name and privileges.
 
 import { codedError } from "./errors";
-import { attributeOf, parseXml } from "./xml";
+import { attributeOf, namespaceOf, parseXml, type XmlElement } from "./xml";
 
 /**
  * The metadata that names the catalog's version of an app: its widget version only counts the
@@ -194,6 +194,160 @@ export function checkOnlyManifest(names: string[]): void {
     });
     if (other) throw codedError("PACK_INVALID", "The widget has a second manifest: " + other);
   });
+}
+
+const NAMESPACES: Record<string, string> = {
+  "http://www.w3.org/ns/widgets": "w",
+  "http://tizen.org/ns/widgets": "t"
+};
+const RESUME = "http://samsung.com/appcontrol/operation/eden_resume";
+const SAMSUNG_METADATA = "http://samsung.com/tv/metadata/";
+
+interface KnownPart {
+  /** Its attributes; none are named for what the packer writes anew. */
+  attributes?: string[];
+  /** The one attribute whose values are listed too. */
+  values?: [string, string[]];
+  once?: boolean;
+}
+
+const WIDGET_ATTRIBUTES = ["id", "version", "viewmodes", "width", "height"];
+// What a widget may say in its config.xml, by namespace and name; nothing else reaches the TV.
+// A new app may need another harmless part: it is added here, with what it does looked up first.
+const KNOWN_PARTS: Record<string, KnownPart | undefined> = {
+  "w:name": { attributes: ["short", "xml:lang"] },
+  "w:description": { attributes: ["xml:lang"] },
+  "w:author": { attributes: ["href", "email"] },
+  "w:icon": { attributes: ["src"] },
+  "w:content": { attributes: ["src"], once: true },
+  "w:feature": {
+    attributes: ["name"],
+    values: [
+      "name",
+      [
+        "http://tizen.org/feature/screen.size.all",
+        "http://tizen.org/feature/screen.size.normal.1080.1920",
+        "http://tizen.org/feature/web.service"
+      ]
+    ]
+  },
+  "w:access": {},
+  "t:privilege": {},
+  "t:allow-navigation": {},
+  "t:application": { attributes: ["id", "package", "required_version", "launch_mode"] },
+  "t:profile": { attributes: ["name"], once: true },
+  "t:content-security-policy": { attributes: [] },
+  "t:setting": {
+    attributes: [
+      "screen-orientation",
+      "context-menu",
+      "background-support",
+      "encryption",
+      "install-location",
+      "hwkey-event",
+      "pointing-device-support"
+    ]
+  },
+  "t:metadata": {
+    attributes: ["key", "value"],
+    values: [
+      "key",
+      [
+        "http://tizen.org/metadata/app_ui_type/base_screen_resolution",
+        SAMSUNG_METADATA + "devel.api.version",
+        SAMSUNG_METADATA + "floating.navigation",
+        SAMSUNG_METADATA + "gamepad",
+        SAMSUNG_METADATA + "multiscreen.support",
+        SAMSUNG_METADATA + "prelaunch.support",
+        SAMSUNG_METADATA + "use.network",
+        SAMSUNG_METADATA + "use.preview",
+        SAMSUNG_METADATA + "use.voiceguide"
+      ]
+    ]
+  },
+  "t:service": { attributes: ["id", "type", "on-boot", "auto-restart"] },
+  "t:service/t:content": { attributes: ["src"] },
+  "t:service/t:name": { attributes: ["xml:lang"] },
+  "t:service/t:description": { attributes: ["xml:lang"] },
+  "t:service/t:icon": { attributes: ["src"] },
+  "t:service/t:category": {
+    attributes: ["name"],
+    values: ["name", ["http://tizen.org/category/service"]]
+  },
+  "t:app-control": { attributes: [] },
+  "t:app-control/t:src": { attributes: ["name", "reload"] },
+  "t:app-control/t:operation": {
+    attributes: ["name"],
+    values: ["name", [RESUME]]
+  }
+};
+
+// (Node 4 has no Array.prototype.includes)
+function isOneOf(list: string[], value: string): boolean {
+  return list.some(function (item) {
+    return item === value;
+  });
+}
+
+/** An element or attribute that is not in KNOWN_PARTS, and its span in the text. */
+export interface UnknownPart {
+  what: string;
+  start: number;
+  end: number;
+}
+
+/** What a widget's config.xml holds beside the known parts. Of an unknown element, only itself. */
+export function unknownParts(elements: XmlElement[]): UnknownPart[] {
+  const unknown: UnknownPart[] = [];
+  const seen: Record<string, boolean> = {};
+  // The path of each known element; the root's is empty.
+  const paths: (string | undefined)[] = [];
+  // An app-control without its operation would be a broken part: it goes as a whole.
+  const answersOther = function (index: number): boolean {
+    for (let i = index + 1; i < elements.length && elements[i].start < elements[index].end; i += 1)
+      if (elements[i].local === "operation" && attributeOf(elements[i], "name") !== RESUME)
+        return true;
+    return false;
+  };
+  const checkAttributes = function (element: XmlElement, known: string[]): void {
+    element.attributes.forEach(function (attribute) {
+      if (/^xmlns(?::|$)/.test(attribute.name) || isOneOf(known, attribute.name)) return;
+      unknown.push({
+        what: `${attribute.name} of ${element.name}`,
+        start: attribute.start,
+        end: attribute.end
+      });
+    });
+  };
+  elements.forEach(function (element, index) {
+    if (index === 0) {
+      paths[0] = "";
+      checkAttributes(element, WIDGET_ATTRIBUTES);
+      return;
+    }
+    const above = paths[element.parent];
+    if (above === undefined) return;
+    const namespace = NAMESPACES[namespaceOf(elements, element) ?? ""] as string | undefined;
+    const path = `${above && above + "/"}${String(namespace)}:${element.local}`;
+    const part = Object.prototype.hasOwnProperty.call(KNOWN_PARTS, path)
+      ? KNOWN_PARTS[path]
+      : undefined;
+    const value = part?.values && (attributeOf(element, part.values[0]) ?? "");
+    const listed = value === undefined || isOneOf(part?.values?.[1] ?? [], value);
+    const other = element.local === "app-control" && answersOther(index);
+    if (!part || !listed || other || (part.once && seen[path])) {
+      unknown.push({
+        what: value === undefined ? element.name : `${element.name} ${value}`,
+        start: element.start,
+        end: element.end
+      });
+      return;
+    }
+    seen[path] = true;
+    paths[index] = path;
+    if (part.attributes) checkAttributes(element, part.attributes);
+  });
+  return unknown;
 }
 
 export function readConfigXml(xml: string): ReadConfig {

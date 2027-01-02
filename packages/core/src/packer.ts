@@ -18,6 +18,7 @@ import {
   readConfigXml,
   storeMetadata,
   TRIAL_KEY,
+  unknownParts,
   VERSION_KEY
 } from "./config-xml";
 import { codedError } from "./errors";
@@ -400,18 +401,31 @@ function rewriteConfig(
   // Exactly one application element under any prefix, read the way the TV reads it.
   const old = readConfigXml(text).packageId;
   const keep: string[] = entry.background ?? [];
-  const policyMode = parseXml(text).some(function (element) {
+  const original = parseXml(text);
+  const policyMode = original.some(function (element) {
     return contains(POLICY_MODE, element.local);
   });
   // Every privilege, access, allow-navigation and app-control element goes, with what it holds,
-  // and so does prelaunch or preview metadata, unless the entry's `background` keeps them.
-  let strippedUntil = -1;
+  // and so does prelaunch or preview metadata, unless the entry's `background` keeps them. What
+  // the store does not know goes too.
   const removals: Edit[] = [];
-  parseXml(text).forEach(function (element) {
-    if (element.start < strippedUntil || !stripped(element, keep)) return;
-    removals.push({ start: element.start, end: element.end, text: "" });
-    strippedUntil = element.end;
-  });
+  let removedUntil = -1;
+  original
+    .filter(function (element) {
+      return stripped(element, keep);
+    })
+    .map(function (element) {
+      return { start: element.start, end: element.end };
+    })
+    .concat(unknownParts(original))
+    .sort(function (a, b) {
+      return a.start - b.start;
+    })
+    .forEach(function (part) {
+      if (part.start < removedUntil) return;
+      removals.push({ start: part.start, end: part.end, text: "" });
+      removedUntil = part.end;
+    });
   let xml = edited(text, removals);
 
   // The widget gets the store's id and version, and the package and every id

@@ -10,8 +10,9 @@
 // other than UTF-8, a malformed or unbalanced tag, an attribute given twice
 // (also under two prefixes, which the TV's parser reads as one name),
 // characters XML does not allow, and anything outside the root element but
-// comments and processing instructions. Namespaces are not resolved: callers
-// match an element by its local name under any prefix.
+// comments and processing instructions. The list holds names as written:
+// namespaceOf resolves a prefix, and the other callers match an element by its
+// local name under any prefix.
 
 import { codedError } from "./errors";
 
@@ -237,4 +238,18 @@ export function attributeOf(element: XmlElement, local: string): string | undefi
     if (attribute.local === local && !/^xmlns(?::|$)/.test(attribute.name)) return attribute.value;
   }
   return undefined;
+}
+
+/** The namespace that the element's prefix stands for; undefined when nothing declares it. */
+export function namespaceOf(elements: XmlElement[], element: XmlElement): string | undefined {
+  const colon = element.name.indexOf(":");
+  const declaration = colon < 0 ? "xmlns" : "xmlns:" + element.name.slice(0, colon);
+  let at = element;
+  for (;;) {
+    const found = at.attributes.find(function (attribute) {
+      return attribute.name === declaration;
+    });
+    if (found || at.parent < 0) return found?.value;
+    at = elements[at.parent];
+  }
 }
