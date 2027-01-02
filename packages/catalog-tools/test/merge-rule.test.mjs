@@ -554,6 +554,13 @@ test("scanner results, new privileges, hosts and findings, and a changed manifes
     }),
     /package\.json changed: `serviceFile`, `websiteURL`/
   );
+  one(
+    input({
+      previousScan: { ...scan, manifest: { icon: "aa" } },
+      scan: { ...scan, manifest: { icon: "bb" } }
+    }),
+    /^Its icon changed\.$/
+  );
 });
 
 test("an update of a listed community app merges like a reviewed one", () => {

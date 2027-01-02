@@ -662,7 +662,11 @@ function changedManifest({ scan, previousScan }: MergeInput): string[] {
   const moved = [...new Set([...Object.keys(manifest), ...Object.keys(earlier)])]
     .filter((key) => manifest[key] !== earlier[key])
     .sort();
-  return reasonIf(moved.length > 0, `The module's package.json changed: ${list(moved)}.`);
+  const fields = moved.filter((key) => key !== "icon");
+  return [
+    ...reasonIf(fields.length > 0, `The module's package.json changed: ${list(fields)}.`),
+    ...reasonIf(moved.includes("icon"), "Its icon changed.")
+  ];
 }
 
 function otherPeople(input: MergeInput, previous: CatalogEntry): string[] {
