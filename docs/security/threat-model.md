@@ -62,12 +62,11 @@ data that we can lose.
   (`report.yml`, `merge.yml`) run from the default branch. They never check
   out or run pull request code. They read the result of the scan only as
   data. They ignore a result for an older head of the branch.
-- **Merging.** One maintainer merges every pull request today. The ruleset
-  asks for the code owner's approval, and an admin can bypass it, so most
-  merges have no second person. Every signature is public in Rekor. The
-  only merge without the maintainer is an
-  update bot pull request that passes every check, while automatic merging is
-  switched on. Such a pull request must:
+- **Merging.** One maintainer merges every pull request, except the updates
+  below. The ruleset asks for the code owner's approval, and an admin can
+  bypass it, so most merges have no second person. Every signature is public
+  in Rekor. Automatic merging is switched on: an update bot pull request that
+  passes every check merges without the maintainer. Such a pull request must:
   - come from the bot's own bump branch;
   - have only the bot's commits;
   - change only app entries;

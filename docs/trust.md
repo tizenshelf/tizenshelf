@@ -5,8 +5,10 @@ this page.
 
 The catalog is live at
 [tizenshelf.github.io/tizenshelf-catalog](https://tizenshelf.github.io/tizenshelf-catalog/).
-Automatic merging is built but switched off, so the maintainer merges every
-change. Only apps with the Reviewed badge (TizenTube and Nuvio today) had a
+A person approves every new app. An update of a listed app can merge with
+nobody looking at it, when it passes every rule in
+[What merges alone](https://github.com/tizenshelf/tizenshelf-catalog/blob/main/docs/merging.md).
+Only apps with the Reviewed badge (TizenTube and Nuvio today) had a
 person read the package. The rules below are the rules in the code.
 
 ## The line from the source to your TV
@@ -200,8 +202,9 @@ so.
 ## What these checks cannot stop
 
 - **Whoever can change `main` of the catalog can sign.** Branch protection on
-  `main` is the signing control. One maintainer merges today, and an admin
-  can bypass the approval, so most changes have no second reviewer.
+  `main` is the signing control. One maintainer merges what the update bot
+  may not, and an admin can bypass the approval, so most changes have no
+  second reviewer.
 - **Sigstore and GitHub are trusted.** A compromised Fulcio, or GitHub, could
   sign. That signature would be public in Rekor. The store does not check
   Fulcio's certificate transparency timestamps.
