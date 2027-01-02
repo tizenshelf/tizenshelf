@@ -597,7 +597,7 @@ async function propose(
           tag: "v0",
           asset: "app.wgt"
         };
-  const latest = await deps.resolver.latest({ source } as CatalogEntry);
+  const latest = await deps.resolver.latest({ source } as CatalogEntry, "any widget");
   const data = await deps.getBytes(latest.artifactUrl, MAX_PACKAGE_BYTES);
   const sha256 = createHash("sha256").update(data).digest("hex");
   if (latest.sha256 !== undefined && latest.sha256 !== sha256)

@@ -144,10 +144,12 @@ test("the resolver refuses answers it cannot read and leaves out facts that are 
   answers.set(tagsUrl, []);
   await assert.rejects(resolver.latest(tag), /the newest tag is not what was expected/);
 
-  // A latest release with no list of files has nothing to offer; a file name with no extension
-  // matches by its name before any other file, and a missing digest is left out.
+  // A latest release with no list of files has nothing to offer; a missing digest is left out.
   answers.set(latestUrl, { tag_name: "v2.0.0" });
-  await assert.rejects(resolver.latest(github), /no file like demo-app\.wgt/);
+  await assert.rejects(
+    resolver.latest(github),
+    /the latest release `v2\.0\.0` has no file `demo-app\.wgt`\. Its files: none\./
+  );
   const bare = entry("demo-app", {
     source: { ...github.source, tag: "v1.0.0", asset: "demo-app" }
   });
@@ -169,4 +171,39 @@ test("the resolver refuses answers it cannot read and leaves out facts that are 
     },
     artifactUrl: "https://d/bin"
   });
+});
+
+test("a release without the expected file is an error that names its files, not another file", async () => {
+  const files = (...names) =>
+    liveResolver({
+      get: async (url) =>
+        url.endsWith("/releases/latest")
+          ? {
+              tag_name: "v2.0.0",
+              assets: names.map((name) => ({ name, browser_download_url: `https://d/${name}` }))
+            }
+          : { owner: { id: 1234 } }
+    });
+  const github = entry("demo-app", {
+    source: { ...entry("demo-app").source, tag: "v1.0.0", asset: "Demo-1.0.0.wgt" }
+  });
+  assert.equal(
+    (await files("Demo-kids-2.0.0.wgt", "Demo-2.0.0.wgt").latest(github)).source.asset,
+    "Demo-2.0.0.wgt"
+  );
+  await assert.rejects(files("Demo-kids-2.0.0.wgt", "Demo-beta.wgt").latest(github), {
+    message:
+      "the latest release `v2.0.0` has no file `Demo-2.0.0.wgt`. " +
+      "Its files: `Demo-kids-2.0.0.wgt`, `Demo-beta.wgt`."
+  });
+  // File names are another project's text: one line, and not all of a long list.
+  await assert.rejects(files("a\n::error::b", "c", "d", "e", "f", "g", "h").latest(github), {
+    message:
+      "the latest release `v2.0.0` has no file `Demo-2.0.0.wgt`. " +
+      "Its files: `a ::error::b`, `c`, `d`, `e`, `f` and 2 more."
+  });
+  // A project that is not listed yet has no name to expect: its first widget is taken.
+  const first = await files("notes.txt", "Demo-beta.wgt").latest(github, "any widget");
+  assert.equal(first.source.asset, "Demo-beta.wgt");
+  await assert.rejects(files("notes.txt").latest(github, "any widget"), /has no \.wgt file/);
 });

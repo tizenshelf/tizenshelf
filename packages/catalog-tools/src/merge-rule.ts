@@ -154,6 +154,12 @@ export function q(value: string | number): string {
   );
 }
 
+/** Names from outside for one sentence: the first five, then how many more. */
+export function few(names: string[]): string {
+  const more = names.length - 5;
+  return names.slice(0, 5).map(q).join(", ") + (more > 0 ? ` and ${String(more)} more` : "");
+}
+
 export interface IdentityCheck {
   what: string;
   before: string;
