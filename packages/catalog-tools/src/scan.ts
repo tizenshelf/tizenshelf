@@ -158,6 +158,15 @@ function isNative(name: string, data: Buffer): boolean {
   return data[0] === 0x4d && data[1] === 0x5a && data.subarray(0, 1024).includes("PE\0\0"); // PE
 }
 
+/** What a `binary-data` finding says of a WebAssembly file: unlike other data, it is code. */
+export const WEBASSEMBLY = "WebAssembly code";
+
+/** WebAssembly by its first bytes, or by its name when it is compressed (`x.wasm.br`). */
+function isWebAssembly(name: string, data: Buffer, text: string | null): boolean {
+  if (data.subarray(0, 4).equals(Buffer.from("\0asm"))) return true;
+  return text === null && /\.wasm\b/i.test(name);
+}
+
 /** Whether a file is the media its name says: by its first bytes too, since anything can be named x.png. */
 function isMedia(name: string, data: Buffer): boolean {
   const start = data.toString("latin1", 0, 36);
@@ -332,10 +341,10 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
       continue;
     }
     const text = decode(data);
-    if (text === null) {
-      if (!isMedia(name, data)) found("binary-data", "not text and not a known media type");
-      continue;
-    }
+    if (isWebAssembly(name, data, text)) found("binary-data", WEBASSEMBLY);
+    else if (text === null && !isMedia(name, data))
+      found("binary-data", "not text and not a known media type");
+    if (text === null) continue;
     if (name === "package.json") manifest = manifestFacts(text);
     const document = DOCUMENT.test(name);
     text.split(LINE_BREAK).forEach((line, index) => {
