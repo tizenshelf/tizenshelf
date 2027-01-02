@@ -281,14 +281,22 @@ test("an app from a computer never has the store's name", async () => {
   assert.match(s.apps.get("try_pc-new-app").packageId, own);
 });
 
-test("an entry cannot bring a badge, a revocation or a staged version", () => {
+test("an entry cannot bring a badge, a revocation, a staged version or a start in the background", () => {
   const { entry } = waiting("new-app");
   const shown = trialEntry(
-    { ...entry, badge: "verified", staged: entry, revoked: {}, urgent: {} },
+    {
+      ...entry,
+      badge: "verified",
+      staged: entry,
+      revoked: {},
+      urgent: {},
+      background: ["prelaunch"]
+    },
     { pull: 7, author: "ann" }
   );
   assert.equal(shown.badge, "community");
-  assert.deepEqual([shown.staged, shown.revoked, shown.urgent], [undefined, undefined, undefined]);
+  for (const gone of ["staged", "revoked", "urgent", "background"])
+    assert.equal(shown[gone], undefined, gone);
 });
 
 test("a store set up again tries the same app over the one on the TV, with its data", async () => {

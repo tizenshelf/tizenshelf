@@ -56,6 +56,8 @@ export function trialEntry(entry: CatalogEntry, from: Omit<TrialFrom, "id">): Tr
   delete shown.staged;
   delete shown.revoked;
   delete shown.urgent;
+  // nothing of it starts before the person opens it: the page could not say that it does
+  delete shown.background;
   return shown;
 }
 
