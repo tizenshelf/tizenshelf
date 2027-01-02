@@ -1138,6 +1138,14 @@ test("a package without config.xml or a widget version, or with a second manifes
   });
 });
 
+test("the widget version is replaced where the XML has it", async () => {
+  const config = (version) =>
+    `<!-- <widget version="1.0.0"> --><w:widget xmlns:w="http://www.w3.org/ns/widgets" id="a>b" version=${version}/>`;
+  const archive = core.zip.writeZip([{ name: "config.xml", data: Buffer.from(config("'1.0.0'")) }]);
+  const [entry] = core.zip.readZip(await withVersion(archive, "1.0.1"));
+  assert.equal(core.zip.inflateEntry(entry).toString("utf8"), config('"1.0.1"'));
+});
+
 test("a refusal without a code or line, an odd failure, and undo sent to the installer are failed jobs", async () => {
   const s = setup();
   const sdb = s.tv.sdb.packageCommand;
