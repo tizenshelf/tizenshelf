@@ -12,6 +12,13 @@ Versions: [0.11.0](#0110---2026-12-31) · [0.10.1](#0101---2026-12-16) · [0.10.
 
 ## [Unreleased]
 
+### Fixed
+
+- The store checks an app's package more strictly before it installs it, and refuses one that says two
+  different things about what it is
+- An app on your TV has the same name as in the store
+- An app that you try from Testing does not start by itself in the background
+
 ## [0.11.0] - 2026-12-31
 
 ### New
