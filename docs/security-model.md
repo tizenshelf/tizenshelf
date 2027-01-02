@@ -50,7 +50,7 @@ An app that is not reviewed gets new versions from the update bot, and the store
 installs them as the app's update setting says.
 
 An update from the update bot can merge without a reviewer only when every
-rule of the merge rule passes. Automatic merging is switched off today.
+rule of the merge rule passes. Automatic merging is switched on.
 Code: `packages/catalog-tools/src/merge-rule.ts`.
 
 ### Apps that you try are outside the catalog
