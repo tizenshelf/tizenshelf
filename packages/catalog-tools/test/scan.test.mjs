@@ -421,9 +421,11 @@ test("an access origin of * is a host, and one that is not an address is kept as
   assert.deepEqual(scanPackage(pkg({ "config.xml": config([], "app://x") })).hosts, ["app://x"]);
 });
 
-test("a line with very many matches records the first 20 of each rule", () => {
+test("a line with very many matches records the first 20 of each rule, and how many there are", () => {
+  assert.equal(scanPackage(pkg({ "a.js": "eval(x);".repeat(20) })).findings.length, 20);
   const result = scanPackage(pkg({ "a.js": "eval(x);".repeat(25) }));
-  assert.equal(result.findings.length, 20);
+  assert.equal(result.findings.length, 21);
+  assert.equal(result.findings[20].excerpt, "more than 20 matches: 25");
   assert.ok(result.findings.every((f) => f.rule === "eval" && f.line === 1));
 });
 
