@@ -52,8 +52,8 @@
   "overrides": {
     "tar": "8.2.2",
     "test-exclude": {
-      "glob": "14.0.7",
-      "minimatch": "11.0.31"
+      "glob": "15.0.21",
+      "minimatch": "11.0.33"
     }
   }
 }
