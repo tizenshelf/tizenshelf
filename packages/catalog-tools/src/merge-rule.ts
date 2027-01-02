@@ -580,23 +580,40 @@ function knownHosts({ previousScan }: MergeInput, previous: CatalogEntry): strin
   return [...(previousScan?.hosts ?? []), ...previous.hosts, ...(previous.observedHosts ?? [])];
 }
 
-/** The hosts the approved version did not have, by who is behind them. */
-function sortHosts(input: MergeInput, previous: CatalogEntry) {
-  const known = knownHosts(input, previous);
-  const fresh = added(input.scan.hosts, known);
+/** The hosts that are not known, by who is behind them. */
+function sortHosts(hosts: string[], known: string[], acceptedHosts: string[] = []) {
+  const fresh = added(hosts, known);
   const same = sameOwner(fresh, known);
   const other = added(fresh, same);
   const reserved = other.filter(isReservedName);
-  const accepted = other.filter((host) => input.acceptedHosts?.includes(host));
+  const accepted = other.filter((host) => acceptedHosts.includes(host));
   return { same, reserved, accepted, unknown: added(other, [...reserved, ...accepted]) };
+}
+
+/**
+ * The new hosts that only a link or a document names. The TV opens only the entry's hosts, so such
+ * a link leads nowhere, unless the entry has "*": then a link to a new domain waits like code.
+ */
+function newLinks(input: MergeInput, previous: CatalogEntry): { waits: string[]; notes: string[] } {
+  const known = [...knownHosts(input, previous), ...(input.previousScan?.linkHosts ?? [])];
+  const { unknown } = sortHosts(input.scan.linkHosts, known, input.acceptedHosts);
+  const waits = input.entry.hosts.includes("*") ? unknown : [];
+  return { waits, notes: added(input.scan.linkHosts, [...known, ...waits]) };
 }
 
 // A new host of a domain the app already used belongs to the same owner, a name that cannot exist
 // to nobody, and an accepted host to someone the owner knows: notes. A new domain is someone new
 // the app talks to.
 function newHosts(input: MergeInput, previous: CatalogEntry): string[] {
-  const { unknown } = sortHosts(input, previous);
-  return reasonIf(unknown.length > 0, `It talks to new domains: ${list(unknown)}.`);
+  const { unknown } = sortHosts(input.scan.hosts, knownHosts(input, previous), input.acceptedHosts);
+  const links = newLinks(input, previous).waits;
+  return [
+    ...reasonIf(unknown.length > 0, `It talks to new domains: ${list(unknown)}.`),
+    ...reasonIf(
+      links.length > 0,
+      `Its links or documents name new domains, and its entry lets it open every host: ${list(links)}.`
+    )
+  ];
 }
 
 // A rule that fired in the approved version was seen by a person there: a rebuilt bundle quotes
@@ -719,7 +736,7 @@ export function decideMerge(input: MergeInput): MergeDecision {
 
 /** New hosts that do not stop a merge: nobody new is behind them, or only a link names them. */
 function notesOf(input: MergeInput): string[] {
-  const { scan, previousScan, previous, dynamic, entry } = input;
+  const { scan, previous, dynamic, entry } = input;
   const notes: string[] = [];
   const granted = removed(entryPrivileges(entry.id, scan.privileges), scan.privileges);
   if (granted.length) {
@@ -728,12 +745,15 @@ function notesOf(input: MergeInput): string[] {
     );
   }
   if (previous) {
-    const known = knownHosts(input, previous);
-    const { same, reserved, accepted } = sortHosts(input, previous);
+    const { same, reserved, accepted } = sortHosts(
+      scan.hosts,
+      knownHosts(input, previous),
+      input.acceptedHosts
+    );
     if (same.length) notes.push(`New hosts of domains it already used: ${list(same)}.`);
     if (reserved.length) notes.push(`Names that do not exist: ${list(reserved)}.`);
     if (accepted.length) notes.push(`Hosts accepted for every app: ${list(accepted)}.`);
-    const links = added(scan.linkHosts, [...known, ...(previousScan?.linkHosts ?? [])]);
+    const links = newLinks(input, previous).notes;
     if (links.length) notes.push(`New hosts named only in links or documents: ${list(links)}.`);
     notes.push(...newFindingsBy(input, true));
   }
