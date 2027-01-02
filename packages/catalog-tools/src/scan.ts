@@ -342,9 +342,15 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
       for (const { rule, pattern } of LINE_RULES) {
         let count = 0;
         for (const match of line.matchAll(pattern)) {
-          if ((count += 1) > MAX_MATCHES_PER_LINE) break;
-          found(rule, excerptAt(line, match.index), index + 1);
+          count += 1;
+          if (count <= MAX_MATCHES_PER_LINE) found(rule, excerptAt(line, match.index), index + 1);
         }
+        if (count > MAX_MATCHES_PER_LINE)
+          found(
+            rule,
+            `more than ${String(MAX_MATCHES_PER_LINE)} matches: ${String(count)}`,
+            index + 1
+          );
       }
       if (
         (line.length > LONG_LINE && entropy(line) > ENTROPY_LIMIT) ||
