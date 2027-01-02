@@ -591,6 +591,16 @@ test("a repacked widget loses what the store does not know of its config.xml", (
   for (const gone of ["odd", "other", "app-widget"]) assert.ok(!out.includes(gone), gone);
 });
 
+test("a repacked widget has the entry's name and no other", () => {
+  const files = wgtFiles();
+  const names = `<name xml:lang="it">Vecchio</name><name short="O">Old</name>`;
+  files.set("config.xml", Buffer.from(wgtConfig.replace("<name>Old</name>", names)));
+  const entry = entryFor("demo-wgt", "wgt");
+  const out = text(repackWgt({ entry, files, counter: 1, runtime }), "config.xml");
+  assert.equal(readConfigXml(out).appName, entry.name);
+  assert.equal(out.match(/<name\b/g).length, 1);
+});
+
 test("privileges and access in every form XML allows are removed, and nothing hides in CDATA", () => {
   const config = `<?xml version="1.0"?>
 <widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns:t="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="https://old.example/x" version="1.0.0">

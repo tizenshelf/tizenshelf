@@ -407,12 +407,12 @@ function rewriteConfig(
   });
   // Every privilege, access, allow-navigation and app-control element goes, with what it holds,
   // and so does prelaunch or preview metadata, unless the entry's `background` keeps them. What
-  // the store does not know goes too.
+  // the store does not know goes too, and the author's names: the tile says what the store says.
   const removals: Edit[] = [];
   let removedUntil = -1;
   original
     .filter(function (element) {
-      return stripped(element, keep);
+      return stripped(element, keep) || (element.parent === 0 && element.local === "name");
     })
     .map(function (element) {
       return { start: element.start, end: element.end };
@@ -480,6 +480,7 @@ function rewriteConfig(
       return `  <tizen:privilege name="${htmlEscape(name)}"/>\n`;
     })
     .concat(
+      `  <name>${htmlEscape(entry.name)}</name>\n`,
       storeMetadata(catalogVersion, trial).map(function (line) {
         return line + "\n";
       }),

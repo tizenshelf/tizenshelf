@@ -143,6 +143,8 @@ Before each install the store also checks that:
 - what else `config.xml` says is on the store's list of known parts
   (`KNOWN_PARTS` in `config-xml.ts`). The store takes out the rest, and the
   catalog's scan reports it as `unknown-config`;
+- a widget's name is the one of its entry. An update with another icon waits
+  for a person in the catalog;
 - `config.xml` is the widget's only manifest. A widget that also has a
   `tizen-manifest.xml`, a `res/wgt/config.xml` or a `delta_info.xml` is
   refused. The catalog's scan reports it as a finding.

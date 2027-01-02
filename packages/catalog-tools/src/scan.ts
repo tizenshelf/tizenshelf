@@ -63,7 +63,10 @@ export interface ScanResult {
   /** The hosts the package itself declares: its config.xml's access origins. */
   declaredHosts: string[];
   findings: Finding[];
-  /** The behaviour-relevant fields of the root package.json, as text, when there is one. */
+  /**
+   * What an update may not change without a person: the behaviour-relevant fields of the root
+   * package.json, as text, and the hash of the icon that a widget's config.xml names (`icon`).
+   */
   manifest?: Record<string, string>;
   /** What the app does to the TV beyond its privileges (the entry's `effects`), sorted. */
   effects: Effect[];
@@ -226,6 +229,7 @@ function configFacts(xml: string): {
   hosts: string[];
   background: string[];
   services: string[];
+  icons: string[];
 } {
   const elements = parseXml(xml);
   const values = (local: string, attribute: string): string[] =>
@@ -247,6 +251,11 @@ function configFacts(xml: string): {
           : undefined;
       return src ? [src.replace(/^\.?\//, "")] : [];
     }),
+    icons: elements.flatMap((element) =>
+      element.local === "icon" && element.parent === 0
+        ? [(attributeOf(element, "src") ?? "").replace(/^\.?\//, "")]
+        : []
+    ),
     // What starts the app without anyone opening it (the store's repack takes these away).
     background: elements.flatMap((element) => {
       if (element.local === "app-control") return ["app-control"];
@@ -272,6 +281,9 @@ function manifestFacts(text: string): Record<string, string> | undefined {
   }
 }
 
+const iconHash = (data: Buffer | undefined) =>
+  data ? createHash("sha256").update(data).digest("hex") : "missing";
+
 /** Scans a package given as file name to bytes (names relative to the package root). */
 export function scanPackage(files: Map<string, Buffer>): ScanResult {
   const privileges: string[] = [];
@@ -281,6 +293,7 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
   const findings: Finding[] = [];
   const services: string[] = [];
   let manifest: Record<string, string> | undefined;
+  let icon: string | undefined;
   for (const [name, data] of [...files].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const fileHash = createHash("sha256").update(data).digest("hex").slice(0, 16);
     const found = (rule: Rule, excerpt: string, line?: number) => {
@@ -306,6 +319,7 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
         }
         for (const what of facts.background) found("background-start", what);
         services.push(...facts.services);
+        icon = facts.icons.map((file) => iconHash(files.get(file))).join(" ");
         hosts.push(...facts.hosts);
         declaredHosts.push(...facts.hosts);
         // The store takes these away, so the app runs without them.
@@ -358,7 +372,7 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
     homeNetwork: sortedUnique(hosts.filter(isHomeNetwork)),
     declaredHosts: sortedUnique(declaredHosts),
     findings,
-    ...(manifest ? { manifest } : {}),
+    ...(manifest || icon ? { manifest: { ...manifest, ...(icon ? { icon } : {}) } } : {}),
     effects: effectsOf(files, findings, hosts.filter(isHomeNetwork), services, manifest)
   };
 }
