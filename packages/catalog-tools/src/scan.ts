@@ -37,6 +37,7 @@ export type Rule =
   | "native-binary"
   | "binary-data"
   | "unreadable-config"
+  | "unknown-config"
   | "background-start";
 
 export interface Finding {
@@ -307,6 +308,9 @@ export function scanPackage(files: Map<string, Buffer>): ScanResult {
         services.push(...facts.services);
         hosts.push(...facts.hosts);
         declaredHosts.push(...facts.hosts);
+        // The store takes these away, so the app runs without them.
+        for (const { what } of configXml.unknownParts(parseXml(data.toString("utf8"))))
+          found("unknown-config", what.slice(0, EXCERPT_AFTER));
         configXml.checkOnlyManifest([...files.keys()]);
       } catch (error) {
         found("unreadable-config", (error as Error).message.slice(0, EXCERPT_AFTER));

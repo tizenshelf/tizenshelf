@@ -140,6 +140,9 @@ Before each install the store also checks that:
 - `config.xml` lists only the privileges and hosts of the entry, and only
   public-level privileges. An entry that asks for a partner or platform
   privilege is refused;
+- what else `config.xml` says is on the store's list of known parts
+  (`KNOWN_PARTS` in `config-xml.ts`). The store takes out the rest, and the
+  catalog's scan reports it as `unknown-config`;
 - `config.xml` is the widget's only manifest. A widget that also has a
   `tizen-manifest.xml`, a `res/wgt/config.xml` or a `delta_info.xml` is
   refused. The catalog's scan reports it as a finding.

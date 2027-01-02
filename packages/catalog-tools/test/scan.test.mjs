@@ -308,7 +308,7 @@ test("config.xml is read with either quote style, any prefix, a > in a value or 
   ]);
   assert.deepEqual(result.hosts, ["*"]);
   // The reviewer's case: a > inside a quoted value hid both elements from the old reader.
-  const hidden = `<widget xmlns:tizen="http://tizen.org/ns/widgets"><tizen:application id="A1234567.App" package="A1234567"/><name>X</name>
+  const hidden = `<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"><tizen:application id="A1234567.App" package="A1234567"/><name>X</name>
 <tizen:privilege x=">" name="http://tizen.org/privilege/filesystem.write"/>
 <access x=">" origin="https://evil.example" subdomains="true"/>
 <tizen:privilege name="http://tizen.org/privilege/download"></tizen:privilege >
@@ -350,7 +350,8 @@ test("a widget that starts on its own or hooks other launches is a finding", () 
     [
       "background-start:on-boot",
       "background-start:app-control",
-      "background-start:http://samsung.com/tv/metadata/prelaunch.support"
+      "background-start:http://samsung.com/tv/metadata/prelaunch.support",
+      "unknown-config:tizen:app-control"
     ]
   );
 });
@@ -386,6 +387,19 @@ test("a manifest beside config.xml is a finding, and the config is still read", 
     [["unreadable-config", "The widget has a second manifest: res/wgt/config.xml"]]
   );
   assert.deepEqual(result.privileges, [privilege]);
+});
+
+test("each part of config.xml that the store does not know is a finding", () => {
+  const odd = `<tizen:ime uuid="1"/><tizen:setting nodisplay="true"/><tizen:metadata key="other" value="1"/>`;
+  const result = scanPackage(pkg({ "config.xml": config([]).replace("<name>", odd + "<name>") }));
+  assert.deepEqual(
+    result.findings.map(({ rule, excerpt }) => [rule, excerpt]),
+    [
+      ["unknown-config", "tizen:ime"],
+      ["unknown-config", "nodisplay of tizen:setting"],
+      ["unknown-config", "tizen:metadata other"]
+    ]
+  );
 });
 
 test("an access origin of * is a host, and one that is not an address is kept as written", () => {

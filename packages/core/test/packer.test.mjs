@@ -467,9 +467,9 @@ test("a repacked widget keeps the policy mode its author chose", () => {
   // A policy of its own stays, and the navigation list is the store's.
   const policy = "default-src 'self'";
   const strict = repack(
-    `  <tizen:content-security-policy-report-only>${policy}</tizen:content-security-policy-report-only>\n`
+    `  <tizen:content-security-policy>${policy}</tizen:content-security-policy>\n`
   );
-  assert.ok(strict.includes(`report-only>${policy}<`));
+  assert.ok(strict.includes(`content-security-policy>${policy}<`));
   assert.match(
     strict,
     /<tizen:allow-navigation>https:\/\/api\.example\.com<\/tizen:allow-navigation>/
@@ -539,7 +539,7 @@ test("a catalog widget loses boot start, restarts, app-control hooks and prelaun
     .replace(
       "<name>Old</name>",
       `<name>Old</name>
-  <tizen:app-control><tizen:src name="index.html"/><tizen:operation name="http://tizen.org/appcontrol/operation/view"/></tizen:app-control>
+  <tizen:app-control><tizen:src name="index.html"/><tizen:operation name="http://samsung.com/appcontrol/operation/eden_resume"/></tizen:app-control>
   <tizen:metadata key="http://samsung.com/tv/metadata/prelaunch.support" value="true"/>
   <tizen:metadata key="http://samsung.com/tv/metadata/use.preview" value="bg_service"/>
   <tizen:metadata key="http://samsung.com/tv/metadata/devel.api.version" value="2.4"/>`
@@ -576,6 +576,19 @@ test("a catalog widget loses boot start, restarts, app-control hooks and prelaun
   assert.match(some, /use\.preview/);
   assert.ok(!some.includes("prelaunch") && !some.includes("app-control"));
   assert.match(some, /on-boot="false"/);
+});
+
+test("a repacked widget loses what the store does not know of its config.xml", () => {
+  const files = wgtFiles();
+  const odd = `<tizen:metadata key="other" value="1"/><tizen:app-widget package="TsVICTIM01"/>`;
+  const config = wgtConfig
+    .replace('<icon src="icon.png"/>', '<icon src="icon.png" odd="1"/>')
+    .replace("<name>Old</name>", "<name>Old</name>" + odd);
+  files.set("config.xml", Buffer.from(config));
+  const entry = entryFor("demo-wgt", "wgt");
+  const out = text(repackWgt({ entry, files, counter: 1, runtime }), "config.xml");
+  assert.match(out, /<icon src="icon\.png"\s*\/>/);
+  for (const gone of ["odd", "other", "app-widget"]) assert.ok(!out.includes(gone), gone);
 });
 
 test("privileges and access in every form XML allows are removed, and nothing hides in CDATA", () => {
@@ -662,7 +675,6 @@ test("a second application under any prefix, or another package's id, refuses th
     `<t:application id="TsVICTIM01.App" package="TsVICTIM01" required_version="2.3"/>\n<tizen:application id='Decoy12345.App' package="Decoy12345" required_version="2.3"/>`,
     `<tizen:application id="Decoy12345.App" package="Decoy12345"/><tizen:service id="TsVICTIM01.Svc"/>`,
     `<tizen:application id="TsVICTIM01.App" package="Decoy12345"/>`,
-    `<tizen:application id="Decoy12345.App" package="Decoy12345"/><tizen:app-widget package="TsVICTIM01"/>`,
     `<access><tizen:application id="Decoy12345.App" package="Decoy12345"/></access>`
   ]) {
     assert.throws(() => repack(widget(inner)), { code: "PACK_INVALID" }, inner);
