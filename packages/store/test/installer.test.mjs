@@ -58,6 +58,27 @@ const widgetVersion = (signed) =>
       .toString("utf8")
   )[1];
 
+test("a staged package that changes while the old app is closed is not installed", async () => {
+  const s = setup();
+  assert.equal((await s.queue.enqueue(job("install"))).ok, true);
+  s.catalog.byId.set("demo-app", moduleArtifact("demo-app", "1.1.0"));
+  const sent = s.tv.commands.length;
+  const { isRunning } = s.deps;
+  s.deps.isRunning = (appId) => {
+    for (const file of readdirSync(s.deps.stageDir))
+      writeFileSync(path.join(s.deps.stageDir, file), "another package");
+    return isRunning(appId);
+  };
+  const installer = createInstaller({ catalog: s.catalog, apps: s.apps, ...s.deps });
+  const result = await installer.run(job("update", "auto"), () => {});
+  assert.equal(result.code, "HASH_MISMATCH");
+  assert.deepEqual(
+    s.tv.commands.slice(sent).filter((command) => command.includes("vd_appinstall")),
+    []
+  );
+  assert.deepEqual(readdirSync(s.deps.stageDir), []);
+});
+
 test("too little free space fails before the download; a TV that cannot say installs as before", async () => {
   const size = moduleArtifact("demo-app", "1.0.0").entry.artifact.size;
   const run = async (freeSpace) => {
