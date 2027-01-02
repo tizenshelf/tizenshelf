@@ -402,6 +402,20 @@ test("each part of config.xml that the store does not know is a finding", () => 
   );
 });
 
+test("a widget's icon is in the manifest by its hash, so that an update with another one differs", () => {
+  const withIcon = (icon) =>
+    scanPackage(
+      pkg({
+        "config.xml": config([]).replace("<name>", '<icon src="./img/a.png"/><name>'),
+        ...(icon ? { "img/a.png": icon } : {})
+      })
+    ).manifest;
+  const sha = (data) => createHash("sha256").update(data).digest("hex");
+  assert.deepEqual(withIcon("one"), { icon: sha("one") });
+  assert.deepEqual(withIcon("two"), { icon: sha("two") });
+  assert.deepEqual(withIcon(undefined), { icon: "missing" });
+});
+
 test("an access origin of * is a host, and one that is not an address is kept as written", () => {
   assert.deepEqual(scanPackage(pkg({ "config.xml": config([], "*") })).hosts, ["*"]);
   assert.deepEqual(scanPackage(pkg({ "config.xml": config([], "app://x") })).hosts, ["app://x"]);
