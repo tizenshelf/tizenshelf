@@ -672,25 +672,20 @@ test("a TV that refuses without saying why, or a launch failure without a line, 
   });
 });
 
-test("an update without config.xml, a helper that cannot be built, or sdb failing oddly stages and starts nothing", async () => {
+test("an update without config.xml or with a second manifest, a helper that cannot be built, or sdb failing oddly stages and starts nothing", async () => {
   const release = storeRelease("1.2.3");
-  const files = core.zip.readZip(release.data).filter((item) => item.name !== "config.xml");
-  const data = core.zip.writeZip(
-    files.map((item) => ({ name: item.name, data: core.zip.inflateEntry(item) }))
-  );
-  const bare = setup({
-    release: {
-      entry: {
-        ...release.entry,
-        artifact: {
-          ...release.entry.artifact,
-          sha256: crypto.createHash("sha256").update(data).digest("hex"),
-          size: data.length
-        }
-      },
-      data
-    }
-  });
+  const files = core.zip.readZip(release.data);
+  const updateOf = (items) => {
+    const data = core.zip.writeZip(items);
+    const sha256 = crypto.createHash("sha256").update(data).digest("hex");
+    const artifact = { ...release.entry.artifact, sha256, size: data.length };
+    return setup({ release: { entry: { ...release.entry, artifact }, data } });
+  };
+  const second = updateOf([...files, { name: "delta_info.xml", data: Buffer.from("<delta/>") }]);
+  assert.match((await second.run()).message, /second manifest/);
+  assert.deepEqual(second.commands, []);
+
+  const bare = updateOf(files.filter((item) => item.name !== "config.xml"));
   const result = await bare.run();
   assert.equal(result.code, "SELF_UPDATE_INVALID");
   assert.match(result.message, /no config.xml/);
