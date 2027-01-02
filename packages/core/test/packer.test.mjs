@@ -736,6 +736,20 @@ test("a site modification without debugStart is refused, and an app path is enco
   assert.match(html, /data-app-path="module\/app\/in%20dex#1\.html"/);
 });
 
+test("a widget with a file in the store's own folders is refused", () => {
+  const entry = entryFor("demo-wgt", "wgt");
+  const repackWith = (name) =>
+    repackWgt({ entry, files: wgtFiles().set(name, Buffer.from("x")), counter: 1, runtime });
+  for (const name of [
+    "tizenshelf/app.json",
+    "TizenShelf/x.js",
+    "tizenshelf-SERVICE/a",
+    "Tizenshelf"
+  ])
+    assert.throws(() => repackWith(name), { code: "PACK_INVALID", message: /its own/ }, name);
+  for (const name of ["tizenshelf-log.js", "js/tizenshelf/x.js"]) repackWith(name);
+});
+
 test("a widget without a usable start page or config is refused", () => {
   const entry = entryFor("demo-wgt", "wgt");
   const second = wgtFiles();
