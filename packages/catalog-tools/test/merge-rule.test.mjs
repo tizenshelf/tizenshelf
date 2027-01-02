@@ -684,6 +684,31 @@ test("a new host of a known domain is a note; a new domain, even under a shared 
   assert.match(links.notes.join(), /only in links or documents: `docs\.github\.com`/);
 });
 
+test("with every host allowed, a new host that only a link names waits like one in code", () => {
+  const open = { ...previous, hosts: ["*"], observedHosts: ["api.example.invalid"] };
+  const update = { ...bumped, hosts: ["*"], observedHosts: ["api.example.invalid"] };
+  const linked = (...linkHosts) =>
+    input({
+      entry: update,
+      previous: open,
+      previousScan: { ...scan, linkHosts: ["docs.github.com"] },
+      scan: { ...scan, linkHosts: ["docs.github.com", ...linkHosts] },
+      acceptedHosts: ["i.ytimg.com"]
+    });
+  const waits = decideMerge(linked("shop.example.net", "help.github.com"));
+  assert.deepEqual(waits.reasons, [
+    "Its links or documents name new domains, and its entry lets it open every host: `shop.example.net`."
+  ]);
+  assert.deepEqual(waits.notes, ["New hosts named only in links or documents: `help.github.com`."]);
+  // A known domain, an accepted host and a name that cannot exist stay notes, and so does all
+  // that the approved version linked to.
+  noted(
+    linked("cdn.example.invalid", "help.github.com", "i.ytimg.com", "a.test"),
+    /only in links or documents: `cdn\.example\.invalid`, `help\.github\.com`, `i\.ytimg\.com`, `a\.test`/
+  );
+  assert.deepEqual(decideMerge(linked()).notes, []);
+});
+
 test("a name that nobody can register is a note; example.com and look-alikes wait", () => {
   // Nuvio 1.6.2 shows indexer.example as the hint of a text field.
   const reserved = ["indexer.example", "a.b.test", "x.invalid"];
