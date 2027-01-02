@@ -631,6 +631,10 @@ export function repackWgt(input: PackInput): Map<string, Buffer> {
   const configBytes = files.get("config.xml");
   if (!configBytes) throw invalid("The widget has no config.xml");
   checkOnlyManifest(Array.from(files.keys()));
+  files.forEach(function (_data, name) {
+    if (/^tizenshelf(?:-service)?(?:\/|$)/i.test(name))
+      throw invalid("The widget has a file where the store puts its own: " + name.slice(0, 80));
+  });
   const packageId = input.packageId ?? packageIdFor(entry.id);
   const version = widgetVersionFor(input.counter, input.trial !== undefined);
   const configText = configBytes.toString("utf8");
