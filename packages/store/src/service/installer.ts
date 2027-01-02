@@ -450,6 +450,9 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
     if (staged !== null) unstage(staged);
   };
   const put = function (): Promise<void> {
+    // The staging folder is writable by other apps, and closing or removing the old app takes time:
+    // the content is checked right before the TV reads it, each time.
+    verifySha256(fs.readFileSync(String(staged)), digest);
     report({ step: "install", percent: 0 });
     return d.sdb
       .packageCommand("0 vd_appinstall " + input.packageId + " " + String(staged), {
@@ -483,10 +486,7 @@ function installSigned(d: InstallerDeps, input: SignedInstall, report: Report): 
   };
   return Promise.resolve()
     .then(function () {
-      // The staging folder is writable by other apps: random name, exclusive create, and one
-      // more check of the content right before the install.
       staged = stageFile(d.stageDir, input.signed);
-      verifySha256(fs.readFileSync(staged), digest);
       return checkName(d, input, before);
     })
     .then(function () {
