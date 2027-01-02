@@ -3,6 +3,7 @@
 
 import { execFileSync } from "node:child_process";
 import type { CatalogEntry } from "@tizenshelf/core";
+import { few, q } from "./merge-rule.js";
 
 /** What GitHub and npm say about an entry's source; only the fields its source type has are set. */
 export interface ResolvedFacts {
@@ -37,8 +38,12 @@ export interface LatestRelease {
 export interface SourceResolver {
   /** Resolves the facts of `entry.source`; rejects when GitHub or npm cannot say. */
   resolve(entry: CatalogEntry): Promise<ResolvedFacts>;
-  /** The newest version upstream (the update bot's input). */
-  latest(entry: CatalogEntry): Promise<LatestRelease>;
+  /**
+   * The newest version upstream (the update bot's input). A release must have the entry's file,
+   * under its name with the new version in it: another file can be another edition of the app.
+   * "any widget" takes the first .wgt, for a project that is not listed and has no name to expect.
+   */
+  latest(entry: CatalogEntry, file?: "any widget"): Promise<LatestRelease>;
 }
 
 export type JsonGet = (url: string) => Promise<unknown>;
@@ -154,7 +159,7 @@ export function liveResolver(deps?: { get?: JsonGet; lsRemote?: LsRemote }): Sou
         ...(typeof asset.size === "number" ? { assetSize: asset.size } : {})
       };
     },
-    latest: async (entry) => {
+    latest: async (entry, file) => {
       const source = entry.source;
       if (source.type === "npm") {
         const name = source.package.replace(/\//g, "%2f");
@@ -204,11 +209,14 @@ export function liveResolver(deps?: { get?: JsonGet; lsRemote?: LsRemote }): Sou
       // The file keeps its name from release to release except for the version in it.
       const bare = (value: string) => value.replace(/^v/, "");
       const expected = source.asset.split(bare(source.tag)).join(bare(tag));
-      const extension = /\.[A-Za-z0-9]+$/.exec(source.asset)?.[0] ?? "";
-      const asset =
-        assets.find((item) => item.name === expected) ??
-        assets.find((item) => typeof item.name === "string" && item.name.endsWith(extension));
-      if (!asset) throw new Error(`the latest release ${tag} has no file like ${source.asset}`);
+      const asset = assets.find((item) =>
+        file === "any widget" ? String(item.name).endsWith(".wgt") : item.name === expected
+      );
+      if (!asset) {
+        const missing = file === "any widget" ? ".wgt file" : `file ${q(expected)}`;
+        const names = few(assets.map((item) => String(item.name))) || "none";
+        throw new Error(`the latest release ${q(tag)} has no ${missing}. Its files: ${names}.`);
+      }
       const digest =
         typeof asset.digest === "string" ? /^sha256:([0-9a-f]{64})$/.exec(asset.digest) : null;
       return {

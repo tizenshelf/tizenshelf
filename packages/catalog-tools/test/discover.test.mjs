@@ -23,7 +23,8 @@ function deps(candidates, { latest = {}, scans = {} } = {}) {
     finder: { search: async () => candidates },
     resolver: {
       resolve: async () => ({}),
-      latest: async (e) => {
+      latest: async (e, file) => {
+        assert.equal(file, "any widget");
         const id = e.source.package;
         if (latest[id] instanceof Error) throw latest[id];
         return {

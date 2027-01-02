@@ -96,7 +96,10 @@ export async function discover(
     const old = before.get(candidate.id);
     try {
       // `latest` reads only `source`.
-      const latest = await deps.resolver.latest({ source: candidate.source } as CatalogEntry);
+      const latest = await deps.resolver.latest(
+        { source: candidate.source } as CatalogEntry,
+        "any widget"
+      );
       if (old && versionOf(old.source) === versionOf(latest.source)) {
         entries.push(old);
         continue;

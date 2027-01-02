@@ -160,8 +160,8 @@ test("every app the searches find gets a verdict, and a clean one an entry with 
       },
       resolver: {
         resolve: async () => ({}),
-        latest: async ({ source }) => ({
-          source: { ...source, ownerId: 42, tag: "v1.0.0", asset: "app.wgt" },
+        latest: async ({ source }, file) => ({
+          source: { ...source, ownerId: 42, tag: "v1.0.0", asset: file && "app.wgt" },
           artifactUrl: `https://github.com/${source.repo}/releases/download/v1.0.0/app.wgt`,
           released: "2026-12-02"
         })
@@ -253,8 +253,8 @@ test("the daily cap takes the likeliest apps first: stars and a recent release, 
       getBytes: async (url) => Buffer.from(url),
       resolver: {
         resolve: async () => ({}),
-        latest: async ({ source }) => ({
-          source: { ...source, ownerId: 42, tag: "v1.0.0", asset: "app.wgt" },
+        latest: async ({ source }, file) => ({
+          source: { ...source, ownerId: 42, tag: "v1.0.0", asset: file && "app.wgt" },
           artifactUrl: `https://github.com/${source.repo}/releases/download/v1.0.0/app.wgt`
         })
       },

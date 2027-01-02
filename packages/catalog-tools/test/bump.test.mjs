@@ -189,7 +189,7 @@ test("the live resolver finds the newest npm version, release file and tag", asy
     get: async (url) =>
       url.endsWith("/releases/latest") ? { tag_name: "v2", assets: [] } : { owner: { id: 1234 } }
   };
-  await assert.rejects(liveResolver(none).latest(current), /no file like/);
+  await assert.rejects(liveResolver(none).latest(current), /has no file/);
 });
 
 test("the bump command rewrites the entries that moved and reports each", async () => {
