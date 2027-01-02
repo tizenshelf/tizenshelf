@@ -18,6 +18,7 @@ import type { SigningIdentity } from "@tizenshelf/core/dist/pkcs12";
 import { uncertain, type PackageResult, type SdbOptions } from "@tizenshelf/core/dist/sdb";
 import { signCheckedWgt, signFiles } from "@tizenshelf/core/dist/sign";
 import { readTarGzChecked } from "@tizenshelf/core/dist/tar";
+import { parseXml } from "@tizenshelf/core/dist/xml";
 import { checkArchive, inflateEntry, readZip, writeZip } from "@tizenshelf/core/dist/zip";
 import { makeFolders } from "@tizenshelf/runtime/build/service/files";
 import { flushStaged, stageFile, unstage } from "./stage";
@@ -203,15 +204,13 @@ export function withVersion(archive: Buffer, version: string): Promise<Buffer> {
     if (!config) throw codedError("HASH_MISMATCH", "The package has no config.xml");
     checkOnlyManifest(Array.from(files.keys()));
     const text = config.toString("utf8");
-    const pattern = /(<widget\b[^>]*\sversion=")[^"]*(")/;
-    if (!pattern.test(text)) throw codedError("HASH_MISMATCH", "The package has no widget version");
+    const old = parseXml(text)[0].attributes.find(function (attribute) {
+      return attribute.name === "version";
+    });
+    if (!old) throw codedError("HASH_MISMATCH", "The package has no widget version");
     files.set(
       "config.xml",
-      fromString(
-        text.replace(pattern, function (_all, a, b) {
-          return String(a) + version + String(b);
-        })
-      )
+      fromString(text.slice(0, old.start) + `version="${version}"` + text.slice(old.end))
     );
     return toArchive(files);
   });
